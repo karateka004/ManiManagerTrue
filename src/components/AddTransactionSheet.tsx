@@ -1121,17 +1121,6 @@ const CategoryGrid = memo(function CategoryGrid({
 
   return (
     <div className="pb-1">
-      {edit && (
-        <div className="flex items-center justify-between px-5 pb-1.5">
-          <span className="caption font-semibold text-brand-600 dark:text-brand-300">{tr('add.reorder')}</span>
-          <button
-            onClick={() => { hapticSelect(); setEdit(false) }}
-            className="press rounded-full bg-brand-500 px-3.5 py-1 text-xs font-bold text-white"
-          >
-            {tr('common.done')}
-          </button>
-        </div>
-      )}
       <div
         ref={ref}
         onPointerDown={onDown}
@@ -1170,8 +1159,14 @@ const CategoryGrid = memo(function CategoryGrid({
             </button>
           )
         })}
-        {!edit && (
-          <button onClick={onCreate} className="press flex min-w-0 flex-col items-center gap-1 rounded-2xl px-0.5 py-1">
+        {/* «Создать» остаётся и в режиме перестановки (приглушённой): иначе ряд
+            пропадал, лист садился, и сетка уезжала из-под пальца. */}
+        {(
+          <button
+            onClick={() => { if (!edit) onCreate() }}
+            aria-disabled={edit}
+            className={`press flex min-w-0 flex-col items-center gap-1 rounded-2xl px-0.5 py-1 transition-opacity ${edit ? 'opacity-30' : ''}`}
+          >
             <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-sunken text-ink-subtle [@media(max-height:700px)]:h-10 [@media(max-height:700px)]:w-10">
               <Plus size={20} strokeWidth={2} />
             </span>
@@ -1179,7 +1174,19 @@ const CategoryGrid = memo(function CategoryGrid({
           </button>
         )}
       </div>
-      {hint && !edit && <div className="caption px-5 pt-1.5 text-center text-ink-subtle">{tr('add.reorder_hint')}</div>}
+      {/* Строка режима — под сеткой: над ней она сдвигала плитки из-под пальца. */}
+      {edit && (
+        <div className="flex h-8 items-center justify-between px-5 pt-1">
+          <span className="caption font-semibold text-brand-600 dark:text-brand-300">{tr('add.reorder')}</span>
+          <button
+            onClick={() => { hapticSelect(); setEdit(false) }}
+            className="press rounded-full bg-brand-500 px-3.5 py-1 text-xs font-bold text-white"
+          >
+            {tr('common.done')}
+          </button>
+        </div>
+      )}
+      {hint && !edit && <div className="caption flex h-8 items-center justify-center px-5 pt-1 text-ink-subtle">{tr('add.reorder_hint')}</div>}
     </div>
   )
 })

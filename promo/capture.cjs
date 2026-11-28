@@ -5,7 +5,7 @@
  * сцена (promo/channel.html), а не приложение.
  *
  *   npx vite preview --port 4173   (в корне, после npm run build)
- *   node promo/capture.cjs [url] [--scenario add|analytics]
+ *   node promo/capture.cjs [url] [--scenario add|analytics|advent|sheet]
  *                                   → promo/out/capture/: кадры *.jpg, timeline.json и .js (для сцены)
  *
  * Сценарии: add (пост 2.7.1) — Аналитика свайпом туда-обратно и запись траты;
@@ -14,6 +14,8 @@
  * advent (пост 2.13) — часы на 8 декабря: карточка Главной → шкатулка на
  * «Прогрессе», окошко дня (титул «Бюджетный эльф»), «Взять титул», рамка из
  * открытого раньше окошка.
+ * sheet (пост 2.14) — новая шторка записи: «+», сумма, «Кафе» красит карточку,
+ * заметка, долгое нажатие и перетаскивание категории, «Записать».
  */
 const fs = require('node:fs')
 const path = require('node:path')
@@ -31,7 +33,7 @@ const args = process.argv.slice(2)
 const flagAt = args.findIndex((a) => a.startsWith('--scenario'))
 const SCENARIO = flagAt < 0 ? 'add' : args[flagAt].includes('=') ? args[flagAt].split('=')[1] : args[flagAt + 1]
 const URL = args.find((a, i) => !a.startsWith('--') && i !== flagAt + 1) || 'http://localhost:4173/'
-if (!['add', 'analytics', 'advent'].includes(SCENARIO)) throw new Error('сценарий: add, analytics или advent')
+if (!['add', 'analytics', 'advent', 'sheet'].includes(SCENARIO)) throw new Error('сценарий: add, analytics, advent или sheet')
 const OUT = path.join(__dirname, 'out', 'capture')
 const W = 390
 const H = 844
@@ -158,7 +160,7 @@ function seed({ days, version, extra }) {
       streak: { count: 7, best: 12, lastClaim: '2026-12-07' },
     },
   }
-  await ctx.addInitScript(seed, SCENARIO === 'analytics' ? { days: 130, version: '2.11.0' } : SCENARIO === 'advent' ? ADVENT : { days: 70, version: '2.7.1' })
+  await ctx.addInitScript(seed, SCENARIO === 'analytics' ? { days: 130, version: '2.11.0' } : SCENARIO === 'advent' ? ADVENT : SCENARIO === 'sheet' ? { days: 70, version: '2.14.0' } : { days: 70, version: '2.7.1' })
   const page = await ctx.newPage()
   page.on('pageerror', (e) => console.error('[страница]', e.message))
   await page.goto(URL, { waitUntil: 'networkidle' })
@@ -254,7 +256,54 @@ function seed({ days, version, extra }) {
     }
   }
 
-  if (SCENARIO === 'advent') {
+  // Долгое нажатие и перетаскивание: палец держит, потом плавно ведёт.
+  const holdDrag = async (x1, y1, x2, y2, steps = 18) => {
+    await touch('touchStart', x1, y1)
+    await page.waitForTimeout(700)
+    for (let i = 1; i <= steps; i++) {
+      const k = i / steps
+      const e = k < 0.5 ? 2 * k * k : 1 - Math.pow(-2 * k + 2, 2) / 2
+      await touch('touchMove', x1 + (x2 - x1) * e, y1 + (y2 - y1) * e)
+      await page.waitForTimeout(40)
+    }
+    await page.waitForTimeout(250)
+    await touch('touchEnd', x2, y2)
+  }
+  const centerOf = async (locator) => {
+    const b = await locator.boundingBox()
+    return [Math.round(b.x + b.width / 2), Math.round(b.y + b.height / 2)]
+  }
+
+  if (SCENARIO === 'sheet') {
+    await page.waitForTimeout(900)
+    await tapEl(page.locator('button[aria-label="Добавить операцию"]'))
+    await page.waitForTimeout(1100)
+    for (const d of ['4', '8', ',', '5']) {
+      await tapEl(page.locator(`${modal} [data-tour="keypad"] button[aria-label="${d}"]`))
+      await page.waitForTimeout(300)
+    }
+    await page.waitForTimeout(350)
+    await tapEl(page.locator(`${modal} [data-cat="cafe"]`))
+    await page.waitForTimeout(1500)
+    // Другая категория — карточка перекрашивается.
+    await tapEl(page.locator(`${modal} [data-cat="fun"]`))
+    await page.waitForTimeout(1300)
+    // «Развлечения» — нужнее всего: зажать и перетащить в начало.
+    const [fx, fy] = await centerOf(page.locator(`${modal} [data-cat="fun"]`))
+    const first = await page.evaluate((m) => document.querySelector(`${m} [data-cat]`).dataset.cat, modal)
+    const [tx, ty] = await centerOf(page.locator(`${modal} [data-cat="${first}"]`))
+    await holdDrag(fx, fy, tx, ty)
+    await page.waitForTimeout(900)
+    await tapEl(page.locator(`${modal} button`, { hasText: /^Готово$/ }))
+    await page.waitForTimeout(800)
+    // День: вчера — чип на карточке.
+    await tapEl(page.locator(`${modal} [data-tour="amount"] button[aria-expanded]`).nth(1))
+    await page.waitForTimeout(700)
+    await tapEl(page.locator(`${modal} button`, { hasText: /^Вчера$/ }))
+    await page.waitForTimeout(900)
+    await tapEl(page.locator(`${modal} [data-tour="save"]`))
+    await page.waitForTimeout(2600)
+  } else if (SCENARIO === 'advent') {
     const CAL = '.tab-panel:not([data-off]) [data-advent-calendar]'
     await page.waitForTimeout(1100)
     // Главная: карточка «Окошко адвента ждёт» ведёт прямо к шкатулке.
