@@ -220,7 +220,7 @@ export async function fanStats(env: Env, now = Date.now()): Promise<Record<FanSt
 }
 
 /** Выложить самому после выката: новый пост — новый id (как PROMO_ID). */
-export const LAUNCH_ID = '2.13.0'
+export const LAUNCH_ID = '2.14.0'
 const LAUNCH_KEY = 'channel:launch'
 
 /**
