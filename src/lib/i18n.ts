@@ -503,6 +503,13 @@ const DICT: Dict = {
   'add.save_income': { ru: 'Записать доход', en: 'Save income' },
   'add.show_keypad': { ru: 'Показать клавиатуру', en: 'Show keypad' },
   'add.pick_category': { ru: 'Выбери категорию — и можно сохранять', en: 'Pick a category to save' },
+  'add.category': { ru: 'Категория', en: 'Category' },
+  'add.pick_short': { ru: 'Выбери категорию', en: 'Pick a category' },
+  'add.note_card': { ru: 'Добавить заметку', en: 'Add a note' },
+  'add.tag': { ru: 'Теги', en: 'Tags' },
+  'add.calc': { ru: 'Калькулятор', en: 'Calculator' },
+  'add.reorder': { ru: 'Перетащи плитку на новое место', en: 'Drag a tile to move it' },
+  'add.reorder_hint': { ru: 'Зажми категорию, чтобы поменять порядок', en: 'Hold a category to reorder' },
 
   /* Уведомления внизу экрана */
   'toast.saved': { ru: 'Записано', en: 'Saved' },

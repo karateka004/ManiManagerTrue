@@ -41,7 +41,7 @@ const ok = (c, m, extra) => { if (!c) fails++; console.log((c ? 'OK   ' : 'FAIL 
     const sheet = document.querySelector('[aria-modal=true]')
     const fold = document.querySelector('.keypad-fold')
     return {
-      open: !!sheet && /Записать/.test(sheet.textContent || ''),
+      open: !!sheet && !!sheet.querySelector('[data-tour="keypad"]'),
       folded: !!fold?.classList.contains('is-folded'),
       keypadH: fold ? Math.round(fold.getBoundingClientRect().height) : -1,
       sheetTop: sheet ? Math.round(sheet.getBoundingClientRect().top) : -1,
@@ -55,7 +55,7 @@ const ok = (c, m, extra) => { if (!c) fails++; console.log((c ? 'OK   ' : 'FAIL 
   }
   // Пустое место — справа от суммы, где на скриншоте крестик.
   const blank = () => page.evaluate(() => {
-    const amount = document.querySelector('[aria-modal=true] .text-display-lg')
+    const amount = document.querySelector('[aria-modal=true] [data-amount]')
     const r = amount.getBoundingClientRect()
     return { x: Math.min(innerWidth - 20, r.right + 40), y: r.top + r.height / 2 }
   })
@@ -64,7 +64,7 @@ const ok = (c, m, extra) => { if (!c) fails++; console.log((c ? 'OK   ' : 'FAIL 
   // 1. Касание пустого места — клавиатура сворачивается, лист садится.
   await openSheet()
   let s0 = await state()
-  ok(s0.open && !s0.folded && s0.keypadH > 200, 'шторка открыта, клавиатура на месте', s0)
+  ok(s0.open && !s0.folded && s0.keypadH > 150, 'шторка открыта, клавиатура на месте', s0)
   await page.screenshot({ path: path.join(OUT, 'keypad-0-open.png') })
   let b = await blank()
   await tap(b.x, b.y, 500)
@@ -79,10 +79,10 @@ const ok = (c, m, extra) => { if (!c) fails++; console.log((c ? 'OK   ' : 'FAIL 
   ok((await state()).open, 'одно касание при свёрнутой клавиатуре — шторка на месте')
 
   // 3. Сумма возвращает клавиатуру.
-  const amt = await center(page.locator('[aria-modal=true] .text-display-lg').first())
+  const amt = await center(page.locator('[aria-modal=true] [data-amount]').first())
   await tap(amt.x, amt.y, 500)
   let s3 = await state()
-  ok(!s3.folded && s3.keypadH > 200 && !s3.inert && Math.abs(s3.sheetTop - s0.sheetTop) < 2, 'нажатие на сумму — клавиатура вернулась, лист на прежней высоте', s3)
+  ok(!s3.folded && s3.keypadH > 150 && !s3.inert && Math.abs(s3.sheetTop - s0.sheetTop) < 2, 'нажатие на сумму — клавиатура вернулась, лист на прежней высоте', s3)
 
   // 4. Промахи: между клавишами и между плитками категорий — не сворачивают.
   const k8 = await page.locator('[aria-modal=true]').getByRole('button', { name: '8', exact: true }).boundingBox()
@@ -94,10 +94,10 @@ const ok = (c, m, extra) => { if (!c) fails++; console.log((c ? 'OK   ' : 'FAIL 
   // Цифры набираются как раньше.
   const k5 = await center(page.locator('[aria-modal=true]').getByRole('button', { name: '5', exact: true }))
   await tap(k5.x, k5.y, 120); await tap(k5.x, k5.y, 120)
-  ok(/55/.test(await page.locator('[aria-modal=true] .text-display-lg').first().textContent()), 'клавиши набирают сумму: 55')
+  ok(/55/.test(await page.locator('[aria-modal=true] [data-amount]').first().textContent()), 'клавиши набирают сумму: 55')
 
   // 5. Поле заметки: касание пустого места убирает и системную клавиатуру.
-  await page.locator('[aria-modal=true] input[placeholder^="Заметка"]').first().focus()
+  await page.locator('[aria-modal=true] input[placeholder^="Добавить заметку"]').first().focus()
   ok((await state()).focused === 'INPUT', 'заметка в фокусе')
   b = await blank()
   await tap(b.x, b.y, 500)
@@ -106,12 +106,12 @@ const ok = (c, m, extra) => { if (!c) fails++; console.log((c ? 'OK   ' : 'FAIL 
 
   // 6. «Записать» без категории при свёрнутой клавиатуре — сумма есть, клавиатура не нужна;
   //    а без суммы — клавиатура возвращается.
-  await page.locator('[aria-modal=true]').getByRole('button', { name: 'Отмена' }).click()
+  await page.locator('[aria-modal=true]').getByRole('button', { name: 'Закрыть' }).click()
   await page.waitForTimeout(700)
   await openSheet()
   b = await blank()
   await tap(b.x, b.y, 500)
-  const save = await center(page.locator('[aria-modal=true]').getByRole('button', { name: 'Записать расход' }))
+  const save = await center(page.locator('[aria-modal=true] [data-tour="save"]'))
   await tap(save.x, save.y, 500)
   const s6 = await state()
   ok(s6.open && !s6.folded, '«Записать» без суммы — клавиатура вернулась', s6)
@@ -126,7 +126,7 @@ const ok = (c, m, extra) => { if (!c) fails++; console.log((c ? 'OK   ' : 'FAIL 
   //    слева от суммы, лист садится на ~180 px — закрывается, вид не переключается.
   await openSheet()
   const left = await page.evaluate(() => {
-    const r = document.querySelector('[aria-modal=true] .text-display-lg').getBoundingClientRect()
+    const r = document.querySelector('[aria-modal=true] [data-amount]').getBoundingClientRect()
     return { x: Math.max(20, r.left - 40), y: r.top + r.height / 2 }
   })
   await tap(left.x, left.y, 260)
@@ -152,7 +152,7 @@ const ok = (c, m, extra) => { if (!c) fails++; console.log((c ? 'OK   ' : 'FAIL 
   }
   b = await blank()
   const fold = await frames(() => tap(b.x, b.y))
-  const amt2 = await center(page.locator('[aria-modal=true] .text-display-lg').first())
+  const amt2 = await center(page.locator('[aria-modal=true] [data-amount]').first())
   const unfold = await frames(() => tap(amt2.x, amt2.y))
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 1 })
   console.log('     кадры, CPU ×4 — сворачивание:', JSON.stringify(fold), ' разворачивание:', JSON.stringify(unfold))

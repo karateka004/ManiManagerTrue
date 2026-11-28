@@ -171,6 +171,12 @@ export interface State {
    * Пустой массив = подобрать автоматически по данным (`selectQuickCurrencies`).
    */
   quickCurrencies: Currency[]
+  /**
+   * Порядок категорий в шторке записи (2.14), id обоих видов вперемешку. Пусто
+   * или нет id этого вида — порядок «умный»: частые за 90 дней впереди
+   * (`lib/categoryOrder`). Задаётся перетаскиванием плиток в шторке.
+   */
+  categoryOrder: string[]
   /** Содержимое шапки «Главной»: дата или прогресс к цели. */
   homeHeaderMode: HomeHeaderMode
   /** Выбранная цель для шапки (если homeHeaderMode === 'goal'). */
@@ -259,6 +265,8 @@ interface Actions {
   addCategory: (c: Omit<Category, 'id' | 'custom'>) => void
   updateCategory: (id: string, patch: Partial<Omit<Category, 'id' | 'custom'>>) => void
   removeCategory: (id: string) => void
+  /** Новый порядок категорий одного вида (полный список его id); другой вид не трогается. */
+  setCategoryOrder: (ids: string[]) => void
   clearAll: () => void
   /** Включить/выключить демо-режим (не затрагивает реальные транзакции). */
   setDemoMode: (on: boolean) => void
@@ -466,11 +474,12 @@ function sanitizePersisted(raw: unknown): Record<string, unknown> {
   }
 
   // Контейнеры: если тип не тот, приложение упадёт на первом же .map/.filter.
-  for (const key of ['customCategories', 'goals', 'investments', 'owned', 'quickCurrencies', 'claimedQuests', 'advent']) {
+  for (const key of ['customCategories', 'goals', 'investments', 'owned', 'quickCurrencies', 'claimedQuests', 'advent', 'categoryOrder']) {
     if (s[key] !== undefined && !Array.isArray(s[key])) s[key] = []
   }
   // Окошки адвента — только строки: число или объект в списке ломали бы подсчёт.
   if (Array.isArray(s.advent)) s.advent = (s.advent as unknown[]).filter((x) => typeof x === 'string')
+  if (Array.isArray(s.categoryOrder)) s.categoryOrder = (s.categoryOrder as unknown[]).filter((x) => typeof x === 'string')
   for (const key of ['budgets', 'events', 'questClaims']) {
     const v = s[key]
     if (v !== undefined && (typeof v !== 'object' || v === null || Array.isArray(v))) s[key] = {}
@@ -763,6 +772,7 @@ export const useStore = create<State & Actions>()(
       goals: [],
       investments: [],
       quickCurrencies: [],
+      categoryOrder: [],
       homeHeaderMode: 'date',
       homeHeaderGoalId: null,
       events: {},
@@ -984,6 +994,16 @@ export const useStore = create<State & Actions>()(
         set((s) => ({
           customCategories: s.customCategories.map((c) => (c.id === id ? { ...c, ...patch } : c)),
         })),
+      setCategoryOrder: (ids) =>
+        set((s) => {
+          const mine = new Set(ids)
+          const kindOf = new Map(selectAllCategories(s).map((c) => [c.id, c.kind]))
+          const kind = kindOf.get(ids[0])
+          // Ид другого вида остаются как были; свои — в новом порядке.
+          const next = [...ids, ...s.categoryOrder.filter((x) => !mine.has(x) && kindOf.get(x) !== kind)]
+          if (next.length === s.categoryOrder.length && next.every((x, i) => x === s.categoryOrder[i])) return s
+          return { categoryOrder: next, events: bumpEvent(s.events, 'customize') }
+        }),
       removeCategory: (id) =>
         set((s) => {
           const nextBudgets = { ...s.budgets }
@@ -1190,7 +1210,7 @@ export const useStore = create<State & Actions>()(
     }),
     {
       name: 'finance-mini-app:v1',
-      version: 19,
+      version: 20,
       storage: throttledStorage as PersistStorage<State & Actions>,
       // Нормализуем снимок ПОСЛЕ миграций и перед тем, как он станет состоянием.
       merge: (persisted, current) => ({ ...current, ...sanitizePersisted(persisted) }),
@@ -1290,6 +1310,10 @@ export const useStore = create<State & Actions>()(
         // v19 (2.12): адвент-календарь — список открытых окошек.
         if (persisted && version < 19) {
           if (!Array.isArray(persisted.advent)) persisted.advent = []
+        }
+        // v20 (2.14): свой порядок категорий в шторке записи (пусто — умный).
+        if (persisted && version < 20) {
+          if (!Array.isArray(persisted.categoryOrder)) persisted.categoryOrder = []
         }
         return persisted
       },

@@ -1,6 +1,6 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useState, useMemo, useRef } from 'react'
-import type { MouseEvent as ReactMouseEvent } from 'react'
-import { Calendar, Plus, ChevronDown, Delete } from 'lucide-react'
+import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, RefObject } from 'react'
+import { Calendar, Plus, Delete, Check, X, Trash2, Hash, Keyboard, Shapes, RotateCcw } from 'lucide-react'
 import {
   useStore,
   selectCategoriesByKind,
@@ -19,7 +19,7 @@ import { getCurrency, type Currency } from '../lib/currencies'
 import { CurrencyFlag } from './ui/CurrencyFlag'
 import { CURRENCY_ASKED_KEY } from '../lib/currencyAsked'
 import { BottomSheet, SheetDragZone } from './ui/BottomSheet'
-import { SegTrack } from './ui/SegTrack'
+import { cardPaint, categoryUsage, orderCategories } from '../lib/categoryOrder'
 import { centerOf, replay } from '../lib/fx'
 import { showToast } from '../lib/toast'
 import { markTouched } from '../lib/touched'
@@ -45,18 +45,6 @@ const NO_FREQUENT: FrequentEntry[] = []
 
 const OPS = ['+', '−', '×', '÷'] as const
 
-/**
- * Раскладка клавиатуры. Раньше клавиши были просто глифами на фоне шторки — без
- * поверхностей не видно, куда жать. Теперь у цифр своя плашка, а операторы —
- * контурные: цифры и калькулятор читаются как две разные зоны. Мятной заливки у
- * операторов больше нет (2.0): бренд в шторке один — у кнопки «Сохранить».
- */
-const KEYS: { k: string; kind: 'digit' | 'op' | 'back' }[] = [
-  { k: '7', kind: 'digit' }, { k: '8', kind: 'digit' }, { k: '9', kind: 'digit' }, { k: '÷', kind: 'op' },
-  { k: '4', kind: 'digit' }, { k: '5', kind: 'digit' }, { k: '6', kind: 'digit' }, { k: '×', kind: 'op' },
-  { k: '1', kind: 'digit' }, { k: '2', kind: 'digit' }, { k: '3', kind: 'digit' }, { k: '−', kind: 'op' },
-  { k: ',', kind: 'digit' }, { k: '0', kind: 'digit' }, { k: '⌫', kind: 'back' }, { k: '+', kind: 'op' },
-]
 const isOp = (ch: string) => OPS.includes(ch as (typeof OPS)[number])
 
 /** Безопасный калькулятор: + − × ÷ с приоритетом, запятая = десятичный. */
@@ -333,6 +321,8 @@ function AddForm({
       hapticSelect()
       setKeypadOpen(false)
     }
+    setOpsOpen(false)
+    setDateOpen(false)
     disarm.current?.()
     disarm.current = armDoubleTap(e.clientX, e.clientY, () => {
       hapticTap()
@@ -347,6 +337,24 @@ function AddForm({
   // Уходящая шторка ещё на экране и нажимается: второй тап по «Записать» не
   // должен дать вторую запись.
   const done = useRef(false)
+
+  const [dateOpen, setDateOpen] = useState(false)
+  const [tagsOpen, setTagsOpen] = useState(false)
+  const [opsOpen, setOpsOpen] = useState(false)
+
+  // Порядок плиток: свой (перетаскивали) или умный — частые за 90 дней. Частоту
+  // считаем на момент открытия: пока шторка открыта, плитки не прыгают.
+  const categoryOrder = useStore((s) => s.categoryOrder)
+  const setCategoryOrder = useStore((s) => s.setCategoryOrder)
+  const usage = useMemo(() => categoryUsage(useStore.getState().transactions, kind), [kind])
+  const ordered = useMemo(() => orderCategories(categories, categoryOrder, usage), [categories, categoryOrder, usage])
+  const reorder = useCallback((ids: string[]) => setCategoryOrder(ids), [setCategoryOrder])
+  // Подсказку про перестановку видят те, кто уже пишет (не новичок в обучении)
+  // и ещё ни разу не двигал плитки.
+  const [showReorderHint] = useState(() => {
+    const s = useStore.getState()
+    return !editing && !s.demoMode && s.transactions.length >= 3 && s.categoryOrder.length === 0
+  })
 
   const numeric = useMemo(() => evalExpr(expr), [expr])
   const hasOps = useMemo(() => [...expr].some(isOp), [expr])
@@ -417,6 +425,11 @@ function AddForm({
         if (lastNum.includes(',')) return cur
         if (lastNum === '') return cur + '0,'
         return cur + ','
+      }
+      if (key === '000') {
+        const lastNum = cur.split(/[+\-−×÷]/).pop() ?? ''
+        if (cur === '0' || lastNum === '' || lastNum.includes(',')) return cur
+        return cur + '000'
       }
       // цифра
       if (cur === '0') return key
@@ -530,6 +543,11 @@ function AddForm({
     })
   }
 
+  // «Записать» в клавиатуре — стабильная ссылка: клавиатура memo.
+  const submitRef = useRef(submit)
+  submitRef.current = submit
+  const onSave = useCallback(() => submitRef.current(), [])
+
   // Удаление операции прямо из формы правки — с возможностью вернуть. Тоже
   // после того, как шторка поехала.
   const removeEditing = () => {
@@ -553,368 +571,615 @@ function AddForm({
 
   const todayKey = todayISO
   const yesterdayKey = dayjs().subtract(1, 'day').format('YYYY-MM-DD')
+  const dateLabel = date === todayKey ? tr('add.today') : date === yesterdayKey ? tr('add.yesterday') : dayjs(date).format('D MMM')
+  const cat = categories.find((c) => c.id === categoryId)
+  const paint = cat ? cardPaint(cat.color) : null
+  const saveLabel = editing ? tr('common.save') : kind === 'expense' ? tr('add.save_expense') : tr('add.save_income')
+  const toggleOps = useCallback(() => { hapticSelect(); setOpsOpen((v) => !v) }, [])
+
+  // Свайп вниз по клавиатуре сворачивает её (как касание пустого места). Нажатие
+  // клавиши, с которого начался свайп, не засчитывается.
+  const swipe = useRef<{ x: number; y: number; done: boolean } | null>(null)
+  const onPadDown = (e: ReactPointerEvent) => { swipe.current = { x: e.clientX, y: e.clientY, done: false } }
+  const onPadMove = (e: ReactPointerEvent) => {
+    const s = swipe.current
+    if (!s || s.done || document.body.hasAttribute('data-touring')) return
+    const dy = e.clientY - s.y
+    if (dy > 36 && dy > Math.abs(e.clientX - s.x) * 1.5) {
+      s.done = true
+      hapticSelect()
+      setKeypadOpen(false)
+      setOpsOpen(false)
+    }
+  }
+  const onPadClickCapture = (e: ReactMouseEvent) => {
+    if (swipe.current?.done) {
+      e.stopPropagation()
+      e.preventDefault()
+    }
+    swipe.current = null
+  }
 
   return (
     // display: contents — раскладка листа та же, а касания пустого места
     // всплывают сюда.
     <div className="contents" onClick={onBlankTap}>
-      <SheetDragZone className="flex shrink-0 items-center justify-between gap-3 px-4 pb-1 pt-0.5">
-        {/* Сегмент нейтральный: красная и зелёная заливки делали переключатель
-            самым ярким местом шторки, а вид операции и так виден по знаку суммы. */}
-        <SegTrack active={kind}>
+      {/* 2.14: шапка — вид операции вкладками (17 px, как заголовки шторок) и
+          круглая «×»; в правке — ещё «удалить». */}
+      <SheetDragZone className="flex shrink-0 items-center justify-between gap-3 px-5 pb-2 pt-0.5">
+        <div className="flex items-center gap-4" role="group">
+          {(['expense', 'income'] as const).map((k) => (
+            <button
+              key={k}
+              onClick={() => switchKind(k)}
+              aria-pressed={kind === k}
+              className={`border-b-2 py-0.5 text-[17px] font-extrabold transition-colors ${
+                kind === k ? 'border-ink text-ink' : 'border-transparent text-ink-subtle'
+              }`}
+            >
+              {tr(k === 'expense' ? 'common.expense_one' : 'common.income_one')}
+            </button>
+          ))}
+        </div>
+        <div className="flex items-center gap-2">
+          {editing && (
+            <button
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={removeEditing}
+              aria-label={tr('common.delete')}
+              className="press-icon flex h-8 w-8 items-center justify-center rounded-full bg-surface-sunken text-expense-deep dark:text-expense-soft"
+            >
+              <Trash2 size={15} strokeWidth={2.2} />
+            </button>
+          )}
           <button
-            onClick={() => switchKind('expense')}
-            aria-pressed={kind === 'expense'}
-            className={`seg-item px-4 py-1.5 ${kind === 'expense' ? 'seg-on' : ''}`}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={onClose}
+            aria-label={tr('common.close')}
+            className="press-icon flex h-8 w-8 items-center justify-center rounded-full bg-surface-sunken text-ink-muted"
           >
-            − {tr('common.expense_one')}
+            <X size={16} strokeWidth={2.4} />
           </button>
-          <button
-            onClick={() => switchKind('income')}
-            aria-pressed={kind === 'income'}
-            className={`seg-item px-4 py-1.5 ${kind === 'income' ? 'seg-on' : ''}`}
-          >
-            + {tr('common.income_one')}
-          </button>
-        </SegTrack>
-        <button
-          onPointerDown={(e) => e.stopPropagation()}
-          onClick={onClose}
-          className="shrink-0 pr-2 text-sm font-medium text-ink-subtle active:text-ink-muted"
-        >
-          {tr('common.cancel')}
-        </button>
+        </div>
       </SheetDragZone>
 
-      {/* Сумма — всегда на виду: её набирают клавиатурой снизу. Клавиатуру
-          свернули — нажатие на сумму возвращает её, как на поле ввода. */}
-      <div data-tour="amount" data-value={numeric} className="shrink-0 px-6 pb-2 pt-1 text-center">
+      {/* Карточка операции (2.14): та запись, что получится, — цвет и значок
+          категории, сумма, день, валюта и заметка прямо в ней. Нажатие на сумму
+          возвращает свёрнутую клавиатуру. */}
+      <div data-tour="amount" data-value={numeric} className="shrink-0 px-4 pb-2">
         <div
-          ref={amountRef}
-          data-tap-keep
-          role={keypadOpen ? undefined : 'button'}
-          tabIndex={keypadOpen ? undefined : 0}
-          onClick={keypadOpen ? undefined : showKeypad}
-          onKeyDown={keypadOpen ? undefined : (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showKeypad() } }}
-          // По ширине текста, а не строки: место слева и справа от суммы — пустое.
-          className={`mx-auto w-fit px-4 text-display-lg text-ink ${keypadOpen ? '' : 'cursor-pointer'}`}
+          className={`rounded-[22px] px-4 pb-3 pt-3 [@media(max-height:700px)]:pb-2 [@media(max-height:700px)]:pt-2 transition-[background-color,color] duration-300 ${paint ? '' : 'bg-surface-sunken text-ink'}`}
+          style={paint ? { background: paint.background, color: paint.color } : undefined}
         >
-          <AmountChars value={numeric} currency={txCurrency} sign={kind === 'expense' ? '−' : '+'} />
-          {!keypadOpen && <span className="sr-only">{tr('add.show_keypad')}</span>}
-        </div>
-        {hasOps && (
-          <div className="mt-1 text-sm font-medium tabular text-ink-subtle">{expr} =</div>
-        )}
-        {/* Чип выбора валюты: под ним — быстрые валюты и «Другая» с поиском
-            по всем. Раньше «Ещё» вываливал все валюты чипами — при 92
-            валютах это стена, в которой ничего не найти. */}
-        <div className="mt-2 flex flex-col items-center gap-2">
-          <button
-            onClick={() => { hapticSelect(); setCurrencyOpen((v) => !v) }}
-            aria-expanded={currencyOpen}
-            className="press flex items-center gap-1.5 rounded-full bg-surface-sunken py-1 pl-1.5 pr-3 text-[13px] font-semibold text-ink-muted"
+          <div className="flex min-w-0 items-center gap-2">
+            <span
+              className={`flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[10px] ${paint ? '' : 'bg-surface-raised text-ink-subtle'}`}
+              style={paint ? { background: paint.dark ? 'rgb(0 0 0 / .12)' : 'rgb(255 255 255 / .22)' } : undefined}
+            >
+              {cat ? <CategoryIcon id={cat.icon} size={16} /> : <Shapes size={16} strokeWidth={2} />}
+            </span>
+            <span
+              className={`min-w-0 flex-1 truncate text-[14px] font-extrabold ${
+                !cat && needCategory ? 'text-expense-deep dark:text-expense-soft' : ''
+              }`}
+            >
+              {cat ? catName(cat.id, cat.name) : needCategory ? tr('add.pick_short') : tr('add.category')}
+            </span>
+            <button
+              onClick={() => { hapticSelect(); setCurrencyOpen((v) => !v) }}
+              aria-expanded={currencyOpen}
+              aria-label={`${tr('cur.title_tx')}: ${txCurrency}`}
+              className="press flex shrink-0 items-center gap-1 rounded-full py-1 pl-1 pr-1 min-[360px]:pr-2 text-[11.5px] font-bold"
+              style={{ background: paint ? (paint.dark ? 'rgb(0 0 0 / .12)' : 'rgb(0 0 0 / .2)') : 'rgb(var(--c-surface-raised))' }}
+            >
+              <CurrencyFlag code={txCurrency} size={16} />
+              <span className="hidden min-[360px]:inline">{currencyChip(txCurrency)}</span>
+            </button>
+            <button
+              onClick={() => { hapticSelect(); setDateOpen((v) => !v) }}
+              aria-expanded={dateOpen}
+              className="press flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-bold"
+              style={{ background: paint ? (paint.dark ? 'rgb(0 0 0 / .12)' : 'rgb(0 0 0 / .2)') : 'rgb(var(--c-surface-raised))' }}
+            >
+              <Calendar size={12} strokeWidth={2.4} />
+              {dateLabel}
+            </button>
+          </div>
+          <div
+            ref={amountRef}
+            data-amount
+            data-tap-keep
+            role={keypadOpen ? undefined : 'button'}
+            tabIndex={keypadOpen ? undefined : 0}
+            onClick={keypadOpen ? undefined : showKeypad}
+            onKeyDown={keypadOpen ? undefined : (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); showKeypad() } }}
+            className={`mt-2 w-fit text-[44px] font-extrabold leading-none tracking-[-0.03em] [@media(max-height:700px)]:mt-1 [@media(max-height:700px)]:text-[34px] ${keypadOpen ? '' : 'cursor-pointer'}`}
           >
-            <CurrencyFlag code={txCurrency} size={18} />
-            <span>{currencyChip(txCurrency)}</span>
-            <ChevronDown size={11} strokeWidth={2.5} className={`transition-transform duration-300 ${currencyOpen ? 'rotate-180' : ''}`} />
-          </button>
-          {currencyOpen && (
-            <div data-tap-keep className="menu-in flex flex-wrap justify-center gap-1.5" style={{ transformOrigin: 'top center' }}>
-              {(quickCurrencies.includes(txCurrency) ? quickCurrencies : [txCurrency, ...quickCurrencies]).map((code) => (
-                <button
-                  key={code}
-                  onClick={() => { hapticSelect(); pickCurrency(code); setCurrencyOpen(false) }}
-                  className={`press flex items-center gap-1.5 rounded-full py-1 pl-1 pr-3 text-xs font-semibold transition-colors ${
-                    txCurrency === code ? 'bg-ink text-surface-raised' : 'bg-surface-sunken text-ink-muted'
-                  }`}
-                >
-                  <CurrencyFlag code={code} size={18} />
-                  {currencyChip(code)}
-                </button>
-              ))}
-              <button
-                onClick={() => {
-                  hapticSelect()
-                  openPicker(txCurrency, (code) => {
-                    pickCurrency(code)
-                    setCurrencyOpen(false)
-                  }, fresh)
-                }}
-                className="press rounded-full bg-surface-sunken px-3 py-1 text-xs font-semibold text-ink-subtle"
-              >
-                {tr('cur.other')}
-              </button>
-            </div>
-          )}
+            <AmountChars value={numeric} currency={txCurrency} sign={kind === 'expense' ? '−' : '+'} />
+            {!keypadOpen && <span className="sr-only">{tr('add.show_keypad')}</span>}
+          </div>
+          {hasOps && <div className="mt-1 text-[13px] font-semibold tabular opacity-70">{expr} =</div>}
+          <div
+            className="mt-2.5 flex items-center gap-2 border-t pt-1.5 [@media(max-height:700px)]:mt-1.5 [@media(max-height:700px)]:pt-0.5"
+            style={{ borderColor: paint ? (paint.dark ? 'rgb(0 0 0 / .15)' : 'rgb(255 255 255 / .25)') : 'rgb(var(--c-ink) / .08)' }}
+          >
+            <input
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder={tr('add.note_card')}
+              aria-label={tr('add.note_ph')}
+              className="min-w-0 flex-1 bg-transparent py-1 text-[13.5px] font-medium text-inherit placeholder:text-current placeholder:opacity-60 focus:outline-none"
+              maxLength={60}
+            />
+            <button
+              onClick={() => { hapticSelect(); setTagsOpen((v) => !v) }}
+              aria-expanded={tagsOpen || tags.length > 0}
+              aria-label={tr('add.tag')}
+              className="press-icon flex h-7 shrink-0 items-center gap-0.5 rounded-full px-1.5 text-[12px] font-bold opacity-80"
+            >
+              <Hash size={14} strokeWidth={2.4} />
+              {tags.length > 0 && tags.length}
+            </button>
+          </div>
         </div>
       </div>
 
-      {/* Середина прокручивается: повтор, категории, заметка, дата, теги. */}
-      <div data-tour="form" className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-2">
-        {/* Повтор частых операций — только при создании: в правке подставлять
-            чужую сумму поверх редактируемой было бы неожиданно. */}
-        {!editing && frequent.length > 0 && (
-          <div className="pb-2 pt-1">
-            <div className="caption px-6 pb-1.5 text-ink-subtle">{tr('add.frequent')}</div>
-            <div data-tap-keep className="no-scrollbar stagger flex gap-2 overflow-x-auto px-6">
-              {frequent.map((f) => {
-                const cat = categories.find((c) => c.id === f.categoryId)
-                if (!cat) return null // категорию удалили — подсказку не показываем
-                return (
-                  <button
-                    key={`${f.categoryId}|${f.amount}|${f.currency}`}
-                    onClick={() => applyFrequent(f)}
-                    className="press flex shrink-0 items-center gap-2 rounded-full bg-surface-sunken py-1.5 pl-1.5 pr-3.5"
-                  >
-                    <span
-                      className="flex h-7 w-7 items-center justify-center rounded-full"
-                      style={{ background: cat.color + '22', color: cat.color }}
-                    >
-                      <CategoryIcon id={cat.icon} size={15} />
-                    </span>
-                    <span className="text-xs font-semibold text-ink">{catName(cat.id, cat.name)}</span>
-                    <span className="tabular text-xs font-bold text-ink-muted">
-                      {formatMoney(f.amount, f.currency)}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
+      {/* Середина прокручивается: валюты, день, теги — по запросу из карточки;
+          повтор и категории. */}
+      <div data-tour="form" className="min-h-0 flex-1 overflow-y-auto overscroll-contain pb-1">
+        {currencyOpen && (
+          <div data-tap-keep className="menu-in flex flex-wrap gap-1.5 px-4 pb-2" style={{ transformOrigin: 'top center' }}>
+            {(quickCurrencies.includes(txCurrency) ? quickCurrencies : [txCurrency, ...quickCurrencies]).map((code) => (
+              <button
+                key={code}
+                onClick={() => { hapticSelect(); pickCurrency(code); setCurrencyOpen(false) }}
+                className={`press flex items-center gap-1.5 rounded-full py-1 pl-1 pr-3 text-xs font-semibold transition-colors ${
+                  txCurrency === code ? 'bg-ink text-surface-raised' : 'bg-surface-sunken text-ink-muted'
+                }`}
+              >
+                <CurrencyFlag code={code} size={18} />
+                {currencyChip(code)}
+              </button>
+            ))}
+            <button
+              onClick={() => {
+                hapticSelect()
+                openPicker(txCurrency, (code) => {
+                  pickCurrency(code)
+                  setCurrencyOpen(false)
+                }, fresh)
+              }}
+              className="press rounded-full bg-surface-sunken px-3 py-1 text-xs font-semibold text-ink-subtle"
+            >
+              {tr('cur.other')}
+            </button>
           </div>
         )}
 
-        {/* Категории — две строки с прокруткой вбок: обязательное поле должно
-            быть видно без прокрутки шторки. Подсказка трясётся, если пытались
-            сохранить без категории. */}
-        <div data-tap-keep data-tour="categories" data-value={categoryId} className="pt-1">
-          {needCategory && !categoryId && (
-            <div ref={hintRef} className="caption px-6 pb-1 font-semibold text-expense-deep dark:text-expense-soft">
-              {tr('add.pick_category')}
-            </div>
-          )}
-          <CategoryGrid categories={categories} value={categoryId} onPick={pickCategory} onCreate={createCategory} />
-        </div>
-
-        {/* Заметка */}
-        <div className="px-6 pb-2 pt-2">
-          <input
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder={tr('add.note_ph')}
-            className="w-full rounded-2xl bg-surface-sunken px-4 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-brand-400"
-            maxLength={60}
-          />
-        </div>
-
-        {/* Дата */}
-        <div className="px-6 pb-2">
-          <SegTrack active={date}>
-            {([
+        {dateOpen && (
+          <div data-tap-keep className="menu-in flex gap-1.5 px-4 pb-2" style={{ transformOrigin: 'top center' }}>
+            {[
               { id: todayKey, label: tr('add.today') },
               { id: yesterdayKey, label: tr('add.yesterday') },
-            ] as const).map((opt) => {
-              const active = date === opt.id
-              return (
-                <button
-                  key={opt.label}
-                  onClick={() => { hapticSelect(); setDate(opt.id) }}
-                  className={`seg-item py-1.5 text-[13px] ${active ? 'seg-on' : ''}`}
-                >
-                  {opt.label}
-                </button>
-              )
-            })}
+            ].map((opt) => (
+              <button
+                key={opt.id}
+                onClick={() => { hapticSelect(); setDate(opt.id); setDateOpen(false) }}
+                className={`press rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+                  date === opt.id ? 'bg-ink text-surface-raised' : 'bg-surface-sunken text-ink-muted'
+                }`}
+              >
+                {opt.label}
+              </button>
+            ))}
             <label
-              className={`seg-item relative flex items-center justify-center gap-1.5 py-1.5 text-[13px] ${
-                date !== todayKey && date !== yesterdayKey ? 'seg-on' : ''
+              className={`press relative flex items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold ${
+                date !== todayKey && date !== yesterdayKey ? 'bg-ink text-surface-raised' : 'bg-surface-sunken text-ink-muted'
               }`}
             >
-              <Calendar size={14} strokeWidth={2} />
-              <span>{dayjs(date).format('D MMM')}</span>
+              <Calendar size={13} strokeWidth={2} />
+              <span>{date !== todayKey && date !== yesterdayKey ? dayjs(date).format('D MMM') : tr('add.pick_date')}</span>
               <input
                 type="date"
                 max={todayKey}
                 value={date}
-                onChange={(e) => { if (e.target.value) { hapticSelect(); setDate(e.target.value) } }}
+                onChange={(e) => { if (e.target.value) { hapticSelect(); setDate(e.target.value); setDateOpen(false) } }}
                 className="absolute inset-0 cursor-pointer opacity-0"
                 aria-label={tr('add.pick_date')}
               />
             </label>
-          </SegTrack>
-        </div>
-
-        {/* Теги */}
-        <div data-tap-keep className="px-6">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {tags.map((t) => (
-              <button
-                key={t}
-                onClick={() => { hapticSelect(); setTags((arr) => arr.filter((x) => x !== t)) }}
-                className="pop flex items-center gap-1 rounded-full bg-surface-sunken px-2.5 py-1 text-xs font-semibold text-ink"
-              >
-                #{t}
-                <span className="text-ink-subtle">×</span>
-              </button>
-            ))}
-            {tags.length < 6 && (
-              <input
-                value={tagDraft}
-                onChange={(e) => setTagDraft(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter' || e.key === ',') {
-                    e.preventDefault()
-                    addTag(tagDraft)
-                    setTagDraft('')
-                  } else if (e.key === 'Backspace' && tagDraft === '' && tags.length) {
-                    setTags((arr) => arr.slice(0, -1))
-                  }
-                }}
-                placeholder={tags.length ? tr('add.tag_ph') : tr('add.tag_add')}
-                className="min-w-[80px] flex-1 bg-transparent px-1 py-1 text-xs text-ink placeholder:text-ink-subtle focus:outline-none"
-                maxLength={16}
-              />
-            )}
           </div>
-          {recentTags.length > 0 && tags.length < 6 && (
-            <div className="mt-1.5 flex flex-wrap gap-1.5">
-              {recentTags.slice(0, 6).map((t) => (
+        )}
+
+        {(tagsOpen || tags.length > 0) && (
+          <div data-tap-keep className="px-5 pb-2">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {tags.map((t) => (
                 <button
                   key={t}
-                  onClick={() => addTag(t)}
-                  className="press rounded-full bg-surface-sunken px-2.5 py-1 text-[11px] font-medium text-ink-muted"
+                  onClick={() => { hapticSelect(); setTags((arr) => arr.filter((x) => x !== t)) }}
+                  className="pop flex items-center gap-1 rounded-full bg-surface-sunken px-2.5 py-1 text-xs font-semibold text-ink"
                 >
                   #{t}
+                  <span className="text-ink-subtle">×</span>
                 </button>
               ))}
+              {tags.length < 6 && (
+                <input
+                  value={tagDraft}
+                  autoFocus={tagsOpen && tags.length === 0}
+                  onChange={(e) => setTagDraft(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' || e.key === ',') {
+                      e.preventDefault()
+                      addTag(tagDraft)
+                      setTagDraft('')
+                    } else if (e.key === 'Backspace' && tagDraft === '' && tags.length) {
+                      setTags((arr) => arr.slice(0, -1))
+                    }
+                  }}
+                  placeholder={tags.length ? tr('add.tag_ph') : tr('add.tag_add')}
+                  className="min-w-[80px] flex-1 bg-transparent px-1 py-1 text-xs text-ink placeholder:text-ink-subtle focus:outline-none"
+                  maxLength={16}
+                />
+              )}
+            </div>
+            {recentTags.length > 0 && tags.length < 6 && (
+              <div className="mt-1.5 flex flex-wrap gap-1.5">
+                {recentTags.slice(0, 6).map((t) => (
+                  <button
+                    key={t}
+                    onClick={() => addTag(t)}
+                    className="press rounded-full bg-surface-sunken px-2.5 py-1 text-[11px] font-medium text-ink-muted"
+                  >
+                    #{t}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* Повтор частых операций — только при создании: в правке подставлять
+            чужую сумму поверх редактируемой было бы неожиданно. */}
+        {!editing && frequent.length > 0 && (
+          <div data-tap-keep className="no-scrollbar stagger flex gap-2 overflow-x-auto px-4 pb-2">
+            {frequent.map((f) => {
+              const c = categories.find((x) => x.id === f.categoryId)
+              if (!c) return null // категорию удалили — подсказку не показываем
+              return (
+                <button
+                  key={`${f.categoryId}|${f.amount}|${f.currency}`}
+                  onClick={() => applyFrequent(f)}
+                  aria-label={`${tr('add.frequent')}: ${catName(c.id, c.name)} ${formatMoney(f.amount, f.currency)}`}
+                  className="press flex shrink-0 items-center gap-2 rounded-full bg-surface-sunken py-1 pl-1 pr-3"
+                >
+                  <span
+                    className="flex h-6 w-6 items-center justify-center rounded-full"
+                    style={{ background: c.color + '22', color: c.color }}
+                  >
+                    <RotateCcw size={12} strokeWidth={2.4} />
+                  </span>
+                  <span className="text-xs font-semibold text-ink">{catName(c.id, c.name)}</span>
+                  <span className="tabular text-xs font-bold text-ink-muted">{formatMoney(f.amount, f.currency)}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
+
+        {/* Категории — круглые значки с подписью, все сразу; зажатая плитка
+            перетаскивается. Подсказка трясётся, если сохраняли без категории. */}
+        <div data-tap-keep data-tour="categories" data-value={categoryId}>
+          {needCategory && !categoryId && (
+            <div ref={hintRef} className="caption px-5 pb-1 font-semibold text-expense-deep dark:text-expense-soft">
+              {tr('add.pick_category')}
             </div>
           )}
+          <CategoryGrid
+            categories={ordered}
+            value={categoryId}
+            onPick={pickCategory}
+            onCreate={createCategory}
+            onReorder={reorder}
+            hint={showReorderHint}
+          />
         </div>
       </div>
 
-      {/* Низ закреплён: клавиатура и «Записать» всегда под пальцем. Промах
-          между клавишами клавиатуру не сворачивает (data-tap-keep). */}
+      {/* Низ закреплён: клавиатура с «Записать» внутри. Свайп вниз её сворачивает,
+          тогда «Записать» — кнопкой во всю ширину. Промах между клавишами
+          клавиатуру не сворачивает (data-tap-keep). */}
       <div
         data-tap-keep
-        className="shrink-0 border-t border-hairline bg-surface-raised px-4 pt-2"
-        style={{ paddingBottom: 'calc(var(--safe-bottom, 0px) + 12px)' }}
+        className="shrink-0 border-t border-hairline bg-surface-raised px-3 pt-1.5"
+        style={{ paddingBottom: 'calc(var(--safe-bottom, 0px) + 10px)' }}
       >
-        <div ref={keypadRef} data-tour="keypad" className={`keypad-fold ${keypadOpen ? '' : 'is-folded'}`}>
+        <div
+          ref={keypadRef}
+          data-tour="keypad"
+          className={`keypad-fold ${keypadOpen ? '' : 'is-folded'}`}
+          onPointerDown={onPadDown}
+          onPointerMove={onPadMove}
+          onClickCapture={onPadClickCapture}
+          style={{ touchAction: 'pan-x' }}
+        >
           <div>
-            <Keypad onPress={press} />
+            <Keypad
+              onPress={press}
+              onSave={onSave}
+              onOps={toggleOps}
+              opsOpen={opsOpen}
+              ready={canSubmit}
+              saveLabel={saveLabel}
+              saveRef={keypadOpen ? saveRef : null}
+            />
           </div>
         </div>
-
-        {/* Не disabled: нажатие на неготовую кнопку объясняет, чего не хватает
-            (тряска суммы или подсказки про категорию), вместо молчаливой
-            серой кнопки. */}
-        <button
-          ref={saveRef}
-          data-tour="save"
-          onClick={submit}
-          aria-disabled={!canSubmit}
-          className={`press-soft w-full rounded-full bg-brand-500 py-3.5 text-base font-bold text-white transition-opacity duration-200 ${
-            !canSubmit ? 'opacity-40' : ''
-          }`}
-        >
-          {editing
-            ? tr('common.save')
-            : kind === 'expense'
-            ? tr('add.save_expense')
-            : tr('add.save_income')}
-        </button>
-        {editing && (
-          <button
-            onClick={removeEditing}
-            className="press-soft mt-1 w-full rounded-full py-2.5 text-sm font-bold text-expense-deep active:bg-surface-sunken dark:text-expense-soft"
-          >
-            {tr('common.delete')}
-          </button>
+        {!keypadOpen && (
+          <div className="flex gap-2 pt-1">
+            <button
+              onClick={showKeypad}
+              aria-label={tr('add.show_keypad')}
+              className="press flex h-[52px] w-[52px] shrink-0 items-center justify-center rounded-full bg-surface-sunken text-ink-muted"
+            >
+              <Keyboard size={22} strokeWidth={2} />
+            </button>
+            {/* Не disabled: нажатие на неготовую кнопку объясняет, чего не хватает. */}
+            <button
+              ref={saveRef}
+              data-tour="save"
+              onClick={submit}
+              aria-disabled={!canSubmit}
+              className={`press-soft flex-1 rounded-full bg-brand-500 text-base font-bold text-white transition-opacity duration-200 ${
+                !canSubmit ? 'opacity-40' : ''
+              }`}
+            >
+              {saveLabel}
+            </button>
+          </div>
         )}
       </div>
     </div>
   )
 }
 
-/** Клавиатура: цифры + калькулятор (см. KEYS). memo — от набора суммы не зависит. */
-const Keypad = memo(function Keypad({ onPress }: { onPress: (key: string) => void }) {
+/**
+ * Клавиатура 2.14: цифры без плашек, как калькулятор телефона; справа — стереть,
+ * «±×» (знаки калькулятора строкой над цифрами) и высокая зелёная «Записать».
+ * memo — от набора суммы зависит только готовность «Записать».
+ */
+const Keypad = memo(function Keypad({
+  onPress,
+  onSave,
+  onOps,
+  opsOpen,
+  ready,
+  saveLabel,
+  saveRef,
+}: {
+  onPress: (key: string) => void
+  onSave: () => void
+  onOps: () => void
+  opsOpen: boolean
+  ready: boolean
+  saveLabel: string
+  saveRef: RefObject<HTMLButtonElement> | null
+}) {
   const tr = useT()
+  const digit = 'press flex items-center justify-center rounded-2xl text-[26px] font-semibold text-ink active:bg-surface-sunken'
+  const key = (k: string) => (
+    <button key={k} onClick={() => onPress(k)} aria-label={k} className={digit}>
+      {k}
+    </button>
+  )
   return (
-    <div className="grid grid-cols-4 gap-1.5 pb-2">
-      {KEYS.map(({ k, kind }) => (
+    <div className="pb-1">
+      {opsOpen && (
+        <div className="menu-in mb-1 grid grid-cols-4 gap-1.5" style={{ transformOrigin: 'bottom center' }}>
+          {OPS.map((op) => (
+            <button
+              key={op}
+              onClick={() => onPress(op)}
+              aria-label={op}
+              className="press h-9 rounded-xl bg-surface-sunken text-lg font-semibold text-ink"
+            >
+              {op}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="grid grid-cols-4 grid-rows-[repeat(4,46px)] gap-x-1.5 gap-y-0.5 [@media(max-height:640px)]:grid-rows-[repeat(4,42px)]">
+        {key('7')}{key('8')}{key('9')}
+        <button onClick={() => onPress('⌫')} aria-label={tr('common.delete')} className={`${digit} text-ink-muted`}>
+          <Delete size={23} strokeWidth={2.1} />
+        </button>
+        {key('4')}{key('5')}{key('6')}
         <button
-          key={k}
-          onClick={() => onPress(k)}
-          aria-label={kind === 'back' ? tr('common.delete') : k}
-          className={`press flex h-12 items-center justify-center rounded-2xl text-2xl font-semibold [@media(max-height:640px)]:h-11 ${
-            kind === 'op'
-              ? 'text-ink-muted shadow-soft active:bg-surface-sunken'
-              : kind === 'back'
-              ? 'bg-surface-sunken text-ink-muted active:bg-surface-sunken/70'
-              : 'bg-surface-sunken text-ink active:bg-surface-sunken/70'
+          onClick={onOps}
+          aria-label={tr('add.calc')}
+          aria-pressed={opsOpen}
+          className={`press flex items-center justify-center rounded-2xl text-[15px] font-bold ${
+            opsOpen ? 'bg-surface-sunken text-ink' : 'text-ink-muted active:bg-surface-sunken'
           }`}
         >
-          {kind === 'back' ? <Delete size={22} strokeWidth={2.2} /> : k}
+          ±×
         </button>
-      ))}
+        {key('1')}{key('2')}{key('3')}
+        {/* Не disabled: нажатие на неготовую объясняет, чего не хватает. */}
+        <button
+          ref={saveRef}
+          data-tour={saveRef ? 'save' : undefined}
+          onClick={onSave}
+          aria-disabled={!ready}
+          aria-label={saveLabel}
+          className={`press-soft row-span-2 m-0.5 flex items-center justify-center rounded-[22px] bg-brand-500 text-white transition-opacity duration-200 ${
+            ready ? '' : 'opacity-40'
+          }`}
+        >
+          <Check size={30} strokeWidth={2.8} />
+        </button>
+        {key(',')}{key('0')}{key('000')}
+      </div>
     </div>
   )
 })
 
-/** Сетка категорий: две строки с прокруткой вбок и «Создать». memo — от суммы не зависит. */
+/**
+ * Категории (2.14): круглые значки с подписью, все сразу. Долгое нажатие —
+ * режим перестановки (плитки покачиваются), палец тащит плитку, «Готово» —
+ * выход. Порядок уходит в стор сразу по отпусканию (`categoryOrder`).
+ * memo — от суммы не зависит.
+ */
 const CategoryGrid = memo(function CategoryGrid({
   categories,
   value,
   onPick,
   onCreate,
+  onReorder,
+  hint,
 }: {
   categories: Category[]
   value: string
   onPick: (id: string) => void
   onCreate: () => void
+  onReorder: (ids: string[]) => void
+  hint: boolean
 }) {
   const tr = useT()
   const catName = useCatName()
-  return (
-    <div
-      className="no-scrollbar grid auto-cols-[76px] grid-flow-col grid-rows-2 gap-x-1 gap-y-1 overflow-x-auto px-4 pb-1"
-      style={{
-        WebkitMaskImage: 'linear-gradient(90deg, #000 calc(100% - 28px), transparent)',
-        maskImage: 'linear-gradient(90deg, #000 calc(100% - 28px), transparent)',
-      }}
-    >
-      {categories.map((c) => {
-        const active = c.id === value
-        return (
-          <button
-            key={c.id}
-            onClick={() => onPick(c.id)}
-            aria-pressed={active}
-            className="press flex flex-col items-center gap-1 rounded-2xl px-1 py-1.5 transition-[background-color,box-shadow] duration-200"
-            style={{
-              background: active ? c.color + '22' : 'transparent',
-              boxShadow: active ? `inset 0 0 0 2px ${c.color}` : undefined,
-            }}
-          >
-            <div
-              className={`flex h-10 w-10 items-center justify-center rounded-xl transition-colors duration-200 ${active ? 'pop' : ''}`}
-              style={{ background: c.color + (active ? '33' : '15'), color: c.color }}
-            >
-              <CategoryIcon id={c.icon} size={20} />
-            </div>
-            <span className={`w-full truncate text-center text-[11px] font-medium leading-tight ${active ? 'text-ink' : 'text-ink-muted'}`}>
-              {catName(c.id, c.name)}
-            </span>
-          </button>
-        )
-      })}
+  const [edit, setEdit] = useState(false)
+  const [live, setLive] = useState<Category[] | null>(null)
+  const [lift, setLift] = useState<string | null>(null)
+  const list = live ?? categories
+  const ref = useRef<HTMLDivElement>(null)
+  const hold = useRef<{ timer: number; x: number; y: number } | null>(null)
+  const drag = useRef<string | null>(null)
+  const swallow = useRef(false)
 
-      {/* + Создать */}
-      <button onClick={onCreate} className="press flex flex-col items-center gap-1 rounded-2xl px-1 py-1.5">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-surface-sunken text-ink-subtle">
-          <Plus size={20} strokeWidth={2} />
+  // Пока тащат плитку, страница и лист не прокручиваются.
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const stop = (e: TouchEvent) => { if (drag.current) e.preventDefault() }
+    el.addEventListener('touchmove', stop, { passive: false })
+    return () => el.removeEventListener('touchmove', stop)
+  }, [])
+  useEffect(() => () => { if (hold.current) clearTimeout(hold.current.timer) }, [])
+
+  const startDrag = (id: string, pointer: number) => {
+    drag.current = id
+    setLift(id)
+    setLive((l) => l ?? categories)
+    try { ref.current?.setPointerCapture(pointer) } catch { /* палец уже отпущен */ }
+  }
+  const onDown = (e: ReactPointerEvent) => {
+    const t = (e.target as Element).closest<HTMLElement>('[data-cat]')
+    if (!t?.dataset.cat) return
+    const id = t.dataset.cat
+    if (edit) { startDrag(id, e.pointerId); return }
+    const pointer = e.pointerId
+    hold.current = {
+      x: e.clientX,
+      y: e.clientY,
+      timer: window.setTimeout(() => {
+        hold.current = null
+        hapticTap()
+        swallow.current = true
+        setEdit(true)
+        startDrag(id, pointer)
+      }, 450),
+    }
+  }
+  const onMove = (e: ReactPointerEvent) => {
+    const h = hold.current
+    if (h && Math.hypot(e.clientX - h.x, e.clientY - h.y) > 8) { clearTimeout(h.timer); hold.current = null }
+    const id = drag.current
+    if (!id) return
+    const over = document.elementFromPoint(e.clientX, e.clientY)?.closest<HTMLElement>('[data-cat]')
+    const to = over?.dataset.cat
+    if (!to || to === id || !ref.current?.contains(over)) return
+    setLive((l) => {
+      const arr = [...(l ?? categories)]
+      const a = arr.findIndex((c) => c.id === id)
+      const b = arr.findIndex((c) => c.id === to)
+      if (a < 0 || b < 0) return l
+      const [m] = arr.splice(a, 1)
+      arr.splice(b, 0, m)
+      return arr
+    })
+    hapticSelect()
+  }
+  const onUp = () => {
+    if (hold.current) { clearTimeout(hold.current.timer); hold.current = null }
+    if (!drag.current) return
+    drag.current = null
+    setLift(null)
+    if (live) onReorder(live.map((c) => c.id))
+    setLive(null)
+  }
+
+  return (
+    <div className="pb-1">
+      {edit && (
+        <div className="flex items-center justify-between px-5 pb-1.5">
+          <span className="caption font-semibold text-brand-600 dark:text-brand-300">{tr('add.reorder')}</span>
+          <button
+            onClick={() => { hapticSelect(); setEdit(false) }}
+            className="press rounded-full bg-brand-500 px-3.5 py-1 text-xs font-bold text-white"
+          >
+            {tr('common.done')}
+          </button>
         </div>
-        <span className="text-[11px] font-medium leading-tight text-ink-subtle">{tr('add.create')}</span>
-      </button>
+      )}
+      <div
+        ref={ref}
+        onPointerDown={onDown}
+        onPointerMove={onMove}
+        onPointerUp={onUp}
+        onPointerCancel={onUp}
+        onClickCapture={(e) => {
+          if (swallow.current) { swallow.current = false; e.stopPropagation(); e.preventDefault() }
+        }}
+        onContextMenu={(e) => e.preventDefault()}
+        className={`grid select-none grid-cols-5 gap-x-1 gap-y-1.5 px-3 [@media(max-height:700px)]:gap-y-0.5 [-webkit-touch-callout:none] min-[360px]:grid-cols-6 ${edit ? 'cat-editing' : ''}`}
+      >
+        {list.map((c) => {
+          const active = c.id === value
+          return (
+            <button
+              key={c.id}
+              data-cat={c.id}
+              onClick={() => { if (!edit) onPick(c.id) }}
+              aria-pressed={active}
+              className={`cat-tile press flex min-w-0 flex-col items-center gap-1 rounded-2xl px-0 py-1 ${lift === c.id ? 'is-lifted' : ''}`}
+            >
+              <span
+                className={`flex h-11 w-11 items-center justify-center rounded-full transition-[background-color,box-shadow] [@media(max-height:700px)]:h-10 [@media(max-height:700px)]:w-10 duration-200 ${active ? 'pop' : ''}`}
+                style={{
+                  background: c.color + (active ? '3a' : '1c'),
+                  color: c.color,
+                  boxShadow: active ? `inset 0 0 0 2px ${c.color}` : undefined,
+                }}
+              >
+                <CategoryIcon id={c.icon} size={20} />
+              </span>
+              <span className={`w-full truncate text-center text-[10.5px] font-semibold leading-tight tracking-[-0.01em] ${active ? 'text-ink' : 'text-ink-muted'}`}>
+                {catName(c.id, c.name)}
+              </span>
+            </button>
+          )
+        })}
+        {!edit && (
+          <button onClick={onCreate} className="press flex min-w-0 flex-col items-center gap-1 rounded-2xl px-0.5 py-1">
+            <span className="flex h-11 w-11 items-center justify-center rounded-full bg-surface-sunken text-ink-subtle [@media(max-height:700px)]:h-10 [@media(max-height:700px)]:w-10">
+              <Plus size={20} strokeWidth={2} />
+            </span>
+            <span className="w-full truncate text-center text-[10.5px] font-semibold leading-tight text-ink-subtle">{tr('add.create')}</span>
+          </button>
+        )}
+      </div>
+      {hint && !edit && <div className="caption px-5 pt-1.5 text-center text-ink-subtle">{tr('add.reorder_hint')}</div>}
     </div>
   )
 })

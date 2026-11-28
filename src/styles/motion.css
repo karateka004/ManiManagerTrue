@@ -885,3 +885,15 @@ html.perf-low .tour-ring::after { animation: none; }
   .seg-pill, .reveal, .press, .press-soft, .press-icon, .keypad-fold, .keypad-fold > div > * { transition: none !important; }
   .skeleton { animation: none; }
 }
+
+/* ---------- Перестановка категорий в шторке записи (2.14) ----------
+   Плитки покачиваются, пока включён режим; поднятая — крупнее, с тенью.
+   Только transform: под «меньше движения» и anim-paused — без качания. */
+.cat-editing .cat-tile { animation: cat-jiggle 0.26s ease-in-out infinite alternate; }
+.cat-editing .cat-tile:nth-child(2n) { animation-delay: -0.13s; }
+.cat-tile.is-lifted { animation: none !important; transform: scale(1.14); position: relative; z-index: 2; filter: drop-shadow(0 8px 12px rgb(0 0 0 / 0.35)); }
+@keyframes cat-jiggle { from { transform: rotate(-2.2deg); } to { transform: rotate(2.2deg); } }
+html.anim-paused .cat-editing .cat-tile, html.perf-low .cat-editing .cat-tile { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .cat-editing .cat-tile { animation: none; outline: 1px dashed rgb(var(--c-ink) / 0.25); outline-offset: -2px; }
+}

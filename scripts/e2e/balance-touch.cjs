@@ -25,7 +25,7 @@ const ok = (c, m, extra) => { if (!c) fails++; console.log((c ? 'OK   ' : 'FAIL 
   await page.waitForTimeout(1500)
   const cdp = await ctx.newCDPSession(page)
   const touch = (type, x, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] })
-  const sheetOpen = () => page.locator('[aria-modal=true]').filter({ hasText: 'Записать расход' }).count()
+  const sheetOpen = () => page.locator('[aria-modal=true]').filter({ has: page.locator('[data-tour="keypad"]') }).count()
   const tabActive = (name) => page.evaluate((n) => document.querySelector(`[data-tab="${n}"]`)?.hasAttribute('data-off') === false, name)
   const heroBox = async () => page.locator('.hero-surface[role=button]').first().boundingBox()
 

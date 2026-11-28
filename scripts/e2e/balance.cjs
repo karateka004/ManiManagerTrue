@@ -110,7 +110,7 @@ const keys = async (page, digits) => {
     ok(await page.evaluate(() => localStorage.getItem('koshel:curAsked')) === '1', 'вопрос о валюте на Главной больше не задаём')
     ok(st.state.transactions.length === 0, 'записей всё ещё нет')
 
-    await sheet(page).getByRole('button', { name: 'Отмена' }).click()
+    await sheet(page).getByRole('button', { name: 'Закрыть' }).click()
     await page.waitForTimeout(900)
     const after = (await hero(page).textContent()) ?? ''
     ok(/0/.test(after) && after.includes('֏') && !after.includes('₽'), 'закрыл шторку — на Главной «0 ֏»', after)
@@ -167,7 +167,7 @@ const keys = async (page, digits) => {
     // Регион — евро (уже основная после отказа от обучения); жмём доллар — другой чип.
     await sheet(page).getByRole('button', { name: /USD/ }).first().click()
     await page.waitForTimeout(300)
-    await sheet(page).getByRole('button', { name: 'Отмена' }).click()
+    await sheet(page).getByRole('button', { name: 'Закрыть' }).click()
     await page.waitForTimeout(900)
     await settle(page)
     const st = await store(page)
@@ -198,7 +198,7 @@ const keys = async (page, digits) => {
     await page.waitForTimeout(300)
     await page.locator('[aria-modal=true]').last().getByText('Доллар США').first().click()
     await page.waitForTimeout(700)
-    await sheet(page).getByRole('button', { name: 'Отмена' }).click()
+    await sheet(page).getByRole('button', { name: 'Закрыть' }).click()
     await page.waitForTimeout(900)
     await settle(page)
     const st = await store(page)

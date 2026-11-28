@@ -33,6 +33,31 @@ export interface ReleaseNote {
 /** Новые записи — сверху. */
 export const RELEASES: ReleaseNote[] = [
   {
+    version: '2.14.0',
+    date: '2026-11-28',
+    title: { ru: 'Новая шторка записи', en: 'A new entry sheet' },
+    items: [
+      {
+        text: {
+          ru: 'Наверху — карточка будущей записи: она окрашивается в цвет категории, в ней сумма, день, валюта и заметка.',
+          en: 'On top is a card of the entry you are making: it takes the category colour and holds the amount, day, currency and note.',
+        },
+      },
+      {
+        text: {
+          ru: 'Все категории видны сразу, частые — впереди. Зажми категорию и перетащи, куда удобно.',
+          en: 'All categories are visible at once, frequent ones first. Hold a category and drag it where you like.',
+        },
+      },
+      {
+        text: {
+          ru: 'Клавиатура ниже и проще: «Записать» — зелёная клавиша справа, знаки калькулятора — за «±×», свайп вниз её прячет.',
+          en: 'A shorter, cleaner keypad: Save is the green key on the right, calculator signs are behind “±×”, swipe down to hide it.',
+        },
+      },
+    ],
+  },
+  {
     version: '2.13.0',
     date: '2026-11-26',
     title: { ru: 'Адвент-шкатулка прямо на «Прогрессе»', en: 'The advent box, right on Progress' },
