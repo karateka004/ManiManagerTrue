@@ -23,6 +23,7 @@ import { remindAsked } from '../lib/remindAsked'
 import { readPendingRelabel } from '../lib/relabelPending'
 import { ONBOARDED_KEY } from '../lib/introKeys'
 import { todayDoorWaiting } from '../lib/season'
+import { channelNudgeDue } from '../lib/channelNudge'
 import { MASK } from '../lib/clarity'
 
 // Планирование — та же ленивая шторка, что в Профиле (общий чанк).
@@ -34,6 +35,7 @@ const PlanningSheet = lazy(() =>
 const CurrencyNudge = lazy(() => import('../components/home/CurrencyNudge'))
 const RemindNudge = lazy(() => import('../components/home/RemindNudge'))
 const AdventNudge = lazy(() => import('../components/home/AdventNudge'))
+const ChannelNudge = lazy(() => import('../components/home/ChannelNudge'))
 
 interface Props {
   onOpenProfile: () => void
@@ -79,6 +81,7 @@ export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd,
           сдвигать только что обновившийся баланс. */}
       <RemindNudgeGate />
       <AdventNudgeGate onOpen={onOpenAdvent} />
+      <ChannelNudgeGate />
       <MonthlyRecap />
       <DueRecurring />
       <CategoryList onEditTx={onEditTx} />
@@ -130,6 +133,23 @@ function AdventNudgeGate({ onOpen }: { onOpen?: () => void }) {
   return (
     <Suspense fallback={null}>
       <AdventNudge onOpen={onOpen} />
+    </Suspense>
+  )
+}
+
+/**
+ * «Канал обновлений» — тем, кто уже пишет (3+ записи), в Telegram и не в демо.
+ * Одна карточка за раз: пока ждёт окошко адвента, вопрос о валюте или о
+ * напоминаниях, канал молчит. Проверка подписки — в самой карточке (ленивая).
+ */
+function ChannelNudgeGate() {
+  const eligible = useStore((s) => !s.demoMode && s.transactions.length >= 3 && !todayDoorWaiting(s.advent))
+  const currencyFirst = useStore((s) => s.currency === 'USD' && !s.demoMode) && !currencyAsked()
+  const remindFirst = useStore((s) => s.remindersEnabled) && !botCanWrite() && !remindAsked()
+  if (!eligible || currencyFirst || remindFirst || !tg.isInTelegram || !onboarded() || !channelNudgeDue()) return null
+  return (
+    <Suspense fallback={null}>
+      <ChannelNudge />
     </Suspense>
   )
 }
