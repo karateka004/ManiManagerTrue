@@ -82,7 +82,7 @@ export const selectTrend: (s: State, g: TrendGranularity) => TrendBucket[] = mem
     const cur = s.account ?? s.currency
     let firstDay = Infinity
     for (const t of activeTransactions(s)) {
-      if (txCurrency(t, s) !== cur) continue
+      if (t.adjust || txCurrency(t, s) !== cur) continue
       const x = parseDay(t.date)
       if (x < firstDay) firstDay = x
       const b = buckets.find((bk) => x >= bk.start && x < bk.end)
@@ -151,7 +151,8 @@ export const selectOverview: (s: State) => Overview = memo1(
     // selectAccountTransactions, и прошлые окна должны считаться так же —
     // иначе сравнение «стало/было» складывало бы разные валюты.
     const cur = s.account ?? s.currency
-    const inAccount = (t: Transaction) => txCurrency(t, s) === cur
+    // Корректировки «Сверить баланс» — не траты: в обзор, подсказки и прогноз не идут.
+    const inAccount = (t: Transaction) => !t.adjust && txCurrency(t, s) === cur
     const all = activeTransactions(s)
 
     const windows = previousWindows(s.period, OVERVIEW_LOOKBACK)
@@ -174,7 +175,7 @@ export const selectOverview: (s: State) => Overview = memo1(
     }
 
     return buildOverview({
-      current: selectAccountTransactions(s),
+      current: selectAccountTransactions(s).filter((t) => !t.adjust),
       previous,
       previousBounds: windows.map((w) => ({ start: localDayKey(w.start), end: localDayKey(w.end) })),
       categories: selectAllCategories(s),

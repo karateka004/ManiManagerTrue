@@ -36,6 +36,7 @@ const CurrencyNudge = lazy(() => import('../components/home/CurrencyNudge'))
 const RemindNudge = lazy(() => import('../components/home/RemindNudge'))
 const AdventNudge = lazy(() => import('../components/home/AdventNudge'))
 const ChannelNudge = lazy(() => import('../components/home/ChannelNudge'))
+const ReconcileSheet = lazy(() => import('../components/home/ReconcileSheet'))
 
 interface Props {
   onOpenProfile: () => void
@@ -69,13 +70,17 @@ export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd,
     setPlanningOpen(true)
   }
 
+  // «Сверить баланс» — шторка монтируется при первом открытии и остаётся.
+  const [reconcile, setReconcile] = useState<{ open: boolean; currency: Currency | null }>({ open: false, currency: null })
+  const openReconcile = (currency: Currency) => setReconcile({ open: true, currency })
+
   return (
     <div className="pb-24">
       <Header onOpenProfile={onOpenProfile} onOpenSearch={onOpenSearch} onOpenAssistant={onOpenAssistant} />
       <CurrencyNudgeGate />
       <AccountSwitcher />
       <PeriodSwitcher />
-      <BalanceCard onTap={onAdd} />
+      <BalanceCard onTap={onAdd} onReconcile={openReconcile} />
       <BudgetBlock onOpen={openPlanning} />
       {/* Ниже героя: карточка появляется после первой записи и не должна
           сдвигать только что обновившийся баланс. */}
@@ -87,6 +92,9 @@ export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd,
       <CategoryList onEditTx={onEditTx} />
 
       <Suspense fallback={null}>
+        {reconcile.currency && (
+          <ReconcileSheet open={reconcile.open} currency={reconcile.currency} onClose={() => setReconcile((r) => ({ ...r, open: false }))} />
+        )}
         {seenPlanning.current && (
           <PlanningSheet open={planningOpen} initialTab={planningTab} onClose={() => setPlanningOpen(false)} />
         )}

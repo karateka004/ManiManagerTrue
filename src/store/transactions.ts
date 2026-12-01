@@ -88,6 +88,12 @@ export interface Transaction {
   tags?: string[]
   /** ISO date string */
   date: string
+  /**
+   * Корректировка «Сверить баланс» (2.15): разница между записанным и реальным
+   * остатком. В балансе и списке есть, в Аналитике, подсказках и итогах месяца —
+   * нет (это не трата и не доход, а поправка учёта).
+   */
+  adjust?: true
 }
 
 export type ChartStyle = 'compact' | 'icons'
@@ -265,6 +271,11 @@ interface Actions {
   addCategory: (c: Omit<Category, 'id' | 'custom'>) => void
   updateCategory: (id: string, patch: Partial<Omit<Category, 'id' | 'custom'>>) => void
   removeCategory: (id: string) => void
+  /**
+   * Сверить баланс: записать корректировку так, чтобы баланс за всё время в
+   * этой валюте стал `target`. Без монет и заданий. null — сверять нечего.
+   */
+  reconcileBalance: (target: number, currency: Currency, note: string) => { id: string; delta: number } | null
   /** Новый порядок категорий одного вида (полный список его id); другой вид не трогается. */
   setCategoryOrder: (ids: string[]) => void
   clearAll: () => void
@@ -994,6 +1005,30 @@ export const useStore = create<State & Actions>()(
         set((s) => ({
           customCategories: s.customCategories.map((c) => (c.id === id ? { ...c, ...patch } : c)),
         })),
+      reconcileBalance: (target, currency, note) => {
+        const s = get()
+        if (s.demoMode || !Number.isFinite(target)) return null
+        let balance = 0
+        for (const t of s.transactions) {
+          if ((t.currency ?? s.currency) !== currency) continue
+          balance += t.type === 'income' ? t.amount : -t.amount
+        }
+        const delta = Math.round((target - balance) * 100) / 100
+        if (Math.abs(delta) < 0.01) return null
+        const id = cuid()
+        const tx: Transaction = {
+          id,
+          type: delta < 0 ? 'expense' : 'income',
+          amount: clampNumber(Math.abs(delta), 0, MAX_MONEY, 0),
+          currency,
+          categoryId: delta < 0 ? FALLBACK_CATEGORY.expense : FALLBACK_CATEGORY.income,
+          note,
+          date: new Date().toISOString(),
+          adjust: true,
+        }
+        set({ transactions: [tx, ...s.transactions] })
+        return { id, delta }
+      },
       setCategoryOrder: (ids) =>
         set((s) => {
           const mine = new Set(ids)
@@ -2063,7 +2098,7 @@ export const selectMonthlySummary: (s: State) => MonthlySummary | null = memo1(
     const prev: Transaction[] = []
     const cur = s.account ?? s.currency
     for (const t of activeTransactions(s)) {
-      if (txCurrency(t, s) !== cur) continue
+      if (t.adjust || txCurrency(t, s) !== cur) continue
       const x = parseDay(t.date)
       if (!Number.isFinite(x)) continue
       if (x >= start && x < end) month.push(t)

@@ -33,6 +33,25 @@ export interface ReleaseNote {
 /** Новые записи — сверху. */
 export const RELEASES: ReleaseNote[] = [
   {
+    version: '2.14.1',
+    date: '2026-12-01',
+    title: { ru: 'Сверка баланса', en: 'Balance reconciliation' },
+    items: [
+      {
+        text: {
+          ru: 'Баланс не совпадает с тем, что на картах? Выбери период «За всё время» и нажми «Сверить» на карточке баланса — разница запишется одной корректировкой.',
+          en: 'Balance doesn’t match your cards? Pick “All time” and tap “Reconcile” on the balance card — the difference is recorded as one adjustment.',
+        },
+      },
+      {
+        text: {
+          ru: 'Корректировка не попадает в Аналитику, подсказки и итоги месяца — это не трата и не доход.',
+          en: 'Adjustments stay out of Analytics, tips and monthly recaps — they’re neither spending nor income.',
+        },
+      },
+    ],
+  },
+  {
     version: '2.14.0',
     date: '2026-11-28',
     title: { ru: 'Новая шторка записи', en: 'A new entry sheet' },

@@ -22,7 +22,7 @@ export const BALANCE_LABEL: Record<PeriodMode, string> = {
  * новичок, закрывший быстрый старт, первым делом жмёт на баланс, и там его
  * должна ждать запись с выбором валюты, а не пустое место.
  */
-export function BalanceCard({ onTap }: { onTap?: () => void }) {
+export function BalanceCard({ onTap, onReconcile }: { onTap?: () => void; onReconcile?: (currency: Currency) => void }) {
   const byCurrency = useStore(selectTotalsByCurrency)
   const periodMode = useStore((s) => s.period.mode)
   const account = useStore((s) => s.account)
@@ -78,7 +78,23 @@ export function BalanceCard({ onTap }: { onTap?: () => void }) {
       >
 
         <div className="relative">
-          <div className="caption text-white/70">{t(BALANCE_LABEL[periodMode])}</div>
+          <div className="flex items-start justify-between gap-2">
+            <div className="caption text-white/70">{t(BALANCE_LABEL[periodMode])}</div>
+            {/* «За всё время» — это остаток: его можно сверить с реальным. */}
+            {onReconcile && periodMode === 'all' && entries.length === 1 && (
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  onReconcile(entries[0][0])
+                }}
+                onKeyDown={(e) => e.stopPropagation()}
+                className="press -mr-2 -mt-1 rounded-full bg-white/[.14] px-3 py-1 text-[12px] font-bold text-white"
+              >
+                {t('balance.reconcile')}
+              </button>
+            )}
+          </div>
 
           {entries.length === 1 ? (
             /* Одна валюта — классический вид */
