@@ -14,15 +14,8 @@ import { useStore } from '../store/transactions'
 import { categoryName } from './categoryNames'
 import { setFormatLocale } from './format'
 import { getReward } from './rewards'
-import { tg } from './telegram'
 
 export type Lang = 'ru' | 'en'
-
-/** Язык по умолчанию: из Telegram, иначе русский. */
-export function defaultLang(): Lang {
-  const code = tg.user?.language_code ?? ''
-  return code.startsWith('ru') ? 'ru' : code ? 'en' : 'ru'
-}
 
 type Dict = Record<string, { ru: string; en: string }>
 
@@ -30,7 +23,6 @@ const DICT: Dict = {
   /* Навигация / вкладки */
   'nav.home': { ru: 'Главная', en: 'Home' },
   'nav.analytics': { ru: 'Аналитика', en: 'Analytics' },
-  'nav.charts': { ru: 'Графики', en: 'Charts' },
   'nav.settings': { ru: 'Настройки', en: 'Settings' },
   'nav.profile': { ru: 'Профиль', en: 'Profile' },
   'nav.rewards': { ru: 'Прогресс', en: 'Progress' },
@@ -38,7 +30,6 @@ const DICT: Dict = {
   'rewards.kicker': { ru: 'Уровень и награды', en: 'Level & rewards' },
   'shop.kicker': { ru: 'Кастомизация', en: 'Customization' },
   'shop.title': { ru: 'Магазин', en: 'Shop' },
-  'shop.subtitle': { ru: 'Палитры, титулы, рамки', en: 'Palettes, titles, frames' },
   'shop.featured': { ru: 'Витрина дня', en: 'Deal of the day' },
   'shop.deal_refresh': { ru: 'новая через {time}', en: 'new in {time}' },
   'shop.kind_card': { ru: 'Обложки', en: 'Cards' },
@@ -48,9 +39,6 @@ const DICT: Dict = {
   'shop.kind_effect': { ru: 'Эффекты', en: 'Effects' },
   'shop.new': { ru: 'Новое', en: 'New' },
   'shop.buy': { ru: 'Купить за', en: 'Buy for' },
-  'shop.left_after': { ru: 'останется {n} {word}', en: '{n} {word} left after' },
-  'shop.not_enough': { ru: 'не хватает {n} {word}', en: '{n} {word} short' },
-  'shop.earn_more': { ru: 'Пока не хватает монет', en: 'Not enough coins yet' },
   'shop.not_enough_btn': { ru: 'Не хватает {n} {word}', en: '{n} {word} short' },
   'shop.left_of': { ru: 'останется {left} из {all}', en: '{left} of {all} left after' },
   'shop.bought': { ru: 'Куплено и надето', en: 'Bought and equipped' },
@@ -68,7 +56,6 @@ const DICT: Dict = {
 
   'lvlrew.title': { ru: 'Титулы уровня', en: 'Level titles' },
   'lvlrew.special': { ru: 'Особые', en: 'Special' },
-  'lvlrew.subtitle': { ru: 'Уникальный титул за каждый уровень', en: 'A unique title for every level' },
   'lvlrew.hint': {
     ru: 'Титул открывается за уровень И за рекорд ежедневной серии — заходи каждый день и забирай награду серии. Надень титул в профиль, и его увидят все в таблице лидеров.',
     en: 'A title unlocks for your level AND your best daily streak — come back every day and claim the streak reward. Equip a title and everyone will see it on the leaderboard.',
@@ -83,12 +70,10 @@ const DICT: Dict = {
   'lvlrew.days_progress': { ru: 'серия {n}/{need}', en: 'streak {n}/{need}' },
 
   /* Общие */
-  'app.name': { ru: 'Кошель', en: 'Koshel' },
   'common.income': { ru: 'Доходы', en: 'Income' },
   'common.expense': { ru: 'Расходы', en: 'Expenses' },
   'common.yes': { ru: 'Да', en: 'Yes' },
   'common.no': { ru: 'Нет', en: 'No' },
-  'common.balance': { ru: 'Баланс', en: 'Balance' },
   'common.cancel': { ru: 'Отмена', en: 'Cancel' },
   'common.clear': { ru: 'Очистить', en: 'Clear' },
 
@@ -100,7 +85,6 @@ const DICT: Dict = {
   'search.found': { ru: 'Найдено: {n}', en: 'Found: {n}' },
   'search.capped': { ru: 'показаны первые {n}', en: 'showing first {n}' },
   'common.save': { ru: 'Сохранить', en: 'Save' },
-  'common.add': { ru: 'Добавить', en: 'Add' },
   'common.delete': { ru: 'Удалить', en: 'Delete' },
   'common.edit': { ru: 'Изменить', en: 'Edit' },
   'common.close': { ru: 'Закрыть', en: 'Close' },
@@ -113,14 +97,11 @@ const DICT: Dict = {
   'settings.kicker': { ru: 'Настройки', en: 'Settings' },
   'settings.title': { ru: 'Тонкая настройка', en: 'Fine-tuning' },
   'settings.currency': { ru: 'Валюта', en: 'Currency' },
-  'settings.more_currencies': { ru: 'Ещё валюты', en: 'More currencies' },
   'settings.quick_cur': { ru: 'Быстрый выбор валют', en: 'Quick currency picks' },
-  'settings.quick_cur_pick': { ru: 'выбери валюту ниже', en: 'pick a currency below' },
   'settings.quick_cur_hint': {
     ru: 'Эти три валюты предлагаются при добавлении операции. Нажми на слот, чтобы заменить.',
     en: 'These three are offered when adding an entry. Tap a slot to replace it.',
   },
-  'settings.hide': { ru: 'Скрыть', en: 'Hide' },
   'settings.language': { ru: 'Язык', en: 'Language' },
   'settings.notifications': { ru: 'Уведомления', en: 'Notifications' },
   'settings.reminders': { ru: 'Напоминания записывать траты', en: 'Reminders to log expenses' },
@@ -148,7 +129,6 @@ const DICT: Dict = {
   },
   'settings.custom_categories': { ru: 'Свои категории', en: 'Custom categories' },
   'settings.cats_count': { ru: '{n} шт.', en: '{n} pcs' },
-  'settings.cats_none': { ru: 'нет', en: 'none' },
   'settings.add_category': { ru: 'Добавить категорию', en: 'Add category' },
   'settings.data': { ru: 'Данные', en: 'Data' },
   'settings.total_ops': { ru: 'Всего операций', en: 'Total operations' },
@@ -207,7 +187,6 @@ const DICT: Dict = {
   },
   'settings.guide': { ru: 'Гайд по приложению', en: 'App guide' },
   'settings.tour': { ru: 'Пройти обучение', en: 'Take the tour' },
-  'settings.guide_hint': { ru: 'Все функции и как ими пользоваться', en: 'All features and how to use them' },
   /* Ассистент: вопросы про свои деньги прямо в приложении */
   'ai.title': { ru: 'Ассистент', en: 'Assistant' },
   'ai.open': { ru: 'Открыть ассистента', en: 'Open assistant' },
@@ -278,24 +257,11 @@ const DICT: Dict = {
   'profile.level': { ru: 'Уровень {level} из {max}', en: 'Level {level} of {max}' },
   'profile.max_level': { ru: 'Максимальный уровень — ты легенда', en: 'Max level — you are a legend' },
   'profile.xp_progress': { ru: '{into} / {need} XP · до след. {toNext}', en: '{into} / {need} XP · {toNext} to next' },
-  'profile.achievements': { ru: 'Достижения', en: 'Achievements' },
-  'profile.achievements_hint': {
-    ru: 'Серия дня и магазин: палитры, титулы, рамки',
-    en: 'Daily streak and shop: palettes, titles, frames',
-  },
   'profile.leaderboard': { ru: 'Таблица лидеров', en: 'Leaderboard' },
-  'profile.leaderboard_hint': { ru: 'Рейтинг по XP среди всех участников', en: 'XP ranking across all players' },
   'profile.planning': { ru: 'Планирование', en: 'Planning' },
-  'profile.planning_hint': { ru: 'Бюджет, лимиты и накопительные цели', en: 'Budget, limits and savings goals' },
   'profile.quests': { ru: 'Задания', en: 'Quests' },
-  'rewards.special': { ru: 'Спешел', en: 'Special' },
-  'profile.quests_hint': { ru: 'Выполняй задания — получай XP и монеты', en: 'Complete quests for XP and coins' },
-  'profile.income_total': { ru: 'Доходы всего', en: 'Total income' },
-  'profile.expense_total': { ru: 'Расходы всего', en: 'Total expenses' },
   'profile.balance': { ru: 'Баланс', en: 'Balance' },
   'profile.ops': { ru: 'Операций', en: 'Operations' },
-  'profile.top_expense': { ru: 'Главная статья расходов', en: 'Top expense category' },
-  'profile.with_us_since': { ru: 'С нами с {date}', en: 'With us since {date}' },
   'profile.claimable': { ru: 'к получению: {n}', en: 'to claim: {n}' },
   'profile.invite_friends': { ru: 'Пригласить друзей', en: 'Invite friends' },
   'profile.invited': { ru: 'приглашено: {n}', en: 'invited: {n}' },
@@ -306,7 +272,6 @@ const DICT: Dict = {
   'profile.share': { ru: 'Поделиться', en: 'Share' },
   'profile.copy': { ru: 'Копировать', en: 'Copy' },
   'profile.copied': { ru: 'Скопировано', en: 'Copied' },
-  'profile.who_joined': { ru: 'Кто присоединился', en: 'Who joined' },
   'profile.feedback': { ru: 'Оставить отзыв', en: 'Send feedback' },
   'profile.feedback_thanks': { ru: 'Спасибо! Отзыв отправлен.', en: 'Thanks! Feedback sent.' },
   'profile.feedback_placeholder': {
@@ -343,12 +308,9 @@ const DICT: Dict = {
   'streak.none': { ru: 'Серия ещё не начата', en: 'No streak yet' },
   'streak.gift': { ru: 'Подарок за {n} дней подряд', en: 'A gift for a {n}-day streak' },
   'streak.gift_hint': { ru: '{n} из {of} до подарка', en: '{n} of {of} to a gift' },
-  'unit.h': { ru: 'ч', en: 'h' },
-  'unit.m': { ru: 'мин', en: 'm' },
 
   /* Планирование (бюджет/лимиты/цели) */
   'plan.title': { ru: 'Планирование', en: 'Planning' },
-  'plan.subtitle': { ru: 'Лимиты, бюджет, цели и активы', en: 'Limits, budget, goals and assets' },
   'plan.tab_budget': { ru: 'Бюджет', en: 'Budget' },
   'plan.tab_limits': { ru: 'Лимиты', en: 'Limits' },
   'plan.tab_goals': { ru: 'Цели', en: 'Goals' },
@@ -361,7 +323,6 @@ const DICT: Dict = {
   'plan.budget_spent': { ru: 'Потрачено в этом месяце', en: 'Spent this month' },
   'plan.budget_left': { ru: 'Осталось', en: 'Left' },
   'plan.budget_over': { ru: 'Превышение', en: 'Over budget' },
-  'plan.budget_none': { ru: 'Бюджет не задан', en: 'No budget set' },
   'plan.budget_placeholder': { ru: 'Сумма в месяц', en: 'Amount per month' },
   'plan.limits_hint': {
     ru: 'Лимиты по категориям. Жёлтый — ≥80%, красный — превышение.',
@@ -393,7 +354,6 @@ const DICT: Dict = {
   },
   'plan.goals_empty': { ru: 'Пока нет целей. Создай первую!', en: 'No goals yet. Create your first!' },
   'plan.goal_new': { ru: 'Новая цель', en: 'New goal' },
-  'plan.goal_name': { ru: 'Название', en: 'Name' },
   'plan.goal_name_ph': { ru: 'Напр. Отпуск, MacBook…', en: 'e.g. Vacation, MacBook…' },
   'plan.goal_target': { ru: 'Сколько накопить', en: 'Target amount' },
   'plan.goal_add': { ru: 'Создать цель', en: 'Create goal' },
@@ -455,7 +415,6 @@ const DICT: Dict = {
   'lb.subtitle': { ru: 'Рейтинг участников', en: 'Players ranking' },
   'lb.by_xp': { ru: 'По XP', en: 'By XP' },
   'lb.by_refs': { ru: 'По рефералам', en: 'By referrals' },
-  'lb.loading': { ru: 'Загружаем рейтинг…', en: 'Loading ranking…' },
   'lb.error': { ru: 'Не удалось загрузить рейтинг. Попробуй позже.', en: 'Could not load ranking. Try later.' },
   'lb.error_tg': { ru: 'Открой приложение в Telegram, чтобы попасть в рейтинг.', en: 'Open the app in Telegram to join the ranking.' },
   'lb.empty_xp': { ru: 'Пока пусто — стань первым в рейтинге!', en: 'Empty so far — be the first!' },
@@ -491,7 +450,6 @@ const DICT: Dict = {
 
   /* Добавление операции */
   'add.frequent': { ru: 'Повторить', en: 'Repeat' },
-  'add.more': { ru: 'Ещё', en: 'More' },
   'add.note_ph': { ru: 'Заметка (необязательно)', en: 'Note (optional)' },
   'add.today': { ru: 'Сегодня', en: 'Today' },
   'add.yesterday': { ru: 'Вчера', en: 'Yesterday' },
@@ -520,7 +478,6 @@ const DICT: Dict = {
   'quest.claim_all': { ru: 'Забрать всё · {n}', en: 'Claim all · {n}' },
 
   /* Новый уровень */
-  'lvlup.kicker': { ru: 'Новый уровень', en: 'Level up' },
   'lvlup.kicker_n': { ru: 'Новый уровень · {level}', en: 'Level up · {level}' },
   'lvlup.title_ready': { ru: 'Титул «{name}» ждёт тебя на «Прогрессе»', en: 'The “{name}” title is waiting for you in Progress' },
   'lvlup.title_days': { ru: 'Титул «{name}» откроется при серии {n} дней', en: 'The “{name}” title unlocks with a {n}-day streak' },
@@ -575,7 +532,6 @@ const DICT: Dict = {
   'period.reset': { ru: 'Сбросить выбор', en: 'Reset selection' },
 
   /* Счета */
-  'account.all': { ru: 'Все', en: 'All' },
 
   /* Пустое состояние списка */
   'empty.title': { ru: 'Пусто, но это поправимо', en: 'Empty — but fixable' },
@@ -586,8 +542,6 @@ const DICT: Dict = {
   'empty.enable_demo': { ru: 'Включить демо-режим', en: 'Enable demo mode' },
 
   /* Уровень */
-  'level.aria': { ru: 'Уровень и прогресс', en: 'Level and progress' },
-  'level.max_short': { ru: 'макс.', en: 'max' },
 
   /* Прочее */
   'share.text': {
@@ -789,43 +743,12 @@ const DICT: Dict = {
   'quest.invite_5.desc': { ru: 'Позови пятерых по своей ссылке', en: 'Bring five people via your link' },
 
   /* Шторка «Достижения» (RoadpassSheet) */
-  'roadpass.intro': {
-    ru: 'Заходи каждый день за монетами и трать их на косметику. Чем выше рарность — тем дороже. Что купил — можно надеть в любой момент.',
-    en: 'Come back daily for coins and spend them on cosmetics. The rarer the item, the pricier. Anything you buy can be equipped anytime.',
-  },
   'roadpass.owned_count': { ru: 'Куплено {n} из {total} наград', en: 'Owned {n} of {total} rewards' },
-  'roadpass.days_short': { ru: 'дн.', en: 'd' },
   'roadpass.streak_record': { ru: 'рекорд {best}', en: 'best {best}' },
-  'roadpass.claimed_today': { ru: 'Получено сегодня', en: 'Claimed today' },
-  'roadpass.to_milestone': { ru: 'До рубежа {n} дн.', en: 'To milestone: {n}d' },
-  'roadpass.milestone_hit': { ru: 'рубеж {n} дн.!', en: 'milestone {n}d!' },
-  'roadpass.today_reward': { ru: 'Сегодняшняя награда: +{xp} XP · монеты: {coins}', en: 'Today’s reward: +{xp} XP · coins: {coins}' },
-  'roadpass.milestone_suffix': { ru: ' · рубеж {n} дн.', en: ' · milestone {n}d' },
   'roadpass.equipped': { ru: 'Надето', en: 'Equipped' },
   'roadpass.equip': { ru: 'Надеть', en: 'Equip' },
-  'roadpass.kind_accent': { ru: 'Акцентные палитры', en: 'Accent palettes' },
-  'roadpass.kind_title': { ru: 'Титулы', en: 'Titles' },
-  'roadpass.kind_frame': { ru: 'Рамки аватара', en: 'Avatar frames' },
-  'roadpass.kind_accent_hint': { ru: 'Перекрашивают всё приложение', en: 'Recolor the whole app' },
-  'roadpass.kind_title_hint': { ru: 'Подпись под именем в профиле', en: 'A label under your profile name' },
-  'roadpass.kind_frame_hint': { ru: 'Ободок вокруг аватара', en: 'A ring around your avatar' },
 
   /* Онбординг / Что нового (Intro) */
-  'intro.welcome': { ru: 'Добро пожаловать в Кошель', en: 'Welcome to Koshel' },
-  'intro.welcome_sub': { ru: 'Простой трекер финансов в Telegram. Вот что где находится:', en: 'A simple finance tracker in Telegram. Here’s what’s where:' },
-  'intro.privacy': {
-    ru: 'Данные хранятся локально на твоём устройстве. Приглашай друзей и выполняй задания — за них дают XP и монеты.',
-    en: 'Data is stored locally on your device. Invite friends and complete quests — they grant XP and coins.',
-  },
-  'intro.start': { ru: 'Начать', en: 'Get started' },
-  'intro.whatsnew': { ru: 'Что нового', en: 'What’s new' },
-  'intro.whatsnew_sub': { ru: 'Мы обновили приложение — вот изменения', en: 'We’ve updated the app — here’s what changed' },
-  'intro.got_it': { ru: 'Понятно', en: 'Got it' },
-  'intro.f_home_d': { ru: 'Добавляй доход и расход кнопками + и −, смотри баланс за период', en: 'Add income and expenses with the + and − buttons, see the balance for a period' },
-  'intro.f_analytics_d': { ru: 'Разбивка по категориям, бюджеты и лимиты', en: 'Category breakdown, budgets and limits' },
-  'intro.f_charts_d': { ru: 'Динамика доходов и расходов во времени', en: 'Income and expense dynamics over time' },
-  'intro.f_settings_d': { ru: 'Валюта, темы, бюджеты, свои категории', en: 'Currency, themes, budgets, custom categories' },
-  'intro.f_profile_d': { ru: 'Аватар вверху: уровень, задания, монеты, приглашения, отзыв', en: 'Avatar on top: level, quests, coins, invites, feedback' },
 
   /* Подпись шапки Главной */
   /* Группы иконок в пикере категорий */
@@ -862,7 +785,6 @@ const DICT: Dict = {
     ru: 'В ней баланс, бюджет и аналитика',
     en: 'Used for balance, budget and analytics',
   },
-  'cur.change': { ru: 'Изменить', en: 'Change' },
   'cur.other': { ru: 'Другая валюта', en: 'Other currency' },
   'cur.relabel_title': { ru: '{n} {ops} — в {from}', en: '{n} {ops} in {from}' },
   'cur.relabel_text': {
@@ -883,29 +805,20 @@ const DICT: Dict = {
   'cur.nudge_yes': { ru: 'Да, переключить', en: 'Yes, switch' },
   'cur.nudge_no': { ru: 'Оставить {symbol}', en: 'Keep {symbol}' },
 
-  'changelog.hint': { ru: 'Что нового в версии {v}', en: 'What’s new in v{v}' },
   'changelog.current': { ru: 'Текущая версия {v}', en: 'Current version {v}' },
   'changelog.new': { ru: 'Новое', en: 'New' },
 
   'home.cap_goal': { ru: 'Цель', en: 'Goal' },
-  'home.cap_date': { ru: 'Дата', en: 'Date' },
   'home.greet_morning': { ru: 'Доброе утро', en: 'Good morning' },
   'home.greet_day': { ru: 'Добрый день', en: 'Good afternoon' },
   'home.greet_evening': { ru: 'Добрый вечер', en: 'Good evening' },
   'home.greet_night': { ru: 'Доброй ночи', en: 'Good night' },
-  'home.plan_left': { ru: 'Бюджет: осталось {left} из {budget}', en: 'Budget: {left} left of {budget}' },
-  'home.plan_over': { ru: 'Бюджет превышен на {over}', en: 'Over budget by {over}' },
-  'home.plan_setup': { ru: 'Задать', en: 'Set up' },
-  'home.plan_limits_n': { ru: '{n} шт.', en: '{n} set' },
-  'home.plan_goals_n': { ru: '{n} шт.', en: '{n} set' },
   /* Остаток на сегодня (дневной лимит из месячного бюджета) */
   'home.today_kicker': { ru: 'На сегодня', en: 'For today' },
   'home.today_left_label': { ru: 'Можно потратить сегодня', en: 'Left to spend today' },
   'home.today_over_label': { ru: 'Перерасход сегодня', en: 'Over today' },
   'home.month_line': { ru: 'Месяц: {spent} из {budget}', en: 'Month: {spent} of {budget}' },
   'home.budget_set': { ru: 'Задать бюджет месяца', en: 'Set a monthly budget' },
-  'home.today_left': { ru: 'Можно ещё {left}', en: '{left} still available' },
-  'home.today_over': { ru: 'Перерасход {over}', en: 'Over by {over}' },
   'home.today_spent': { ru: 'Потрачено {spent} из {perDay}', en: 'Spent {spent} of {perDay}' },
   'home.today_exhausted': { ru: 'Бюджет месяца исчерпан', en: 'Monthly budget used up' },
   'home.today_month_over': { ru: 'Сверх бюджета месяца: {over}', en: 'Over the monthly budget by {over}' },

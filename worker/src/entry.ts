@@ -59,11 +59,6 @@ const WORDS: Record<string, string[]> = {
 
 export const CATEGORY_RULES: CatRule[] = DEFAULT_CATEGORIES.map((c) => ({ id: c.id, kind: c.kind, name: c.name, words: WORDS[c.id] ?? [] }))
 
-/** Категория по id среди встроенных. */
-export function findCategory(id: string): CatRule | undefined {
-  return CATEGORY_RULES.find((r) => r.id === id)
-}
-
 /* ------------------------------------------------------------------ */
 /* Валюты                                                              */
 /* ------------------------------------------------------------------ */

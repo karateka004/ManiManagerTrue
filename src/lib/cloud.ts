@@ -36,7 +36,7 @@ import {
   type SyncBase,
 } from './syncMerge'
 import { streakReward } from './streak'
-import { dedupeKey } from './csvImport'
+import { dedupeKey } from '../../shared/dedupe'
 import { translate } from './i18n'
 import { showToast } from './toast'
 import { tg } from './telegram'

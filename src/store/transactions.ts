@@ -24,7 +24,7 @@ import { tg } from '../lib/telegram'
 import { DAY_MS, localDayKey, parseDay, prevDayKey } from '../lib/day'
 import { buildRecurring, type Recurring } from '../lib/recurring'
 import { buildMonthlySummary, previousMonthBounds, type MonthlySummary } from '../lib/monthly'
-import { dedupeKey } from '../lib/csvImport'
+import { dedupeKey } from '../../shared/dedupe'
 import { setFormatLocale } from '../lib/format'
 
 /** Язык по умолчанию: из Telegram (ru → русский, иначе английский). */
@@ -1598,11 +1598,6 @@ export const selectPeriodTransactions: (s: State) => Transaction[] = memo1(
   (s) => [activeTransactions(s), s.period],
 )
 
-export function selectBalance(s: State): number {
-  const month = selectPeriodTransactions(s)
-  return month.reduce((acc, t) => acc + (t.type === 'income' ? t.amount : -t.amount), 0)
-}
-
 /** Валюта операции с фолбэком на глобальную (для старых записей без currency). */
 export const txCurrency = (t: Transaction, s: State): Currency => t.currency ?? s.currency
 
@@ -1639,11 +1634,6 @@ export const selectAccountTransactions: (s: State) => Transaction[] = memo1(
 export function selectAnalyticsCurrency(s: State): Currency {
   return s.account ?? s.currency
 }
-
-/** Общий баланс за всё время (доходы − расходы) — для целей с синхронизацией. */
-export const selectNetBalance: (s: State) => number = memo1((s) =>
-  activeTransactions(s).reduce((acc, t) => acc + (t.type === 'income' ? t.amount : -t.amount), 0),
-)
 
 /**
  * Баланс за всё время по каждой валюте (доходы − расходы). Для целей с
@@ -1748,10 +1738,6 @@ function aggregateByCategory(
     })
     .sort((a, b) => b.amount - a.amount)
 }
-
-export const selectByCategory: (s: State, kind: CategoryKind) => CategoryAggregate[] = memo2((s, kind) =>
-  aggregateByCategory(selectAllCategories(s), selectPeriodTransactions(s), kind, s.currency),
-)
 
 /** Категории по выбранному счёту (для Аналитики). */
 export const selectByCategoryAccount: (s: State, kind: CategoryKind) => CategoryAggregate[] = memo2(

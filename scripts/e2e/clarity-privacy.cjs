@@ -89,6 +89,7 @@ const SECRET_NAME = 'Тайноимя'
   // Обучение 2.9 — отказываемся сразу: запись дальше делаем сами.
   const tap = async (re) => { await page.getByRole('button', { name: re }).first().click(); await page.waitForTimeout(520) }
   await tap(/Не сейчас/)
+  await tap(/Всё равно пропустить/)
   await page.waitForTimeout(600)
 
   // Обычная запись с заметкой через «+».

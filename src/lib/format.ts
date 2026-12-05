@@ -61,23 +61,4 @@ export function formatShortDate(iso: string) {
   return dayjs(iso).format('D MMM')
 }
 
-/** Day header (e.g. "Сегодня, 25 июля") */
-export function formatDayHeader(iso: string) {
-  const d = dayjs(iso)
-  const today = dayjs()
-  const fmt = currentLang === 'ru' ? 'D MMMM' : 'MMMM D'
-  if (d.isSame(today, 'day')) return `${currentLang === 'ru' ? 'Сегодня' : 'Today'}, ${d.format(fmt)}`
-  if (d.isSame(today.subtract(1, 'day'), 'day'))
-    return `${currentLang === 'ru' ? 'Вчера' : 'Yesterday'}, ${d.format(fmt)}`
-  return d.format(currentLang === 'ru' ? 'D MMMM YYYY' : 'MMMM D, YYYY')
-}
-
-export function formatMonthLong(date: Date | string) {
-  return dayjs(date).format('MMMM YYYY')
-}
-
-export function formatMonthShort(date: Date | string) {
-  return dayjs(date).format('MMMM')
-}
-
 export { dayjs }

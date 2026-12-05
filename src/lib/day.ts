@@ -45,7 +45,6 @@ export function daysBetween(fromKey: number, key: number): number {
   return Math.round((key - fromKey) / DAY_MS)
 }
 
-
 /**
  * День операции как ЛОКАЛЬНАЯ полночь. Момент времени (`…T…Z`, как хранятся
  * операции) — по местным часам; голая дата («ГГГГ-ММ-ДД») — полночь этого дня.
@@ -99,7 +98,3 @@ export function resetDayCacheIfZoneChanged() {
   }
 }
 
-/** День недели с понедельника: 0 = пн … 6 = вс. */
-export function weekdayIndex(key: number): number {
-  return (new Date(key).getDay() + 6) % 7
-}

@@ -322,10 +322,6 @@ export const giftsFor = (
 export const isRewardUnlocked = (r: RewardDef, level: number): boolean =>
   level >= r.unlockLevel
 
-/** Сколько наград уже разблокировано на данном уровне (для бейджа). */
-export const unlockedCount = (level: number): number =>
-  REWARDS.filter((r) => isRewardUnlocked(r, level)).length
-
 /* ---------- Экономика: цена награды по рарности ---------- */
 
 /**

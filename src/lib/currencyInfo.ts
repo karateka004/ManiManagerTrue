@@ -8,7 +8,7 @@
  * `q` — слова, по которым человек ищет валюту, кроме её названия и кода:
  * страны на двух языках и как валюту называют в разговоре («бакс», «грн»).
  */
-import { CURRENCIES, getCurrency, isCurrency, type Currency } from './currencies'
+import { CURRENCIES, isCurrency, type Currency } from './currencies'
 import type { Lang } from './i18n'
 
 interface Info {
@@ -230,7 +230,3 @@ export function currenciesByName(lang: Lang): Currency[] {
   )
 }
 
-/** «Гривна · ₴» — подпись к флагу там, где места мало. */
-export function currencyLabel(code: Currency, lang: Lang): string {
-  return `${currencyName(code, lang)} · ${getCurrency(code).symbol}`
-}

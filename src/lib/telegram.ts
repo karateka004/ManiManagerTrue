@@ -111,13 +111,6 @@ export const tg = {
   },
 }
 
-/** Открыть внешнюю ссылку (вне Telegram — в новой вкладке). */
-export function openLink(url: string) {
-  const wa = tg.webApp
-  if (wa?.openLink) wa.openLink(url)
-  else window.open(url, '_blank', 'noopener,noreferrer')
-}
-
 /** Открыть t.me / tg ссылку внутри Telegram. */
 export function openTelegramLink(url: string) {
   const wa = tg.webApp

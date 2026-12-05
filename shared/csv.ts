@@ -155,8 +155,3 @@ export function parseCsvKind(raw: string): CsvKind {
   if (INCOME_WORDS.some((w) => n.startsWith(w))) return 'income'
   return 'expense'
 }
-
-/** Ключ операции для отсева повторов: тот же день, сумма, категория и заметка. */
-export function dedupeKey(t: { date: string; amount: number; categoryId: string; note?: string }): string {
-  return `${t.date}|${Math.round(t.amount * 100)}|${t.categoryId}|${(t.note ?? '').trim().toLowerCase()}`
-}

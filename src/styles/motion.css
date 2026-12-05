@@ -141,8 +141,6 @@ button.row:active,
 .stagger > :nth-child(5) { animation-delay: 96ms; }
 .stagger > :nth-child(n + 6) { animation-delay: 120ms; }
 
-/* Одиночное появление — то же движение, что у строки каскада. */
-.rise-in { animation: rise-in 360ms var(--ease-out); }
 /* Каскад с задержкой из --d (мс) — когда строки не прямые дети одного
    контейнера (между ними раскрытые подсписки). */
 .rise-in-d {
@@ -160,10 +158,6 @@ button.row:active,
   transform-origin: left center;
   animation: grow-x 520ms var(--ease-out);
 }
-.grow-y {
-  transform-origin: center bottom;
-  animation: grow-y 520ms var(--ease-out);
-}
 /* Каскад у столбиков: задержку задаёт --d (мс), на её время столбик пуст. */
 .grow-y-d {
   transform-origin: center bottom;
@@ -173,21 +167,6 @@ button.row:active,
 .grow-x-d {
   transform-origin: left center;
   animation: grow-x 500ms var(--ease-out) backwards;
-  animation-delay: calc(var(--d, 0) * 1ms);
-}
-
-/* Кривая и ленты «прорисовываются» слева направо: срез clip-path уезжает.
-   Базовое состояние — без среза, график целиком. */
-@keyframes reveal-x { from { clip-path: inset(0 100% 0 0); } }
-.reveal-x { animation: reveal-x 760ms var(--ease-out); }
-@keyframes reveal-down { from { clip-path: inset(0 0 100% 0); } }
-.reveal-down { animation: reveal-down 620ms var(--ease-out); }
-
-/* Сегмент кольца растёт из начала своей дуги. Итоговые штрихи — атрибутами
-   (stroke-dasharray), анимация лишь начинает с пустой дуги. */
-@keyframes donut-seg { from { stroke-dasharray: 0 calc(var(--circ) * 1px); } }
-.donut-seg {
-  animation: donut-seg 700ms var(--ease-out) backwards;
   animation-delay: calc(var(--d, 0) * 1ms);
 }
 
@@ -889,7 +868,7 @@ html.perf-low .tour-ring::after { animation: none; }
    Переходы цифр тоже: значение сразу встаёт на место. */
 @media (prefers-reduced-motion: reduce) {
   .tab-in-r, .tab-in-l, .tab-in-deep, .tab-in-back,
-  .stagger > *, .rise-in, .rise-in-d, .grow-x, .grow-y, .grow-y-d, .grow-x-d, .reveal-x, .reveal-down, .donut-seg,
+  .stagger > *, .rise-in-d, .grow-x, .grow-y-d, .grow-x-d,
   .pop, .char-in, .shake, .flash-row, .breathe, .fade-up, .tab-icon-pop,
   .overlay-in, .card-in, .lvlup-badge, .lvlup-glow, .badge-land, .badge-bump, .badge-glint,
   .ts-drop, .ts-rise, .ts-bob, .ts-twinkle, .ts-flicker, .ts-ember, .ts-halo,

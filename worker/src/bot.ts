@@ -59,7 +59,7 @@ import {
   MAX_INBOX_IMPORT,
   type InboxEntry,
 } from './inbox'
-import { CURRENCY_META, formatMoney } from './money'
+import { formatMoney } from './money'
 import { MAX_IMPORT_ROWS, parseCsvRows } from './csv'
 import { plural } from './facts'
 import { isRateLimited } from './limits'

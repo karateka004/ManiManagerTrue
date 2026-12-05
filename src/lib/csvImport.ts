@@ -3,8 +3,6 @@ import type { Currency } from './currencies'
 import { CURRENCIES } from './currencies'
 import { cellOf, norm, parseCsvAmount, parseCsvDate, parseCsvKind, readCsv } from '../../shared/csv'
 
-export { dedupeKey } from '../../shared/csv'
-
 /**
  * Импорт CSV с операциями в Настройках. Разбор таблицы, дат, сумм и типа — общий
  * с ботом (shared/csv.ts); здесь — категории и валюты приложения.

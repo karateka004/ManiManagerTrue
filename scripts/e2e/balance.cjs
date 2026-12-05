@@ -65,6 +65,8 @@ const keys = async (page, digits) => {
     const { ctx, page } = await newApp(browser, { tz })
     await page.waitForTimeout(800)
     await page.getByRole('button', { name: 'Не сейчас' }).first().click()
+    // С 2.14.1 обучение переспрашивает «Точно пропустить?».
+    await page.getByRole('button', { name: 'Всё равно пропустить' }).click()
     await page.waitForTimeout(900)
     await settle(page)
     const h = (await hero(page).textContent()) ?? ''
@@ -79,6 +81,8 @@ const keys = async (page, digits) => {
     const { ctx, page } = await newApp(browser, { tz: 'Europe/Moscow' })
     await page.waitForTimeout(800)
     await page.getByRole('button', { name: 'Не сейчас' }).first().click()
+    // С 2.14.1 обучение переспрашивает «Точно пропустить?».
+    await page.getByRole('button', { name: 'Всё равно пропустить' }).click()
     await page.waitForTimeout(900)
     let st = await store(page)
     ok((st?.state.transactions.length ?? 0) === 0, 'отказ от обучения: записей нет')
@@ -160,6 +164,8 @@ const keys = async (page, digits) => {
     const { ctx, page } = await newApp(browser, { tz: 'Europe/Berlin' })
     await page.waitForTimeout(800)
     await page.getByRole('button', { name: 'Не сейчас' }).first().click()
+    // С 2.14.1 обучение переспрашивает «Точно пропустить?».
+    await page.getByRole('button', { name: 'Всё равно пропустить' }).click()
     await page.waitForTimeout(900)
     await page.getByRole('button', { name: 'Добавить операцию' }).first().click()
     await page.waitForTimeout(700)

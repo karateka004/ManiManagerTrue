@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Clock3, Coins } from 'lucide-react'
 import { useStore, RECORD_COINS } from '../store/transactions'
 import { coinsWord, useT, type TFunc } from '../lib/i18n'
+import { useTabActive } from '../lib/tabActive'
 import { hapticSelect } from '../lib/telegram'
 import { Group } from '../components/ui/Group'
 import { ScreenHeader } from '../components/ui/ScreenHeader'
@@ -71,10 +72,13 @@ function useDailyDeal(owned: string[]): string[] {
 /** «через 5 ч 12 мин» до полуночи; тикает раз в полминуты, без секунд. */
 function useUntilMidnight(t: TFunc): string {
   const [ms, setMs] = useState(() => msToMidnight())
+  const active = useTabActive()
   useEffect(() => {
+    setMs(msToMidnight())
+    if (!active) return
     const id = setInterval(() => setMs(msToMidnight()), 30_000)
     return () => clearInterval(id)
-  }, [])
+  }, [active])
   const minutes = Math.max(1, Math.ceil(ms / 60_000))
   const h = Math.floor(minutes / 60)
   const m = minutes % 60

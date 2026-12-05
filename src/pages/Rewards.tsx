@@ -192,7 +192,7 @@ export function RewardsPage({ onAdd, onAsk }: { onAdd?: () => void; onAsk?: (q: 
   // уходят и уступают место следующим (см. questBoard).
   // `now` тикает, только пока на борде есть перезаряжающийся слот — без этого
   // таймер замер бы до следующей перерисовки страницы.
-  const now = useCountdownTick(questClaims)
+  const now = useCountdownTick(questClaims, active)
   const mainSlots = questBoard(metrics, claimedQuests, questClaims, 'main', now)
   const specialSlots = questBoard(metrics, claimedQuests, questClaims, 'special', now)
   const mainLeft = questsLeft(claimedQuests, 'main')
@@ -547,17 +547,20 @@ function useMyRank() {
  * замер бы до следующей перерисовки страницы. Когда перезарядок нет, интервал не
  * заводится — лишних перерисовок вкладки не будет.
  */
-function useCountdownTick(questClaims: Record<string, number>): number {
+function useCountdownTick(questClaims: Record<string, number>, active: boolean): number {
   const [now, setNow] = useState(() => Date.now())
   const cooling = boardCooling(questClaims, now)
 
   useEffect(() => {
     // Сразу подтягиваем время: страница могла провисеть открытой несколько часов.
     setNow(Date.now())
-    if (!cooling) return
+    // Скрытая вкладка не тикает: перезарядка идёт 8 ч, и всё это время вся
+    // страница перерисовывалась бы раз в полминуты впустую. Вернулись — время
+    // подтянется строкой выше.
+    if (!cooling || !active) return
     const id = setInterval(() => setNow(Date.now()), 30_000)
     return () => clearInterval(id)
-  }, [cooling, questClaims])
+  }, [cooling, questClaims, active])
 
   return now
 }

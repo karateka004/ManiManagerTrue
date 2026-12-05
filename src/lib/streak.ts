@@ -109,11 +109,6 @@ export function effectiveStreak(s: StreakState, now = dayjs(), freezes = 0): num
   return 0
 }
 
-/** Следующий рубеж после текущего значения серии. */
-export function nextMilestone(count: number): number | null {
-  return STREAK_MILESTONES.find((m) => m > count) ?? null
-}
-
 /**
  * Семь последних дней, сегодня — последним: true, если день входит в живую
  * серию. Серия — это `count` дней подряд, заканчивая днём `lastClaim`.

@@ -39,6 +39,9 @@ function makeTransactions() {
     if (rnd() < 0.05) add(at(16), 'expense', Math.round((2000 + rnd() * 9000) / 10) * 10, 'clothes', 'Кроссовки')
     if (day === 5) add(at(12), 'expense', 38000, 'home', 'Аренда')
     if (day === 12) add(at(12), 'expense', 650, 'phone', 'Связь')
+    // Доход и 1-го: иначе в первые 9 дней месяца доходов в текущем периоде нет —
+    // и «доходы — Зарплата», и «Оба» в календаре падали по дате, а не по коду.
+    if (day === 1) add(at(9), 'income', 7000, 'salary', 'Подработка')
     if (day === 10) add(at(12), 'income', 62000, 'salary', 'Аванс')
     if (day === 25) add(at(12), 'income', 58000, 'salary', 'Зарплата')
   }

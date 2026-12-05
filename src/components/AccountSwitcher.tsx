@@ -1,6 +1,6 @@
 import { useEffect, type ReactNode } from 'react'
 import { useStore, selectAccounts } from '../store/transactions'
-import { getCurrency, type Currency } from '../lib/currencies'
+import { getCurrency } from '../lib/currencies'
 import { hapticSelect } from '../lib/telegram'
 import { CurrencyFlag } from './ui/CurrencyFlag'
 
