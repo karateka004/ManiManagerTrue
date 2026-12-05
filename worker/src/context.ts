@@ -250,6 +250,8 @@ interface Countable {
   currency?: unknown
   date?: unknown
   categoryId?: unknown
+  /** Корректировка «Сверить баланс» (приложение 2.14.1): баланс — да, траты и доходы — нет. */
+  adjust?: unknown
 }
 
 /** Промежуточные суммы одного прохода по операциям. */
@@ -322,6 +324,12 @@ function accumulate(ctx: UserContext, acc: Acc, t: Countable): void {
 
   // Баланс по каждой валюте — для целей, привязанных к балансу своей валюты.
   if (code) bump(acc.net, code, income ? amount : -amount)
+
+  // Корректировка «Сверить баланс» — не трата и не доход: только баланс основной валюты.
+  if (t?.adjust === true) {
+    if (isMain) ctx.balance += income ? amount : -amount
+    return
+  }
 
   // Операции в другой валюте в итоги основной не смешиваем: курсов у нас нет.
   if (!isMain) {

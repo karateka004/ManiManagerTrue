@@ -46,6 +46,7 @@ const GUIDE: Record<Lang, { title: string; subtitle: string; sections: GuideSect
           'Если операции в разных валютах — баланс автоматически разбивается по валютам.',
           'Новая операция — круглая «+» внизу справа или нажатие на карточку баланса.',
           'Аватар в правом верхнем углу открывает профиль.',
+          'Баланс не совпадает с картой? Выбери период «За всё время» и нажми «Сверить» на карточке баланса — разница запишется одной корректировкой, которую Аналитика не учитывает.',
           'В шапке можно показывать дату или прогресс к накопительной цели (выбор — в Настройках). Если целей несколько, листай их свайпом.',
         ],
       },
@@ -55,9 +56,10 @@ const GUIDE: Record<Lang, { title: string; subtitle: string; sections: GuideSect
         title: 'Добавление операции',
         items: [
           'Нажми «+» внизу справа или карточку баланса на Главной, вверху шторки выбери «Расход» или «Доход».',
-          'Введи сумму и выбери категорию.',
-          'Чип валюты рядом с суммой — каждая операция хранит свою валюту (₴, €, $ …).',
-          'Можно указать дату задним числом — приложение само наведёт период на эту дату, чтобы запись не «пропала».',
+          'Наверху — карточка будущей записи: она окрашивается в цвет категории, в ней сумма, валюта, день и заметка.',
+          'Набери сумму и выбери категорию — все категории видны сразу, частые впереди. Зажми категорию и перетащи, чтобы поменять порядок.',
+          'Зелёная клавиша с галочкой — «Записать». Знаки калькулятора — за клавишей «±×». Свайп вниз по клавиатуре её прячет.',
+          'Чип валюты на карточке — каждая операция хранит свою валюту (₴, €, $ …). Чип дня — сегодня, вчера или любая дата; приложение само наведёт период на эту дату, чтобы запись не «пропала».',
         ],
       },
       {
@@ -75,12 +77,12 @@ const GUIDE: Record<Lang, { title: string; subtitle: string; sections: GuideSect
       {
         id: 'analytics',
         icon: <PieChart size={18} strokeWidth={2.2} />,
-        title: 'Аналитика и графики',
+        title: 'Аналитика',
         items: [
-          'Три вкладки: Расходы, Доходы, Календарь.',
-          'Диаграмма-пончик показывает доли категорий. Стиль (компактный / с иконками) настраивается.',
-          'Календарь: под каждым днём — итог, с фильтром доход / расход / чистый итог, внизу — сумма за месяц.',
-          'Отдельная вкладка «Графики» — динамика по периодам.',
+          'Одна лента: «Потрачено» со сравнением с прошлым периодом и прогнозом, показатели, подсказки, категории, календарь, динамика.',
+          'По графикам «Потрачено» и «Динамика» можно вести пальцем — покажется сумма за день или период.',
+          'Календарь: в каждом дне — сумма, режимы «Траты · Доходы · Оба · Итог»; нажми на день — увидишь его записи.',
+          'Внизу — «Спроси Кошель»: ассистент отвечает на вопросы о твоих деньгах.',
         ],
       },
       {
@@ -88,7 +90,7 @@ const GUIDE: Record<Lang, { title: string; subtitle: string; sections: GuideSect
         icon: <Target size={18} strokeWidth={2.2} />,
         title: 'Планирование',
         items: [
-          'Открывается кнопкой «Планирование» в профиле.',
+          'Открывается кнопкой «Планирование» в профиле или строкой бюджета на Главной.',
           'Бюджет — общий месячный лимит и прогресс расхода за текущий месяц.',
           'Лимиты — лимит на каждую категорию, с предупреждением при превышении.',
           'Цели — накопительные цели со своей валютой и иконкой.',
@@ -98,13 +100,14 @@ const GUIDE: Record<Lang, { title: string; subtitle: string; sections: GuideSect
       {
         id: 'profile',
         icon: <Trophy size={18} strokeWidth={2.2} />,
-        title: 'Профиль и достижения',
+        title: 'Прогресс и награды',
         items: [
+          'Всё про игру — на вкладке «Прогресс»: уровень, серия, задания, таблица лидеров, титулы и магазин.',
           'Уровень и XP растут за добавленные операции.',
           'Монеты зарабатываются за ежедневную серию и задания, тратятся в магазине наград.',
           'Ежедневная серия: заходи каждый день, держи стрик и забирай награду.',
           'В декабре вместо серии — новогодний адвент-календарь: окошко дня открывается на «Прогрессе», засчитывает день серии и дарит монеты, опыт и вещи новогодней коллекции. Пропущенное можно открыть позже за монеты, а 1 января за 24 окошка открывается главный подарок.',
-          'Достижения — магазин косметики: палитры (перекрашивают приложение), титулы и рамки аватара.',
+          'Магазин — косметика: палитры (перекрашивают приложение), обложки карты, эффекты, титулы и рамки аватара.',
         ],
       },
       {
@@ -114,7 +117,7 @@ const GUIDE: Record<Lang, { title: string; subtitle: string; sections: GuideSect
         items: [
           'Задания про само приложение: загляни в Аналитику, переключи период, создай категорию, поставь цель.',
           'За выполнение — XP и монеты, награда забирается кнопкой.',
-          'Через 3 часа после получения задание исчезает, и открывается новое — список всегда свежий.',
+          'Через 8 часов после получения награды на место задания встаёт следующее — список всегда свежий.',
         ],
       },
       {
@@ -132,7 +135,7 @@ const GUIDE: Record<Lang, { title: string; subtitle: string; sections: GuideSect
         icon: <Link2 size={18} strokeWidth={2.2} />,
         title: 'Рефералы',
         items: [
-          'В профиле есть реферальная ссылка-приглашение.',
+          'На «Прогрессе», в блоке «Пригласить друзей», — твоя ссылка-приглашение.',
           'За друзей, присоединившихся по ссылке, начисляются награды.',
           'Там же виден список тех, кто уже присоединился.',
         ],
@@ -146,7 +149,7 @@ const GUIDE: Record<Lang, { title: string; subtitle: string; sections: GuideSect
           'Сменил основную валюту — Кошель предложит перенести старые записи (суммы не пересчитываются, меняется только валюта).',
           'Вечерние напоминания записать траты — включаются и выключаются здесь или в боте командой /reminders.',
           'Тема: тёмная (по умолчанию), светлая или «Авто» — как в Telegram.',
-          'Стиль диаграммы, шапка Главной (дата / цель), лимиты по категориям, свои категории.',
+          'Шапка Главной (дата / цель), лимиты по категориям, свои категории, обучение заново.',
           'Демо-режим: пример данных за 2 года — твои реальные операции при этом не меняются.',
           '«Очистить всё» удаляет все данные — действие необратимо.',
         ],
@@ -180,6 +183,7 @@ const GUIDE: Record<Lang, { title: string; subtitle: string; sections: GuideSect
           'If operations use different currencies, the balance is split by currency automatically.',
           'To add an entry, tap the round “+” (bottom right) or the balance card.',
           'The avatar in the top right opens your profile.',
+          'Balance doesn’t match your card? Pick “All time” and tap “Reconcile” on the balance card — the difference is recorded as one adjustment that Analytics ignores.',
           'The header can show the date or progress towards a savings goal (set in Settings). Swipe to switch between several goals.',
         ],
       },
@@ -189,9 +193,10 @@ const GUIDE: Record<Lang, { title: string; subtitle: string; sections: GuideSect
         title: 'Adding an operation',
         items: [
           'Tap “+” (bottom right) or the balance card on Home, then pick Expense or Income at the top of the sheet.',
-          'Enter the amount and pick a category.',
-          'The currency chip next to the amount — each operation keeps its own currency (₴, €, $ …).',
-          'You can set a past date — the app focuses the period on that date so the entry doesn’t disappear.',
+          'On top is a card of the entry you’re making: it takes the category colour and holds the amount, currency, day and note.',
+          'Type the amount and pick a category — all categories are visible, frequent ones first. Hold a category and drag it to reorder.',
+          'The green key with a check is Save. Calculator signs are behind “±×”. Swipe down on the keypad to hide it.',
+          'The currency chip on the card — each operation keeps its own currency (₴, €, $ …). The day chip — today, yesterday or any date; the app focuses the period on it so the entry doesn’t disappear.',
         ],
       },
       {
@@ -209,12 +214,12 @@ const GUIDE: Record<Lang, { title: string; subtitle: string; sections: GuideSect
       {
         id: 'analytics',
         icon: <PieChart size={18} strokeWidth={2.2} />,
-        title: 'Analytics & charts',
+        title: 'Analytics',
         items: [
-          'Three tabs: Expenses, Income, Calendar.',
-          'The donut chart shows category shares. The style (compact / with icons) is configurable.',
-          'Calendar: each day shows its total, with an income / expense / net filter, and the monthly sum at the bottom.',
-          'A separate “Charts” tab shows trends across periods.',
+          'One feed: Spent with a comparison to the last period and a forecast, key numbers, tips, categories, calendar, trend.',
+          'Slide a finger along the Spent and Trend charts to see a day or period.',
+          'Calendar: each day shows its sum, with Spending · Income · Both · Net modes; tap a day to see its entries.',
+          'At the bottom — Ask Koshel: the assistant answers questions about your money.',
         ],
       },
       {
@@ -222,7 +227,7 @@ const GUIDE: Record<Lang, { title: string; subtitle: string; sections: GuideSect
         icon: <Target size={18} strokeWidth={2.2} />,
         title: 'Planning',
         items: [
-          'Opened with the “Planning” button in the profile.',
+          'Opened with the “Planning” button in the profile or the budget row on Home.',
           'Budget — a total monthly limit and this month’s spending progress.',
           'Limits — a limit per category, with a warning when exceeded.',
           'Goals — savings goals with their own currency and icon.',
@@ -232,13 +237,14 @@ const GUIDE: Record<Lang, { title: string; subtitle: string; sections: GuideSect
       {
         id: 'profile',
         icon: <Trophy size={18} strokeWidth={2.2} />,
-        title: 'Profile & achievements',
+        title: 'Progress & rewards',
         items: [
+          'Everything game-related lives on the Progress tab: level, streak, quests, leaderboard, titles and the shop.',
           'Level and XP grow with the operations you add.',
           'Coins are earned via the daily streak and quests, and spent in the rewards shop.',
           'Daily streak: open the app every day, keep the streak and claim the reward.',
           'In December the streak becomes a New Year advent calendar: today’s window on Progress counts as a streak day and gives coins, XP and New Year collection items. A missed window can be opened later for coins, and on January 1 the grand prize opens for 24 windows.',
-          'Achievements — a cosmetics shop: palettes (recolor the app), titles and avatar frames.',
+          'Shop — cosmetics: palettes (recolor the app), card covers, effects, titles and avatar frames.',
         ],
       },
       {
@@ -248,7 +254,7 @@ const GUIDE: Record<Lang, { title: string; subtitle: string; sections: GuideSect
         items: [
           'Quests are about the app itself: open Analytics, switch the period, create a category, set a goal.',
           'Completing them gives XP and coins, claimed with a button.',
-          '3 hours after claiming, a quest disappears and a new one opens — the list always stays fresh.',
+          '8 hours after you claim a reward, the next quest takes its place — the list always stays fresh.',
         ],
       },
       {
@@ -266,7 +272,7 @@ const GUIDE: Record<Lang, { title: string; subtitle: string; sections: GuideSect
         icon: <Link2 size={18} strokeWidth={2.2} />,
         title: 'Referrals',
         items: [
-          'Your profile has a referral invite link.',
+          'Your invite link is on Progress, in the “Invite friends” block.',
           'You get rewards for friends who join via your link.',
           'The list of people who already joined is shown there too.',
         ],
@@ -280,7 +286,7 @@ const GUIDE: Record<Lang, { title: string; subtitle: string; sections: GuideSect
           'Changed the main currency? Koshel offers to move your old entries (amounts aren’t converted, only the currency changes).',
           'Evening reminders to log expenses — turn them on or off here or in the bot with /reminders.',
           'Theme: dark (default), light or “Auto” — follows Telegram.',
-          'Chart style, Home header (date / goal), per-category limits, custom categories.',
+          'Home header (date / goal), per-category limits, custom categories, replay the tour.',
           'Demo mode: sample data for 2 years — your real operations are not affected.',
           '“Clear all” deletes all data — this cannot be undone.',
         ],
