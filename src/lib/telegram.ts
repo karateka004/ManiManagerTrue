@@ -61,6 +61,8 @@ interface TelegramWebApp {
   openTelegramLink: (url: string) => void
   /** Bot API 7.7+: вертикальный свайп сворачивает мини-апп — его можно выключить. */
   disableVerticalSwipes?: () => void
+  enableClosingConfirmation?: () => void
+  disableClosingConfirmation?: () => void
   enableVerticalSwipes?: () => void
   /** Версия Bot API клиента и проверка «не ниже». */
   version?: string
@@ -166,6 +168,28 @@ export function hapticNotify(type: NotificationType) {
  * Счётчик — шторки бывают одна поверх другой (операция → редактор категорий);
  * свайп возвращается, только когда закрылась последняя. Возвращает «отпустить».
  */
+/**
+ * Подтверждение закрытия мини-аппа (Bot API 6.2): Telegram сам спросит
+ * «Закрыть?», если человек тянет приложение вниз или жмёт «Закрыть». Текст —
+ * телеграмовский, свой поставить нельзя. Возвращает «выключить».
+ */
+export function confirmClosing(): () => void {
+  const wa = tg.webApp
+  if (!wa?.enableClosingConfirmation || !wa.disableClosingConfirmation || !wa.isVersionAtLeast?.('6.2')) return () => {}
+  try {
+    wa.enableClosingConfirmation()
+  } catch {
+    return () => {}
+  }
+  return () => {
+    try {
+      wa.disableClosingConfirmation?.()
+    } catch {
+      /* старый клиент */
+    }
+  }
+}
+
 let swipeLocks = 0
 export function lockVerticalSwipes(): () => void {
   const wa = tg.webApp

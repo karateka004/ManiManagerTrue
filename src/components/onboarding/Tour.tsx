@@ -1,12 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
-import { ArrowDown, Bell, Check, MessageCircle, Pencil, Send, Wallet, type LucideProps } from 'lucide-react'
+import { ArrowDown, Bell, Check, GraduationCap, MessageCircle, Pencil, Send, Wallet, type LucideProps } from 'lucide-react'
 import { useStore } from '../../store/transactions'
 import { detectCurrency } from '../../lib/currencyDetect'
 import { reportQuickStart, setReminders } from '../../lib/api'
 import { TOUR_DONE_KEY } from '../../lib/introKeys'
 import type { TourReason } from '../Intro'
 import { CURRENCY_ASKED_KEY } from '../../lib/currencyAsked'
-import { botCanWrite, canRequestBotWrite, hapticNotify, hapticTap, requestBotWrite, syncTelegramChrome, tg } from '../../lib/telegram'
+import { botCanWrite, canRequestBotWrite, confirmClosing, hapticNotify, hapticTap, requestBotWrite, syncTelegramChrome, tg } from '../../lib/telegram'
 import { useBackButton } from '../../lib/useBackButton'
 import { showToast } from '../../lib/toast'
 import { UNMASK, clarityEvent, clarityKeep, clarityTag } from '../../lib/clarity'
@@ -246,6 +246,44 @@ export function Tour({ onDone, reason = 'new' }: { onDone: () => void; reason?: 
     // Выход без подтверждения — зато вернуться можно (Настройки → «Пройти обучение»).
     showToast({ text: tx.again })
   }
+  // Перед выходом — один раз за показ спрашиваем «точно?»: половина новичков
+  // уходила с предложения или с первых шагов и потом не знала, что делать.
+  const [quitAsk, setQuitAsk] = useState(false)
+  const quitRef = useRef(false)
+  const askedQuit = useRef(false)
+  const showQuit = (v: boolean) => {
+    quitRef.current = v
+    setQuitAsk(v)
+  }
+  const requestExit = () => {
+    if (leavingRef.current) return
+    if (askedQuit.current) return exit()
+    askedQuit.current = true
+    hapticTap()
+    clarityEvent('onboarding_quit_ask')
+    showQuit(true)
+  }
+  const stay = () => {
+    clarityEvent('onboarding_quit_stay')
+    showQuit(false)
+    if (stepRef.current === 'offer') start()
+    else hapticTap()
+  }
+  /** «Назад» и касание мимо листа — просто вернуться туда, где был. */
+  const closeQuit = () => {
+    clarityEvent('onboarding_quit_stay')
+    showQuit(false)
+  }
+  const quitAnyway = () => {
+    showQuit(false)
+    exit()
+  }
+  // Закрыть приложение посреди обучения — Telegram переспросит (его текст).
+  useEffect(() => {
+    if (leaving) return
+    return confirmClosing()
+  }, [leaving])
+
   const start = () => {
     hapticTap()
     applyRegion()
@@ -299,7 +337,11 @@ export function Tour({ onDone, reason = 'new' }: { onDone: () => void; reason?: 
 
   // «Назад» Telegram и Escape — общая стопка: на предложении это «Не сейчас»,
   // на итоге — «Поехали», на шагах — выход (шторка операции поверх ловит своё).
-  useBackButton(!leaving, () => (stepRef.current === 'done' ? void finish(null) : exit()), STEPS[step].card === 'modal')
+  useBackButton(
+    !leaving,
+    () => (quitRef.current ? closeQuit() : stepRef.current === 'done' ? void finish(null) : requestExit()),
+    STEPS[step].card === 'modal' || quitAsk,
+  )
 
   // Шапка и нижняя полоса Telegram — под затемнение: в светлой теме зелёная
   // шапка над тёмным экраном выглядела оторванной. Уходим — как было.
@@ -687,7 +729,7 @@ export function Tour({ onDone, reason = 'new' }: { onDone: () => void; reason?: 
       if (free.current) return true
       if (!(target instanceof Element)) return false
       // Карточка обучения и тост («Записано · Отменить» — его кнопка должна работать).
-      if (target.closest('[data-tour-card], [role="status"]')) return true
+      if (target.closest('[data-tour-card], [data-tour-quit], [role="status"]')) return true
       const dlg = target.closest('[role="dialog"]')
       if (dlg && !dlg.querySelector(at('save'))) return true
       return STEPS[stepRef.current].spots.some((s) => !!s.tap && !!target.closest(s.tap))
@@ -836,7 +878,7 @@ export function Tour({ onDone, reason = 'new' }: { onDone: () => void; reason?: 
                     один слой, а здесь уходит всё обучение. */}
                 <button
                   type="button"
-                  onClick={exit}
+                  onClick={requestExit}
                   aria-label={tx.skipLabel}
                   className="press-soft -my-5 -mr-2 flex h-11 shrink-0 items-center rounded-full px-2.5 text-[13px] font-semibold text-white/[.6]"
                 >
@@ -877,7 +919,7 @@ export function Tour({ onDone, reason = 'new' }: { onDone: () => void; reason?: 
                     <button type="button" onClick={start} className="tour-main press-soft">
                       {tx.start}
                     </button>
-                    <button type="button" onClick={exit} className="tour-second press-soft">
+                    <button type="button" onClick={requestExit} className="tour-second press-soft">
                       {tx.decline}
                     </button>
                   </div>
@@ -984,6 +1026,31 @@ export function Tour({ onDone, reason = 'new' }: { onDone: () => void; reason?: 
           </div>
         </div>
       </div>
+
+      {quitAsk && !leaving && (
+        <div className="tour-quit" data-tour-quit style={{ pointerEvents: 'auto' }}>
+          <div className="tour-quit-dim" onClick={closeQuit} aria-hidden />
+          <div role="alertdialog" aria-modal="true" aria-labelledby="tour-quit-title" aria-describedby="tour-quit-text" {...UNMASK} className="tour-card tour-sheet">
+            <div className="tour-hero tour-hero-warn mx-auto flex items-center justify-center rounded-full text-white" aria-hidden>
+              <GraduationCap size={38} strokeWidth={2.1} />
+            </div>
+            <div id="tour-quit-title" className="tour-sheet-title mt-4 text-center font-extrabold leading-tight text-ink">
+              {tx.quitTitle}
+            </div>
+            <p id="tour-quit-text" className="tour-sheet-text mx-auto mt-1.5 max-w-[340px] text-center text-[15px] leading-snug text-ink-muted">
+              {tx.quitText}
+            </p>
+            <div className="tour-actions">
+              <button type="button" onClick={stay} className="tour-main press-soft" autoFocus>
+                {step === 'offer' ? tx.quitStart : tx.quitStay}
+              </button>
+              <button type="button" onClick={quitAnyway} className="tour-second tour-second-muted press-soft">
+                {tx.quitLeave}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

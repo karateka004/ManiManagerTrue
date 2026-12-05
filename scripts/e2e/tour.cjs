@@ -81,6 +81,12 @@ async function newApp(browser, { tz = 'Europe/Moscow', width = 390, height = 844
 
 const card = (page) => page.locator('[data-tour-card]')
 const cardText = (page) => card(page).textContent().catch(() => '')
+const quit = (page) => page.locator('[data-tour-quit]')
+// Выход из обучения теперь через «Точно пропустить?» (один раз за показ).
+const skipAnyway = async (page) => {
+  await page.waitForTimeout(400)
+  await page.tapEl(quit(page).getByRole('button', { name: 'Всё равно пропустить' }), 700)
+}
 const store = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('finance-mini-app:v1') || 'null'))
 const sheetOpen = (page) => page.evaluate(() => { const b = document.querySelector('[data-tour=save]'); return !!b && b.getBoundingClientRect().bottom <= innerHeight + 4 })
 const tour = (name) => `[data-tour="${name}"]`
@@ -193,10 +199,36 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
   {
     const { ctx, page, qs } = await newApp(browser)
     await page.tapEl(card(page).getByRole('button', { name: 'Не сейчас' }), 800)
-    ok(!(await card(page).count()), '«Не сейчас» — обучение закрыто')
+    ok((await quit(page).count()) && /Точно пропустить обучение/.test(await quit(page).textContent()) && (await card(page).count()), '«Не сейчас» — сперва «Точно пропустить?», обучение ещё здесь')
+    ok(qs.every((x) => x.x === undefined), 'пока спрашиваем — отказа в воронке нет', qs)
+    await page.screenshot({ path: path.join(OUT, 'tour-quit-offer.png') })
+    await skipAnyway(page)
+    ok(!(await card(page).count()) && !(await quit(page).count()), '«Всё равно пропустить» — обучение закрыто')
     ok(qs.at(-1)?.x === 0 && qs.at(-1)?.v === 2, '/qs: отказ на предложении', qs.at(-1))
     await page.tapEl(page.locator(tour('balance')), 900)
     ok(await sheetOpen(page), 'приложение нажимается: баланс открывает запись')
+    ok(page.errs.length === 0, 'ошибок нет', page.errs)
+    await ctx.close()
+  }
+
+  /* 2б. «Не сейчас» → «Пройти обучение» — обучение начинается. */
+  {
+    const { ctx, page, qs } = await newApp(browser)
+    await page.tapEl(card(page).getByRole('button', { name: 'Не сейчас' }), 800)
+    await page.tapEl(quit(page).getByRole('button', { name: 'Пройти обучение' }), 1200)
+    ok(!(await quit(page).count()) && /Нажми «\+»/.test(await cardText(page)), '«Пройти обучение» с вопроса — к «+»')
+    ok(qs.at(-1)?.s === 1 && qs.every((x) => x.x === undefined), '/qs: начали, отказа нет', qs)
+    ok(page.errs.length === 0, 'ошибок нет', page.errs)
+    await ctx.close()
+  }
+
+  /* 2в. Вопрос на 320×568 в светлой — кнопки в экране. */
+  {
+    const { ctx, page } = await newApp(browser, { width: 320, height: 568, theme: 'light' })
+    await page.tapEl(card(page).getByRole('button', { name: 'Не сейчас' }), 800)
+    const b = await quit(page).getByRole('button', { name: 'Всё равно пропустить' }).boundingBox()
+    ok(b && b.y + b.height <= 568, '320×568: «Всё равно пропустить» в экране', b)
+    await page.screenshot({ path: path.join(OUT, 'tour-quit-320-light.png') })
     ok(page.errs.length === 0, 'ошибок нет', page.errs)
     await ctx.close()
   }
@@ -228,9 +260,15 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
     await page.tapEl(page.locator(tour('save')), 1300)
     await page.reload(); await page.waitForTimeout(1500)
     ok(/Первая запись/.test(await cardText(page)), 'перезапуск после записи — продолжаем с баланса')
-    // «Пропустить» посреди — обучение уходит, всё нажимается.
+    // «Пропустить» посреди — сперва «точно?»; «Продолжить» оставляет на том же шаге.
+    await page.tapEl(card(page).getByRole('button', { name: 'Пропустить обучение' }), 700)
+    ok(await quit(page).count(), '«Пропустить» — сперва «Точно пропустить?»')
+    await page.screenshot({ path: path.join(OUT, 'tour-quit-step.png') })
+    await page.tapEl(quit(page).getByRole('button', { name: 'Продолжить обучение' }), 600)
+    ok(!(await quit(page).count()) && /Первая запись/.test(await cardText(page)), '«Продолжить обучение» — тот же шаг')
+    // Второй раз за показ не переспрашиваем — уходит сразу, всё нажимается.
     await page.tapEl(card(page).getByRole('button', { name: 'Пропустить обучение' }), 600)
-    ok(!(await card(page).count()), '«Пропустить» — обучение ушло')
+    ok(!(await card(page).count()) && !(await quit(page).count()), '«Пропустить» второй раз — обучение ушло без вопроса')
     await page.tapEl(page.locator(tour('tab-rewards')), 700)
     ok(await active(page, 'rewards'), 'после пропуска вкладки нажимаются')
     ok(page.errs.length === 0, 'ошибок нет', page.errs)
@@ -323,6 +361,7 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
     ok(shown === want, `${name}: обучение ${want ? 'предложено' : 'не предлагаем'}`)
     if (want) {
       await page.tapEl(card(page).getByRole('button', { name: 'Не сейчас' }), 600)
+      await skipAnyway(page)
       ok(!(await card(page).count()) && qs.length === 0, `${name}: «Не сейчас» закрывает, в воронку новичков не идёт`)
       await page.reload(); await page.waitForTimeout(3800)
       ok(!(await card(page).count()), `${name}: в тот же день второй раз не предлагаем`)
@@ -412,6 +451,10 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
   {
     // «Назад»/Escape на предложении — «Не сейчас»: обучение закрыто, тост про Настройки.
     const { ctx, page, qs } = await newApp(browser)
+    await page.keyboard.press('Escape'); await page.waitForTimeout(500)
+    ok(await quit(page).count(), 'Escape на предложении — сперва «Точно пропустить?»')
+    await page.keyboard.press('Escape'); await page.waitForTimeout(500)
+    ok(!(await quit(page).count()) && /Привет/.test(await cardText(page)), 'Escape на вопросе — назад к предложению')
     await page.keyboard.press('Escape'); await page.waitForTimeout(700)
     const toast = await page.locator('[data-toast]').textContent().catch(() => '')
     ok(!(await card(page).count()) && /Настройках/.test(toast || '') && qs.at(-1)?.x === 0, 'Escape на предложении закрывает обучение, тост «можно заново в Настройках»', { toast, q: qs.at(-1) })
