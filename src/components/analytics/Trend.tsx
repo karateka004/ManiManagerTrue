@@ -1,4 +1,4 @@
-import { memo, useMemo, useState } from 'react'
+import { memo, useMemo, useRef, useState } from 'react'
 import { useStore, selectAnalyticsCurrency } from '../../store/transactions'
 import { selectTrend, type TrendBucket, type TrendGranularity } from '../../store/analytics'
 import { dayjs, formatMoney } from '../../lib/format'
@@ -37,6 +37,20 @@ function axisNum(v: number, lang: string): string {
  */
 export const TrendWidget = memo(function TrendWidget() {
   const [gran, setGran] = useState<Gran>('month')
+  // Задание «Посмотри динамику» (событие visit_charts): с 2.11 отдельного сегмента
+  // нет, и задание было невыполнимо. Засчитываем, когда человек трогает график
+  // или переключает недели/месяцы/годы — один раз за показ.
+  const track = useStore((s) => s.track)
+  const seen = useRef(false)
+  const looked = () => {
+    if (seen.current) return
+    seen.current = true
+    track('visit_charts')
+  }
+  const pickGran = (g: Gran) => {
+    looked()
+    setGran(g)
+  }
   const buckets = useStore((s) => selectTrend(s, gran))
   const currency = useStore(selectAnalyticsCurrency)
   const lang = useStore((s) => s.lang)
@@ -100,7 +114,7 @@ export const TrendWidget = memo(function TrendWidget() {
       action={
         <GlassSeg
           value={gran}
-          onChange={setGran}
+          onChange={pickGran}
           options={[
             { id: 'week', label: t('w.gran_week') },
             { id: 'month', label: t('w.gran_month') },
@@ -137,7 +151,7 @@ export const TrendWidget = memo(function TrendWidget() {
           </div>
 
           <div key={gran} className="mt-4 flex">
-            <div className="relative min-w-0 flex-1" style={{ height: H, touchAction: 'pan-y' }} data-swipe-ignore {...scrub.handlers}>
+            <div className="relative min-w-0 flex-1" style={{ height: H, touchAction: 'pan-y' }} data-swipe-ignore {...scrub.handlers} onPointerDownCapture={looked}>
               {/* Сетка: ноль, половина, верх — в ровных числах. */}
               {[1, 0.5, 0].map((k) => (
                 <span
