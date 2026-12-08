@@ -1,4 +1,5 @@
 import { lazy, Suspense, useMemo, useRef, useState } from 'react'
+import { StoryShare } from '../components/StoryShare'
 import { Settings, Target, Check, ScrollText, Sparkles, Mic, ScanLine, MessageSquareText } from 'lucide-react'
 import { useStore, selectAllCategories, getCategory } from '../store/transactions'
 import { formatMoney, dayjs } from '../lib/format'
@@ -204,6 +205,8 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
           <Row title={t('profile.first_entry')} value={dayjs(stats.firstDate).format('D MMMM YYYY')} />
         )}
       </Group>
+      {/* Итоги года картинкой в историю Telegram — без сумм; кнопки нет, где Telegram не умеет. */}
+      {stats.count >= 5 && <StoryShare year={new Date().getFullYear()} className="mx-4 mt-3 !w-auto" />}
 
       <PlusCard onOpen={plusTester ? () => { hapticTap(); setPlusOpen(true) } : undefined} />
 

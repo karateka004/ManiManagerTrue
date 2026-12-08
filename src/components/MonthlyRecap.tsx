@@ -9,6 +9,7 @@ import { useCatName, useT } from '../lib/i18n'
 import { hapticTap } from '../lib/telegram'
 import { CategoryIcon } from './icons/CategoryIcon'
 import { MASK } from '../lib/clarity'
+import { StoryShare } from './StoryShare'
 
 /** Ключ последнего месяца, за который итоги уже посмотрели. */
 const SEEN_KEY = 'koshel:recap'
@@ -104,6 +105,7 @@ export function MonthlyRecap() {
         <Row label={t('recap.free_days')} value={String(summary.freeDays)} />
         <Row label={t('recap.count')} value={String(summary.count)} />
       </div>
+      <StoryShare monthStart={summary.monthStart} className="mx-4 mb-3.5 mt-3 !w-auto" />
     </div>
   )
 }

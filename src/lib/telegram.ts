@@ -445,3 +445,9 @@ export function addToHomeScreen(onAdded?: () => void): void {
     /* старый клиент */
   }
 }
+
+/** Умеет ли клиент открыть редактор историй с нашей картинкой (Bot API 7.8). */
+export function canShareToStory(): boolean {
+  const wa = tg.webApp
+  return !!wa?.shareToStory && !!wa.isVersionAtLeast?.('7.8') && !!tg.initData
+}

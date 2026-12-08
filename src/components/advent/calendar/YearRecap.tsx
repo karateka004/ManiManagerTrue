@@ -5,6 +5,7 @@ import { parseDay } from '../../../lib/day'
 import { CategoryIcon } from '../../icons/CategoryIcon'
 import { getCategory } from '../../../store/categories'
 import { useAdventT } from '../text'
+import { StoryShare } from '../../StoryShare'
 
 const MONTHS = {
   ru: ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'],
@@ -70,6 +71,7 @@ export function YearRecap({ year }: { year: number }) {
           </span>
         </div>
       )}
+      <StoryShare year={year} dark className="mt-3" />
     </div>
   )
 }

@@ -29,6 +29,7 @@ import { dropFromInbox, readInbox, MAX_INBOX_IMPORT } from './inbox'
 import { sendPromoOnce } from './promo'
 import { runWeeklyDigest } from './weekly'
 import { checkLimitAlerts } from './limitAlerts'
+import { putStory, serveStory } from './story'
 import { appInviteLink, CHANNEL, ensureAppLink, fanStats, launchOnce, trackFan } from './channel'
 import { sendStorageReportOnce } from './storage'
 import { clarityAction, clarityBlock, clarityNightly, clarityTick } from './clarity'
@@ -395,6 +396,12 @@ export default {
       }
       if (url.pathname === '/check-sub' && req.method === 'POST') {
         return await handleCheckSub(req, env, origin)
+      }
+      if (url.pathname === '/story' && req.method === 'POST') {
+        return await handleStoryPut(req, env, origin)
+      }
+      if (url.pathname.startsWith('/story/') && req.method === 'GET') {
+        return await serveStory(env, url.pathname)
       }
       if (url.pathname === '/qs' && req.method === 'POST') {
         return await handleQuickStart(req, env, origin)
@@ -1292,6 +1299,17 @@ const CHANNEL_USERNAME = '@Svyat_research'
  * (без 500), чтобы клиент просто показал «Подписаться». `fan` — шаг воронки
  * особого задания (см. trackFan), `link` — ссылка канала «из приложения».
  */
+/** Картинка итогов для истории Telegram: приложение присылает JPEG, получает адрес на час. */
+async function handleStoryPut(req: Request, env: Env, origin: string | null): Promise<Response> {
+  const body = (await readBody(req)) as { initData?: string; image?: unknown }
+  const user = await verifyInitData(body.initData ?? '', env.BOT_TOKEN)
+  if (!user) return json({ ok: false, error: 'bad_init_data' }, { status: 401 }, env, origin)
+  if (await isRateLimited(env, 'story', user.id, 6, 3600)) return tooMany(env, origin)
+  const r = await putStory(env, body.image)
+  if ('error' in r) return json({ ok: false, error: r.error }, { status: r.error === 'too_large' ? 413 : 400 }, env, origin)
+  return json({ ok: true, url: `${new URL(req.url).origin}/story/${r.id}.jpg` }, { status: 200 }, env, origin)
+}
+
 async function handleCheckSub(req: Request, env: Env, origin: string | null): Promise<Response> {
   const body = (await readBody(req)) as { initData?: string; fan?: unknown }
   const user = await verifyInitData(body.initData ?? '', env.BOT_TOKEN)
