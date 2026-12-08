@@ -84,6 +84,8 @@ export interface UserCard {
   rm?: 0
   /** Сколько разных валют встречается в операциях. */
   cc?: number
+  /** Ближайшие сроки открытых долгов, epoch-дни (до четырёх): бот напоминает в день срока, не читая блоб каждый вечер. */
+  du?: number[]
   /** Счётчики событий по коротким кодам (только ненулевые). */
   ev?: Record<string, number>
   /** Версия persist-стора — видно, кто ещё не обновился. */
@@ -169,6 +171,12 @@ export function buildUserCard(blob: string): UserCard | null {
   if (state.demoMode === true) card.dm = 1
   if (state.remindersEnabled === false) card.rm = 0
   if (currencies.size > 0) card.cc = currencies.size
+  // Сроки открытых долгов — не раньше позавчера: прошедшие давно боту не нужны.
+  const due = (Array.isArray(state.debts) ? (state.debts as { due?: unknown; closedAt?: unknown }[]) : [])
+    .filter((d) => d && !d.closedAt && typeof d.due === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(d.due))
+    .map((d) => Math.floor(Date.parse(d.due as string) / EPOCH_DAY))
+    .filter((d) => Number.isFinite(d) && d >= Math.floor(Date.now() / EPOCH_DAY) - 2)
+  if (due.length) card.du = [...new Set(due)].sort((a, b) => a - b).slice(0, 4)
   if (Object.keys(ev).length) card.ev = ev
   if (typeof version === 'number') card.v = version
   return card

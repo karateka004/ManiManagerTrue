@@ -32,6 +32,7 @@ import { checkLimitAlerts } from './limitAlerts'
 import { putStory, serveStory } from './story'
 import { getRates } from './rates'
 import { runRecurringPrompts } from './recurringPrompt'
+import { runDebtReminders } from './debts'
 import { appInviteLink, CHANNEL, ensureAppLink, fanStats, launchOnce, trackFan } from './channel'
 import { sendStorageReportOnce } from './storage'
 import { clarityAction, clarityBlock, clarityNightly, clarityTick } from './clarity'
@@ -498,6 +499,14 @@ export default {
               return new Set<string>()
             })
             return new Set([...skip, ...prompted])
+          })
+          // Срок долга сегодня — тоже отдельным сообщением.
+          .then(async (skip) => {
+            const debts = await runDebtReminders(env, event.scheduledTime, skip).catch((e) => {
+              console.error('[cron] долги', e)
+              return new Set<string>()
+            })
+            return new Set([...skip, ...debts])
           })
           .then((skip) => runDailyReminders(env, event.scheduledTime, skip)),
       )

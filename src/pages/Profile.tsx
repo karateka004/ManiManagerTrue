@@ -1,6 +1,6 @@
 import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import { StoryShare } from '../components/StoryShare'
-import { Settings, Target, Check, ScrollText, Sparkles, Mic, ScanLine, MessageSquareText } from 'lucide-react'
+import { Settings, Target, HandCoins, Check, ScrollText, Sparkles, Mic, ScanLine, MessageSquareText } from 'lucide-react'
 import { useStore, selectAllCategories, getCategory } from '../store/transactions'
 import { formatMoney, dayjs } from '../lib/format'
 import { Avatar } from '../components/Avatar'
@@ -20,6 +20,7 @@ import { APP_VERSION, VERSION_KEY, newReleasesSince } from '../lib/whatsnew'
 import { MASK } from '../lib/clarity'
 
 // Планирование (финансы) — ленивая шторка, грузится по первому открытию.
+const DebtsSheet = lazy(() => import('../components/DebtsSheet'))
 const PlanningSheet = lazy(() => import('../components/PlanningSheet').then((m) => ({ default: m.PlanningSheet })))
 // История обновлений — тоже лениво, открывается из строки «Обновления».
 const ChangelogSheet = lazy(() => import('../components/ChangelogSheet').then((m) => ({ default: m.ChangelogSheet })))
@@ -75,6 +76,12 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
   const [planningOpen, setPlanningOpen] = useState(false)
   const seenPlanning = useRef(false)
   if (planningOpen) seenPlanning.current = true
+
+  const [debtsOpen, setDebtsOpen] = useState(false)
+  const seenDebts = useRef(false)
+  if (debtsOpen) seenDebts.current = true
+  const openDebts = useStore((s) => s.debts.reduce((n, d) => n + (d.closedAt ? 0 : 1), 0))
+  const lang = useStore((s) => s.lang)
 
   const openPlanning = () => {
     track('open_planning')
@@ -237,6 +244,13 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
           chevron
           onClick={openPlanning}
         />
+        <Row
+          icon={<HandCoins size={18} strokeWidth={2} />}
+          title={lang === 'en' ? 'Debts' : 'Долги'}
+          value={openDebts > 0 ? <span className="text-ink-muted">{openDebts}</span> : undefined}
+          chevron
+          onClick={() => { hapticTap(); setDebtsOpen(true) }}
+        />
         {/* Настройки — и строкой меню: тут их ищут глазами, и подпись сразу
             говорит, что внутри. */}
         <Row
@@ -269,6 +283,9 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
 
       <Suspense fallback={null}>
         {seenPlanning.current && <PlanningSheet open={planningOpen} onClose={() => setPlanningOpen(false)} />}
+      </Suspense>
+      <Suspense fallback={null}>
+        {seenDebts.current && <DebtsSheet open={debtsOpen} onClose={() => setDebtsOpen(false)} />}
       </Suspense>
 
       <Suspense fallback={null}>

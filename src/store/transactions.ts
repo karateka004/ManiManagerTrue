@@ -54,6 +54,29 @@ export interface Investment {
 
 export type InvestmentKind = 'deposit' | 'stocks' | 'crypto' | 'cash' | 'other'
 
+/**
+ * Долг (2.15): дал в долг или взял. Как и активы, живёт отдельно от операций —
+ * на баланс, бюджеты и аналитику не влияет: это памятка «кто кому сколько»,
+ * а не трата. Возвраты копятся в `repaid`; вернули всё — долг закрыт.
+ */
+export interface Debt {
+  id: string
+  /** lent — должны мне; borrowed — должен я. */
+  dir: 'lent' | 'borrowed'
+  person: string
+  amount: number
+  /** Сколько уже вернули. */
+  repaid: number
+  currency: Currency
+  /** Когда дали (ISO-момент). */
+  date: string
+  /** Срок возврата 'ГГГГ-ММ-ДД' — в этот день напомнит бот. */
+  due?: string
+  note?: string
+  /** Момент закрытия (вернули всё или простили). */
+  closedAt?: number
+}
+
 export interface Goal {
   id: string
   title: string
@@ -172,6 +195,8 @@ export interface State {
   goals: Goal[]
   /** Инвестиции и сбережения (витрина капитала, на бюджеты не влияет). */
   investments: Investment[]
+  /** Долги: кто кому сколько (на баланс не влияют). */
+  debts: Debt[]
   /**
    * Валюты быстрого выбора в форме операции (до 3).
    * Пустой массив = подобрать автоматически по данным (`selectQuickCurrencies`).
@@ -299,6 +324,14 @@ interface Actions {
   updateInvestment: (id: string, patch: Partial<Pick<Investment, 'title' | 'amount' | 'rate' | 'kind' | 'currency'>>) => void
   /** Удалить актив. */
   removeInvestment: (id: string) => void
+  addDebt: (d: { dir: Debt['dir']; person: string; amount: number; currency?: Currency; due?: string; note?: string }) => void
+  /** Записать возврат (часть или всё). Вернули всё — долг закрывается. */
+  repayDebt: (id: string, amount: number) => void
+  /** Закрыть целиком (вернули остаток) или открыть снова. */
+  setDebtClosed: (id: string, closed: boolean) => void
+  removeDebt: (id: string) => void
+  /** Вернуть удалённый долг (тост «Отменить»). */
+  restoreDebt: (d: Debt) => void
   /** Внести взнос в цель (delta может быть отрицательным). */
   contributeGoal: (id: string, delta: number) => void
   /** Задать содержимое шапки «Главной». */
@@ -485,7 +518,7 @@ function sanitizePersisted(raw: unknown): Record<string, unknown> {
   }
 
   // Контейнеры: если тип не тот, приложение упадёт на первом же .map/.filter.
-  for (const key of ['customCategories', 'goals', 'investments', 'owned', 'quickCurrencies', 'claimedQuests', 'advent', 'categoryOrder']) {
+  for (const key of ['customCategories', 'goals', 'investments', 'debts', 'owned', 'quickCurrencies', 'claimedQuests', 'advent', 'categoryOrder']) {
     if (s[key] !== undefined && !Array.isArray(s[key])) s[key] = []
   }
   // Окошки адвента — только строки: число или объект в списке ломали бы подсчёт.
@@ -533,7 +566,7 @@ function sanitizePersisted(raw: unknown): Record<string, unknown> {
     }
   }
   // Элементы списков без id (или не объекты) роняют ключи и поиск по id.
-  for (const key of ['goals', 'investments', 'customCategories']) {
+  for (const key of ['goals', 'investments', 'debts', 'customCategories']) {
     if (Array.isArray(s[key])) {
       s[key] = (s[key] as unknown[]).filter(
         (x) => !!x && typeof x === 'object' && typeof (x as { id?: unknown }).id === 'string',
@@ -782,6 +815,7 @@ export const useStore = create<State & Actions>()(
       monthlyBudget: 0,
       goals: [],
       investments: [],
+      debts: [],
       quickCurrencies: [],
       categoryOrder: [],
       homeHeaderMode: 'date',
@@ -1130,6 +1164,46 @@ export const useStore = create<State & Actions>()(
 
       removeInvestment: (id) =>
         set((s) => ({ investments: s.investments.filter((i) => i.id !== id) })),
+
+      addDebt: ({ dir, person, amount, currency, due, note }) =>
+        set((s) => {
+          if (!Number.isFinite(amount) || amount <= 0) return s
+          const debt: Debt = {
+            id: 'debt_' + cuid(),
+            dir,
+            person: person.trim().slice(0, 40) || '—',
+            amount,
+            repaid: 0,
+            currency: currency ?? s.currency,
+            date: new Date().toISOString(),
+            ...(due && /^\d{4}-\d{2}-\d{2}$/.test(due) ? { due } : {}),
+            ...(note?.trim() ? { note: note.trim().slice(0, 80) } : {}),
+          }
+          return { debts: [debt, ...s.debts] }
+        }),
+      repayDebt: (id, amount) =>
+        set((s) => {
+          if (!Number.isFinite(amount) || amount <= 0) return s
+          return {
+            debts: s.debts.map((d) => {
+              if (d.id !== id) return d
+              const repaid = Math.min(d.amount, Math.round((d.repaid + amount) * 100) / 100)
+              const { closedAt: _was, ...rest } = d
+              return repaid >= d.amount ? { ...rest, repaid, closedAt: Date.now() } : { ...rest, repaid }
+            }),
+          }
+        }),
+      setDebtClosed: (id, closed) =>
+        set((s) => ({
+          debts: s.debts.map((d) => {
+            if (d.id !== id) return d
+            const { closedAt: _was, ...rest } = d
+            // Открыть снова полностью возвращённый — значит, возврат записали по ошибке.
+            return closed ? { ...rest, repaid: d.amount, closedAt: Date.now() } : { ...rest, repaid: d.repaid >= d.amount ? 0 : d.repaid }
+          }),
+        })),
+      removeDebt: (id) => set((s) => ({ debts: s.debts.filter((d) => d.id !== id) })),
+      restoreDebt: (d) => set((s) => (s.debts.some((x) => x.id === d.id) ? s : { debts: [d, ...s.debts] })),
       contributeGoal: (id, delta) =>
         set((s) => ({
           goals: s.goals.map((g) =>
@@ -1245,7 +1319,7 @@ export const useStore = create<State & Actions>()(
     }),
     {
       name: 'finance-mini-app:v1',
-      version: 20,
+      version: 21,
       storage: throttledStorage as PersistStorage<State & Actions>,
       // Нормализуем снимок ПОСЛЕ миграций и перед тем, как он станет состоянием.
       merge: (persisted, current) => ({ ...current, ...sanitizePersisted(persisted) }),
@@ -1349,6 +1423,10 @@ export const useStore = create<State & Actions>()(
         // v20 (2.14): свой порядок категорий в шторке записи (пусто — умный).
         if (persisted && version < 20) {
           if (!Array.isArray(persisted.categoryOrder)) persisted.categoryOrder = []
+        }
+        // v21 (2.15): долги — отдельный список, на операции не влияет.
+        if (persisted && version < 21) {
+          if (!Array.isArray(persisted.debts)) persisted.debts = []
         }
         return persisted
       },

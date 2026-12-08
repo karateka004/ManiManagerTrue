@@ -425,7 +425,7 @@ function legacyMerge(
 ): { merged: Record<string, unknown>; differs: boolean } {
   const merged: Record<string, unknown> = { ...cloud }
   let differs = false
-  for (const k of ['transactions', 'customCategories', 'goals', 'investments']) {
+  for (const k of ['transactions', 'customCategories', 'goals', 'investments', 'debts']) {
     const mine = Array.isArray(local[k]) ? (local[k] as { id: string }[]) : []
     const theirs = Array.isArray(cloud[k]) ? (cloud[k] as { id: string }[]) : []
     const add = localAdditions(mine, theirs, since)
