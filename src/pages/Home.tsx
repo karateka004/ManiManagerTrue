@@ -24,6 +24,7 @@ import { readPendingRelabel } from '../lib/relabelPending'
 import { ONBOARDED_KEY } from '../lib/introKeys'
 import { todayDoorWaiting } from '../lib/season'
 import { channelNudgeDue } from '../lib/channelNudge'
+import { HOME_NUDGE_MIN_RECORDS, homeNudgeDue } from '../lib/homeNudge'
 import { MASK } from '../lib/clarity'
 
 // Планирование — та же ленивая шторка, что в Профиле (общий чанк).
@@ -36,6 +37,7 @@ const CurrencyNudge = lazy(() => import('../components/home/CurrencyNudge'))
 const RemindNudge = lazy(() => import('../components/home/RemindNudge'))
 const AdventNudge = lazy(() => import('../components/home/AdventNudge'))
 const ChannelNudge = lazy(() => import('../components/home/ChannelNudge'))
+const HomeScreenNudge = lazy(() => import('../components/home/HomeScreenNudge'))
 const ReconcileSheet = lazy(() => import('../components/home/ReconcileSheet'))
 
 interface Props {
@@ -86,6 +88,7 @@ export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd,
           сдвигать только что обновившийся баланс. */}
       <RemindNudgeGate />
       <AdventNudgeGate onOpen={onOpenAdvent} />
+      <HomeScreenNudgeGate />
       <ChannelNudgeGate />
       <MonthlyRecap />
       <DueRecurring />
@@ -154,10 +157,28 @@ function ChannelNudgeGate() {
   const eligible = useStore((s) => !s.demoMode && s.transactions.length >= 3 && !todayDoorWaiting(s.advent))
   const currencyFirst = useStore((s) => s.currency === 'USD' && !s.demoMode) && !currencyAsked()
   const remindFirst = useStore((s) => s.remindersEnabled) && !botCanWrite() && !remindAsked()
-  if (!eligible || currencyFirst || remindFirst || !tg.isInTelegram || !onboarded() || !channelNudgeDue()) return null
+  const homeFirst = useStore((s) => s.transactions.length >= HOME_NUDGE_MIN_RECORDS) && homeNudgeDue()
+  if (!eligible || currencyFirst || remindFirst || homeFirst || !tg.isInTelegram || !onboarded() || !channelNudgeDue()) return null
   return (
     <Suspense fallback={null}>
       <ChannelNudge />
+    </Suspense>
+  )
+}
+
+/**
+ * «Кошель на главный экран» — тем, кто уже пользуется (5+ записей), в Telegram.
+ * Раньше канала: ярлык возвращает человека сам, без сообщений. Умеет ли телефон
+ * и стоит ли ярлык, спрашивает сама карточка (ленивая) — и молчит, если да.
+ */
+function HomeScreenNudgeGate() {
+  const eligible = useStore((s) => !s.demoMode && s.transactions.length >= HOME_NUDGE_MIN_RECORDS && !todayDoorWaiting(s.advent))
+  const currencyFirst = useStore((s) => s.currency === 'USD' && !s.demoMode) && !currencyAsked()
+  const remindFirst = useStore((s) => s.remindersEnabled) && !botCanWrite() && !remindAsked()
+  if (!eligible || currencyFirst || remindFirst || !tg.isInTelegram || !onboarded() || !homeNudgeDue()) return null
+  return (
+    <Suspense fallback={null}>
+      <HomeScreenNudge />
     </Suspense>
   )
 }

@@ -9,7 +9,9 @@ import {
 } from '../store/transactions'
 import type { Category } from '../store/categories'
 import {
+  addToHomeScreen,
   botCanWrite,
+  homeScreenStatus,
   canRequestBotWrite,
   confirmAction,
   hapticNotify,
@@ -21,6 +23,7 @@ import {
 } from '../lib/telegram'
 import { setReminders, fetchReminders, exportTransactions, BOT_USERNAME } from '../lib/api'
 import { showToast } from '../lib/toast'
+import { markHomeNudgeDone } from '../lib/homeNudge'
 import { buildCsv } from '../lib/csv'
 import { parseTransactionsCsv, type ParsedRow } from '../lib/csvImport'
 import { CategoryIcon } from '../components/icons/CategoryIcon'
@@ -408,6 +411,7 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
           checked={remindersEnabled}
           onClick={toggleReminders}
         />
+        <HomeIconRow en={lang === 'en'} />
       </Group>
 
       {/* О приложении */}
@@ -748,5 +752,39 @@ function ImportRow() {
         }}
       />
     </>
+  )
+}
+
+/**
+ * «Иконка на главный экран» (Bot API 8.0): строка есть, только если телефон
+ * умеет и ярлыка ещё нет. Тексты здесь — общий словарь целиком в стартовом чанке.
+ */
+function HomeIconRow({ en }: { en: boolean }) {
+  const [can, setCan] = useState(false)
+  useEffect(() => {
+    let live = true
+    void homeScreenStatus().then((st) => {
+      if (live) setCan(st === 'missed' || st === 'unknown')
+    })
+    return () => {
+      live = false
+    }
+  }, [])
+  if (!can) return null
+  return (
+    <Row
+      title={en ? 'Home screen icon' : 'Иконка на главный экран'}
+      subtitle={en ? 'Open Koshel in one tap, like a regular app' : 'Открывать Кошель в одно касание, как обычное приложение'}
+      wrap
+      chevron
+      onClick={() => {
+        hapticSelect()
+        addToHomeScreen(() => {
+          markHomeNudgeDone()
+          setCan(false)
+          showToast({ icon: 'check', text: en ? 'Icon added' : 'Иконка добавлена' })
+        })
+      }}
+    />
   )
 }

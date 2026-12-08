@@ -71,7 +71,14 @@ interface TelegramWebApp {
   showConfirm?: (message: string, callback?: (ok: boolean) => void) => void
   /** Bot API 6.9+: родное окно «разрешить боту писать вам». */
   requestWriteAccess?: (callback?: (granted: boolean) => void) => void
+  /** Bot API 8.0+: ярлык мини-аппа на главном экране телефона. */
+  addToHomeScreen?: () => void
+  checkHomeScreenStatus?: (callback?: (status: HomeScreenStatus) => void) => void
+  /** Bot API 7.8+: открыть редактор историй с готовой картинкой. */
+  shareToStory?: (mediaUrl: string, params?: { text?: string; widget_link?: { url: string; name?: string } }) => void
 }
+
+export type HomeScreenStatus = 'unsupported' | 'unknown' | 'added' | 'missed'
 
 declare global {
   interface Window {
@@ -397,3 +404,44 @@ export function requestBotWrite(): Promise<boolean> {
   return writeRequest
 }
 
+
+/**
+ * Можно ли предложить ярлык на главный экран (Bot API 8.0). 'added' — уже стоит,
+ * 'unsupported' — телефон или клиент не умеет; 'unknown' — Telegram не знает,
+ * предлагать можно. Старый клиент и не Telegram — 'unsupported'.
+ */
+export function homeScreenStatus(): Promise<HomeScreenStatus> {
+  const wa = tg.webApp
+  if (!wa?.addToHomeScreen || !wa.checkHomeScreenStatus || !wa.isVersionAtLeast?.('8.0')) return Promise.resolve('unsupported')
+  return new Promise((resolve) => {
+    // Клиент может не ответить вовсе — не держим карточку в ожидании вечно.
+    const timer = window.setTimeout(() => resolve('unsupported'), 2500)
+    try {
+      wa.checkHomeScreenStatus!((status) => {
+        window.clearTimeout(timer)
+        resolve(status)
+      })
+    } catch {
+      window.clearTimeout(timer)
+      resolve('unsupported')
+    }
+  })
+}
+
+/** Родное окно Telegram «Добавить на главный экран». `onAdded` — когда человек согласился. */
+export function addToHomeScreen(onAdded?: () => void): void {
+  const wa = tg.webApp
+  if (!wa?.addToHomeScreen) return
+  if (onAdded) {
+    const done = () => {
+      wa.offEvent('homeScreenAdded', done)
+      onAdded()
+    }
+    wa.onEvent('homeScreenAdded', done)
+  }
+  try {
+    wa.addToHomeScreen()
+  } catch {
+    /* старый клиент */
+  }
+}
