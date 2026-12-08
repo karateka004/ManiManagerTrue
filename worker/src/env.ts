@@ -13,6 +13,8 @@ export interface Env {
   ALLOWED_ORIGINS?: string
   /** Режим ежедневной рассылки напоминаний: 'off' | 'owner' | 'all' (по умолчанию 'off'). */
   REMINDERS_MODE?: string
+  /** Новые сообщения бота (недельный отчёт, лимиты, регулярные платежи, долги): off | owner | all. Нет — all. */
+  BOT_EXTRAS?: string
   /** Секрет для owner-only ручных ручек (/admin/test, /admin/webhook). */
   ADMIN_KEY?: string
   /**

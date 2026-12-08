@@ -33,6 +33,43 @@ export interface ReleaseNote {
 /** Новые записи — сверху. */
 export const RELEASES: ReleaseNote[] = [
   {
+    version: '2.15.0',
+    date: '2026-12-08',
+    title: { ru: 'Долги, общий баланс и итоги в истории', en: 'Debts, total balance and story recaps' },
+    items: [
+      {
+        text: {
+          ru: 'Долги: Профиль → «Долги». Запиши, кому дал или у кого взял, отмечай возвраты частями — а в день срока бот напомнит. На баланс долги не влияют.',
+          en: 'Debts: Profile → “Debts”. Note who you lent to or borrowed from, mark partial repayments — the bot reminds you on the due date. Debts don’t affect your balance.',
+        },
+      },
+      {
+        text: {
+          ru: 'Несколько валют? На карточке баланса появилась строка «Все валюты ≈» — всё вместе в основной валюте по курсу.',
+          en: 'Several currencies? The balance card now shows “All currencies ≈” — everything together in your main currency at the current rate.',
+        },
+      },
+      {
+        text: {
+          ru: 'Итоги года и месяца — картинкой в историю Telegram: кнопка «Поделиться в истории» в Профиле. Только счёт и доли, без сумм.',
+          en: 'Year and month recaps as a Telegram story: “Share to story” in Profile. Counts and shares only, no amounts.',
+        },
+      },
+      {
+        text: {
+          ru: 'Бот стал полезнее: итоги недели по воскресеньям, предупреждение на 80 % лимита и при превышении, «Пора записать» в день регулярного платежа — одной кнопкой.',
+          en: 'A more helpful bot: a weekly recap on Sundays, a heads-up at 80% of a limit and when it’s exceeded, and a one-tap “time to log” on the day of a regular payment.',
+        },
+      },
+      {
+        text: {
+          ru: 'Кошель можно вынести иконкой на главный экран телефона: Настройки → Уведомления.',
+          en: 'Put Koshel on your phone’s home screen: Settings → Notifications.',
+        },
+      },
+    ],
+  },
+  {
     version: '2.14.1',
     date: '2026-12-01',
     title: { ru: 'Сверка баланса', en: 'Balance reconciliation' },

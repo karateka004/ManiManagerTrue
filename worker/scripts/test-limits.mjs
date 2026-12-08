@@ -94,5 +94,17 @@ const env = (kv) => ({ BOT_TOKEN: 'x', REFERRALS: kv })
   check('запись в боте — после синхронизации без повтора', calls.length === 0 && /"cafe":100/.test(await kv.get('limal:11')))
 }
 
+// Рубильник BOT_EXTRAS: owner — только владельцу, off — никому; метка всё равно двигается.
+{
+  const kv = new FakeKV()
+  await kv.put('limal:12', JSON.stringify({ m: '2026-12', s: {} }))
+  await kv.put('limal:1', JSON.stringify({ m: '2026-12', s: {} }))
+  calls = []
+  await checkLimitAlerts({ ...env(kv), BOT_EXTRAS: 'owner', OWNER_CHAT_ID: '1' }, 12, blob([tx(6000)]), now)
+  check('BOT_EXTRAS=owner: чужому не пишем, порог запомнен', calls.length === 0 && /"cafe":100/.test(await kv.get('limal:12')))
+  await checkLimitAlerts({ ...env(kv), BOT_EXTRAS: 'owner', OWNER_CHAT_ID: '1' }, 1, blob([tx(6000)]), now)
+  check('BOT_EXTRAS=owner: владельцу пишем', calls.length === 1)
+}
+
 console.log(failed ? `test-limits: упало ${failed}` : `test-limits: ${passed} проверок — пороги 80/100 %, один раз в месяц, кому не пишем`)
 process.exit(failed ? 1 : 0)

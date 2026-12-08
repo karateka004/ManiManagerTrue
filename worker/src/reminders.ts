@@ -565,3 +565,14 @@ export async function markUnreachable(env: Env, id: string, description?: string
   await env.REFERRALS.put(`blocked:${id}`, '1')
   return 'blocked'
 }
+
+/**
+ * Рубильник новых сообщений бота (недельный отчёт, лимиты, регулярные платежи,
+ * долги) — `BOT_EXTRAS` в wrangler.toml: "owner" — только владельцу (проверка на
+ * себе перед выкатом), "off" — никому, "all" или не задано — всем.
+ */
+export function extrasAllowed(env: Env, id: string | number): boolean {
+  const mode = (env.BOT_EXTRAS ?? 'all').trim()
+  if (mode === 'off') return false
+  return mode === 'owner' ? String(id) === String(env.OWNER_CHAT_ID) : true
+}

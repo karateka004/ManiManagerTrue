@@ -18,7 +18,7 @@ import { APP_URL, BTN_OPEN } from './app'
 import { mskDay, mskDayOfIso, type UserContext } from './context'
 import { CATEGORY_EN, plural, roundMoney } from './facts'
 import { formatMoney } from './money'
-import { markUnreachable } from './reminders'
+import { extrasAllowed, markUnreachable } from './reminders'
 import { escapeHtml, sendMessage } from './tg'
 import { DEFAULT_CATEGORIES } from '../../shared/categories'
 
@@ -136,7 +136,7 @@ export async function checkLimitAlerts(env: Env, id: string | number, blob: stri
   const next: Record<string, number> = { ...before }
   for (const r of grown) next[r.id] = r.level
   if (mark.m !== month || !sameMarks(before, next)) await env.REFERRALS.put(key, JSON.stringify({ m: month, s: next } satisfies Mark))
-  if (!grown.length) return 0
+  if (!grown.length || !extrasAllowed(env, id)) return 0
 
   const choice = await env.REFERRALS.get(`remind:${id}`)
   if (choice === '0' || choice === 'b' || choice === 'n') return 0

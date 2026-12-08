@@ -24,7 +24,7 @@ import { loadContext, mondayOf, mskDay, type UserContext } from './context'
 import { DAY_MS } from './days'
 import { CATEGORY_EN, plural, roundMoney } from './facts'
 import { formatMoney } from './money'
-import { REM_SLOTS, localDay, localHour, markUnreachable, readChoices, reminderClock, slotForId } from './reminders'
+import { extrasAllowed, REM_SLOTS, localDay, localHour, markUnreachable, readChoices, reminderClock, slotForId } from './reminders'
 import { escapeHtml, sendMessage } from './tg'
 
 export const WEEKLY_PREFIX = 'weekly:'
@@ -126,6 +126,7 @@ export async function runWeeklyDigest(env: Env, nowMs: number): Promise<Set<stri
   const due: { id: string; tz: number; rm?: number }[] = []
   const consider = (id: string, lastActive: number, clock: { tz: number; start: number }, rm?: number) => {
     if (mode === 'owner' && id !== String(env.OWNER_CHAT_ID)) return
+    if (!extrasAllowed(env, id)) return
     if (!isLocalSunday(nowMs, clock.tz)) return
     if (localHour(nowMs, clock.tz) !== clock.start + slotForId(id, REM_SLOTS)) return
     if (!(lastActive > nowMs - ACTIVE_WINDOW_DAYS * DAY_MS)) return

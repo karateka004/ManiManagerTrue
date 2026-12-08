@@ -12,7 +12,7 @@ import { APP_URL, BTN_OPEN } from './app'
 import { DAY_MS } from './days'
 import { formatMoney } from './money'
 import { readState } from './recurringPrompt'
-import { REM_SLOTS, localHour, markUnreachable, readChoices, reminderClock, slotForId } from './reminders'
+import { extrasAllowed, REM_SLOTS, localHour, markUnreachable, readChoices, reminderClock, slotForId } from './reminders'
 import { escapeHtml, sendMessage } from './tg'
 
 export const DEBT_REM_PREFIX = 'debtrem:'
@@ -69,7 +69,7 @@ export async function runDebtReminders(env: Env, nowMs: number, skip?: ReadonlyS
     for (const k of page.keys) {
       const id = k.name.slice(DATA_PREFIX.length)
       const m = k.metadata
-      if (!id || !/^\d+$/.test(id) || skip?.has(id) || !Array.isArray(m?.c?.du)) continue
+      if (!id || !/^\d+$/.test(id) || skip?.has(id) || !Array.isArray(m?.c?.du) || !extrasAllowed(env, id)) continue
       const clock = reminderClock(m.tz, m.c.cur)
       if (localHour(nowMs, clock.tz) !== clock.start + slotForId(id, REM_SLOTS)) continue
       const today = Math.floor((nowMs + clock.tz * 60_000) / DAY_MS)

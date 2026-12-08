@@ -123,6 +123,10 @@ check('западнее: воскресный вечер, хотя по МСК �
   await runWeeklyDigest({ ...env(kv), REMINDERS_MODE: 'off' }, sunday)
   await runWeeklyDigest({ ...env(kv), REMINDERS_MODE: 'owner' }, sunday)
   check('off и owner — людям ничего', sent().length === 0)
+  calls = []
+  await runWeeklyDigest({ ...env(kv), BOT_EXTRAS: 'owner' }, sunday)
+  await runWeeklyDigest({ ...env(kv), BOT_EXTRAS: 'off' }, sunday)
+  check('BOT_EXTRAS owner/off — людям ничего', sent().length === 0)
 }
 
 // Западный пояс: воскресенье 18:00 в UTC−5 = понедельник 02:00 МСК — неделя не «новая пустая».

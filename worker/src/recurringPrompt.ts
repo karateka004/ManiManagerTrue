@@ -20,7 +20,7 @@ import { readInbox } from './inbox'
 import { DAY_MS } from './days'
 import { CATEGORY_EN } from './facts'
 import { formatMoney } from './money'
-import { REM_SLOTS, localHour, markUnreachable, readChoices, reminderClock, slotForId } from './reminders'
+import { extrasAllowed, REM_SLOTS, localHour, markUnreachable, readChoices, reminderClock, slotForId } from './reminders'
 import { escapeHtml, sendMessage } from './tg'
 import { DEFAULT_CATEGORIES, type Category } from '../../shared/categories'
 import { buildRecurring, type RecurTx, type Recurring } from '../../shared/recurring'
@@ -161,7 +161,7 @@ export async function runRecurringPrompts(env: Env, nowMs: number, skip?: Readon
     for (const k of page.keys) {
       const id = k.name.slice(DATA_PREFIX.length)
       const m = k.metadata
-      if (!id || !/^\d+$/.test(id) || skip?.has(id) || !m) continue
+      if (!id || !/^\d+$/.test(id) || skip?.has(id) || !m || !extrasAllowed(env, id)) continue
       if ((m.c?.ops ?? 0) < MIN_OPS) continue
       const seen = Math.max(typeof m.updatedAt === 'number' ? m.updatedAt : 0, typeof m.seen === 'number' ? m.seen : 0)
       if (!(seen > nowMs - ACTIVE_WINDOW_DAYS * DAY_MS)) continue
