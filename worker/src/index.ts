@@ -30,6 +30,7 @@ import { sendPromoOnce } from './promo'
 import { runWeeklyDigest } from './weekly'
 import { checkLimitAlerts } from './limitAlerts'
 import { putStory, serveStory } from './story'
+import { getRates } from './rates'
 import { appInviteLink, CHANNEL, ensureAppLink, fanStats, launchOnce, trackFan } from './channel'
 import { sendStorageReportOnce } from './storage'
 import { clarityAction, clarityBlock, clarityNightly, clarityTick } from './clarity'
@@ -396,6 +397,12 @@ export default {
       }
       if (url.pathname === '/check-sub' && req.method === 'POST') {
         return await handleCheckSub(req, env, origin)
+      }
+      if (url.pathname === '/rates' && req.method === 'GET') {
+        // Курсы валют: общие для всех, без входа; телефон и CDN держат час.
+        const rates = await getRates(env, Date.now())
+        if (!rates) return json({ ok: false, error: 'unavailable' }, { status: 503 }, env, origin)
+        return json({ ok: true, ...rates }, { status: 200, headers: { 'Cache-Control': 'public, max-age=3600' } }, env, origin)
       }
       if (url.pathname === '/story' && req.method === 'POST') {
         return await handleStoryPut(req, env, origin)

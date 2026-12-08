@@ -3,6 +3,8 @@ import { AnimatedMoney } from './ui/Odometer'
 import { useHeroSkin } from '../lib/useHeroSkin'
 import type { PointerEvent as ReactPointerEvent } from 'react'
 import { useT } from '../lib/i18n'
+import { sumIn, useRates } from '../lib/rates'
+import { formatShortDate } from '../lib/format'
 import type { Currency } from '../lib/currencies'
 import { hapticTap } from '../lib/telegram'
 import { clarityEvent } from '../lib/clarity'
@@ -133,11 +135,40 @@ export function BalanceCard({ onTap, onReconcile }: { onTap?: () => void; onReco
               ))}
             </div>
           )}
+          {/* Валют несколько, а на карточке одна (выбранный счёт): ниже — всё вместе по курсу. */}
+          {allEntries.length > 1 && <TotalInMain entries={allEntries} currency={currency} />}
           {/* Подпись действия для экранного диктора — после суммы, а не вместо
               неё (aria-label заглушил бы сам баланс). */}
           {tap && <span className="sr-only">{t('balance.tap')}</span>}
         </div>
       </div>
+    </div>
+  )
+}
+
+/**
+ * «Все валюты ≈» в основной валюте — когда валют несколько (на карточке — один счёт). Курсы справочные (воркер,
+ * раз в сутки): итог помечен «≈» и датой курса. Курсов нет — строки нет.
+ */
+function TotalInMain({
+  entries,
+  currency,
+}: {
+  entries: [Currency, { income: number; expense: number; balance: number }][]
+  currency: Currency
+}) {
+  const t = useT()
+  const rates = useRates()
+  if (!rates) return null
+  const total = sumIn(entries.map(([cur, v]) => [cur, v.balance]), currency, rates)
+  if (total === null) return null
+  return (
+    <div data-total-main className="mt-3.5 flex items-baseline justify-between gap-3 border-t border-white/[.14] pt-3">
+      <span className="caption-sm min-w-0 text-white/60">{t('balance.total_rate', { date: formatShortDate(new Date(rates.at).toISOString()) })}</span>
+      <span className="tabular shrink-0 text-[15px] font-bold text-white">
+        <span className="mr-1 text-white/60">≈</span>
+        <AnimatedMoney value={Math.round(total)} currency={currency} sign={total < 0} />
+      </span>
     </div>
   )
 }

@@ -34,6 +34,7 @@ export const FAMILIES: Family[] = [
   { prefix: 'weekly:', label: 'отказ от недельных отчётов' },
   { prefix: 'limal:', label: 'уведомления о лимитах' },
   { prefix: 'story:', label: 'картинки для историй', ttl: true },
+  { prefix: 'rates', label: 'курсы валют', exact: true },
   { prefix: 'seen:', label: 'нажали Start', ttl: true },
   { prefix: 'remstat:', label: 'итоги напоминаний', ttl: true },
   { prefix: 'chat:', label: 'память разговора', ttl: true },

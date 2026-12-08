@@ -463,6 +463,7 @@ const DICT: Dict = {
   'add.pick_category': { ru: 'Выбери категорию — и можно сохранять', en: 'Pick a category to save' },
   'add.category': { ru: 'Категория', en: 'Category' },
   'balance.reconcile': { ru: 'Сверить', en: 'Reconcile' },
+  'balance.total_rate': { ru: 'Все валюты, курс на {date}', en: 'All currencies, {date} rates' },
   'add.pick_short': { ru: 'Выбери категорию', en: 'Pick a category' },
   'add.note_card': { ru: 'Добавить заметку', en: 'Add a note' },
   'add.tag': { ru: 'Теги', en: 'Tags' },
