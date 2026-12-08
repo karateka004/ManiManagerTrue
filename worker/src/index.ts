@@ -28,6 +28,7 @@ import { ADMIN_URL, answerQuestion, APP_URL, BOT_COMMANDS, ensureBotProfile, han
 import { dropFromInbox, readInbox, MAX_INBOX_IMPORT } from './inbox'
 import { sendPromoOnce } from './promo'
 import { runWeeklyDigest } from './weekly'
+import { checkLimitAlerts } from './limitAlerts'
 import { appInviteLink, CHANNEL, ensureAppLink, fanStats, launchOnce, trackFan } from './channel'
 import { sendStorageReportOnce } from './storage'
 import { clarityAction, clarityBlock, clarityNightly, clarityTick } from './clarity'
@@ -339,7 +340,7 @@ async function readInitData(req: Request): Promise<string> {
 /* ------------------------------------------------------------------ */
 
 export default {
-  async fetch(req: Request, env: Env): Promise<Response> {
+  async fetch(req: Request, env: Env, ctx?: ExecutionContext): Promise<Response> {
     const origin = req.headers.get('Origin')
     const url = new URL(req.url)
 
@@ -381,7 +382,7 @@ export default {
         return await handleDataGet(req, env, origin)
       }
       if (url.pathname === '/data/put' && req.method === 'POST') {
-        return await handleDataPut(req, env, origin)
+        return await handleDataPut(req, env, origin, ctx)
       }
       if (url.pathname === '/export' && req.method === 'POST') {
         return await handleExport(req, env, origin)
@@ -925,7 +926,7 @@ async function handleDataGet(req: Request, env: Env, origin: string | null): Pro
 }
 
 /** Сохранить данные пользователя. Не затираем более свежие данные более старыми. */
-async function handleDataPut(req: Request, env: Env, origin: string | null): Promise<Response> {
+async function handleDataPut(req: Request, env: Env, origin: string | null, ctx?: ExecutionContext): Promise<Response> {
   const body = (await readBody(req)) as {
     initData?: string
     blob?: string
@@ -1035,6 +1036,12 @@ async function handleDataPut(req: Request, env: Env, origin: string | null): Pro
     ...(tz !== undefined ? { tz } : {}),
   })
   await env.REFERRALS.put(key, JSON.stringify({ blob, updatedAt: version, ...(writer ? { pid: writer } : {}) }), { metadata: meta })
+  // Лимиты категорий: дошли до 80 % или превышены — бот напишет (после ответа приложению).
+  if (!identical) {
+    const job = checkLimitAlerts(env, user.id, blob, Date.now()).catch((e) => console.error('[limits] уведомление', e))
+    if (ctx) ctx.waitUntil(job)
+    else await job
+  }
   return json({ ok: true, updatedAt: version }, { status: 200 }, env, origin)
 }
 

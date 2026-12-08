@@ -17,6 +17,7 @@
  */
 import type { Env } from './env'
 import { APP_URL, BTN_OPEN } from './app'
+import { noteLimitLevels } from './limitAlerts'
 import { WEEKLY_OFF_BUTTON, WEEKLY_OFF_DONE, WEEKLY_ON_BUTTON, WEEKLY_ON_DONE, setWeeklyChoice } from './weekly'
 import { parseEntries } from './entry'
 import { askGemini, askGeminiMedia, type ParsedOp } from './gemini'
@@ -754,6 +755,8 @@ async function recordOps(
 
   applyEntries(ctx, entries, now)
   const reply = recordReply(ops, ctx, now)
+  // Лимит назван в самом ответе — уведомление после синхронизации было бы повтором.
+  await noteLimitLevels(env, userId, ctx, now).catch((e) => console.error('[limits] метка', e))
   // Подсказку про бюджет даём ровно один раз — на первой записи. Повторять её
   // под каждой тратой значило бы попрекать человека настройкой, которую он
   // осознанно не сделал.
