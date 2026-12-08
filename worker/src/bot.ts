@@ -18,6 +18,7 @@
 import type { Env } from './env'
 import { APP_URL, BTN_OPEN } from './app'
 import { noteLimitLevels } from './limitAlerts'
+import { duePayments, readRecurMark, readState, recurKeyboard } from './recurringPrompt'
 import { WEEKLY_OFF_BUTTON, WEEKLY_OFF_DONE, WEEKLY_ON_BUTTON, WEEKLY_ON_DONE, setWeeklyChoice } from './weekly'
 import { parseEntries } from './entry'
 import { askGemini, askGeminiMedia, type ParsedOp } from './gemini'
@@ -82,6 +83,7 @@ import {
   remindersEnabled,
   rememberSeen,
   setReminderChoice,
+  reminderClock,
 } from './reminders'
 import {
   answerCallback,
@@ -1198,6 +1200,7 @@ async function handleCallback(q: TgCallbackQuery, env: Env): Promise<void> {
   if (action === 'm:') return showStartBranch(q, env, rest)
   if (action === 'r:') return toggleReminders(q, env, userId, rest)
   if (action === 'w:') return toggleWeekly(q, env, userId, rest)
+  if (action === 'g:') return recordRecurring(q, env, userId, rest)
   if (action === 'k:') return cleanStorageButton(q, env, userId)
   if (action === 'n:') return publishPostButton(q, env, userId, rest)
   await answerCallback(env, q.id)
@@ -1231,6 +1234,54 @@ async function showStartBranch(q: TgCallbackQuery, env: Env, branch: string): Pr
       ? { text: START_MORE, keyboard: branchKeyboard }
       : { text: START, keyboard: startKeyboard }
   await editMessageText(env, q.message.chat.id, q.message.message_id, screen.text, screen.keyboard)
+}
+
+/**
+ * Кнопка под «Пора записать регулярный платёж»: `rest` — номер платежа в
+ * сообщении или 'x' («Не сейчас»). Перед записью сверяемся со свежими данными:
+ * человек мог уже внести платёж в приложении — второй раз не пишем.
+ */
+async function recordRecurring(q: TgCallbackQuery, env: Env, userId: number, rest: string): Promise<void> {
+  const msg = q.message
+  const clear = async (keyboard: unknown = { inline_keyboard: [] }) => {
+    if (msg) await editMessageReplyMarkup(env, msg.chat.id, msg.message_id, keyboard)
+  }
+  if (rest === 'x') {
+    await answerCallback(env, q.id)
+    return clear()
+  }
+  const mark = await readRecurMark(env, userId)
+  const index = Number(rest)
+  const item = Number.isInteger(index) ? mark.items[index] : undefined
+  if (!item) {
+    await answerCallback(env, q.id)
+    return clear()
+  }
+  const now = Date.now()
+  const state = (await readState(env, userId)) ?? {}
+  const meta = (await env.REFERRALS.getWithMetadata<{ tz?: number; c?: { cur?: string } }>(`data:${userId}`)).metadata
+  const { tz } = reminderClock(meta?.tz, meta?.c?.cur)
+  const fresh = duePayments(state, (await readInbox(env, userId)).items, now, tz)
+  const lang = fresh.lang
+  // Какие кнопки этого сообщения ещё имеют смысл.
+  const done = new Set<number>()
+  mark.items.forEach((it, i) => {
+    if (i === index || !fresh.items.some((f) => f.k === it.k && f.d === it.d)) done.add(i)
+  })
+  if (!fresh.items.some((f) => f.k === item.k && f.d === item.d)) {
+    await answerCallback(env, q.id, lang === 'en' ? 'Already logged' : 'Этот платёж уже записан', true)
+    return clear(recurKeyboard(mark.items, lang, done))
+  }
+  await answerCallback(env, q.id)
+  await clear(recurKeyboard(mark.items, lang, done))
+  const ctx = await loadContext(env, userId, now)
+  await recordOps(
+    env,
+    userId,
+    [{ type: 'expense', amount: item.amount, categoryId: item.categoryId, note: item.title, currency: item.currency, guessed: false }],
+    ctx,
+    now,
+  )
 }
 
 /** Кнопка под недельным отчётом: «Не присылать отчёты» ↔ «Присылать снова». */

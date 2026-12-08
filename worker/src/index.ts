@@ -31,6 +31,7 @@ import { runWeeklyDigest } from './weekly'
 import { checkLimitAlerts } from './limitAlerts'
 import { putStory, serveStory } from './story'
 import { getRates } from './rates'
+import { runRecurringPrompts } from './recurringPrompt'
 import { appInviteLink, CHANNEL, ensureAppLink, fanStats, launchOnce, trackFan } from './channel'
 import { sendStorageReportOnce } from './storage'
 import { clarityAction, clarityBlock, clarityNightly, clarityTick } from './clarity'
@@ -489,6 +490,14 @@ export default {
           .catch((e) => {
             console.error('[cron] недельный отчёт', e)
             return new Set<string>()
+          })
+          // Затем «пора записать регулярный платёж» — и тоже вместо напоминания.
+          .then(async (skip) => {
+            const prompted = await runRecurringPrompts(env, event.scheduledTime, skip).catch((e) => {
+              console.error('[cron] регулярные платежи', e)
+              return new Set<string>()
+            })
+            return new Set([...skip, ...prompted])
           })
           .then((skip) => runDailyReminders(env, event.scheduledTime, skip)),
       )
