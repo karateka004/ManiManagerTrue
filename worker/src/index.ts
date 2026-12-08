@@ -27,6 +27,7 @@ import type { Env } from './env'
 import { ADMIN_URL, answerQuestion, APP_URL, BOT_COMMANDS, ensureBotProfile, handleTgUpdate } from './bot'
 import { dropFromInbox, readInbox, MAX_INBOX_IMPORT } from './inbox'
 import { sendPromoOnce } from './promo'
+import { runWeeklyDigest } from './weekly'
 import { appInviteLink, CHANNEL, ensureAppLink, fanStats, launchOnce, trackFan } from './channel'
 import { sendStorageReportOnce } from './storage'
 import { clarityAction, clarityBlock, clarityNightly, clarityTick } from './clarity'
@@ -466,7 +467,16 @@ export default {
       // Ссылка канала для особого задания в приложении — один раз (см. channel.ts).
       ctx.waitUntil(ensureAppLink(env).catch((e) => console.error('[cron] ссылка канала', e)))
     } else {
-      ctx.waitUntil(runDailyReminders(env, event.scheduledTime))
+      // Сначала недельный отчёт (воскресный вечер): кому он ушёл, тому в этот
+      // час напоминание не идёт.
+      ctx.waitUntil(
+        runWeeklyDigest(env, event.scheduledTime)
+          .catch((e) => {
+            console.error('[cron] недельный отчёт', e)
+            return new Set<string>()
+          })
+          .then((skip) => runDailyReminders(env, event.scheduledTime, skip)),
+      )
       // Свежие 24 часа Clarity — в 06, 12 и 18 МСК (сам проверяет час).
       ctx.waitUntil(clarityTick(env, event.scheduledTime).catch((e) => console.error('[cron] clarity', e)))
     }

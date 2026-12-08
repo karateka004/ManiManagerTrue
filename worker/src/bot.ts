@@ -17,6 +17,7 @@
  */
 import type { Env } from './env'
 import { APP_URL, BTN_OPEN } from './app'
+import { WEEKLY_OFF_BUTTON, WEEKLY_OFF_DONE, WEEKLY_ON_BUTTON, WEEKLY_ON_DONE, setWeeklyChoice } from './weekly'
 import { parseEntries } from './entry'
 import { askGemini, askGeminiMedia, type ParsedOp } from './gemini'
 import {
@@ -1193,6 +1194,7 @@ async function handleCallback(q: TgCallbackQuery, env: Env): Promise<void> {
   if (action === 'q:') return askFollowup(q, env, userId, data)
   if (action === 'm:') return showStartBranch(q, env, rest)
   if (action === 'r:') return toggleReminders(q, env, userId, rest)
+  if (action === 'w:') return toggleWeekly(q, env, userId, rest)
   if (action === 'k:') return cleanStorageButton(q, env, userId)
   if (action === 'n:') return publishPostButton(q, env, userId, rest)
   await answerCallback(env, q.id)
@@ -1226,6 +1228,21 @@ async function showStartBranch(q: TgCallbackQuery, env: Env, branch: string): Pr
       ? { text: START_MORE, keyboard: branchKeyboard }
       : { text: START, keyboard: startKeyboard }
   await editMessageText(env, q.message.chat.id, q.message.message_id, screen.text, screen.keyboard)
+}
+
+/** Кнопка под недельным отчётом: «Не присылать отчёты» ↔ «Присылать снова». */
+async function toggleWeekly(q: TgCallbackQuery, env: Env, userId: number, rest: string): Promise<void> {
+  const on = rest === '1'
+  await setWeeklyChoice(env, userId, on)
+  await answerCallback(env, q.id, on ? WEEKLY_ON_DONE : WEEKLY_OFF_DONE)
+  if (!q.message) return
+  // Сам отчёт остаётся в чате — меняется только кнопка под ним.
+  await editMessageReplyMarkup(env, q.message.chat.id, q.message.message_id, {
+    inline_keyboard: [
+      [{ text: BTN_OPEN, web_app: { url: APP_URL } }],
+      [on ? { text: WEEKLY_OFF_BUTTON, callback_data: 'w:0' } : { text: WEEKLY_ON_BUTTON, callback_data: 'w:1' }],
+    ],
+  })
 }
 
 /**

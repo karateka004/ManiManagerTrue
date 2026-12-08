@@ -442,7 +442,7 @@ export async function readReminderStats(env: Env, dateStr: string): Promise<Remi
  * Почасовая рассылка (крон каждый час). `nowMs` — время запуска
  * (event.scheduledTime). В каждый час — только те, у кого сейчас их местный час.
  */
-export async function runDailyReminders(env: Env, nowMs: number): Promise<void> {
+export async function runDailyReminders(env: Env, nowMs: number, skip?: ReadonlySet<string>): Promise<void> {
   const mode = (env.REMINDERS_MODE ?? 'off').trim()
   if (mode === 'off') return
 
@@ -452,7 +452,8 @@ export async function runDailyReminders(env: Env, nowMs: number): Promise<void> 
     return
   }
 
-  const candidates = await reminderCandidates(env, nowMs)
+  // `skip` — кому в этот час уже ушёл недельный отчёт: два сообщения подряд не шлём.
+  const candidates = (await reminderCandidates(env, nowMs)).filter((c) => !skip?.has(c.id))
   if (candidates.length === 0) return
   const choices = await readChoices(env)
 
@@ -515,7 +516,7 @@ export function reminderKeyboard(withApp = false) {
  * Раньше — чтение KV на каждого адресата, то есть вдвое больше подзапросов
  * вызова, чем самих сообщений. null — ключ без метаданных (старый), его читаем.
  */
-async function readChoices(env: Env): Promise<Map<string, string | null>> {
+export async function readChoices(env: Env): Promise<Map<string, string | null>> {
   const out = new Map<string, string | null>()
   let cursor: string | undefined
   do {
@@ -545,19 +546,22 @@ async function remindOne(
     await sleep(1500)
     r = await sendMessage(env, c.id, text, keyboard)
   }
-  if (r.status === 403) {
-    // «Не нажимал Start» — не блокировка: человек открыл приложение по ссылке.
-    // 'n' — тоже не беспокоим, но в «заблокировали» не считаем; разрешит в
-    // приложении (там это теперь спрашивается) или напишет боту — оживёт.
-    if (/initiate conversation/i.test(r.description ?? '')) {
-      await env.REFERRALS.put(remindKey(c.id), 'n', { metadata: { v: 'n' } })
-      return 'no_access'
-    }
-    // Бот заблокирован или аккаунт удалён — больше не беспокоим и метим для
-    // аналитики. 'b', а не '0': вернётся — напоминания оживут (forgetBlock).
-    await env.REFERRALS.put(remindKey(c.id), 'b', { metadata: { v: 'b' } })
-    await env.REFERRALS.put(`blocked:${c.id}`, '1')
-    return 'blocked'
-  }
+  if (r.status === 403) return markUnreachable(env, c.id, r.description)
   return r.ok ? 'sent' : 'failed'
+}
+
+/** Telegram ответил 403 на сообщение бота: запомнить, почему писать нельзя. */
+export async function markUnreachable(env: Env, id: string, description?: string): Promise<'no_access' | 'blocked'> {
+  // «Не нажимал Start» — не блокировка: человек открыл приложение по ссылке.
+  // 'n' — тоже не беспокоим, но в «заблокировали» не считаем; разрешит в
+  // приложении (там это теперь спрашивается) или напишет боту — оживёт.
+  if (/initiate conversation/i.test(description ?? '')) {
+    await env.REFERRALS.put(remindKey(id), 'n', { metadata: { v: 'n' } })
+    return 'no_access'
+  }
+  // Бот заблокирован или аккаунт удалён — больше не беспокоим и метим для
+  // аналитики. 'b', а не '0': вернётся — напоминания оживут (forgetBlock).
+  await env.REFERRALS.put(remindKey(id), 'b', { metadata: { v: 'b' } })
+  await env.REFERRALS.put(`blocked:${id}`, '1')
+  return 'blocked'
 }

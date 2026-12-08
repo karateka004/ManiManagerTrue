@@ -1,0 +1,213 @@
+/**
+ * Недельный отчёт: в воскресенье вечером бот присылает итог недели — сколько
+ * потрачено, сравнение с прошлой неделей, главные категории, бюджет месяца.
+ *
+ * ЗАЧЕМ. Напоминания зовут записать; отчёт даёт повод открыть приложение тем,
+ * кто и так ведёт учёт: человек видит пользу от своих записей.
+ *
+ * КОМУ. Тем, у кого за календарную неделю записи есть хотя бы в двух днях —
+ * отчёт из одной траты выглядит насмешкой. Не шлём, если человек выключил
+ * напоминания ('0'), заблокировал бота ('b'/'n') или отказался от отчётов
+ * (`weekly:<id>` = '0', кнопка под отчётом).
+ *
+ * КОГДА. Воскресенье по местным суткам, в тот же час-слот, что и напоминания
+ * (18–21 местного; без пояса — 15–18 МСК). Кому ушёл отчёт, тому в этот вечер
+ * напоминание не идёт (`runWeeklyDigest` возвращает список — см. index.ts).
+ *
+ * Суммы человек получает о СЕБЕ и в личный чат; в аналитику и рейтинг они не идут.
+ */
+import type { Env } from './env'
+import { DATA_PREFIX, type DataMeta } from './analytics'
+import { INBOX_PREFIX, type InboxMeta } from './inbox'
+import { APP_URL, BTN_OPEN } from './app'
+import { loadContext, mondayOf, mskDay, type UserContext } from './context'
+import { DAY_MS } from './days'
+import { CATEGORY_EN, plural, roundMoney } from './facts'
+import { formatMoney } from './money'
+import { REM_SLOTS, localDay, localHour, markUnreachable, readChoices, reminderClock, slotForId } from './reminders'
+import { escapeHtml, sendMessage } from './tg'
+
+export const WEEKLY_PREFIX = 'weekly:'
+const weeklyKey = (id: string | number) => `${WEEKLY_PREFIX}${id}`
+
+export const WEEKLY_OFF_BUTTON = 'Не присылать отчёты'
+export const WEEKLY_ON_BUTTON = 'Присылать снова'
+export const WEEKLY_OFF_DONE = 'Хорошо, недельные отчёты больше не присылаю.'
+export const WEEKLY_ON_DONE = 'Включил: итог недели буду присылать по воскресеньям.'
+
+/** Меньше дней с записями — отчёт не шлём. */
+export const WEEKLY_MIN_DAYS = 2
+/** Был в приложении или писал боту не раньше чем столько суток назад — иначе блоб не читаем. */
+const ACTIVE_WINDOW_DAYS = 7
+const SEND_PER_SEC = 20
+
+/** Воскресенье ли сейчас по местным суткам (эпоха — четверг). */
+export function isLocalSunday(nowMs: number, tz: number): boolean {
+  return (((localDay(nowMs, tz) + 4) % 7) + 7) % 7 === 0
+}
+
+export async function setWeeklyChoice(env: Env, id: string | number, on: boolean): Promise<void> {
+  if (on) await env.REFERRALS.delete(weeklyKey(id))
+  else await env.REFERRALS.put(weeklyKey(id), '0')
+}
+
+export function weeklyKeyboard() {
+  return {
+    inline_keyboard: [[{ text: BTN_OPEN, web_app: { url: APP_URL } }], [{ text: WEEKLY_OFF_BUTTON, callback_data: 'w:0' }]],
+  }
+}
+
+/**
+ * Текст отчёта или null, если сказать нечего. Чистая функция — проверяется тестом.
+ * Сравнение с прошлой неделей — только когда учёт покрывает её целиком.
+ */
+export function weeklyText(ctx: UserContext, today: number): string | null {
+  if (ctx.weekActiveDays < WEEKLY_MIN_DAYS || !(ctx.spentThisWeek > 0)) return null
+  const en = ctx.lang === 'en'
+  const money = (n: number) => formatMoney(roundMoney(n), ctx.currency)
+  const names = new Map(ctx.categories.map((c) => [c.id, c.name]))
+  const cat = (id: string) => escapeHtml((en && CATEGORY_EN[id]) || names.get(id) || id)
+  const lines: string[] = [en ? '<b>Your week in Koshel</b>' : '<b>Итоги недели</b>', '']
+
+  let spent = en ? `Spent: <b>${money(ctx.spentThisWeek)}</b>` : `Потрачено: <b>${money(ctx.spentThisWeek)}</b>`
+  const weekStart = mondayOf(today)
+  const lastCovered = ctx.firstDay !== null && ctx.firstDay <= weekStart - 7
+  if (lastCovered && ctx.spentLastWeek > 0) {
+    const pct = Math.round(((ctx.spentThisWeek - ctx.spentLastWeek) / ctx.spentLastWeek) * 100)
+    if (Math.abs(pct) < 5) spent += en ? ' — about the same as last week' : ' — почти как на прошлой неделе'
+    else if (pct > 0) spent += en ? ` — ${pct}% more than last week` : ` — на ${pct}% больше, чем на прошлой неделе`
+    else spent += en ? ` — ${-pct}% less than last week` : ` — на ${-pct}% меньше, чем на прошлой неделе`
+  }
+  lines.push(spent)
+
+  const top = ctx.weekByCategory.slice(0, 3)
+  if (top.length) {
+    lines.push((en ? 'Most on: ' : 'Больше всего: ') + top.map((c) => `${cat(c.id)} — ${money(c.sum)}`).join(', '))
+  }
+  lines.push(
+    en
+      ? `Days with entries: ${ctx.weekActiveDays} of 7`
+      : `Дней с записями: ${ctx.weekActiveDays} из 7`,
+  )
+
+  if (ctx.monthlyBudget > 0) {
+    const left = ctx.monthlyBudget - ctx.spentMonth
+    const days = en ? `${ctx.daysLeft} d` : plural(ctx.daysLeft, ['день', 'дня', 'дней'])
+    lines.push('')
+    if (left >= 0) {
+      lines.push(
+        en
+          ? `Monthly budget: ${money(left)} left for ${days}`
+          : `Бюджет месяца: осталось ${money(left)} на ${days}`,
+      )
+    } else {
+      lines.push(en ? `Monthly budget: over by ${money(-left)}` : `Бюджет месяца: перерасход ${money(-left)}`)
+    }
+  }
+  const over = ctx.limits.filter((l) => l.limit > 0 && l.spent > l.limit)
+  if (over.length) {
+    lines.push((en ? 'Over limit: ' : 'Сверх лимита: ') + over.slice(0, 3).map((l) => cat(l.id)).join(', '))
+  }
+  return lines.join('\n')
+}
+
+const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
+
+/**
+ * Разослать отчёты тем, у кого сейчас воскресный час-слот. Возвращает id тех,
+ * кому отчёт ушёл. Кандидаты — по метаданным; блоб читаем только у активных за
+ * неделю и только в их час.
+ */
+export async function runWeeklyDigest(env: Env, nowMs: number): Promise<Set<string>> {
+  const sent = new Set<string>()
+  const mode = (env.REMINDERS_MODE ?? 'off').trim()
+  if (mode === 'off') return sent
+
+  const due: { id: string; tz: number; rm?: number }[] = []
+  const consider = (id: string, lastActive: number, clock: { tz: number; start: number }, rm?: number) => {
+    if (mode === 'owner' && id !== String(env.OWNER_CHAT_ID)) return
+    if (!isLocalSunday(nowMs, clock.tz)) return
+    if (localHour(nowMs, clock.tz) !== clock.start + slotForId(id, REM_SLOTS)) return
+    if (!(lastActive > nowMs - ACTIVE_WINDOW_DAYS * DAY_MS)) return
+    due.push({ id, tz: clock.tz, rm })
+  }
+
+  const bot = new Map<string, InboxMeta>()
+  let cursor: string | undefined
+  do {
+    const page = await env.REFERRALS.list<InboxMeta>({ prefix: INBOX_PREFIX, cursor })
+    for (const k of page.keys) {
+      const id = k.name.slice(INBOX_PREFIX.length)
+      if (id && typeof k.metadata?.l === 'number') bot.set(id, k.metadata)
+    }
+    cursor = page.list_complete ? undefined : page.cursor
+  } while (cursor)
+
+  const seen = new Set<string>()
+  cursor = undefined
+  do {
+    const page: KVNamespaceListResult<DataMeta> = await env.REFERRALS.list<DataMeta>({ prefix: DATA_PREFIX, cursor })
+    for (const k of page.keys) {
+      const id = k.name.slice(DATA_PREFIX.length)
+      if (!id || !/^\d+$/.test(id)) continue
+      seen.add(id)
+      const m = k.metadata
+      const app = Math.max(typeof m?.updatedAt === 'number' ? m.updatedAt : 0, typeof m?.seen === 'number' ? m.seen : 0)
+      consider(id, Math.max(app, bot.get(id)?.l ?? 0), reminderClock(m?.tz, m?.c?.cur), m?.c?.rm)
+    }
+    cursor = page.list_complete ? undefined : page.cursor
+  } while (cursor)
+  for (const [id, b] of bot) {
+    if (seen.has(id) || !/^\d+$/.test(id)) continue
+    consider(id, b.l ?? 0, reminderClock(undefined, undefined))
+  }
+  if (due.length === 0) return sent
+
+  const choices = await readChoices(env)
+  for (let i = 0; i < due.length; i += SEND_PER_SEC) {
+    const started = Date.now()
+    const batch = due.slice(i, i + SEND_PER_SEC)
+    const results = await Promise.allSettled(batch.map((c) => sendOne(env, c, nowMs, choices)))
+    results.forEach((r, j) => {
+      if (r.status === 'rejected') console.error('[weekly] не отправлено', r.reason)
+      else if (r.value) sent.add(batch[j].id)
+    })
+    const spent = Date.now() - started
+    if (spent < 1000 && i + SEND_PER_SEC < due.length) await sleep(1000 - spent)
+  }
+  if (sent.size) console.log(`[weekly] отчётов отправлено: ${sent.size}`)
+  return sent
+}
+
+async function sendOne(
+  env: Env,
+  c: { id: string; tz: number; rm?: number },
+  nowMs: number,
+  choices: Map<string, string | null>,
+): Promise<boolean> {
+  const listed = choices.get(c.id)
+  const choice = listed === undefined ? null : listed ?? (await env.REFERRALS.get(`remind:${c.id}`))
+  if (choice === '0' || choice === 'b' || choice === 'n') return false
+  if (choice !== '1' && c.rm === 0) return false
+  if ((await env.REFERRALS.get(weeklyKey(c.id))) === '0') return false
+
+  // Выжимка считает сутки по МСК. Западнее Москвы местный воскресный вечер —
+  // уже понедельник по МСК: откатываемся на конец воскресенья, иначе «эта
+  // неделя» оказалась бы пустой новой.
+  let at = nowMs
+  if (mondayOf(mskDay(at)) === mskDay(at)) at = mskDay(at) * DAY_MS - 3 * 3_600_000 - 60_000
+  const ctx = await loadContext(env, c.id, at)
+  const text = weeklyText(ctx, mskDay(at))
+  if (!text) return false
+
+  let r = await sendMessage(env, c.id, text, weeklyKeyboard())
+  if (r.status === 429) {
+    await sleep(1500)
+    r = await sendMessage(env, c.id, text, weeklyKeyboard())
+  }
+  if (r.status === 403) {
+    await markUnreachable(env, c.id, r.description)
+    return false
+  }
+  return r.ok
+}

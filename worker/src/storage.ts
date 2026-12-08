@@ -31,6 +31,7 @@ export const FAMILIES: Family[] = [
   { prefix: 'lb:', label: 'рейтинг' },
   { prefix: 'remind:', label: 'напоминания' },
   { prefix: 'blocked:', label: 'напоминания' },
+  { prefix: 'weekly:', label: 'отказ от недельных отчётов' },
   { prefix: 'seen:', label: 'нажали Start', ttl: true },
   { prefix: 'remstat:', label: 'итоги напоминаний', ttl: true },
   { prefix: 'chat:', label: 'память разговора', ttl: true },

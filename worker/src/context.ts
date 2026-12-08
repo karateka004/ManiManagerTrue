@@ -198,6 +198,10 @@ export interface UserContext {
   /** Календарная неделя: с понедельника по сегодня — и прошлая целиком. */
   spentThisWeek: number
   spentLastWeek: number
+  /** Расходы этой календарной недели по категориям — для недельного отчёта бота. */
+  weekByCategory: { id: string; sum: number }[]
+  /** В скольких днях этой недели есть записи (расход или доход). */
+  weekActiveDays: number
   /** Средний расход по дням недели (0 — понедельник) за полные недели до текущей, до восьми. */
   weekdayAvg: number[]
   /** За сколько недель посчитано (0 — данных мало). */
@@ -228,7 +232,7 @@ export const DEFAULT_CATEGORIES: UserCategory[] = CATEGORY_RULES.map((r) => ({
 }))
 
 /** Понедельник недели, в которую попадает день (номер суток МСК). */
-function mondayOf(day: number): number {
+export function mondayOf(day: number): number {
   // 1 января 1970 года — четверг: (day + 3) % 7 даёт 0 для понедельника.
   return day - (((day + 3) % 7) + 7) % 7
 }
@@ -263,6 +267,8 @@ interface Acc {
   weekStart: number
   perCategory: Map<string, number>
   perCategoryToday: Map<string, number>
+  perCategoryWeek: Map<string, number>
+  weekDays: Set<number>
   perCategoryPrev: Map<string, number>
   perCategoryPrevFull: Map<string, number>
   /** Полные месяцы перед текущим: «ГГГГ-ММ» → категория → сумма. */
@@ -287,6 +293,8 @@ function newAcc(today: number): Acc {
     weekStart: mondayOf(today),
     perCategory: new Map(),
     perCategoryToday: new Map(),
+    perCategoryWeek: new Map(),
+    weekDays: new Set(),
     perCategoryPrev: new Map(),
     perCategoryPrevFull: new Map(),
     perCategoryByMonth: new Map(),
@@ -362,6 +370,8 @@ function accumulate(ctx: UserContext, acc: Acc, t: Countable): void {
     else ctx.spentYear += amount
   }
 
+  if (day >= acc.weekStart && day <= acc.today) acc.weekDays.add(day)
+
   if (income) {
     ctx.balance += amount
     ctx.hasIncome = true
@@ -407,8 +417,10 @@ function accumulate(ctx: UserContext, acc: Acc, t: Countable): void {
   // понимают в разговоре, а не «с понедельника».
   if (day > acc.today - 7 && day <= acc.today) ctx.spentWeek += amount
   // А «эта неделя» и «прошлая неделя» — календарные, с понедельника.
-  if (day >= acc.weekStart && day <= acc.today) ctx.spentThisWeek += amount
-  else if (day >= acc.weekStart - 7 && day < acc.weekStart) ctx.spentLastWeek += amount
+  if (day >= acc.weekStart && day <= acc.today) {
+    ctx.spentThisWeek += amount
+    bump(acc.perCategoryWeek, id, amount)
+  } else if (day >= acc.weekStart - 7 && day < acc.weekStart) ctx.spentLastWeek += amount
   // Дни недели — по полным неделям перед текущей, до восьми.
   if (day < acc.weekStart && day >= acc.weekStart - 56) acc.weekday[(day - mondayOf(day)) % 7] += amount
 }
@@ -420,6 +432,8 @@ const sortedRows = (m: Map<string, number>) =>
 function finalize(ctx: UserContext, acc: Acc, state: Record<string, unknown> | null): void {
   ctx.byCategory = sortedRows(acc.perCategory)
   ctx.todayByCategory = sortedRows(acc.perCategoryToday)
+  ctx.weekByCategory = sortedRows(acc.perCategoryWeek)
+  ctx.weekActiveDays = acc.weekDays.size
   ctx.prevByCategory = sortedRows(acc.perCategoryPrev)
   ctx.prevFullByCategory = sortedRows(acc.perCategoryPrevFull)
   ctx.incomeByCategory = sortedRows(acc.incomePerCategory)
@@ -555,6 +569,8 @@ export async function loadContext(env: Env, userId: string | number, nowMs: numb
     incomeByCategory: [],
     spentThisWeek: 0,
     spentLastWeek: 0,
+    weekByCategory: [],
+    weekActiveDays: 0,
     weekdayAvg: [],
     weekdayWeeks: 0,
     peakDay: null,
