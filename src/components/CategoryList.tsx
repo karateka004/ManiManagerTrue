@@ -288,7 +288,7 @@ function RowTransactions({
             aria-label={tr('common.edit')}
           >
             <span className="min-w-0">
-              <span className="block truncate text-[14px] text-ink" {...MASK}>{t.note || formatShortDate(t.date)}</span>
+              <span className="note-full text-[14px] leading-snug text-ink" {...MASK}>{t.note || formatShortDate(t.date)}</span>
               {t.note && <span className="caption-sm block text-ink-subtle">{formatShortDate(t.date)}</span>}
             </span>
             <span className="shrink-0 text-[14px] font-semibold tabular-nums text-ink">

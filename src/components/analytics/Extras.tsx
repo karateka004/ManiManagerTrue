@@ -141,7 +141,7 @@ export const BiggestWidget = memo(function BiggestWidget({ onEditTx }: { onEditT
               <CategoryIcon id={c?.icon ?? 'other'} size={18} />
             </span>
             <span className="min-w-0 flex-1" {...MASK}>
-              <span className="block truncate text-[14px] font-bold text-ink">{x.note?.trim() || catName(x.categoryId, c?.name ?? x.categoryId)}</span>
+              <span className="note-full text-[14px] font-bold leading-snug text-ink">{x.note?.trim() || catName(x.categoryId, c?.name ?? x.categoryId)}</span>
               <span className="block text-[12px] text-ink-subtle">{dayjs(x.date).format(lang === 'en' ? 'MMMM D' : 'D MMMM')}</span>
             </span>
             <span className="shrink-0 text-[14px] font-extrabold tabular text-ink" {...MASK}>

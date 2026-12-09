@@ -228,6 +228,14 @@
   .grouped > * + .row .row-main {
     border-top: 1px solid var(--hairline);
   }
+  /* Заметка операции в списках — целиком, с переносом (раньше резалась в одну
+     строку многоточием). Потолок в 6 строк — от стены текста из импорта CSV:
+     своя заметка (до 60 знаков) в него не упирается и на 320 px. Без `block`:
+     утилита перебила бы display потолка строк. */
+  .note-full {
+    @apply line-clamp-6;
+    overflow-wrap: anywhere;
+  }
   button.row,
   .row[role='button'] {
     @apply transition-colors active:bg-surface-sunken;

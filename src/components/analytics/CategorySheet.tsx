@@ -124,7 +124,7 @@ function Body({ categoryId, onClose, onEditTx }: { categoryId: string; onClose: 
               className="flex w-full items-center gap-3 py-2.5 text-left active:opacity-70"
             >
               <div className="min-w-0 flex-1" {...MASK}>
-                <div className="truncate text-[14px] font-semibold text-ink">
+                <div className="note-full text-[14px] font-semibold leading-snug text-ink">
                   {tx.note?.trim() || dayjs(tx.date).format('D MMMM')}
                 </div>
                 {tx.note?.trim() && (

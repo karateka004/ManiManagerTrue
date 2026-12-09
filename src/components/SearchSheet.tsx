@@ -166,7 +166,7 @@ function SearchBody({ open, onClose, onEditTx }: Props) {
 
                 <span className="row-main">
                   <span className="min-w-0 flex-1" {...MASK}>
-                    <span className="block truncate text-[15px] font-semibold text-ink">
+                    <span className="note-full text-[15px] font-semibold leading-snug text-ink">
                       {tx.note || (cat ? categoryName(lang, cat.id, cat.name) : '—')}
                     </span>
                     <span className="caption mt-0.5 block truncate text-ink-subtle">

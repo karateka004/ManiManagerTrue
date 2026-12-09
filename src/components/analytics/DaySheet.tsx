@@ -77,7 +77,7 @@ function Body({ dayKey, onClose, onEditTx }: { dayKey: number; onClose: () => vo
                 <CategoryIcon id={c?.icon ?? 'other'} size={19} />
               </span>
               <span className="min-w-0 flex-1" {...MASK}>
-                <span className="block truncate text-[14.5px] font-bold text-ink">{note || name}</span>
+                <span className="note-full text-[14.5px] font-bold leading-snug text-ink">{note || name}</span>
                 <span className="block truncate text-[12px] text-ink-subtle">{note ? name : dayjs(x.date).format('HH:mm')}</span>
               </span>
               <span
