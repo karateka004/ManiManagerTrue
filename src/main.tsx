@@ -22,6 +22,7 @@ import { useStore } from './store/transactions'
 import { getCurrency } from './lib/currencies'
 import { resetDayCacheIfZoneChanged } from './lib/day'
 import { isBaseIcon, loadMoreIcons } from './components/icons/CategoryIcon'
+import { whenIdle } from './lib/idle'
 
 // Тема и акцент — до первого кадра и до `ready()`: Telegram показывает
 // приложение сразу после него, и первый кадр должен быть уже в своих цветах.
@@ -88,3 +89,11 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
 
 // Записи сессий для владельца (lib/clarity): очередь сразу, скрипт — в простое.
 startClarity()
+
+// Новая сборка — тем, у кого мини-апп сутками висит в памяти Telegram
+// (lib/updateCheck): крошечный ленивый чанк, в простое, только на проде.
+if (import.meta.env.PROD) {
+  whenIdle(() => {
+    void import('./lib/updateCheck').then((m) => m.startUpdateCheck()).catch(() => {})
+  })
+}

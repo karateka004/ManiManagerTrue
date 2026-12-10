@@ -71,7 +71,11 @@ async function putUser(kv, id, st, { seen = now - 3_600_000, tz = 180 } = {}) {
   check('в чужой час — никому', (await runRecurringPrompts(env(kv), now + 3_600_000)).size === 0)
   check('уже получившим (skip) не пишем', (await runRecurringPrompts(env(new FakeKV()), now, new Set([both]))).size === 0)
 
-  // Нажали «Записать: Аренда».
+  // Нажали «Записать: Аренда». Кнопку обрабатывает бот по Date.now() — ставим часы
+  // на дату фикстуры (с настоящими тест падал, как только она уходила в прошлое).
+  const realNow = Date.now.bind(Date)
+  const clock = (at) => { const shift = at - realNow(); Date.now = () => realNow() + shift }
+  clock(now + 3_600_000)
   calls = []
   await handleTgUpdate({ callback_query: { id: 'q', from: { id: Number(both) }, data: 'g:0', message: { message_id: 9, chat: { id: Number(both) } } } }, env(kv))
   const inbox = JSON.parse((await kv.get(`inbox:${both}`)) ?? '{"items":[]}').items
@@ -90,6 +94,29 @@ async function putUser(kv, id, st, { seen = now - 3_600_000, tz = 180 } = {}) {
   calls = []
   await handleTgUpdate({ callback_query: { id: 'q3', from: { id: Number(both) }, data: 'g:x', message: { message_id: 9, chat: { id: Number(both) } } } }, env(kv))
   check('«Не сейчас» — кнопок нет, записей не прибавилось', calls.find((c) => c.method === 'editMessageReplyMarkup')?.body.reply_markup.inline_keyboard.length === 0 && JSON.parse(await kv.get(`inbox:${both}`)).items.length === 1)
+
+  // Нажали через шесть дней после срока (сообщение увидели поздно): платёж всё ещё
+  // не записан — записываем, а не отвечаем «уже записан».
+  {
+    const late = new FakeKV()
+    const [who] = ids(1)
+    await putUser(late, who, state([...rent, ...noise]))
+    await runRecurringPrompts(env(late), now)
+    clock(now + 6 * 86_400_000)
+    calls = []
+    await handleTgUpdate({ callback_query: { id: 'q4', from: { id: Number(who) }, data: 'g:0', message: { message_id: 9, chat: { id: Number(who) } } } }, env(late))
+    const box = JSON.parse((await late.get(`inbox:${who}`)) ?? '{"items":[]}').items
+    check('кнопка через 6 дней после срока — платёж записан', box.length === 1 && box[0].amount === 38000, calls.find((c) => c.method === 'answerCallbackQuery')?.body)
+    // Через два месяца платежа уже нет среди регулярных — честно говорим, что устарело.
+    clock(now + 70 * 86_400_000)
+    calls = []
+    const gone = new FakeKV()
+    await putUser(gone, who, state([...rent, ...noise]))
+    await gone.put(`recur:${who}`, await late.get(`recur:${who}`))
+    await handleTgUpdate({ callback_query: { id: 'q5', from: { id: Number(who) }, data: 'g:0', message: { message_id: 9, chat: { id: Number(who) } } } }, env(gone))
+    check('кнопка через два месяца — «устарело», записи нет', /устарело/.test(calls.find((c) => c.method === 'answerCallbackQuery')?.body.text ?? '') && !(await gone.get(`inbox:${who}`)), calls.find((c) => c.method === 'answerCallbackQuery')?.body)
+  }
+  Date.now = realNow
 
   check('режим off — тишина', (await runRecurringPrompts({ ...env(kv), REMINDERS_MODE: 'off' }, now)).size === 0)
 }

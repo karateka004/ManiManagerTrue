@@ -9,8 +9,9 @@ async function app(browser, { status = 'missed', n = 6, version = '8.0' } = {}) 
   await ctx.route('**/koshel-worker**', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true,"updates":true}' }))
   await ctx.addInitScript(({ status, n, version }) => {
     const now = Date.now()
+    // Окошко адвента за сегодня открыто: в декабре его карточка идёт раньше этой (одна за раз).
     const tx = Array.from({ length: n }, (_, i) => ({ id: 'c' + i, type: 'expense', amount: 100 + i, categoryId: 'food', date: new Date(now - i * 3600e3).toISOString() }))
-    localStorage.setItem('finance-mini-app:v1', JSON.stringify({ state: { transactions: tx, currency: 'RUB', remindersEnabled: false, advent: ['2026-12-08'] }, version: 20 }))
+    localStorage.setItem('finance-mini-app:v1', JSON.stringify({ state: { transactions: tx, currency: 'RUB', remindersEnabled: false, advent: [new Date().toLocaleDateString('sv')] }, version: 20 }))
     localStorage.setItem('koshel:onboarded', '1'); localStorage.setItem('koshel:tourDone', '1'); localStorage.setItem('koshel:seenVersion', '99.0.0')
     const ev = {}
     window.__added = 0

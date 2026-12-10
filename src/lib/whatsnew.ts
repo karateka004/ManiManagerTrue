@@ -33,6 +33,37 @@ export interface ReleaseNote {
 /** Новые записи — сверху. */
 export const RELEASES: ReleaseNote[] = [
   {
+    version: '2.15.1',
+    date: '2026-12-10',
+    title: { ru: 'Исправления и автообновление', en: 'Fixes and auto-update' },
+    items: [
+      {
+        text: {
+          ru: 'Длинный комментарий к трате теперь виден целиком — переносится по строкам, а не обрезается.',
+          en: 'A long note on an expense is now shown in full — it wraps instead of being cut off.',
+        },
+      },
+      {
+        text: {
+          ru: 'Кошель сам подхватывает новую версию, когда ты возвращаешься в приложение: «Обновить страницу» нажимать больше не нужно.',
+          en: 'Koshel now picks up a new version by itself when you return to the app — no more “Reload page”.',
+        },
+      },
+      {
+        text: {
+          ru: '«Сверить баланс»: корректировка больше не считается тратой в бюджете месяца, лимитах и «можно потратить сегодня».',
+          en: '“Reconcile”: an adjustment no longer counts as spending in the monthly budget, limits and “left for today”.',
+        },
+      },
+      {
+        text: {
+          ru: 'Бот: кнопка «Записать» под регулярным платежом работает и через несколько дней после срока — раньше отвечала «уже записан».',
+          en: 'Bot: the “Log” button under a regular payment works a few days after the due date too — it used to reply “already logged”.',
+        },
+      },
+    ],
+  },
+  {
     version: '2.15.0',
     date: '2026-12-08',
     title: { ru: 'Долги, общий баланс и итоги в истории', en: 'Debts, total balance and story recaps' },

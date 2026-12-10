@@ -1849,7 +1849,8 @@ export const selectBudgetStatuses: (s: State) => BudgetStatus[] = memo1((s) => {
   if (s.period.mode !== 'month') return []
   const all = selectAllCategories(s)
   // С учётом выбранного счёта: расход считаем в той же валюте, что и аналитика.
-  const month = selectAccountTransactions(s).filter((t) => t.type === 'expense')
+  // Корректировка «Сверить баланс» — не трата: в лимит не идёт (бот считает так же).
+  const month = selectAccountTransactions(s).filter((t) => t.type === 'expense' && !t.adjust)
   const spentByCat = new Map<string, number>()
   for (const t of month) {
     spentByCat.set(t.categoryId, (spentByCat.get(t.categoryId) ?? 0) + t.amount)
@@ -1881,7 +1882,7 @@ export const selectCurrentMonthExpense: (s: State) => number = memo1((s) => {
   // с ним операции в другой — то же самое, что складывать метры с литрами.
   const cur = s.account ?? s.currency
   return activeTransactions(s)
-    .filter((t) => t.type === 'expense' && txCurrency(t, s) === cur)
+    .filter((t) => t.type === 'expense' && !t.adjust && txCurrency(t, s) === cur)
     .reduce((sum, t) => {
       const x = parseDay(t.date)
       return x >= start && x < end ? sum + t.amount : sum
@@ -1928,7 +1929,7 @@ export const selectFrequent: (s: State, kind: CategoryKind) => FrequentEntry[] =
     const since = Date.now() - FREQUENT_WINDOW_DAYS * 864e5
     const map = new Map<string, FrequentEntry & { last: number }>()
     for (const t of s.transactions) {
-      if (t.type !== kind) continue
+      if (t.type !== kind || t.adjust) continue
       const at = parseDay(t.date)
       if (!Number.isFinite(at) || at < since) continue
       const cur = t.currency ?? s.currency
@@ -1985,7 +1986,7 @@ export const selectDailyAllowance: (s: State) => DailyAllowance | null = memo1(
     // больше бюджета, и дневной лимит схлопывался в ноль.
     const cur = s.account ?? s.currency
     for (const t of activeTransactions(s)) {
-      if (t.type !== 'expense' || txCurrency(t, s) !== cur) continue
+      if (t.type !== 'expense' || t.adjust || txCurrency(t, s) !== cur) continue
       const at = parseDay(t.date)
       if (at < monthStart || at >= monthEnd) continue
       spentMonth += t.amount
@@ -2009,7 +2010,7 @@ export const selectCurrentMonthExpenseByCategory: (s: State) => Record<string, n
   // Лимит стоит в одной валюте — значит и расход по нему считаем в ней же.
   const cur = s.account ?? s.currency
   for (const t of activeTransactions(s)) {
-    if (t.type !== 'expense' || txCurrency(t, s) !== cur) continue
+    if (t.type !== 'expense' || t.adjust || txCurrency(t, s) !== cur) continue
     const x = parseDay(t.date)
     if (x < start || x >= end) continue
     out[t.categoryId] = (out[t.categoryId] ?? 0) + t.amount
@@ -2033,7 +2034,7 @@ export const selectAvgMonthlyExpenseByCategory: (s: State) => Record<string, num
   // Подсказка ставит лимит в валюте отображения — среднее считаем по ней же.
   const cur = s.account ?? s.currency
   for (const t of activeTransactions(s)) {
-    if (t.type !== 'expense' || txCurrency(t, s) !== cur) continue
+    if (t.type !== 'expense' || t.adjust || txCurrency(t, s) !== cur) continue
     const x = parseDay(t.date)
     if (x < start || x >= end) continue
     sums[t.categoryId] = (sums[t.categoryId] ?? 0) + t.amount
@@ -2109,7 +2110,7 @@ export const selectBudgetMonthKept: (s: State) => number = memo1(
     const end = +dayjs().startOf('month').add(1, 'month')
     let spent = 0
     for (const t of s.transactions) {
-      if (t.type !== 'expense') continue
+      if (t.type !== 'expense' || t.adjust) continue
       const x = parseDay(t.date)
       if (x >= start && x < end) spent += t.amount
     }
@@ -2136,7 +2137,7 @@ export const selectRecurring: (s: State) => Recurring[] = memo1(
     const cur = s.account ?? s.currency
     const history: Transaction[] = []
     for (const t of activeTransactions(s)) {
-      if (txCurrency(t, s) !== cur) continue
+      if (t.adjust || txCurrency(t, s) !== cur) continue
       const x = parseDay(t.date)
       if (Number.isFinite(x) && x >= since) history.push(t)
     }

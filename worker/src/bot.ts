@@ -18,7 +18,8 @@
 import type { Env } from './env'
 import { APP_URL, BTN_OPEN } from './app'
 import { noteLimitLevels } from './limitAlerts'
-import { duePayments, readRecurMark, readState, recurKeyboard } from './recurringPrompt'
+import { duePayments, readRecurMark, readState, recurKeyboard, type DueItem } from './recurringPrompt'
+import { DAY_MS } from './days'
 import { WEEKLY_OFF_BUTTON, WEEKLY_OFF_DONE, WEEKLY_ON_BUTTON, WEEKLY_ON_DONE, setWeeklyChoice } from './weekly'
 import { parseEntries } from './entry'
 import { askGemini, askGeminiMedia, type ParsedOp } from './gemini'
@@ -1263,13 +1264,23 @@ async function recordRecurring(q: TgCallbackQuery, env: Env, userId: number, res
   const { tz } = reminderClock(meta?.tz, meta?.c?.cur)
   const fresh = duePayments(state, (await readInbox(env, userId)).items, now, tz)
   const lang = fresh.lang
+  // Ждёт ли платёж записи до сих пор. Смотрим по всем регулярным (`all`), а не по
+  // списку «о чём писать сегодня» (`items`): тот живёт три дня после срока, и
+  // кнопка, нажатая на четвёртый, отвечала «уже записан» и ничего не записывала.
+  const awaited = (it: DueItem) => fresh.all.some((r) => r.id === it.k && r.due && Math.floor(r.nextDay / DAY_MS) === it.d)
   // Какие кнопки этого сообщения ещё имеют смысл.
   const done = new Set<number>()
   mark.items.forEach((it, i) => {
-    if (i === index || !fresh.items.some((f) => f.k === it.k && f.d === it.d)) done.add(i)
+    if (i === index || !awaited(it)) done.add(i)
   })
-  if (!fresh.items.some((f) => f.k === item.k && f.d === item.d)) {
-    await answerCallback(env, q.id, lang === 'en' ? 'Already logged' : 'Этот платёж уже записан', true)
+  if (!awaited(item)) {
+    // Платёж есть, но срок уже следующий — его записали. Платежа нет вовсе —
+    // с последнего списания прошло слишком много: предложение устарело.
+    const logged = fresh.all.some((r) => r.id === item.k)
+    const text = logged
+      ? lang === 'en' ? 'Already logged' : 'Этот платёж уже записан'
+      : lang === 'en' ? 'This offer has expired — log the payment as a regular message' : 'Предложение устарело — запиши платёж обычным сообщением'
+    await answerCallback(env, q.id, text, true)
     return clear(recurKeyboard(mark.items, lang, done))
   }
   await answerCallback(env, q.id)
