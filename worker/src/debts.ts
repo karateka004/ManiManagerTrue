@@ -7,7 +7,8 @@
  * Об одном долге — один раз (`debtrem:<id>`). Выключенные напоминания — молчим.
  */
 import type { Env } from './env'
-import { DATA_PREFIX, type DataMeta } from './analytics'
+import { DATA_PREFIX } from './analytics'
+import { cronLists, type CronLists } from './cronLists'
 import { APP_URL, BTN_OPEN } from './app'
 import { DAY_MS } from './days'
 import { formatMoney } from './money'
@@ -58,26 +59,26 @@ export function debtText(items: DueDebt[], lang: 'ru' | 'en'): string {
 }
 
 /** Крон каждый час. Возвращает, кому ушло напоминание (им обычное в этот час не шлём). */
-export async function runDebtReminders(env: Env, nowMs: number, skip?: ReadonlySet<string>): Promise<Set<string>> {
+export async function runDebtReminders(
+  env: Env,
+  nowMs: number,
+  skip?: ReadonlySet<string>,
+  lists: CronLists = cronLists(env),
+): Promise<Set<string>> {
   const sent = new Set<string>()
   if ((env.REMINDERS_MODE ?? 'off').trim() !== 'all') return sent
 
   const due: { id: string; date: string; rm?: number }[] = []
-  let cursor: string | undefined
-  do {
-    const page: KVNamespaceListResult<DataMeta> = await env.REFERRALS.list<DataMeta>({ prefix: DATA_PREFIX, cursor })
-    for (const k of page.keys) {
-      const id = k.name.slice(DATA_PREFIX.length)
-      const m = k.metadata
-      if (!id || !/^\d+$/.test(id) || skip?.has(id) || !Array.isArray(m?.c?.du) || !extrasAllowed(env, id)) continue
-      const clock = reminderClock(m.tz, m.c.cur)
-      if (localHour(nowMs, clock.tz) !== clock.start + slotForId(id, REM_SLOTS)) continue
-      const today = Math.floor((nowMs + clock.tz * 60_000) / DAY_MS)
-      if (!m.c.du.includes(today)) continue
-      due.push({ id, date: new Date(today * DAY_MS).toISOString().slice(0, 10), rm: m.c.rm })
-    }
-    cursor = page.list_complete ? undefined : page.cursor
-  } while (cursor)
+  for (const k of await lists.data()) {
+    const id = k.name.slice(DATA_PREFIX.length)
+    const m = k.metadata
+    if (!id || !/^\d+$/.test(id) || skip?.has(id) || !Array.isArray(m?.c?.du) || !extrasAllowed(env, id)) continue
+    const clock = reminderClock(m.tz, m.c.cur)
+    if (localHour(nowMs, clock.tz) !== clock.start + slotForId(id, REM_SLOTS)) continue
+    const today = Math.floor((nowMs + clock.tz * 60_000) / DAY_MS)
+    if (!m.c.du.includes(today)) continue
+    due.push({ id, date: new Date(today * DAY_MS).toISOString().slice(0, 10), rm: m.c.rm })
+  }
   if (!due.length) return sent
 
   const choices = await readChoices(env)

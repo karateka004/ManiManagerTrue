@@ -47,6 +47,7 @@
 import type { Env } from './env'
 import { DATA_PREFIX, type DataMeta } from './analytics'
 import { INBOX_PREFIX, type InboxMeta } from './inbox'
+import { cronLists, type CronLists } from './cronLists'
 import { APP_URL, BTN_OPEN } from './app'
 import { DAY_MS, mskDateStr, mskHour } from './days'
 import { plural } from './plural'
@@ -358,19 +359,19 @@ export async function rememberSeen(env: Env, id: string | number, nowMs: number)
  * чтения значений: на тысячах людей чтение каждого упёрлось бы в потолок
  * подзапросов вызова.
  */
-export async function reminderCandidates(env: Env, nowMs: number, hours?: ReadonlyMap<string, number>): Promise<Candidate[]> {
+export async function reminderCandidates(
+  env: Env,
+  nowMs: number,
+  hours?: ReadonlyMap<string, number>,
+  lists: CronLists = cronLists(env),
+): Promise<Candidate[]> {
   // Запись боту — из метаданных очереди: последняя (`l`), первая (`f`), сколько (`n`).
   const bot = new Map<string, InboxMeta>()
-  let cursor: string | undefined
-  do {
-    const page = await env.REFERRALS.list<InboxMeta>({ prefix: INBOX_PREFIX, cursor })
-    for (const k of page.keys) {
-      const id = k.name.slice(INBOX_PREFIX.length)
-      const m = k.metadata
-      if (id && typeof m?.l === 'number' && Number.isFinite(m.l)) bot.set(id, m)
-    }
-    cursor = page.list_complete ? undefined : page.cursor
-  } while (cursor)
+  for (const k of await lists.inbox()) {
+    const id = k.name.slice(INBOX_PREFIX.length)
+    const m = k.metadata
+    if (id && typeof m?.l === 'number' && Number.isFinite(m.l)) bot.set(id, m)
+  }
 
   const out: Candidate[] = []
   const seen = new Set<string>()
@@ -396,33 +397,25 @@ export async function reminderCandidates(env: Env, nowMs: number, hours?: Readon
     out.push({ id, rm, quietDays, tz, ...(since >= 1 && since <= NEWBIE_DAYS ? { newbie: { day: since, ops } } : {}) })
   }
 
-  let dataCursor: string | undefined
-  do {
-    const page: KVNamespaceListResult<DataMeta> = await env.REFERRALS.list<DataMeta>({
-      prefix: DATA_PREFIX,
-      cursor: dataCursor,
-    })
-    for (const k of page.keys) {
-      const id = k.name.slice(DATA_PREFIX.length)
-      if (!id || !/^\d+$/.test(id)) continue
-      seen.add(id)
-      const m = k.metadata
-      const b = bot.get(id)
-      // Последняя синхронизация: версия облака или (2.6+) отметка сервера —
-      // открыл приложение без правок, версия не сменилась, а был сегодня.
-      const app = Math.max(typeof m?.updatedAt === 'number' ? m.updatedAt : 0, typeof m?.seen === 'number' ? m.seen : 0)
-      const first = Math.min(...[m?.firstSeen, b?.f].filter((x): x is number => typeof x === 'number' && x > 0), Infinity)
-      consider(
-        id,
-        Math.max(app, b?.l ?? 0),
-        reminderClock(m?.tz, m?.c?.cur),
-        Number.isFinite(first) ? first : 0,
-        Math.max(m?.c?.ops ?? 0, b?.n ?? 0),
-        m?.c?.rm,
-      )
-    }
-    dataCursor = page.list_complete ? undefined : page.cursor
-  } while (dataCursor)
+  for (const k of await lists.data()) {
+    const id = k.name.slice(DATA_PREFIX.length)
+    if (!id || !/^\d+$/.test(id)) continue
+    seen.add(id)
+    const m = k.metadata
+    const b = bot.get(id)
+    // Последняя синхронизация: версия облака или (2.6+) отметка сервера —
+    // открыл приложение без правок, версия не сменилась, а был сегодня.
+    const app = Math.max(typeof m?.updatedAt === 'number' ? m.updatedAt : 0, typeof m?.seen === 'number' ? m.seen : 0)
+    const first = Math.min(...[m?.firstSeen, b?.f].filter((x): x is number => typeof x === 'number' && x > 0), Infinity)
+    consider(
+      id,
+      Math.max(app, b?.l ?? 0),
+      reminderClock(m?.tz, m?.c?.cur),
+      Number.isFinite(first) ? first : 0,
+      Math.max(m?.c?.ops ?? 0, b?.n ?? 0),
+      m?.c?.rm,
+    )
+  }
 
   // Пишут только боту, приложение не открывали: пояса нет.
   for (const [id, b] of bot) {
@@ -478,7 +471,12 @@ export async function readReminderStats(env: Env, dateStr: string): Promise<Remi
  * Почасовая рассылка (крон каждый час). `nowMs` — время запуска
  * (event.scheduledTime). В каждый час — только те, у кого сейчас их местный час.
  */
-export async function runDailyReminders(env: Env, nowMs: number, skip?: ReadonlySet<string>): Promise<void> {
+export async function runDailyReminders(
+  env: Env,
+  nowMs: number,
+  skip?: ReadonlySet<string>,
+  lists: CronLists = cronLists(env),
+): Promise<void> {
   const mode = (env.REMINDERS_MODE ?? 'off').trim()
   if (mode === 'off') return
 
@@ -490,7 +488,7 @@ export async function runDailyReminders(env: Env, nowMs: number, skip?: Readonly
 
   // `skip` — кому в этот час уже ушёл недельный отчёт: два сообщения подряд не шлём.
   const { choices, hours } = await readChoiceMeta(env)
-  const candidates = (await reminderCandidates(env, nowMs, hours)).filter((c) => !skip?.has(c.id))
+  const candidates = (await reminderCandidates(env, nowMs, hours, lists)).filter((c) => !skip?.has(c.id))
   if (candidates.length === 0) return
 
   const stats: ReminderStats = { sent: 0, newbies: 0, noAccess: 0, blocked: 0 }

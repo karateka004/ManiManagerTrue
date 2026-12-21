@@ -33,6 +33,7 @@ import { putStory, serveStory } from './story'
 import { getRates } from './rates'
 import { runRecurringPrompts } from './recurringPrompt'
 import { runDebtReminders } from './debts'
+import { cronLists } from './cronLists'
 import { claimReferral, readFriends, settleReferral } from './referrals'
 import { appInviteLink, CHANNEL, ensureAppLink, fanStats, launchOnce, trackFan } from './channel'
 import { sendStorageReportOnce } from './storage'
@@ -487,17 +488,20 @@ export default {
       // Ссылка канала для особого задания в приложении — один раз (см. channel.ts).
       ctx.waitUntil(ensureAppLink(env).catch((e) => console.error('[cron] ссылка канала', e)))
     } else {
+      // Списки `data:` и `inbox:` — один проход на весь час, общий для звеньев
+      // цепочки (см. cronLists.ts): раньше каждое перебирало их само.
+      const lists = cronLists(env)
       // Сначала недельный отчёт (воскресный вечер): кому он ушёл, тому в этот
       // час напоминание не идёт.
       ctx.waitUntil(
-        runWeeklyDigest(env, event.scheduledTime)
+        runWeeklyDigest(env, event.scheduledTime, lists)
           .catch((e) => {
             console.error('[cron] недельный отчёт', e)
             return new Set<string>()
           })
           // Затем «пора записать регулярный платёж» — и тоже вместо напоминания.
           .then(async (skip) => {
-            const prompted = await runRecurringPrompts(env, event.scheduledTime, skip).catch((e) => {
+            const prompted = await runRecurringPrompts(env, event.scheduledTime, skip, lists).catch((e) => {
               console.error('[cron] регулярные платежи', e)
               return new Set<string>()
             })
@@ -505,13 +509,13 @@ export default {
           })
           // Срок долга сегодня — тоже отдельным сообщением.
           .then(async (skip) => {
-            const debts = await runDebtReminders(env, event.scheduledTime, skip).catch((e) => {
+            const debts = await runDebtReminders(env, event.scheduledTime, skip, lists).catch((e) => {
               console.error('[cron] долги', e)
               return new Set<string>()
             })
             return new Set([...skip, ...debts])
           })
-          .then((skip) => runDailyReminders(env, event.scheduledTime, skip)),
+          .then((skip) => runDailyReminders(env, event.scheduledTime, skip, lists)),
       )
       // Свежие 24 часа Clarity — в 06, 12 и 18 МСК (сам проверяет час).
       ctx.waitUntil(clarityTick(env, event.scheduledTime).catch((e) => console.error('[cron] clarity', e)))
