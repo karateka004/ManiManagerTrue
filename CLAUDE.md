@@ -12,13 +12,13 @@ TG-аккаунтом) и бэкенд на Cloudflare Worker (бот, обла�
 React 18 + TS 5.6 + Vite 5 + Tailwind 3 (`darkMode: 'class'`) + Zustand 5 (persist) + framer-motion 11
 (LazyMotion) + dayjs. Бэкенд: Cloudflare Workers + Wrangler 3, KV `REFERRALS`. План Cloudflare — Paid.
 
-Фронт (корень): `npm run dev` (:5173) · `npm run lint` (tsc + `scripts/check-tw-opacity.mjs` + `scripts/test-sync.mjs` — 40 +
-`scripts/test-overview.mjs` — расчёты Аналитики, 74 + `scripts/test-budget.mjs` — «можно в день», платежи впереди, перенос, итог месяца, 29 + `scripts/test-advent.mjs` —
+Фронт (корень): `npm run dev` (:5173) · `npm run lint` (tsc + `scripts/check-tw-opacity.mjs` + `scripts/test-sync.mjs` — 43 +
+`scripts/test-overview.mjs` — расчёты Аналитики, 74 + `scripts/test-budget.mjs` — «можно в день», платежи впереди, перенос, итог месяца, смена дня, persist, 36 + `scripts/test-advent.mjs` —
 адвент, 258 + `scripts/test-streak.mjs` — серия записей, 57 + `scripts/test-xp.mjs` — потолки опыта `shared/xp.ts` против наград заданий и адвента) ·
 `npm run build` (`dist/`).
 Воркер (`worker/`): `npm run lint` (типы + сверки списков с приложением + все тесты: entry 105,
 reply, analytics 88, reminders 91, answer 136, csv 13, sync 15, media 33, promo 9, storage 10, channel 26, clarity 67, weekly 61,
-limits 17, story 8, rates 8, recurring 24, debts 7, tz 55, referrals 17) · `npx wrangler dev --local --port 8787` +
+limits 17, story 8, rates 8, recurring 24, debts 7, tz 55, referrals 17, cost 15 — сколько операций KV и разборов JSON на запрос и крон) · `npx wrangler dev --local --port 8787` +
 `node scripts/test-webhook.mjs` (сквозной прогон без Telegram) · `npx wrangler tail`.
 Сценарии в браузере — `scripts/e2e/` (Playwright; в зависимостях его нет: `npm i --no-save playwright` +
 `npx playwright install chromium`): `npm run build` → `npx vite preview --port 4180` → `node scripts/e2e/<имя>`
@@ -65,7 +65,9 @@ limits 17, story 8, rates 8, recurring 24, debts 7, tz 55, referrals 17) · `npx
 лесенкой `if (version < N)` (новое поле → бамп версии + ветка). `sanitizePersisted` в `merge`:
 не теряет данные; незнакомые строки (валюта/язык из будущей версии) НЕ стирает — только значения
 не того типа. Селекторы мемоизированы сравнением с прошлым результатом (`memo1`/`memo2`,
-`sameResult`); селектор, возвращающий новый объект, без мемо — нельзя. Финансовые селекторы читают
+`sameResult`); селектор, возвращающий новый объект, без мемо — нельзя. Тяжёлый селектор — с deps (`memo1(fn, deps)`): без них
+пересчитывается на любой `set()`, в т. ч. на `track()` и смену вкладки; deps — ВСЁ, что он читает. Считает от «сейчас» (текущий месяц,
+«сегодня») — в deps `todayKey()`: открытое через полночь приложение пересчитает его на первом `set()` нового дня. Финансовые селекторы читают
 `activeTransactions(s)` (демо или реальные); профиль/задания/подсказки — `s.transactions`.
 Запись операции — `commitTransaction` (одно изменение стора; `{ focus:false }` для слива бота; `{ streak:false, createdAt, bot:true }` —
 запись бота: день серии засчитает `refreshStreak` после слива, id — `bot_` + cuid момента сообщения `at`), отмена — `undoCommit(id, { coins,
@@ -84,7 +86,8 @@ coinDay, streak })`, удаление/возврат — тостом. **Сер�
 строк, `line-clamp-2` — на 320–390 px имя подарка обрезалось); «Отменить» снимает и день серии). Экшен без изменений возвращает `s`, а не `{}`
 (иначе новое состояние будит всех подписчиков); persist пропускает запись неизменившегося стора. `track(event)` — счётчики заданий в `events`.
 Запись persist (`throttledStorage`): JSON полей кэшируется по ссылке (`stringifyPersisted` — байт в байт как
-`JSON.stringify`; список операций не пересобирается ради смены периода); смена только полей вида
+`JSON.stringify`; список операций не пересобирается ради смены периода; JSON массивов склеивается из JSON элементов по кэшу
+`stringifyList`, WeakMap по объекту — запись после новой операции не сериализует весь список); смена только полей вида
 (`LAZY_KEYS`: период, счёт, `events`, шапка, стиль диаграммы) на диск не пишется — уходит со следующей
 правкой данных или при сворачивании (точка сравнения — `seedPersistLast` после гидратации). Читаешь блоб
 из localStorage напрямую — сначала `flushPersist()`. Даты операций — `parseDay` (кэш по строке).
@@ -396,6 +399,11 @@ KV принимает в один ключ не больше записи в с�
   `/check-sub`, `/qs` (шаги обучения новичка → `qs:<id>`, метаданные, срок 180 дн., `v: 2` — обучение, без — анкета до 2.9, `quickstart.ts`),
   `/tg/webhook`, `/admin*` (в т. ч. `/admin/clarity`). Каждый запрос приложения — с `initData`, HMAC проверяется
   ботовым токеном (+ `auth_date < 24ч`). Лимитер — в памяти изолята (`limits.ts`).
+- **Цена запросов (21.12.2026):** `/data/put` разбирает новый снимок один раз (`parseBlob`) и передаёт разобранное карточке и лимитам;
+  `/profile` берёт счёт операций и рекорд серии из карточки метаданных (`wn`, `ops`, `sb`), блоб — только если карточки нет. Ежечасный
+  крон читает `data:`/`inbox:` одним list на весь запуск (`cronLists.ts`: `lists.data()`/`lists.inbox()`), недельный отчёт вне воскресенья
+  хоть в одном поясе не трогает KV; `*/5` читает общий рейтинг один раз. `formatMoney` держит `Intl.NumberFormat` по локали × знакам —
+  `Intl.NumberFormat` в цикле не создавать. Новый крон-проход — через `lists.*`, не свой list. Сторожит `test-cost`.
 - **Облако (2.6):** блоб стора в `data:<id>` + метаданные (карточка, `tz`, `seen`). Трёхстороннее
   слияние (`src/lib/syncMerge.ts`, `src/lib/cloud.ts`): основа `koshel:syncBase` (привязана к id
   аккаунта) = каким облако было при последней синхронизации; конфликт → своё/облачное/основа, правила
@@ -405,7 +413,8 @@ KV принимает в один ключ не больше записи в с�
   своя отправка узнаётся по `pid`, одинаковое содержимое версию не меняет. Поля вида (`VIEW_KEYS`:
   период, счёт, шапка, `events`…) отправку не запускают — уходят со следующей правкой или при
   сворачивании; основа после принятой отправки досчитывается в простое (`deferBase`, читающие —
-  через `settleBase`). Приложение до 2.6 (без `base`) — по-старому, last-write-wins. Хвост id (cuid) = момент создания — не менять формат.
+  через `settleBase`). Отпечатки основы — кэш по id+JSON записи (`knownPrints`), `mergeList` не считает отпечатки записей с
+  тем же JSON (слияние 2 400 операций 24 → 3 мс). Приложение до 2.6 (без `base`) — по-старому, last-write-wins. Хвост id (cuid) = момент создания — не менять формат.
   KV не атомарен: одновременные записи с двух концов света могут разминуться.
 - **Бот:** `bot.ts` (маршрут сообщений, кнопки), `tg.ts`, `entry.ts` (разбор правилами),
   `gemini.ts` (разбор моделью `gemini-3.5-flash-lite`; у Gemini 3 температуру не задаём,
