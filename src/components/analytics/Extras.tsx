@@ -4,6 +4,7 @@ import { useStore, selectAllCategories, selectAnalyticsCurrency, selectRecurring
 import { selectOverview } from '../../store/analytics'
 import { dayjs, formatMoney } from '../../lib/format'
 import { useCatName, useT, weekdaysFull, weekdaysShort } from '../../lib/i18n'
+import '../../lib/dict/entry'
 import { showToast } from '../../lib/toast'
 import { hapticSelect, hapticTap } from '../../lib/telegram'
 import { MASK } from '../../lib/clarity'

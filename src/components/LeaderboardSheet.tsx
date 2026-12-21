@@ -9,6 +9,8 @@ import { RewardBadge } from './rewards/RewardBadge'
 import { FrameRing, hasFrameRing } from './rewards/FrameRing'
 import { tg, hapticSelect } from '../lib/telegram'
 import { useT, type TFunc } from '../lib/i18n'
+import '../lib/dict/items'
+import '../lib/dict/profile'
 import { MASK } from '../lib/clarity'
 
 interface Props {

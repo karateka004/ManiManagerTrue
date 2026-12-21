@@ -8,6 +8,7 @@ import { currencyName, currenciesByName, POPULAR_CURRENCIES, searchCurrencies } 
 import { detectCurrency } from '../lib/currencyDetect'
 import { useStore } from '../store/transactions'
 import { useT, type Lang, type TFunc } from '../lib/i18n'
+import '../lib/dict/entry'
 import { hapticSelect } from '../lib/telegram'
 
 interface Props {

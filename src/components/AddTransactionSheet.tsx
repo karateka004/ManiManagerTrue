@@ -13,6 +13,7 @@ import {
 import type { Category, CategoryKind } from '../store/categories'
 import { formatMoney, dayjs } from '../lib/format'
 import { useCatName, useT } from '../lib/i18n'
+import '../lib/dict/entry'
 import { hapticTap, hapticSelect, hapticNotify } from '../lib/telegram'
 import { CategoryIcon } from './icons/CategoryIcon'
 import { getCurrency, type Currency } from '../lib/currencies'
@@ -26,6 +27,8 @@ import { showRecordToast } from '../lib/recordToast'
 import { markTouched } from '../lib/touched'
 import { playSaveEffect } from '../lib/saveEffect'
 import { clarityEvent, clarityKeep } from '../lib/clarity'
+// Клавиатура, знак суммы, перестановка категорий — CSS с чанком шторки, не в стартовом.
+import '../styles/add-sheet.css'
 
 
 // Редактор категорий — общий ленивый чанк (тот же, что в Settings).

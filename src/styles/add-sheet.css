@@ -1,0 +1,54 @@
+/* =====================================================================
+   Шторка записи (AddTransactionSheet): знак суммы, клавиатура, перестановка категорий
+   Ленивый CSS: едет с чанком шторки записи, а не в стартовом index-*.css
+   (раньше лежало в styles/motion.css).
+   ===================================================================== */
+
+/* Новый знак суммы при вводе въезжает снизу — как на табло калькулятора.
+   Масштаб всего числа «мылил» текст на каждое нажатие. */
+@keyframes char-in {
+  from { opacity: 0.4; transform: translate3d(0, 35%, 0); }
+}
+.char-in { display: inline-block; animation: char-in 140ms var(--ease-out); }
+
+/* ---------- Клавиатура шторки операции ----------
+   Касание пустого места сворачивает её: строка сетки 1fr → 0fr, и лист (он по
+   содержимому) плавно садится — видно всю форму. Клавиши уходят вниз и гаснут
+   одним слоем (transform и opacity — на композиторе); раскладка на каждом кадре
+   — только внутри листа, страницу под ним это не трогает. Кривая с быстрым
+   стартом: отклик виден с первого кадра. */
+.keypad-fold {
+  display: grid;
+  grid-template-rows: 1fr;
+  transition: grid-template-rows 300ms var(--ease-out);
+}
+.keypad-fold > div {
+  min-height: 0;
+  overflow: hidden;
+}
+.keypad-fold > div > * {
+  transition: opacity 220ms ease, transform 300ms var(--ease-out);
+}
+.keypad-fold.is-folded { grid-template-rows: 0fr; }
+.keypad-fold.is-folded > div > * {
+  opacity: 0;
+  transform: translateY(24px);
+}
+
+/* ---------- Перестановка категорий в шторке записи (2.14) ----------
+   Плитки покачиваются, пока включён режим; поднятая — крупнее, с тенью.
+   Только transform: под «меньше движения» и anim-paused — без качания. */
+.cat-editing .cat-tile { animation: cat-jiggle 0.26s ease-in-out infinite alternate; }
+.cat-editing .cat-tile:nth-child(2n) { animation-delay: -0.13s; }
+.cat-tile.is-lifted { animation: none !important; transform: scale(1.14); position: relative; z-index: 2; filter: drop-shadow(0 8px 12px rgb(0 0 0 / 0.35)); }
+@keyframes cat-jiggle { from { transform: rotate(-2.2deg); } to { transform: rotate(2.2deg); } }
+html.anim-paused .cat-editing .cat-tile, html.perf-low .cat-editing .cat-tile { animation: none; }
+@media (prefers-reduced-motion: reduce) {
+  .cat-editing .cat-tile { animation: none; outline: 1px dashed rgb(var(--c-ink) / 0.25); outline-offset: -2px; }
+}
+
+/* Меньше движения (общий список — в styles/motion.css). */
+@media (prefers-reduced-motion: reduce) {
+  .char-in { animation: none !important; }
+  .keypad-fold, .keypad-fold > div > * { transition: none !important; }
+}

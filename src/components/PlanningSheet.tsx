@@ -29,6 +29,7 @@ import { formatMoney, dayjs } from '../lib/format'
 import { CategoryIcon } from '../components/icons/CategoryIcon'
 import { hapticSelect, hapticTap, hapticNotify, confirmAction } from '../lib/telegram'
 import { useCatName, useT, type TFunc } from '../lib/i18n'
+import '../lib/dict/planning'
 import { MASK } from '../lib/clarity'
 
 interface Props {

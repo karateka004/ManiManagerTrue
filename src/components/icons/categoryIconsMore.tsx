@@ -19,6 +19,7 @@ import {
   HeartHandshake,
 } from 'lucide-react'
 import { registerMoreIcons, type AnyIcon, type IconProps } from './CategoryIcon'
+import '../../lib/dict/entry'
 
 /**
  * Иконки своих категорий сверх встроенного набора (см. CategoryIcon.tsx) и

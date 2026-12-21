@@ -31,6 +31,8 @@ import {
   type QuestProgress,
 } from '../lib/quests'
 import { useT } from '../lib/i18n'
+import '../lib/dict/items'
+import '../lib/dict/progress'
 import { Group } from '../components/ui/Group'
 import { StreakTile } from '../components/rewards/StreakTile'
 import { Tile, TileBadge } from '../components/ui/Tile'
@@ -54,6 +56,8 @@ import { AdventTile } from '../components/advent/AdventHub'
 import { Bullfinch, FestiveSky, Garland } from '../components/advent/Festive'
 import { useAdventT } from '../components/advent/text'
 import { TreePine } from 'lucide-react'
+// Плитки, блик, жетон, особое задание — CSS вкладки (раньше в стартовом); до advent.css, как и было.
+import '../styles/progress.css'
 import '../styles/advent.css'
 
 // Таблица лидеров — отдельным чанком, грузится по первому открытию.

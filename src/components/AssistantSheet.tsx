@@ -18,6 +18,7 @@ import {
 } from 'lucide-react'
 import { askAssistant, type AskCard, type AskError, type AskIcon, type AskTurn } from '../lib/api'
 import { useT, type TFunc } from '../lib/i18n'
+import '../lib/dict/profile'
 import { hapticSelect, hapticNotify } from '../lib/telegram'
 import { useStore } from '../store/transactions'
 import { MASK, clarityEvent } from '../lib/clarity'

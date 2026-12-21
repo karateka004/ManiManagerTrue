@@ -19,6 +19,8 @@ import { XP_PER_TRANSACTION } from '../../lib/levels'
 import { REPORT, IN_SHEET, at, STEPS, CHAPTERS, NEXT_TAB, PLAN_ICONS, CHAPTER_COLOR, TG_BLUE, BELL_RED, CHAPTER_FILL, readSaved, writeSaved, clearSaved, type Step } from './tourSteps'
 import { TEXT, type Lang } from './tourText'
 import { found, find, isCurrent, TABS, rectOf, MAX_HOLES, DUR, CARD_TAU, SETTLE, spotRect, ringRect, toastRect, sheetShown, foldKeypadIfCramped, newAnim, dot, animate, moving, placeCard, scrollToMakeRoom, type Box, type Side } from './tourGeometry'
+// Стили обучения — с его чанком: стартовый CSS их не несёт (видят только новички).
+import '../../styles/tour.css'
 
 
 /**
