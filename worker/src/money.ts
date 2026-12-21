@@ -18,6 +18,25 @@ export function isKnownCurrency(code: unknown): code is string {
 }
 
 /**
+ * Форматтеры чисел — по одному на локаль и число знаков после запятой, на весь
+ * изолят. `new Intl.NumberFormat` дорог (ICU собирает правила локали), а сумм в
+ * одном ответе — десятки: выжимка ассистента (месяцы × категории) создавала их
+ * по сотне на вопрос, ~3 мс процессора. Форматтер чистый: тот же вход — тот же
+ * текст. Ключей не больше 2 × число локалей валют (shared/currencies.ts).
+ */
+const FORMATTERS = new Map<string, Intl.NumberFormat>()
+
+function numberFormat(locale: string, minFraction: 0 | 2): Intl.NumberFormat {
+  const key = `${locale}|${minFraction}`
+  let nf = FORMATTERS.get(key)
+  if (!nf) {
+    nf = new Intl.NumberFormat(locale, { minimumFractionDigits: minFraction, maximumFractionDigits: 2 })
+    FORMATTERS.set(key, nf)
+  }
+  return nf
+}
+
+/**
  * Сумма для ответа. Валюта неизвестна (человек ни разу не открывал приложение
  * и не назвал её) — печатаем голое число: подставить доллары за него было бы
  * враньём, а прятать сумму — бессмысленно.
@@ -25,10 +44,7 @@ export function isKnownCurrency(code: unknown): code is string {
 export function formatMoney(value: number, currency?: string): string {
   const meta = currency ? CURRENCY_META[currency] : undefined
   const locale = meta?.locale ?? 'ru-RU'
-  const formatted = new Intl.NumberFormat(locale, {
-    minimumFractionDigits: value % 1 === 0 ? 0 : 2,
-    maximumFractionDigits: 2,
-  }).format(Math.abs(value))
+  const formatted = numberFormat(locale, value % 1 === 0 ? 0 : 2).format(Math.abs(value))
   // Пробел перед символом НЕРАЗРЫВНЫЙ — как в приложении: иначе длинная сумма
   // переносится так, что символ валюты уезжает на следующую строку. Константой,
   // а не символом в коде: невидимый пробел в исходнике однажды «почистят».
