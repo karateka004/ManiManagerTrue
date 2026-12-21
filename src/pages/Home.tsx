@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useCallback, useRef, useState, type MutableRefObject } from 'react'
 import { MessageCircle, Search, Target } from 'lucide-react'
 import { BalanceCard } from '../components/BalanceCard'
 import { PeriodSwitcher } from '../components/PeriodSwitcher'
@@ -63,20 +63,12 @@ interface Props {
  */
 export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd, onOpenSearch, onOpenAssistant, onOpenAdvent }: Props) {
   // Планирование прямо с Главной: получил зарплату → сразу распределил бюджет.
-  const track = useStore((s) => s.track)
-  const [planningOpen, setPlanningOpen] = useState(false)
-  const [planningTab, setPlanningTab] = useState<PlanTab>('limits')
-  const seenPlanning = useRef(false)
-  if (planningOpen) seenPlanning.current = true
-  const openPlanning = (tab: PlanTab = 'limits') => {
-    track('open_planning')
-    setPlanningTab(tab)
-    setPlanningOpen(true)
-  }
-
-  // «Сверить баланс» — шторка монтируется при первом открытии и остаётся.
-  const [reconcile, setReconcile] = useState<{ open: boolean; currency: Currency | null }>({ open: false, currency: null })
-  const openReconcile = (currency: Currency) => setReconcile({ open: true, currency })
+  // Шторки Планирования и «Сверить баланс» живут в HomeSheets: их открытие и
+  // закрытие перерисовывает только её, а не всю Главную (шапку, баланс, бюджет,
+  // карточки) — раньше состояние шторок было здесь.
+  const sheets = useRef<HomeSheetsApi | null>(null)
+  const openPlanning = useCallback((tab: PlanTab = 'limits') => sheets.current?.planning(tab), [])
+  const openReconcile = useCallback((currency: Currency) => sheets.current?.reconcile(currency), [])
 
   // Ни одной записи (и не демо), бюджета нет: «Задать бюджет месяца» без трат —
   // рано, главное здесь — первая трата (CategoryList → FirstRecord). На 320×568
@@ -101,18 +93,51 @@ export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd,
       <MonthlyRecap />
       <DueRecurring />
       <CategoryList onEditTx={onEditTx} onAdd={onAdd} />
-
-      <Suspense fallback={null}>
-        {reconcile.currency && (
-          <ReconcileSheet open={reconcile.open} currency={reconcile.currency} onClose={() => setReconcile((r) => ({ ...r, open: false }))} />
-        )}
-        {seenPlanning.current && (
-          <PlanningSheet open={planningOpen} initialTab={planningTab} onClose={() => setPlanningOpen(false)} />
-        )}
-      </Suspense>
+      <HomeSheets api={sheets} />
     </div>
   )
 })
+
+interface HomeSheetsApi {
+  planning: (tab: PlanTab) => void
+  reconcile: (currency: Currency) => void
+}
+
+/**
+ * Шторки Главной: Планирование и «Сверить баланс». Каждая монтируется при первом
+ * открытии и остаётся (анимация закрытия). Открывают их через `api` — так
+ * состояние шторок не поднимается в HomePage.
+ */
+function HomeSheets({ api }: { api: MutableRefObject<HomeSheetsApi | null> }) {
+  const track = useStore((s) => s.track)
+  const [planningOpen, setPlanningOpen] = useState(false)
+  const [planningTab, setPlanningTab] = useState<PlanTab>('limits')
+  const seenPlanning = useRef(false)
+  if (planningOpen) seenPlanning.current = true
+
+  // «Сверить баланс» — шторка монтируется при первом открытии и остаётся.
+  const [reconcile, setReconcile] = useState<{ open: boolean; currency: Currency | null }>({ open: false, currency: null })
+
+  api.current = {
+    planning: (tab) => {
+      track('open_planning')
+      setPlanningTab(tab)
+      setPlanningOpen(true)
+    },
+    reconcile: (currency) => setReconcile({ open: true, currency }),
+  }
+
+  return (
+    <Suspense fallback={null}>
+      {reconcile.currency && (
+        <ReconcileSheet open={reconcile.open} currency={reconcile.currency} onClose={() => setReconcile((r) => ({ ...r, open: false }))} />
+      )}
+      {seenPlanning.current && (
+        <PlanningSheet open={planningOpen} initialTab={planningTab} onClose={() => setPlanningOpen(false)} />
+      )}
+    </Suspense>
+  )
+}
 
 /**
  * Показывать ли вопрос про валюту. Дёшево и в стартовом чанке: доллар основной,
