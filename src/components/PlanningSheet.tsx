@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Target, Plus, Trash2, Link2, Wand2, Pencil, Check } from 'lucide-react'
 import { InvestmentsTab, useCurrencyOptions } from './planning/InvestmentsTab'
 import { CurrencyFlag } from './ui/CurrencyFlag'
@@ -48,9 +48,14 @@ export function PlanningSheet({ open, onClose, initialTab }: Props) {
 
   // Шторка остаётся смонтированной после закрытия (чтобы отыграла exit-анимация),
   // поэтому нужную вкладку выставляем в момент открытия, а не только при монтировании.
-  useEffect(() => {
+  // Прямо при отрисовке, а не эффектом: эффект срабатывал после первой отрисовки,
+  // и повторное открытие на другой вкладке сначала монтировало прежнюю (лимиты —
+  // ~60 строк с иконками), а следом нужную.
+  const [shownFor, setShownFor] = useState({ open, initialTab })
+  if (shownFor.open !== open || shownFor.initialTab !== initialTab) {
+    setShownFor({ open, initialTab })
     if (open && initialTab) setTab(initialTab)
-  }, [open, initialTab])
+  }
 
   return (
     <BottomSheet open={open} onClose={onClose} layout="flex" maxHeight="92vh" padBottom={0}>
