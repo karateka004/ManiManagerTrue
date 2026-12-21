@@ -66,6 +66,8 @@ import {
   digestText,
   fitMeta,
   localToday,
+  parseBlob,
+  type ParsedBlob,
   parseUpdatedAt,
   readHistory,
   recordSnapshot,
@@ -594,15 +596,25 @@ async function handleProfile(req: Request, env: Env, origin: string | null): Pro
   // Число операций — из облачного блоба этого пользователя: он пишется другим
   // эндпоинтом и служит здесь независимым источником правды. Блоба может не быть
   // при самом первом запуске — тогда принимаем присланное, но с жёстким лимитом.
-  const blobRaw = await env.REFERRALS.get(`${DATA_PREFIX}${user.id}`)
+  const { value: blobRaw, metadata: dataMeta } = await env.REFERRALS.getWithMetadata<DataMeta>(`${DATA_PREFIX}${user.id}`)
   let blobOps = -1
   let streakBest = 0
-  if (blobRaw) {
+  // Счёт операций и рекорд серии уже лежат в карточке метаданных той же записи
+  // KV: buildUserCard считает их по этому самому блобу при каждой синхронизации.
+  // Профиль уходит на каждом запуске приложения, и разбирать ради двух чисел
+  // блоб в мегабайт (раньше — дважды) незачем. Карточка не 2.16 (нет `wn`),
+  // урезанная или с нулём — по самому блобу, как раньше.
+  const card = blobRaw ? dataMeta?.c : undefined
+  if (card && typeof card.wn === 'number' && typeof card.ops === 'number' && card.ops > 0 && typeof card.sb === 'number' && card.sb > 0) {
+    blobOps = card.ops
+    streakBest = card.sb
+  } else if (blobRaw) {
     try {
       const stored = JSON.parse(blobRaw) as { blob?: unknown }
       if (typeof stored?.blob === 'string') {
-        blobOps = blobTxCount(stored.blob)
-        streakBest = Math.max(0, blobStreakBest(stored.blob))
+        const parsed = parseBlob(stored.blob)
+        blobOps = blobTxCount(parsed)
+        streakBest = Math.max(0, blobStreakBest(parsed))
       }
     } catch {
       /* битая запись — считаем, что блоба нет */
@@ -866,14 +878,10 @@ const MAX_BLOB = 12_000_000
  * затирал сохранённые данные (сбой загрузки на новом устройстве).
  * -1 — блоб не разобрать: тогда по нему не судим и сохраняем как обычно.
  */
-function blobTxCount(blob: string): number {
-  try {
-    const parsed = JSON.parse(blob) as { state?: { transactions?: unknown[] } }
-    const list = parsed?.state?.transactions
-    return Array.isArray(list) ? list.length : -1
-  } catch {
-    return -1
-  }
+function blobTxCount(blob: string | ParsedBlob): number {
+  const parsed = typeof blob === 'string' ? parseBlob(blob) : blob
+  const list = (parsed?.state as { transactions?: unknown } | null | undefined)?.transactions
+  return Array.isArray(list) ? list.length : -1
 }
 
 /**
@@ -881,14 +889,11 @@ function blobTxCount(blob: string): number {
  * опыт, и без этого слагаемого потолок со временем задушил бы честного игрока.
  * -1 — блоб не разобрать.
  */
-function blobStreakBest(blob: string): number {
-  try {
-    const parsed = JSON.parse(blob) as { state?: { streak?: { best?: unknown } } }
-    const best = Number(parsed?.state?.streak?.best)
-    return Number.isFinite(best) && best >= 0 ? Math.min(Math.floor(best), 3650) : 0
-  } catch {
-    return -1
-  }
+function blobStreakBest(blob: string | ParsedBlob): number {
+  const parsed = typeof blob === 'string' ? parseBlob(blob) : blob
+  if (!parsed) return -1
+  const best = Number((parsed.state as { streak?: { best?: unknown } } | null | undefined)?.streak?.best)
+  return Number.isFinite(best) && best >= 0 ? Math.min(Math.floor(best), 3650) : 0
 }
 
 /* Аналитическая карточка (buildUserCard, fitMeta, DataMeta) — в analytics.ts. */
@@ -969,6 +974,12 @@ async function handleDataPut(req: Request, env: Env, origin: string | null, ctx?
   }
   const prevV = typeof prev?.updatedAt === 'number' ? prev.updatedAt : 0
   let identical = false
+  // Новый снимок разбираем один раз и только когда он нужен (повтор отправки и
+  // конфликт отвечают раньше): по нему страховка от пустого снимка, карточка
+  // метаданных и лимиты. Раньше тот же блоб разбирался до трёх раз и вдобавок
+  // прежний — на 10 000 операций ~15 мс процессора на каждую синхронизацию.
+  let parsedNext: ParsedBlob | undefined
+  const next = (): ParsedBlob => (parsedNext === undefined ? (parsedNext = parseBlob(blob)) : parsedNext)
 
   // Защита от гонок между устройствами.
   if (prev) {
@@ -988,10 +999,9 @@ async function handleDataPut(req: Request, env: Env, origin: string | null, ctx?
     // Последний рубеж против потери данных: снимок БЕЗ операций не затирает
     // сохранённый С операциями. Клиент присылает allowEmpty только когда
     // человек сам удалил всё — тогда пустой снимок законен.
+    // Прежний блоб разбираем, только если новый пуст: иначе страховке он не нужен.
     if (!identical && !body.allowEmpty && typeof prev.blob === 'string') {
-      const prevTx = blobTxCount(prev.blob)
-      const nextTx = blobTxCount(blob)
-      if (nextTx === 0 && prevTx > 0) {
+      if (blobTxCount(next()) === 0 && blobTxCount(prev.blob) > 0) {
         return json({ ok: true, skipped: true, reason: 'empty_guard' }, { status: 200 }, env, origin)
       }
     }
@@ -1014,7 +1024,7 @@ async function handleDataPut(req: Request, env: Env, origin: string | null, ctx?
     updatedAt: version,
     firstSeen,
     // Дни записи карточки — по местным суткам человека (без пояса — МСК).
-    c: buildUserCard(blob, { tz }) ?? undefined,
+    c: buildUserCard(next(), { tz }) ?? undefined,
     vm: visits.m,
     vd: visits.d,
     // Последняя синхронизация по часам сервера: «был сегодня» для напоминаний,
@@ -1032,7 +1042,7 @@ async function handleDataPut(req: Request, env: Env, origin: string | null, ctx?
   }
   // Лимиты категорий: дошли до 80 % или превышены — бот напишет (после ответа приложению).
   if (!identical) {
-    const job = checkLimitAlerts(env, user.id, blob, Date.now(), tz).catch((e) => console.error('[limits] уведомление', e))
+    const job = checkLimitAlerts(env, user.id, next(), Date.now(), tz).catch((e) => console.error('[limits] уведомление', e))
     if (ctx) ctx.waitUntil(job)
     else await job
   }

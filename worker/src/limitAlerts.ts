@@ -14,6 +14,7 @@
  * лимит уже назван в ответе (`noteLimitLevels` молча двигает метку).
  */
 import type { Env } from './env'
+import type { ParsedBlob } from './analytics'
 import { APP_URL, BTN_OPEN } from './app'
 import { dayOfDate, todayOf, type UserContext } from './context'
 import { CATEGORY_EN, plural, roundMoney } from './facts'
@@ -127,16 +128,26 @@ export function limitAlertText(r: LimitState, currency: string | undefined, lang
 /**
  * После синхронизации приложения: написать о лимитах, уровень которых вырос.
  * `tz` — пояс человека из той же синхронизации (минуты от UTC); месяц — по нему.
+ * `blob` — снимок строкой или уже разобранный (/data/put разбирает его один раз:
+ * у кого лимитов нет, тех отсеивает `limitStates` — пустые строки, без записи).
  */
-export async function checkLimitAlerts(env: Env, id: string | number, blob: string, nowMs: number, tz?: unknown): Promise<number> {
+export async function checkLimitAlerts(
+  env: Env,
+  id: string | number,
+  blob: string | ParsedBlob,
+  nowMs: number,
+  tz?: unknown,
+): Promise<number> {
   let state: Record<string, unknown> | undefined
-  try {
-    // Дёшево отсеять тех, у кого лимитов нет вовсе, — не разбирая весь снимок.
-    if (!/"budgets":\{"/.test(blob)) return 0
-    state = (JSON.parse(blob) as { state?: Record<string, unknown> })?.state
-  } catch {
-    return 0
-  }
+  if (typeof blob === 'string') {
+    try {
+      // Дёшево отсеять тех, у кого лимитов нет вовсе, — не разбирая весь снимок.
+      if (!/"budgets":\{"/.test(blob)) return 0
+      state = (JSON.parse(blob) as { state?: Record<string, unknown> })?.state
+    } catch {
+      return 0
+    }
+  } else state = blob?.state as Record<string, unknown> | undefined
   if (!state || typeof state !== 'object' || state.demoMode === true) return 0
   const { rows, currency, lang, daysLeft } = limitStates(state, nowMs, tz)
   if (!rows.length) return 0
