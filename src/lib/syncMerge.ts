@@ -28,20 +28,34 @@ import { createdAtOf } from '../../shared/stamp.ts'
 
 /* ---------- Отпечатки ---------- */
 
-/** JSON с ключами по алфавиту: один и тот же объект — одна строка, в каком бы порядке ни шли поля. */
+/** JSON имени поля: имён немного, а canonical зовут на каждое поле каждой записи. */
+const quotedKeys = new Map<string, string>()
+function quotedKey(k: string): string {
+  let q = quotedKeys.get(k)
+  if (q === undefined) {
+    q = JSON.stringify(k)
+    if (quotedKeys.size < 1000) quotedKeys.set(k, q)
+  }
+  return q
+}
+
+/**
+ * JSON с ключами по алфавиту: один и тот же объект — одна строка, в каком бы порядке ни шли поля.
+ * Циклом, без цепочки filter/sort/map/join: отпечаток считается для каждой операции
+ * (основа после каждой отправки), и промежуточные массивы стоили больше самих строк.
+ */
 export function canonical(v: unknown): string {
   if (v === null || typeof v !== 'object') return JSON.stringify(v) ?? 'null'
   if (Array.isArray(v)) return '[' + v.map(canonical).join(',') + ']'
   const o = v as Record<string, unknown>
-  return (
-    '{' +
-    Object.keys(o)
-      .filter((k) => o[k] !== undefined)
-      .sort()
-      .map((k) => JSON.stringify(k) + ':' + canonical(o[k]))
-      .join(',') +
-    '}'
-  )
+  const keys = Object.keys(o).sort()
+  let s = ''
+  for (let i = 0; i < keys.length; i++) {
+    const x = o[keys[i]]
+    if (x === undefined) continue
+    s += (s ? ',' : '') + quotedKey(keys[i]) + ':' + canonical(x)
+  }
+  return '{' + s + '}'
 }
 
 /** FNV-1a, 32 бита — для сравнения «менялось ли», не для защиты. */
@@ -56,6 +70,53 @@ export function hashString(s: string): string {
 
 const fingerprint = (v: unknown) => hashString(canonical(v))
 const same = (a: unknown, b: unknown) => canonical(a) === canonical(b)
+
+/*
+ * Отпечатки записей последней основы — по id и JSON записи. Основа
+ * пересчитывается после каждой принятой отправки (то есть после каждой записи
+ * операции) из только что разобранного снимка: объекты в нём новые, а
+ * содержимое — почти всё прежнее. JSON.stringify (встроенный) в несколько раз
+ * дешевле canonical с хешем: совпал JSON записи с прошлым — отпечаток тот же.
+ *
+ * Точно, потому что записи — данные JSON (из снимка или из стора, который сам
+ * сохраняется и читается JSON): одинаковый JSON — одно и то же содержимое, а
+ * значит и одинаковый canonical. Объектов с toJSON, функций и дат в них нет.
+ * Удалённые записи не копятся: кэш вдвое больше списка — собираем заново.
+ */
+const knownPrints = new Map<string, Map<string, { json: string; fp: string }>>()
+
+function listPrints(key: string, list: unknown[]): Record<string, string> {
+  let known = knownPrints.get(key)
+  if (!known) knownPrints.set(key, (known = new Map()))
+  const map: Record<string, string> = {}
+  let count = 0
+  for (const item of list) {
+    const id = (item as { id?: unknown })?.id
+    if (typeof id !== 'string') continue
+    count++
+    const json = JSON.stringify(item)
+    const hit = known.get(id)
+    if (hit && hit.json === json) {
+      map[id] = hit.fp
+      continue
+    }
+    const fp = fingerprint(item)
+    if (json !== undefined) known.set(id, { json, fp })
+    map[id] = fp
+  }
+  if (known.size > 2 * count + 64) {
+    const next = new Map<string, { json: string; fp: string }>()
+    for (const id of Object.keys(map)) {
+      const e = known.get(id)
+      if (e) next.set(id, e)
+    }
+    knownPrints.set(key, next)
+  }
+  return map
+}
+
+/** Одинаковы ли две записи списка — сперва по ссылке и JSON (см. knownPrints), отпечаток не нужен. */
+const sameItem = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
 
 /* ---------- Основа ---------- */
 
@@ -84,14 +145,8 @@ export function makeBase(data: Data, v: number): SyncBase {
   const scalars: Data = {}
   const lists: Record<string, Record<string, string>> = {}
   for (const [k, val] of Object.entries(data)) {
-    if ((LIST_KEYS as readonly string[]).includes(k) && Array.isArray(val)) {
-      const map: Record<string, string> = {}
-      for (const item of val) {
-        const id = (item as { id?: unknown })?.id
-        if (typeof id === 'string') map[id] = fingerprint(item)
-      }
-      lists[k] = map
-    } else scalars[k] = val
+    if ((LIST_KEYS as readonly string[]).includes(k) && Array.isArray(val)) lists[k] = listPrints(k, val)
+    else scalars[k] = val
   }
   return { v, scalars, lists }
 }
@@ -221,6 +276,11 @@ export function mergeList<T>(
     const l = localById.get(id)
     const b = base[id]
     if (l !== undefined) {
+      // Не менялась ни здесь, ни там (почти все записи) — облачная, без отпечатков.
+      if (sameItem(l, c)) {
+        out.push(c)
+        continue
+      }
       const hl = fingerprint(l)
       // Правили только там — облачное; только здесь или с обеих сторон — своё:
       // здесь человек действовал последним.
@@ -342,6 +402,38 @@ export function doubledRewards(local: Data, cloud: Data, base: Data, r: OnceRewa
   return { xp, coins }
 }
 
+/** Массив без дырок: у такого canonical — ровно столько значений, сколько элементов. */
+function dense(x: unknown[]): boolean {
+  for (let j = 0; j < x.length; j++) if (!(j in x)) return false
+  return true
+}
+
+/**
+ * То же, что `same(a, b)` для двух состояний, но без canonical всего стора:
+ * итог слияния почти целиком состоит из тех же объектов, что облако (неменявшиеся
+ * записи mergeList берёт облачными), — одинаковые ссылки не разворачиваем.
+ * Точно: canonical — однозначная запись (JSON), поэтому строки состояний равны
+ * тогда и только тогда, когда равны ключи и canonical каждого значения, а у
+ * списков без дырок — длины и canonical каждого элемента. Дырки (в данных их не
+ * бывает: canonical пишет на их месте пустоту) — сравниваем целиком, как раньше.
+ */
+function sameData(a: Data, b: Data): boolean {
+  const ka = Object.keys(a).filter((k) => a[k] !== undefined).sort()
+  const kb = Object.keys(b).filter((k) => b[k] !== undefined).sort()
+  if (ka.length !== kb.length) return false
+  for (let i = 0; i < ka.length; i++) {
+    if (ka[i] !== kb[i]) return false
+    const x = a[ka[i]]
+    const y = b[kb[i]]
+    if (x === y) continue
+    if (Array.isArray(x) && Array.isArray(y) && dense(x) && dense(y)) {
+      if (x.length !== y.length) return false
+      for (let j = 0; j < x.length; j++) if (x[j] !== y[j] && !same(x[j], y[j])) return false
+    } else if (!same(x, y)) return false
+  }
+  return true
+}
+
 /**
  * Слить локальное состояние с облачным относительно основы. Возвращает итог и
  * признак «отличается от облачного» — тогда итог надо отправить. `rewards` —
@@ -379,7 +471,7 @@ export function mergeStates(
     // пропущенного окошка возвращаем.
     if (dup.coins !== 0 && summed('coins')) merged.coins = Math.max(0, (merged.coins as number) - dup.coins)
   }
-  return { merged, differs: !same(merged, cloud) }
+  return { merged, differs: !sameData(merged, cloud) }
 }
 
 /* ---------- Приложение до 2.6: основы нет ---------- */
