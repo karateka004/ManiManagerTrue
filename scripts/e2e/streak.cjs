@@ -1,6 +1,5 @@
 // Серия записей 2.16 (vite preview :4180) — часы страницы подменены:
-//   20 января 2027 — без серии: плитка «Серия записей» с «Записать» открывает
-//                    шторку; первая запись — тост «Серия началась» с
+//   20 января 2027 — без серии: плитка «Серия дня» с «Забрать +5»; первая запись — тост «Серия началась» с
 //                    пламенем, +5/+2 к монетам и опыту; плитка с галочкой;
 //                    «Отменить» снимает день; запись снова — день засчитан;
 //   21 января      — вчерашняя запись: «2-й день подряд»;
@@ -124,11 +123,10 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
     const { ctx, page } = await newApp(browser, { date: '2027-01-20T10:00:00' })
     await progress(page)
     const t0 = await tile(page).innerText()
-    ok(t0.includes('Серия записей') && /Запиши трату\s*—\s*начнётся серия/.test(t0), 'плитка «Серия записей»: «Запиши трату — начнётся серия»', t0)
-    ok((await tile(page).getAttribute('data-streak-tile')) === 'wait' && t0.includes('Записать'), 'день не засчитан — бейдж «Записать»', t0)
-    await tile(page).click()
+    ok(t0.includes('Серия дня') && /Забери день или запиши трату/.test(t0), 'плитка «Серия дня»: «Забери день или запиши трату»', t0)
+    ok((await tile(page).getAttribute('data-streak-tile')) === 'wait' && /Забрать\s*\+\s*5/.test(t0), 'день не засчитан — бейдж «Забрать +5»', t0)
+    await page.locator('[data-tour="plus"]').click()
     await page.waitForTimeout(800)
-    ok(await sheet(page).getByRole('button', { name: 'Записать расход' }).count() === 1, 'тап по плитке открывает шторку записи')
     await spend(page)
     const tt = await toastText(page)
     ok(/^Серия началась/m.test(tt) && /Отменить/.test(tt), 'тост «Серия началась» с «Отменить»', tt)
@@ -143,9 +141,9 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
     await page.waitForTimeout(700)
     st = await store(page)
     ok(st.streak.count === 0 && st.streak.lastClaim === null && st.coins === 100 && st.bonusXp === 0, 'отмена снимает день серии, монеты и опыт', { s: st.streak, c: st.coins, x: st.bonusXp })
-    ok((await tile(page).getAttribute('data-streak-tile')) === 'wait', 'после отмены — снова «Записать»')
+    ok((await tile(page).getAttribute('data-streak-tile')) === 'wait', 'после отмены — снова «Забрать»')
     // Две записи подряд: день засчитывает только первая.
-    await tile(page).click()
+    await page.locator('[data-tour="plus"]').click()
     await page.waitForTimeout(800)
     await spend(page, ['1', '5', '0'], 'Кафе')
     ok(/Серия началась/.test(await toastText(page)), 'запись после отмены — день засчитан снова')
@@ -160,6 +158,30 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
     await ctx.close()
   }
 
+  /* 1б. Касание плитки засчитывает день (как до 2.16); запись после — обычный «Записано». */
+  {
+    const { ctx, page } = await newApp(browser, {
+      date: '2027-01-21T09:30:00',
+      state: { streak: { count: 1, best: 1, lastClaim: '2027-01-20' } },
+    })
+    await progress(page)
+    await tile(page).click()
+    await page.waitForTimeout(900)
+    let st = await store(page)
+    ok(st.streak.count === 2 && st.streak.lastClaim === '2027-01-21' && st.coins > 100, 'касание плитки: день засчитан, монеты пришли', { s: st.streak, c: st.coins })
+    ok((await tile(page).getAttribute('data-streak-tile')) === 'done' && /2 дня подряд/.test(await tile(page).innerText()), 'плитка после касания: галочка и «2 дня подряд»', await tile(page).innerText())
+    const coins = st.coins
+    await page.locator('[data-tour="plus"]').click()
+    await page.waitForTimeout(800)
+    await spend(page)
+    const tt = await toastText(page)
+    ok(/^Записано\n/.test(tt) && !/подряд/.test(tt), 'запись после касания — обычный «Записано»', tt)
+    st = await store(page)
+    ok(st.streak.count === 2 && st.coins === coins + 2, 'запись после касания — только +2 за запись', { s: st.streak, c: st.coins, before: coins })
+    ok(page.errs.length === 0, 'ошибок нет', page.errs)
+    await ctx.close()
+  }
+
   /* 2. 21 января: вчера была запись → «2-й день подряд». */
   {
     const y = new Date('2027-01-20T19:00:00+01:00').getTime()
@@ -169,7 +191,7 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
       state: { streak: { count: 1, best: 1, lastClaim: '2027-01-20' } },
     })
     await progress(page)
-    ok(/1 день подряд/.test(await tile(page).innerText()) && (await tile(page).getAttribute('data-streak-tile')) === 'wait', 'утром: серия 1 жива, «Записать» ждёт', await tile(page).innerText())
+    ok(/1 день подряд/.test(await tile(page).innerText()) && (await tile(page).getAttribute('data-streak-tile')) === 'wait', 'утром: серия 1 жива, «Забрать» ждёт', await tile(page).innerText())
     await page.locator('[data-tour="plus"]').click()
     await page.waitForTimeout(800)
     await spend(page)
@@ -264,7 +286,7 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
     const box = await tile(page).boundingBox()
     ok(box && box.width < 320 && box.x >= 0, '320 px: плитка в экране', box)
     await page.screenshot({ path: path.join(OUT, 'streak-320-light-wait.png') })
-    await tile(page).click()
+    await page.locator('[data-tour="plus"]').click()
     await page.waitForTimeout(800)
     await spend(page)
     const tb = await toast(page).boundingBox()

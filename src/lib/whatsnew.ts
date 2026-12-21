@@ -35,12 +35,12 @@ export const RELEASES: ReleaseNote[] = [
   {
     version: '2.16.0',
     date: '2026-12-21',
-    title: { ru: 'Серия записей и итог недели', en: 'Logging streak and weekly summary' },
+    title: { ru: 'Серия дня от записей и итог недели', en: 'Streak from entries and weekly summary' },
     items: [
       {
         text: {
-          ru: 'Серия записей: день засчитывает первая запись за сутки\u00A0— в приложении или сообщением боту. После записи видно, какой это день подряд, а плитка на «Прогрессе» зовёт записать, пока сегодня пусто.',
-          en: 'Logging streak: a day counts when you log your first entry of the day\u00A0— in the app or by messaging the bot. After saving you see which day in a row it is, and the Progress tile nudges you while today is empty.',
+          ru: 'Серия дня теперь растёт и от записей: день засчитывает касание плитки на «Прогрессе» или первая запись за сутки\u00A0— в приложении или сообщением боту. После записи видно, какой это день подряд.',
+          en: 'Your daily streak now grows from entries too: a day counts when you tap the Progress tile or log your first entry of the day\u00A0— in the app or by messaging the bot. After saving you see which day in a row it is.',
         },
       },
       {

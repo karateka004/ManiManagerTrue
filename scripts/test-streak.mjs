@@ -3,7 +3,7 @@
  * функции без браузера.
  *
  * День серии засчитывает первая за местные сутки НОВАЯ запись (по моменту
- * создания — хвосту id), а не касание плитки. Проверяем: первая запись дня —
+ * создания — хвосту id) или касание плитки — что раньше. Проверяем: первая запись дня —
  * +5 монет и +2 опыта, вторая — ничего; корректировка, импорт и правка (старый
  * id) — ничего; вчера+сегодня — +1, пропуск — заново, пропуск под заморозкой
  * адвента — серия жива; рубежи и подарок; вчерашняя запись бота, слитая ПОСЛЕ
@@ -229,6 +229,17 @@ const rnd = () => 0
   check('слив: доплата за рубеж 7 (30−5 монет, 22−2 опыта)', r?.patch.coins === 130 && r.patch.bonusXp === 32, r?.patch)
   check('слив: подарок за 7 дней', r?.patch.owned?.length === 1, r?.patch.owned)
   check('после доплаты refreshStreak — без изменений', refreshStreakPatch({ ...s, ...r.patch }, d('2027-01-20', 9, 3), rnd) === null)
+}
+
+// --- Касание плитки (claimDailyStreak = creditToday без записи): запись в тот же день не платит второй раз ---
+{
+  const now = d('2027-01-20', 9)
+  const tap = creditToday(slice({ streak: { count: 2, best: 2, lastClaim: '2027-01-19' } }), now, rnd)
+  check('касание плитки засчитывает день без записи', tap && tap.patch.streak.count === 3 && tap.patch.streak.lastClaim === '2027-01-20' && tap.patch.coins > 0, tap?.patch)
+  const after = { ...slice({ ...tap.patch, transactions: [rec(d('2027-01-20', 18))] }) }
+  check('запись после касания — второй награды нет', creditToday(after, d('2027-01-20', 18), rnd) === null)
+  const r = refreshStreakPatch(after, d('2027-01-20', 18), rnd)
+  check('refreshStreak после касания и записи — ни монет, ни счёта сверху', !r || ((r.patch.coins ?? after.coins) === after.coins && (r.patch.streak?.count ?? 3) === 3), r?.patch)
 }
 
 // --- Отмена ---

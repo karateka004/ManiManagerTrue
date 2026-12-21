@@ -51,7 +51,7 @@ const DICT: Dict = {
     ru: 'Монеты дают за серию записей, задания и приглашения, а ещё +{n} {word} за первую запись каждого дня.',
     en: 'Coins come from the logging streak, tasks and invites\u00A0— plus {n} {word} for your first entry each day.',
   },
-  'streak.title': { ru: 'Серия записей', en: 'Logging streak' },
+  'streak.title': { ru: 'Серия дня', en: 'Daily streak' },
   'lvlrew.kicker': { ru: 'Награды', en: 'Rewards' },
 
   'lvlrew.title': { ru: 'Титулы уровня', en: 'Level titles' },
@@ -305,7 +305,8 @@ const DICT: Dict = {
   'progress.rank_only': { ru: '{rank}-е место', en: '#{rank}' },
   'progress.of': { ru: '{n} из {total}', en: '{n} of {total}' },
   'streak.in_row': { ru: '{n} {word} подряд', en: '{n} {word} in a row' },
-  'streak.none': { ru: 'Запиши трату\u00A0— начнётся серия', en: 'Log an expense to start a streak' },
+  'streak.none': { ru: 'Забери день или запиши трату', en: 'Claim today or log an expense' },
+  'streak.gift': { ru: 'Подарок за {n} дней подряд', en: 'A gift for a {n}-day streak' },
   'streak.gift_hint': { ru: '{n} из {of} до подарка', en: '{n} of {of} to a gift' },
 
   /* Планирование (бюджет/лимиты/цели) */

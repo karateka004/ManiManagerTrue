@@ -382,6 +382,12 @@ interface Actions {
    */
   refreshStreak: () => Promise<StreakCredit | null>
   /**
+   * Забрать день серии касанием плитки (как до 2.16). Тот же засчёт, что у первой
+   * записи дня (creditToday): что раньше — касание или запись, — то и засчитывает.
+   * null — сегодня уже засчитано.
+   */
+  claimDailyStreak: () => StreakCredit | null
+  /**
    * Задать валюту быстрого выбора в слот 0..2. Первый вызов фиксирует текущий
    * автоподбор, дальше правится только выбранный слот.
    */
@@ -1309,6 +1315,13 @@ export const useStore = create<State & Actions>()(
           return r.patch
         })
         return credit
+      },
+
+      claimDailyStreak: () => {
+        const r = creditToday(get())
+        if (!r) return null
+        set(r.patch)
+        return r.credit
       },
 
       equipReward: (kind, id) =>
