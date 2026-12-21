@@ -1,6 +1,8 @@
 import { Lock, Check, Flame, Star } from 'lucide-react'
 import { useStore } from '../store/transactions'
 import { useT } from '../lib/i18n'
+import '../lib/dict/items'
+import '../lib/dict/progress'
 import { hapticTap, hapticNotify } from '../lib/telegram'
 import { Group, Row } from '../components/ui/Group'
 import { ScreenHeader } from '../components/ui/ScreenHeader'

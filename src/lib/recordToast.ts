@@ -4,6 +4,8 @@ import { Flame } from 'lucide-react'
 import type { StreakCredit } from './streakCredit'
 import { undoCreditPatch } from './streakHistory'
 import { coinsWord, translate, type Lang } from './i18n'
+import './dict/entry'
+import './dict/items'
 import { showToast } from './toast'
 import { clarityEvent } from './clarity'
 

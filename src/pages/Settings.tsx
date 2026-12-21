@@ -48,6 +48,7 @@ import { RelabelPrompt, countInCurrency, countOthersInCurrency } from '../compon
 import { readPendingRelabel, writePendingRelabel, type PendingRelabel } from '../lib/relabelPending'
 import { useCatName, useT } from '../lib/i18n'
 import type { Lang } from '../lib/i18n'
+import '../lib/dict/settings'
 import { clarityAllowed, clarityAvailable, setClarityAllowed } from '../lib/clarity'
 
 /**

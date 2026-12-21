@@ -3,6 +3,8 @@ import { useStore } from '../../store/transactions'
 import { Clock3 } from 'lucide-react'
 import type { QuestProgress } from '../../lib/quests'
 import type { TFunc } from '../../lib/i18n'
+import '../../lib/dict/items'
+import '../../lib/dict/progress'
 import { QuestIcon } from './QuestIcon'
 import { formatLeft } from './QuestRow'
 

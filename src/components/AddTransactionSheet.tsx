@@ -13,6 +13,7 @@ import {
 import type { Category, CategoryKind } from '../store/categories'
 import { formatMoney, dayjs } from '../lib/format'
 import { useCatName, useT } from '../lib/i18n'
+import '../lib/dict/entry'
 import { hapticTap, hapticSelect, hapticNotify } from '../lib/telegram'
 import { CategoryIcon } from './icons/CategoryIcon'
 import { getCurrency, type Currency } from '../lib/currencies'

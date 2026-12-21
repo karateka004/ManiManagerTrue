@@ -30,6 +30,8 @@ import {
   type QuestProgress,
 } from '../lib/quests'
 import { useT } from '../lib/i18n'
+import '../lib/dict/items'
+import '../lib/dict/progress'
 import { Group } from '../components/ui/Group'
 import { StreakTile } from '../components/rewards/StreakTile'
 import { Tile, TileBadge } from '../components/ui/Tile'

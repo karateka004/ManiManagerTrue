@@ -13,6 +13,7 @@ import { CurrencyFlag } from '../ui/CurrencyFlag'
 import { formatMoney } from '../../lib/format'
 import { hapticSelect, hapticTap, hapticNotify, confirmAction } from '../../lib/telegram'
 import { type TFunc } from '../../lib/i18n'
+import '../../lib/dict/invest'
 import { MASK } from '../../lib/clarity'
 
 /** Иконка и оттенок под тип актива. */

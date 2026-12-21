@@ -12,7 +12,7 @@
  *
  * Запуск: `node --import ./worker/scripts/ts-resolve.mjs scripts/test-advent.mjs`
  */
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 process.env.TZ = 'Europe/Moscow'
 
 const S = await import('../src/lib/season.ts')
@@ -149,13 +149,14 @@ const advRewards = REWARDS.filter((x) => x.source === 'advent')
 const given = new Set(A.ADVENT_ITEMS.map((x) => x.id))
 check('каждая вещь коллекции где-то выдаётся', advRewards.every((x) => given.has(x.id)), advRewards.map((x) => x.id))
 check('в коллекции 18 вещей: 16 в окошках и 2 в главном подарке', advRewards.length === 18 && A.ADVENT_ITEMS.length === 18, advRewards.length)
-// Названия коллекции — в самом каталоге (ru и en): общий словарь в стартовом
-// чанке, translate берёт их оттуда (lib/i18n.ts, rewardText). В словаре их быть
-// не должно — иначе две правды разойдутся.
+// Названия коллекции — в самом каталоге (ru и en), translate берёт их оттуда
+// (lib/i18n.ts, rewardText). Ни в общем словаре, ни в словарях разделов
+// (lib/dict/*) их быть не должно — иначе две правды разойдутся.
 const dict = readFileSync(new URL('../src/lib/i18n.ts', import.meta.url), 'utf8')
+const dicts = readdirSync(new URL('../src/lib/dict/', import.meta.url)).map((f) => readFileSync(new URL('../src/lib/dict/' + f, import.meta.url), 'utf8')).join('\n')
 for (const x of advRewards) {
   check(`название ${x.id}: ru и en в каталоге`, !!x.name && !!x.hint && !!x.en?.name && !!x.en?.hint, x)
-  check(`название ${x.id} не в общем словаре`, !dict.includes(`'reward.${x.id}.name'`))
+  check(`название ${x.id} не в словарях`, !(dict + dicts).includes(`'reward.${x.id}.name'`))
   if (x.kind === 'title') check(`титул ${x.id} не длиннее 14 знаков`, (x.title ?? '').length <= 14, x.title)
 }
 check('словарь берёт названия из каталога', /function rewardText/.test(dict) && /rewardText\(lang, key\) \?\? key/.test(dict))

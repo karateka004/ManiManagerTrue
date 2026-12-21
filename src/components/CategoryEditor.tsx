@@ -7,6 +7,7 @@ import { CATEGORY_COLORS, type Category, type CategoryKind } from '../store/cate
 import { CategoryIcon } from './icons/CategoryIcon'
 import { ICON_KEYS, ICON_GROUPS } from './icons/categoryIconsMore'
 import { useT } from '../lib/i18n'
+import '../lib/dict/entry'
 import { hapticSelect, hapticNotify, hapticTap, confirmAction } from '../lib/telegram'
 
 interface Props {

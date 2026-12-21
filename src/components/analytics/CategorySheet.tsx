@@ -6,6 +6,7 @@ import { useStore, selectAllCategories, selectTransactionsByCategory, type Trans
 import { selectCategoryMonths, selectOverview } from '../../store/analytics'
 import { formatMoney, dayjs } from '../../lib/format'
 import { useCatName, useT } from '../../lib/i18n'
+import '../../lib/dict/entry'
 import { hapticTap } from '../../lib/telegram'
 import { MASK } from '../../lib/clarity'
 

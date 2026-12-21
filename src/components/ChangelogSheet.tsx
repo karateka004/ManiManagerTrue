@@ -1,6 +1,7 @@
 import { BottomSheet, SheetHeader } from './ui/BottomSheet'
 import { useStore } from '../store/transactions'
 import { useT } from '../lib/i18n'
+import '../lib/dict/profile'
 import { RELEASES, cmpVersion, APP_VERSION } from '../lib/whatsnew'
 
 interface Props {

@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react'
 import { useStore } from '../store/transactions'
 import { dayjs } from '../lib/format'
 import { useT, weekdaysShort } from '../lib/i18n'
+import '../lib/dict/entry'
 import { hapticSelect } from '../lib/telegram'
 import { BottomSheet, SheetHeader } from './ui/BottomSheet'
 
