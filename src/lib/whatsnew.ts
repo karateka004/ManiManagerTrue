@@ -81,6 +81,12 @@ export const RELEASES: ReleaseNote[] = [
       },
       {
         text: {
+          ru: 'Друзья по ссылке засчитываются после первой записи — так награда идёт за тех, кто правда начал вести учёт. Пока друг не записал, в списке он с пометкой «ждём первую запись».',
+          en: 'Friends from your link count after their first entry — the reward is for people who really started tracking. Until then they’re marked “waiting for a first entry”.',
+        },
+      },
+      {
+        text: {
           ru: 'Мелочи: при правке записи первая цифра заменяет сумму, поиск не различает «е» и «ё», подписи периода без лишних заглавных букв.',
           en: 'Small things: when editing an entry the first digit replaces the amount, search treats “е” and “ё” alike, period labels lost their stray capitals.',
         },

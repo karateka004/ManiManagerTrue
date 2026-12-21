@@ -33,6 +33,7 @@ import { putStory, serveStory } from './story'
 import { getRates } from './rates'
 import { runRecurringPrompts } from './recurringPrompt'
 import { runDebtReminders } from './debts'
+import { claimReferral, readFriends, settleReferral } from './referrals'
 import { appInviteLink, CHANNEL, ensureAppLink, fanStats, launchOnce, trackFan } from './channel'
 import { sendStorageReportOnce } from './storage'
 import { clarityAction, clarityBlock, clarityNightly, clarityTick } from './clarity'
@@ -100,13 +101,6 @@ interface TgUser {
 }
 
 /** Запись о приглашённом друге (хранится в KV под `refs:<refId>`). */
-interface ReferralFriend {
-  id: number
-  name: string
-  username?: string
-  /** epoch ms момента присоединения */
-  at: number
-}
 
 /**
  * Публичная карточка участника для таблицы лидеров.
@@ -546,51 +540,9 @@ async function handleReferral(req: Request, env: Env, origin: string | null): Pr
   const user = await verifyInitData(body.initData ?? '', env.BOT_TOKEN)
   if (!user) return json({ ok: false, error: 'bad_init_data' }, { status: 401 }, env, origin)
   if (await isRateLimited(env, 'ref', user.id, 10, 60)) return tooMany(env, origin)
-
-  // slice до санитайза — чтобы не гонять регексп по гигантской строке.
-  const refId = String(body.ref ?? '').slice(0, 32).replace(/[^0-9]/g, '')
-  const me = String(user.id)
-  if (!refId || refId === me) {
-    return json({ ok: true, counted: false, reason: 'self_or_empty' }, { status: 200 }, env, origin)
-  }
-
-  // уже отмечен этим пользователем? (idempotent)
-  const claimedKey = `claimed:${me}`
-  const already = await env.REFERRALS.get(claimedKey)
-  if (already) {
-    return json({ ok: true, counted: false, reason: 'already' }, { status: 200 }, env, origin)
-  }
-
-  await env.REFERRALS.put(claimedKey, refId)
-  const cntKey = `count:${refId}`
-  const cur = Number((await env.REFERRALS.get(cntKey)) ?? '0') + 1
-  await env.REFERRALS.put(cntKey, String(cur))
-
-  // добавим приглашённого в список пригласившего (чтобы он видел, кто пришёл)
-  const listKey = `refs:${refId}`
-  let list: ReferralFriend[] = []
-  try {
-    list = JSON.parse((await env.REFERRALS.get(listKey)) ?? '[]')
-  } catch {
-    list = []
-  }
-  list.push({
-    id: user.id,
-    name: [user.first_name, user.last_name].filter(Boolean).join(' ') || 'Без имени',
-    username: user.username,
-    at: Date.now(),
-  })
-  if (list.length > 100) list = list.slice(-100) // не даём значению KV разрастаться
-  await env.REFERRALS.put(listKey, JSON.stringify(list))
-
-  // уведомим пригласившего
-  await sendMessage(
-    env,
-    refId,
-    `🎉 По твоей ссылке присоединился новый пользователь: ${userLabel(user)}\nВсего приглашено: <b>${cur}</b>`,
-  ).catch(() => {})
-
-  return json({ ok: true, counted: true, referrerTotal: cur }, { status: 200 }, env, origin)
+  // Друг засчитывается после первой записи (referrals.ts), сейчас — только ожидание.
+  const r = await claimReferral(env, user, body.ref)
+  return json({ ok: true, ...r }, { status: 200 }, env, origin)
 }
 
 async function handleStats(req: Request, env: Env, origin: string | null): Promise<Response> {
@@ -599,12 +551,7 @@ async function handleStats(req: Request, env: Env, origin: string | null): Promi
   if (!user) return json({ ok: false, error: 'bad_init_data' }, { status: 401 }, env, origin)
 
   const referrals = Number((await env.REFERRALS.get(`count:${user.id}`)) ?? '0')
-  let friends: ReferralFriend[] = []
-  try {
-    friends = JSON.parse((await env.REFERRALS.get(`refs:${user.id}`)) ?? '[]')
-  } catch {
-    friends = []
-  }
+  const friends = readFriends(await env.REFERRALS.get(`refs:${user.id}`))
   friends.sort((a, b) => (b.at ?? 0) - (a.at ?? 0)) // новые сверху
   return json({ ok: true, referrals, friends }, { status: 200 }, env, origin)
 }
@@ -1076,6 +1023,13 @@ async function handleDataPut(req: Request, env: Env, origin: string | null, ctx?
     ...(tz !== undefined ? { tz } : {}),
   })
   await env.REFERRALS.put(key, JSON.stringify({ blob, updatedAt: version, ...(writer ? { pid: writer } : {}) }), { metadata: meta })
+  // Пришёл по ссылке и сделал первую запись — друг засчитывается пригласившему.
+  // Проверяем один раз — когда записи появились впервые (было 0 или облака не было).
+  if (!identical && (meta.c?.ops ?? 0) > 0 && !(Number(existing.metadata?.c?.ops) > 0)) {
+    const job = settleReferral(env, String(user.id), meta.c?.ops ?? 0).catch((e) => console.error('[ref] засчёт', e))
+    if (ctx) ctx.waitUntil(job)
+    else await job
+  }
   // Лимиты категорий: дошли до 80 % или превышены — бот напишет (после ответа приложению).
   if (!identical) {
     const job = checkLimitAlerts(env, user.id, blob, Date.now(), tz).catch((e) => console.error('[limits] уведомление', e))

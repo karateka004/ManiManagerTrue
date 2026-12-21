@@ -93,7 +93,7 @@ export function ReferralBlock({
           }
           title={<span {...MASK}>{f.name}</span>}
           subtitle={f.username ? <span {...MASK}>@{f.username}</span> : undefined}
-          value={<span className="text-ink-muted">+{REF_REWARD.xp} XP</span>}
+          value={f.pending ? <span className="text-[12px] text-ink-subtle">{t('profile.friend_pending')}</span> : <span className="text-ink-muted">+{REF_REWARD.xp} XP</span>}
           valueSub={dayjs(f.at).fromNow()}
         />
       ))}

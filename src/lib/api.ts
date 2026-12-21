@@ -89,6 +89,8 @@ export interface ReferralFriend {
   username?: string
   /** epoch ms момента присоединения */
   at: number
+  /** Ещё не сделал первую запись (2.16) — в счёт не идёт. */
+  pending?: boolean
 }
 
 /** Получить статистику рефералов: количество + список приглашённых. */

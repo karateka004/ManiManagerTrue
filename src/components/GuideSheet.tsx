@@ -136,7 +136,7 @@ const GUIDE: Record<Lang, { title: string; subtitle: string; sections: GuideSect
         title: 'Рефералы',
         items: [
           'На «Прогрессе», в блоке «Пригласить друзей», — твоя ссылка-приглашение.',
-          'За друзей, присоединившихся по ссылке, начисляются награды.',
+          'Друг засчитывается, когда по твоей ссылке пришёл новый человек и сделал первую запись, — тогда и награда.',
           'Там же виден список тех, кто уже присоединился.',
         ],
       },
@@ -273,7 +273,7 @@ const GUIDE: Record<Lang, { title: string; subtitle: string; sections: GuideSect
         title: 'Referrals',
         items: [
           'Your invite link is on Progress, in the “Invite friends” block.',
-          'You get rewards for friends who join via your link.',
+          'A friend counts once a new person joins via your link and makes their first entry — that’s when the reward comes.',
           'The list of people who already joined is shown there too.',
         ],
       },

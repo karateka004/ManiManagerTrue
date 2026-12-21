@@ -47,6 +47,7 @@ export const FAMILIES: Family[] = [
   { prefix: 'claimed:', label: 'рефералы' },
   { prefix: 'count:', label: 'рефералы' },
   { prefix: 'refs:', label: 'рефералы' },
+  { prefix: 'refp:', label: 'рефералы: ждём первую запись', ttl: true },
   { prefix: 'giftmsg:', label: 'подарки' },
   { prefix: 'bot:', label: 'служебное' },
   { prefix: 'promo:', label: 'служебное' },

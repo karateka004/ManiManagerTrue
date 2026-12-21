@@ -266,8 +266,8 @@ const DICT: Dict = {
   'profile.invite_friends': { ru: 'Пригласить друзей', en: 'Invite friends' },
   'profile.invited': { ru: 'приглашено: {n}', en: 'invited: {n}' },
   'profile.invite_text': {
-    ru: 'Делись ссылкой — за приглашённых друзей будешь получать XP и бонусы.',
-    en: 'Share your link — earn XP and bonuses for invited friends.',
+    ru: 'Делись ссылкой: друг засчитается, когда сделает первую запись, — и тебе XP и бонусы.',
+    en: 'Share your link: a friend counts after their first entry — and you get XP and bonuses.',
   },
   'profile.share': { ru: 'Поделиться', en: 'Share' },
   'profile.copy': { ru: 'Копировать', en: 'Copy' },
@@ -824,6 +824,7 @@ const DICT: Dict = {
   'home.today_left_label': { ru: 'Можно потратить сегодня', en: 'Left to spend today' },
   'home.today_over_label': { ru: 'Перерасход сегодня', en: 'Over today' },
   'home.month_line': { ru: 'Месяц: {spent} из {budget}', en: 'Month: {spent} of {budget}' },
+  'profile.friend_pending': { ru: 'ждём первую запись', en: 'waiting for a first entry' },
   'home.budget_set': { ru: 'Задать бюджет месяца', en: 'Set a monthly budget' },
   'home.budget_typical': { ru: 'Обычно за месяц уходит около {sum}', en: 'You usually spend about {sum} a month' },
   'plan.budget_typical': { ru: 'Поставить {sum} — как обычный месяц', en: 'Set {sum} — a typical month' },
