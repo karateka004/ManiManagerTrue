@@ -567,8 +567,12 @@ async function handleStats(req: Request, env: Env, origin: string | null): Promi
 /* ------------------------------------------------------------------ */
 
 async function readLeaderboard(env: Env): Promise<Record<string, LeaderEntry>> {
+  return parseLeaderboard(await env.REFERRALS.get(LB_KEY))
+}
+
+function parseLeaderboard(raw: string | null): Record<string, LeaderEntry> {
   try {
-    return JSON.parse((await env.REFERRALS.get(LB_KEY)) ?? '{}') as Record<string, LeaderEntry>
+    return JSON.parse(raw ?? '{}') as Record<string, LeaderEntry>
   } catch {
     return {}
   }
@@ -763,8 +767,8 @@ function sameMskDay(a: number | undefined, b: number): boolean {
  * Нужно и крону, который собирает общий ключ, и админке, которой нужны все
  * люди, а не только топ.
  */
-async function readAllLeaderEntries(env: Env): Promise<Record<string, LeaderEntry>> {
-  const map = await readLeaderboard(env)
+async function readAllLeaderEntries(env: Env, base?: Record<string, LeaderEntry>): Promise<Record<string, LeaderEntry>> {
+  const map = base ?? (await readLeaderboard(env))
   let cursor: string | undefined
   do {
     const page = await env.REFERRALS.list<LeaderEntry>({ prefix: LB_USER_PREFIX, cursor })
@@ -786,7 +790,10 @@ async function readAllLeaderEntries(env: Env): Promise<Record<string, LeaderEntr
  * считается по всем.
  */
 async function rebuildLeaderboard(env: Env): Promise<void> {
-  const all = Object.values(await readAllLeaderEntries(env))
+  // Общий ключ — одним чтением: он и основа сборки (прежние карточки), и образец
+  // для сравнения ниже. Раньше его читали дважды за каждый запуск крона.
+  const current = await env.REFERRALS.getWithMetadata<{ total?: number }>(LB_KEY)
+  const all = Object.values(await readAllLeaderEntries(env, parseLeaderboard(current.value)))
   const byXp = [...all].sort((a, b) => b.xp - a.xp).slice(0, LB_MAX)
   const byRefs = [...all]
     .filter((e) => (e.refs ?? 0) > 0)
@@ -797,7 +804,6 @@ async function rebuildLeaderboard(env: Env): Promise<void> {
   for (const e of [...byXp, ...byRefs]) map[String(e.id)] = e
 
   const next = JSON.stringify(map)
-  const current = await env.REFERRALS.getWithMetadata<{ total?: number }>(LB_KEY)
   // Ничего не поменялось — не пишем: запись в KV стоит денег, а чтение почти нет.
   if (current.value === next && current.metadata?.total === all.length) return
   await env.REFERRALS.put(LB_KEY, next, { metadata: { total: all.length } })
