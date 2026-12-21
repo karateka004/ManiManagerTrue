@@ -16,7 +16,9 @@ import { Group, Row } from '../components/ui/Group'
 import { RewardBadge } from '../components/rewards/RewardBadge'
 import { isPlusTester, usePlusT } from '../lib/plus'
 
-import { APP_VERSION, VERSION_KEY, newReleasesSince } from '../lib/whatsnew'
+import { APP_VERSION, VERSION_KEY } from '../lib/introKeys'
+// Только номера версий: тексты истории (whatsnew.ts) грузит шторка «Обновления».
+import { unseenReleaseCount } from '../lib/releaseVersions'
 import { MASK } from '../lib/clarity'
 
 // Планирование (финансы) — ленивая шторка, грузится по первому открытию.
@@ -101,7 +103,7 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
   const [changelogOpen, setChangelogOpen] = useState(false)
   const seenChangelog = useRef(false)
   if (changelogOpen) seenChangelog.current = true
-  const unseenCount = useMemo(() => newReleasesSince(seenVersion).length, [seenVersion])
+  const unseenCount = useMemo(() => unseenReleaseCount(seenVersion), [seenVersion])
 
   const closeChangelog = () => {
     // Открыл раздел — значит изменения просмотрены, счётчик гаснет.
