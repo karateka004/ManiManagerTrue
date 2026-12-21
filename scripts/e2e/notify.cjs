@@ -15,19 +15,20 @@ const CORS = { 'Access-Control-Allow-Origin': '*' }
 async function app(browser, { days = 2, reminders = false, weekly = null, write = true, qs = null, theme = 'dark', width = 390 } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, colorScheme: theme })
   const posts = []
-  const server = { weekly, enabled: reminders }
+  const server = { weekly, enabled: reminders, hour: null }
   await ctx.route('https://telegram.org/**', (r) => r.fulfill({ contentType: 'application/javascript', body: '' }))
   await ctx.route('https://*.clarity.ms/**', (r) => r.abort())
   await ctx.route('https://koshel-worker.karateka004.workers.dev/**', (r) => {
     const u = r.request().url()
     if (r.request().method() === 'OPTIONS') return r.fulfill({ status: 204, headers: { ...CORS, 'Access-Control-Allow-Headers': '*', 'Access-Control-Allow-Methods': 'POST' } })
     const body = JSON.parse(r.request().postData() || '{}')
-    if (u.endsWith('/reminders/get')) return r.fulfill({ contentType: 'application/json', headers: CORS, body: JSON.stringify({ ok: true, enabled: server.enabled, weekly: server.weekly }) })
+    if (u.endsWith('/reminders/get')) return r.fulfill({ contentType: 'application/json', headers: CORS, body: JSON.stringify({ ok: true, enabled: server.enabled, weekly: server.weekly, hour: server.hour }) })
     if (u.endsWith('/reminders')) {
       const { initData, ...rest } = body
       posts.push(rest)
       if (typeof rest.weekly === 'boolean') server.weekly = rest.weekly
       if (typeof rest.enabled === 'boolean') server.enabled = rest.enabled
+      if ('hour' in rest) server.hour = rest.hour
       return r.fulfill({ contentType: 'application/json', headers: CORS, body: JSON.stringify({ ok: true, ...rest }) })
     }
     return r.fulfill({ contentType: 'application/json', headers: CORS, body: '{"ok":true}' })
@@ -127,6 +128,26 @@ const remindersLocal = (page) => page.evaluate(() => JSON.parse(localStorage.get
     const { ctx, page, posts } = await app(browser, { write: false })
     await page.getByRole('button', { name: 'Присылать', exact: true }).click(); await page.waitForTimeout(700)
     ok(await page.evaluate(() => window.__writeAsked) === 1 && posts.some((p) => p.weekly === true), 'сначала окно «разрешить писать», потом weekly: true', posts)
+    await ctx.close()
+  }
+
+  /* 5а. Настройки → «Время напоминаний»: только при включённых, выбор уходит на сервер. */
+  {
+    const { ctx, page, posts } = await app(browser, { days: 1, reminders: true })
+    await page.locator('[data-tour="tab-profile"]').click(); await page.waitForTimeout(800)
+    await page.getByRole('button', { name: /Настройки/ }).first().click(); await page.waitForTimeout(1000)
+    const sel = page.locator('[data-reminder-hour] select')
+    ok(await sel.count() === 1, 'строка «Время напоминаний» есть при включённых')
+    ok((await sel.inputValue()) === '', 'по умолчанию — «Вечером, 18–21»')
+    await sel.scrollIntoViewIfNeeded()
+    await page.screenshot({ path: path.join(SHOTS, 'notify-hour.png') })
+    await sel.selectOption('20'); await page.waitForTimeout(600)
+    ok(posts.some((p) => p.hour === 20) && (await page.evaluate(() => localStorage.getItem('koshel:remHour'))) === '20', 'выбор 20:00 ушёл на сервер и запомнен', posts)
+    const box = await page.locator('[data-reminder-hour]').boundingBox()
+    ok(box && box.x >= 0 && box.x + box.width <= 390, 'строка в экране', box)
+    await page.getByRole('switch', { name: /Напоминания записывать/ }).first().click(); await page.waitForTimeout(600)
+    ok(await sel.count() === 0, 'напоминания выключены — строки часа нет')
+    ok(page.errs.length === 0, 'ошибок нет', page.errs)
     await ctx.close()
   }
 

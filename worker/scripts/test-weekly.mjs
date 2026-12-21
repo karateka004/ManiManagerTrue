@@ -212,6 +212,22 @@ check('западнее: воскресный вечер, хотя по МСК �
   check('403 на итоге: у включённых напоминаний — «заблокировал», как раньше', (await kv.get(`remind:${onYes}`)) === 'b' && (await kv.get(`blocked:${onYes}`)) === '1')
 }
 
+// 2.16: свой час напоминаний — итог недели приходит в него, а не в слот окна.
+{
+  const { setReminderHour } = await import('../src/reminders.ts')
+  const kv = new FakeKV()
+  const [picked, plain] = ids(2)
+  const week = [tx(5, 1000), tx(6, 500, 'cafe'), tx(8, 2500, 'transport')]
+  for (const id of [picked, plain]) await putUser(kv, id, week)
+  await setReminderHour(env(kv), picked, 10)
+  calls = []
+  let got = await runWeeklyDigest(env(kv), sunday)
+  check('свой час: в слот окна итог не идёт, без выбора — идёт', !got.has(picked) && got.has(plain), [...got])
+  calls = []
+  got = await runWeeklyDigest(env(kv), Date.UTC(2026, 9, 11, 10 - 3, 0, 0))
+  check('свой час 10:00 — итог в 10:00', got.has(picked) && !got.has(plain), [...got])
+}
+
 // 2.16: /reminders и /reminders/get — поле weekly.
 {
   const kv = new FakeKV()

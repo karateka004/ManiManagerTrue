@@ -29,7 +29,7 @@ import { loadContext, mondayOf, type UserContext } from './context'
 import { DAY_MS } from './days'
 import { CATEGORY_EN, plural, roundMoney } from './facts'
 import { formatMoney } from './money'
-import { extrasAllowed, REM_SLOTS, localDay, localHour, markUnreachable, readChoices, reminderClock, slotForId } from './reminders'
+import { extrasAllowed, localDay, localHour, markUnreachable, readChoiceMeta, reminderClock, targetHour } from './reminders'
 import { escapeHtml, sendMessage } from './tg'
 
 export const WEEKLY_PREFIX = 'weekly:'
@@ -157,11 +157,13 @@ export async function runWeeklyDigest(env: Env, nowMs: number): Promise<Set<stri
   if (mode === 'off') return sent
 
   const due: { id: string; tz: number; rm?: number }[] = []
+  // Выбор и час напоминаний — заранее: итог приходит в тот же час, что напоминание.
+  const { choices, hours } = await readChoiceMeta(env)
   const consider = (id: string, lastActive: number, clock: { tz: number; start: number }, rm?: number) => {
     if (mode === 'owner' && id !== String(env.OWNER_CHAT_ID)) return
     if (!extrasAllowed(env, id)) return
     if (!isLocalSunday(nowMs, clock.tz)) return
-    if (localHour(nowMs, clock.tz) !== clock.start + slotForId(id, REM_SLOTS)) return
+    if (localHour(nowMs, clock.tz) !== targetHour(id, clock, hours)) return
     if (!(lastActive > nowMs - ACTIVE_WINDOW_DAYS * DAY_MS)) return
     due.push({ id, tz: clock.tz, rm })
   }
@@ -197,7 +199,6 @@ export async function runWeeklyDigest(env: Env, nowMs: number): Promise<Set<stri
   }
   if (due.length === 0) return sent
 
-  const choices = await readChoices(env)
   for (let i = 0; i < due.length; i += SEND_PER_SEC) {
     const started = Date.now()
     const batch = due.slice(i, i + SEND_PER_SEC)

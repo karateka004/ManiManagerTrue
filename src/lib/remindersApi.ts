@@ -17,6 +17,40 @@ export function setWeeklyMark(v: '1' | '0' | 'x'): void {
 }
 
 
+/** Последний известный здесь выбранный час напоминаний (`koshel:remHour`); null — «вечером, 18–21». */
+const HOUR_KEY = 'koshel:remHour'
+export function hourMark(): number | null {
+  try {
+    const v = Number(localStorage.getItem(HOUR_KEY))
+    return Number.isInteger(v) && v >= 7 && v <= 23 ? v : null
+  } catch {
+    return null
+  }
+}
+export function setHourMark(hour: number | null): void {
+  try {
+    if (hour === null) localStorage.removeItem(HOUR_KEY)
+    else localStorage.setItem(HOUR_KEY, String(hour))
+  } catch {
+    /* приватный режим */
+  }
+}
+
+/**
+ * Час напоминаний (2.16): 7–23 по местному времени, null — как раньше, вечером в
+ * окне 18–21. В этот же час по воскресеньям приходит итог недели. false — не
+ * принято (нет сети, воркер до 2.16 вернёт ответ без `hour`).
+ */
+export async function setReminderHour(hour: number | null): Promise<boolean> {
+  if (!isBackendConfigured() || !tg.initData) return false
+  try {
+    const res = await post('/reminders', { initData: tg.initData, hour })
+    return res?.ok === true && 'hour' in res && res.hour === hour
+  } catch {
+    return false
+  }
+}
+
 /**
  * Итог недели (2.16) — отдельно от напоминаний: по воскресеньям бот пришлёт его
  * и при выключенных (`weekly:<id>` в воркере). `reminders` — заодно выбор
@@ -40,7 +74,7 @@ export async function setWeekly(weekly: boolean, reminders?: boolean): Promise<b
  * `weekly` — явный выбор итога недели (2.16; кнопка под отчётом тоже его пишет),
  * null — выбора нет: итог идёт вместе с напоминаниями.
  */
-export async function fetchReminders(): Promise<{ enabled: boolean; weekly: boolean | null } | null> {
+export async function fetchReminders(): Promise<{ enabled: boolean; weekly: boolean | null; hour: number | null } | null> {
   if (!isBackendConfigured() || !tg.initData) return null
   try {
     // Чтение — отдельным путём. Воркер до 2.2 понимал «/reminders без enabled»
@@ -49,7 +83,8 @@ export async function fetchReminders(): Promise<{ enabled: boolean; weekly: bool
     // тумблер просто останется как есть.
     const res = await post('/reminders/get', { initData: tg.initData })
     if (res?.ok !== true || typeof res.enabled !== 'boolean') return null
-    return { enabled: res.enabled, weekly: typeof res.weekly === 'boolean' ? res.weekly : null }
+    const hour = typeof res.hour === 'number' && Number.isInteger(res.hour) ? res.hour : null
+    return { enabled: res.enabled, weekly: typeof res.weekly === 'boolean' ? res.weekly : null, hour }
   } catch {
     return null
   }

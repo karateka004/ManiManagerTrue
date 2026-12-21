@@ -106,8 +106,8 @@ const DICT: Dict = {
   'settings.notifications': { ru: 'Уведомления', en: 'Notifications' },
   'settings.reminders': { ru: 'Напоминания записывать траты', en: 'Reminders to log expenses' },
   'settings.reminders_hint': {
-    ru: 'Бот напишет вечером, если за день не было ни одной записи. Если не записываешь несколько дней — всё реже, а через месяц перестанет. Выключить можно и в чате с ботом — /reminders',
-    en: 'The bot texts you in the evening if you logged nothing that day. If you skip several days it writes less often and stops after a month. You can also turn it off in the bot chat — /reminders',
+    ru: 'Бот напишет в выбранный час, если за день не было ни одной записи. Если не записываешь несколько дней — всё реже, а через месяц перестанет. Выключить можно и в чате с ботом — /reminders',
+    en: 'The bot texts you at the chosen hour if you logged nothing that day. If you skip several days it writes less often and stops after a month. You can also turn it off in the bot chat — /reminders',
   },
   'settings.save_failed': { ru: 'Не получилось сохранить', en: 'Couldn’t save' },
   'settings.save_failed_sub': { ru: 'Проверь связь и попробуй ещё раз', en: 'Check your connection and try again' },

@@ -187,9 +187,45 @@ export async function reminderPreference(env: Env, id: string | number): Promise
 
 export async function setReminderChoice(env: Env, id: string | number, on: boolean): Promise<void> {
   const v = on ? '1' : '0'
+  // Выбранный час (2.16) не теряем: выключил и включил — напоминания в тот же час.
+  const h = await readReminderHour(env, id)
   // Метаданные дублируют значение: аналитика собирает выбор одним `list`, а
   // список значений ключей не отдаёт.
-  await env.REFERRALS.put(remindKey(id), v, { metadata: { v } })
+  await env.REFERRALS.put(remindKey(id), v, { metadata: h === null ? { v } : { v, h } })
+}
+
+/** Час напоминаний, который можно выбрать в приложении (местный). */
+export const REM_HOUR_MIN = 7
+export const REM_HOUR_MAX = 23
+
+/** Час из недоверенного ввода: целое REM_HOUR_MIN…REM_HOUR_MAX, иначе undefined. */
+export function cleanHour(x: unknown): number | undefined {
+  return typeof x === 'number' && Number.isInteger(x) && x >= REM_HOUR_MIN && x <= REM_HOUR_MAX ? x : undefined
+}
+
+/** Выбранный час напоминаний (метаданные `remind:<id>`), null — не выбирал: окно 18–21. */
+export async function readReminderHour(env: Env, id: string | number): Promise<number | null> {
+  const { metadata } = await env.REFERRALS.getWithMetadata<{ h?: unknown }>(remindKey(id))
+  return cleanHour(metadata?.h) ?? null
+}
+
+/**
+ * Выбрать час напоминаний (null — «как обычно», окно 18–21). Выбор часа —
+ * желание получать напоминания: нет явного выбора или стоит метка отказа
+ * Telegram ('b'/'n') — включаем ('1'); выключенные сами ('0') не трогаем.
+ */
+export async function setReminderHour(env: Env, id: string | number, hour: number | null): Promise<void> {
+  const cur = await env.REFERRALS.get(remindKey(id))
+  const v = cur === '0' ? '0' : '1'
+  await env.REFERRALS.put(remindKey(id), v, { metadata: hour === null ? { v } : { v, h: hour } })
+}
+
+/**
+ * Час, в который этому человеку пишем напоминание и недельный итог: выбранный
+ * в приложении (по местному поясу) или его слот в окне (18–21 или 15–18 МСК).
+ */
+export function targetHour(id: string, clock: { tz: number; start: number }, hours?: ReadonlyMap<string, number>): number {
+  return hours?.get(id) ?? clock.start + slotForId(id, REM_SLOTS)
 }
 
 /**
@@ -322,7 +358,7 @@ export async function rememberSeen(env: Env, id: string | number, nowMs: number)
  * чтения значений: на тысячах людей чтение каждого упёрлось бы в потолок
  * подзапросов вызова.
  */
-export async function reminderCandidates(env: Env, nowMs: number): Promise<Candidate[]> {
+export async function reminderCandidates(env: Env, nowMs: number, hours?: ReadonlyMap<string, number>): Promise<Candidate[]> {
   // Запись боту — из метаданных очереди: последняя (`l`), первая (`f`), сколько (`n`).
   const bot = new Map<string, InboxMeta>()
   let cursor: string | undefined
@@ -347,7 +383,7 @@ export async function reminderCandidates(env: Env, nowMs: number): Promise<Candi
     rm?: number,
   ) => {
     const { tz } = clock
-    if (localHour(nowMs, tz) !== clock.start + slotForId(id, REM_SLOTS)) return
+    if (localHour(nowMs, tz) !== targetHour(id, clock, hours)) return
     // Без единой метки времени — человек не появлялся с тех пор, как метки
     // ввели (давно): не тревожим.
     if (!(lastActive > 0)) return
@@ -453,9 +489,9 @@ export async function runDailyReminders(env: Env, nowMs: number, skip?: Readonly
   }
 
   // `skip` — кому в этот час уже ушёл недельный отчёт: два сообщения подряд не шлём.
-  const candidates = (await reminderCandidates(env, nowMs)).filter((c) => !skip?.has(c.id))
+  const { choices, hours } = await readChoiceMeta(env)
+  const candidates = (await reminderCandidates(env, nowMs, hours)).filter((c) => !skip?.has(c.id))
   if (candidates.length === 0) return
-  const choices = await readChoices(env)
 
   const stats: ReminderStats = { sent: 0, newbies: 0, noAccess: 0, blocked: 0 }
   // Порциями: Telegram пускает около 30 сообщений в секунду на бота, дальше 429.
@@ -517,14 +553,25 @@ export function reminderKeyboard(withApp = false) {
  * вызова, чем самих сообщений. null — ключ без метаданных (старый), его читаем.
  */
 export async function readChoices(env: Env): Promise<Map<string, string | null>> {
-  const out = new Map<string, string | null>()
+  return (await readChoiceMeta(env)).choices
+}
+
+/** Выборы и выбранные часы напоминаний — одним проходом `list` по метаданным. */
+export async function readChoiceMeta(env: Env): Promise<{ choices: Map<string, string | null>; hours: Map<string, number> }> {
+  const choices = new Map<string, string | null>()
+  const hours = new Map<string, number>()
   let cursor: string | undefined
   do {
-    const page: KVNamespaceListResult<{ v?: unknown }> = await env.REFERRALS.list<{ v?: unknown }>({ prefix: REMIND_PREFIX, cursor })
-    for (const k of page.keys) out.set(k.name.slice(REMIND_PREFIX.length), typeof k.metadata?.v === 'string' ? k.metadata.v : null)
+    const page: KVNamespaceListResult<{ v?: unknown; h?: unknown }> = await env.REFERRALS.list<{ v?: unknown; h?: unknown }>({ prefix: REMIND_PREFIX, cursor })
+    for (const k of page.keys) {
+      const id = k.name.slice(REMIND_PREFIX.length)
+      choices.set(id, typeof k.metadata?.v === 'string' ? k.metadata.v : null)
+      const h = cleanHour(k.metadata?.h)
+      if (h !== undefined) hours.set(id, h)
+    }
     cursor = page.list_complete ? undefined : page.cursor
   } while (cursor)
-  return out
+  return { choices, hours }
 }
 
 async function remindOne(

@@ -22,7 +22,7 @@ import {
   tg,
 } from '../lib/telegram'
 import { setReminders, exportTransactions, BOT_USERNAME } from '../lib/api'
-import { setWeekly, setWeeklyMark, fetchReminders } from '../lib/remindersApi'
+import { setWeekly, setWeeklyMark, fetchReminders, hourMark, setHourMark, setReminderHour } from '../lib/remindersApi'
 import { showToast } from '../lib/toast'
 import { markHomeNudgeDone } from '../lib/homeNudge'
 import { weeklyMark } from '../lib/notifyNudge'
@@ -122,11 +122,18 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
     return m === '1' ? true : m === '0' ? false : null
   })
   const weeklyTouched = useRef(false)
+  // Час напоминаний (2.16): null — «вечером, 18–21». До ответа сервера — последний известный здесь.
+  const [remHour, setRemHour] = useState<number | null>(hourMark)
+  const hourTouched = useRef(false)
   useEffect(() => {
     let alive = true
     fetchReminders().then((r) => {
       if (!alive || r === null) return
       if (!remindersTouched.current && r.enabled !== useStore.getState().remindersEnabled) setRemindersEnabled(r.enabled)
+      if (!hourTouched.current) {
+        setRemHour(r.hour)
+        setHourMark(r.hour)
+      }
       if (weeklyTouched.current) return
       setWeeklyOn(r.weekly)
       if (r.weekly !== null) setWeeklyMark(r.weekly ? '1' : '0')
@@ -456,6 +463,41 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
           checked={remindersEnabled}
           onClick={toggleReminders}
         />
+        {/* Час напоминаний (2.16) — в него же по воскресеньям итог недели. Нативный
+            список: в Telegram открывается системным выбором. */}
+        {tg.isInTelegram && remindersEnabled && (
+          <label className="row cursor-pointer" data-reminder-hour>
+            <span className="row-main">
+              <span className="min-w-0 flex-1">
+              <span className="block truncate text-[15px] font-semibold leading-snug text-ink">{lang === 'en' ? 'Reminder time' : 'Время напоминаний'}</span>
+              <span className="caption mt-0.5 block leading-snug text-ink-subtle">
+                {lang === 'en' ? 'The weekly summary comes at the same hour on Sundays' : 'В этот же час по воскресеньям\u00A0— итог недели'}
+              </span>
+              </span>
+            <select
+              value={remHour === null ? '' : String(remHour)}
+              onChange={async (e) => {
+                const next = e.target.value === '' ? null : Number(e.target.value)
+                const prev = remHour
+                hourTouched.current = true
+                setRemHour(next)
+                const ok = await setReminderHour(next)
+                if (ok) setHourMark(next)
+                else {
+                  setRemHour(prev)
+                  showToast({ text: t('settings.save_failed'), sub: t('settings.save_failed_sub') })
+                }
+              }}
+              className="ml-3 shrink-0 rounded-xl bg-surface-sunken px-3 py-2 text-[14px] font-semibold text-ink"
+            >
+              <option value="">{lang === 'en' ? 'Evening, 6–9 pm' : 'Вечером, 18–21'}</option>
+              {[7, 8, 9, 10, 12, 14, 17, 18, 19, 20, 21, 22, 23].map((h) => (
+                <option key={h} value={h}>{`${String(h).padStart(2, '0')}:00`}</option>
+              ))}
+            </select>
+            </span>
+          </label>
+        )}
         {/* Итог недели (2.16) — и при выключенных напоминаниях. Пишет бот, поэтому
             только в Telegram. Тексты — здесь: общий словарь целиком в стартовом чанке. */}
         {tg.isInTelegram && (
@@ -465,8 +507,8 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
               weeklyShown && askWrite
                 ? t('settings.reminders_no_access')
                 : lang === 'en'
-                  ? 'Sunday evenings: how much you logged and where most of it went'
-                  : 'По воскресеньям вечером: сколько записал и на что ушло больше всего'
+                  ? 'On Sundays: how much you logged and where most of it went'
+                  : 'По воскресеньям: сколько записал и на что ушло больше всего'
             }
             wrap
             trailing={<Toggle on={weeklyShown} />}

@@ -16,6 +16,10 @@
  * Запуск: `node --import ./scripts/ts-resolve.mjs scripts/test-reminders.mjs`
  */
 import {
+  setReminderHour,
+  setReminderChoice,
+  readReminderHour,
+  cleanHour,
   COMEBACK_TEXTS,
   REMINDER_TEXTS,
   REM_FALLBACK_START,
@@ -122,6 +126,34 @@ const cronAt = Date.UTC(2026, 9, 7, REM_FALLBACK_START + SLOT - 3, 0, 0)
 // Пояс известен — вечер по местному: для МСК.
 const cronMsk = Date.UTC(2026, 9, 7, REM_LOCAL_START + SLOT - 3, 0, 0)
 const env = (kv) => ({ BOT_TOKEN: 'x', OWNER_CHAT_ID: '1', REMINDERS_MODE: 'all', REFERRALS: kv })
+
+/* ---------- Свой час напоминаний (2.16) ---------- */
+{
+  const kv = new FakeKV()
+  const [early, picked, off] = idsForSlot(SLOT, 3, 9000)
+  const putData = (id, updatedAt) => kv.put(`data:${id}`, '{}', { metadata: { updatedAt, tz: 180 } })
+  for (const id of [early, picked, off]) await putData(id, at(1))
+  await setReminderHour(env(kv), picked, 9)
+  await kv.put(`remind:${off}`, '0', { metadata: { v: '0' } })
+  await setReminderHour(env(kv), off, 9)
+  check('выбор часа: включает напоминания и хранит час', (await kv.get(`remind:${picked}`)) === '1' && (await readReminderHour(env(kv), picked)) === 9)
+  check('выбор часа: выключенные сами («0») не включает', (await kv.get(`remind:${off}`)) === '0')
+  calls = []
+  blockedIds = new Set()
+  await runDailyReminders(env(kv), Date.UTC(2026, 9, 7, 9 - 3, 0, 0))
+  let to = new Set(sent().map((c) => String(c.body.chat_id)))
+  check('свой час 9:00 — напоминание утром', to.has(picked) && !to.has(early) && !to.has(off), [...to])
+  calls = []
+  await runDailyReminders(env(kv), cronMsk)
+  to = new Set(sent().map((c) => String(c.body.chat_id)))
+  check('свой час — в слот окна 18–21 не пишем, без выбора — пишем', !to.has(picked) && to.has(early), [...to])
+  await setReminderChoice(env(kv), picked, false)
+  await setReminderChoice(env(kv), picked, true)
+  check('выключил и включил — час остался', (await readReminderHour(env(kv), picked)) === 9)
+  await setReminderHour(env(kv), picked, null)
+  check('«как обычно» — час снят', (await readReminderHour(env(kv), picked)) === null)
+  check('час из ввода: 7–23 целым, остальное — нет', cleanHour(7) === 7 && cleanHour(23) === 23 && cleanHour(6) === undefined && cleanHour(9.5) === undefined && cleanHour('9') === undefined)
+}
 
 /* ---------- Кому напоминаем ---------- */
 {

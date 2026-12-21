@@ -38,14 +38,17 @@ import { sendStorageReportOnce } from './storage'
 import { clarityAction, clarityBlock, clarityNightly, clarityTick } from './clarity'
 import { quickStartStats, trackQuickStart } from './quickstart'
 import {
+  cleanHour,
   cleanTz,
   forgetBlock,
   pickReminderText,
+  readReminderHour,
   readReminderStats,
   reminderKeyboard,
   reminderPreference,
   runDailyReminders,
   setReminderChoice,
+  setReminderHour,
 } from './reminders'
 import { cleanHistory } from './answer'
 import { isRateLimited } from './limits'
@@ -1278,13 +1281,21 @@ async function handleExport(req: Request, env: Env, origin: string | null): Prom
  * Приложение 2.15 поля не шлёт — запись `enabled` отвечает ровно как раньше.
  */
 async function handleReminders(req: Request, env: Env, origin: string | null, readOnly = false): Promise<Response> {
-  const body = (await readBody(req)) as { initData?: string; enabled?: unknown; weekly?: unknown }
+  const body = (await readBody(req)) as { initData?: string; enabled?: unknown; weekly?: unknown; hour?: unknown }
   const user = await verifyInitData(body.initData ?? '', env.BOT_TOKEN)
   if (!user) return json({ ok: false, error: 'bad_init_data' }, { status: 401 }, env, origin)
   if (await isRateLimited(env, 'rem', user.id, 10, 60)) return tooMany(env, origin)
 
   const enabled = !readOnly && typeof body.enabled === 'boolean' ? body.enabled : undefined
   const weekly = !readOnly && typeof body.weekly === 'boolean' ? body.weekly : undefined
+  // Час напоминаний (2.16): число 7–23 — выбрать, null — «как обычно» (окно 18–21).
+  const hour = readOnly || !('hour' in body) ? undefined : body.hour === null ? null : cleanHour(body.hour)
+  if (hour !== undefined) {
+    await forgetBlock(env, user.id)
+    await setReminderHour(env, user.id, hour)
+    await env.REFERRALS.delete(`blocked:${user.id}`)
+    return json({ ok: true, hour }, { status: 200 }, env, origin)
+  }
   // Просит итог из приложения — значит, только что разрешил боту писать (или
   // уже мог): метка «писать нельзя» ('b'/'n') от прошлого отказа Telegram больше
   // не правда. Иначе отчёт так и не ушёл бы. Бот всё ещё закрыт — первая же
@@ -1302,8 +1313,8 @@ async function handleReminders(req: Request, env: Env, origin: string | null, re
   }
   if (weekly !== undefined) return json({ ok: true, weekly, ...(enabled !== undefined ? { enabled } : {}) }, { status: 200 }, env, origin)
   if (enabled !== undefined) return json({ ok: true, enabled }, { status: 200 }, env, origin)
-  const [pref, week] = await Promise.all([reminderPreference(env, user.id), readWeeklyChoice(env, user.id)])
-  return json({ ok: true, enabled: pref, weekly: week }, { status: 200 }, env, origin)
+  const [pref, week, h] = await Promise.all([reminderPreference(env, user.id), readWeeklyChoice(env, user.id), readReminderHour(env, user.id)])
+  return json({ ok: true, enabled: pref, weekly: week, hour: h }, { status: 200 }, env, origin)
 }
 
 /**

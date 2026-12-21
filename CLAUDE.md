@@ -17,7 +17,7 @@ React 18 + TS 5.6 + Vite 5 + Tailwind 3 (`darkMode: 'class'`) + Zustand 5 (persi
 адвент, 258 + `scripts/test-streak.mjs` — серия записей, 57 + `scripts/test-xp.mjs` — потолки опыта `shared/xp.ts` против наград заданий и адвента) ·
 `npm run build` (`dist/`).
 Воркер (`worker/`): `npm run lint` (типы + сверки списков с приложением + все тесты: entry 105,
-reply, analytics 88, reminders 84, answer 136, csv 13, sync 15, media 33, promo 9, storage 10, channel 26, clarity 67, weekly 59,
+reply, analytics 88, reminders 91, answer 136, csv 13, sync 15, media 33, promo 9, storage 10, channel 26, clarity 67, weekly 61,
 limits 17, story 8, rates 8, recurring 18, debts 7, tz 55) · `npx wrangler dev --local --port 8787` +
 `node scripts/test-webhook.mjs` (сквозной прогон без Telegram) · `npx wrangler tail`.
 Сценарии в браузере — `scripts/e2e/` (Playwright; в зависимостях его нет: `npm i --no-save playwright` +
@@ -27,7 +27,7 @@ limits 17, story 8, rates 8, recurring 18, debts 7, tz 55) · `npx wrangler dev 
 календарём, «Надеть», действие, повтор, пропущенное за монеты, правила за «?»), 7-е (заморозка), 13-е (сундучок), 31-е (итоги
 года), 2 января (главный подарок и «мало окошек»), 15 января, Магазин, 320 px/светлая — титул и «Взять титул»; стор 18 → 19), `streak` (44 —
 серия: первая запись дня, касание плитки, «Отменить», запись бота с `at`, «Пора записать», адвент, 320 px), `empty-home` (50 — пустая Главная
-новичка, демо), `notify` (36 — итог недели: карточка, Настройки, итог обучения), `balance` (34), `balance-touch`, `keypad`
+новичка, демо), `notify` (41 — итог недели: карточка, Настройки, час напоминаний, итог обучения), `balance` (34), `balance-touch`, `keypad`
 (касания CDP), `dark-audit [dark|light]`, `clarity-privacy` (что уходит в Clarity; загрузчик и clarity.js
 качает в `.cache/`). После деплоя: `node scripts/e2e/pages-compare.mjs` (dist == Pages побайтно; на Windows с `core.autocrlf=true`
 `index.html` и `flags/LICENSE.md` расходятся только концами строк — рабочая копия в CRLF) и
@@ -429,6 +429,10 @@ KV принимает в один ключ не больше записи в с�
   нет — по валюте, иначе 15–18 МСК), «сегодня» — местные сутки. `remind:<id>` = `'1'/'0'`, `'b'`
   (заблокировал, 403) или `'n'` (не нажимал Start); выборы читаются одним list по метаданным. Затухание
   1–3, 5, 7, 10, 14, 21, 30-й день; был один день — 1, 2, 5, 14. «Не напоминать» под сообщением, `/reminders`.
+  **Свой час (2.16):** Настройки → «Время напоминаний» (только в Telegram, при включённых; 7–23 или «Вечером, 18–21») →
+  `/reminders` `{ hour }` → метаданные `remind:<id>` `{ v, h }` (`setReminderHour`; выбор часа включает напоминания, свой «0» не трогает;
+  `setReminderChoice` час сохраняет). Крон: `targetHour` = выбранный час по местному поясу, иначе слот окна; недельный итог — в тот же час
+  (`readChoiceMeta` — выборы и часы одним list). Приложение: `remindersApi` `setReminderHour`/`hourMark` (`koshel:remHour`).
   **Итог недели — отдельно от напоминаний (2.16):** `weekly:<id>` = '1' — просил сам (Настройки → Уведомления → «Итог недели», итог
   обучения, карточка `home/NotifyNudge`, «Присылать снова» под отчётом): шлём и при выключенных напоминаниях; '0' — нет; ключа нет —
   как напоминания (так ведёт себя приложение до 2.16). 'b'/'n' — не шлём никогда; `/reminders` с `weekly:true` снимает 'b'/'n' (человек
