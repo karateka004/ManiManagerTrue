@@ -15,8 +15,9 @@
  * вечер обычное напоминание не идёт.
  */
 import type { Env } from './env'
-import { DATA_PREFIX, type DataMeta } from './analytics'
+import { DATA_PREFIX } from './analytics'
 import { readInbox } from './inbox'
+import { cronLists, type CronLists } from './cronLists'
 import { DAY_MS } from './days'
 import { CATEGORY_EN } from './facts'
 import { formatMoney } from './money'
@@ -153,27 +154,27 @@ export function recurText(items: DueItem[], lang: 'ru' | 'en'): string {
 const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
 
 /** Крон каждый час: предложить платежи тем, у кого сейчас их вечерний час. Возвращает, кому ушло. */
-export async function runRecurringPrompts(env: Env, nowMs: number, skip?: ReadonlySet<string>): Promise<Set<string>> {
+export async function runRecurringPrompts(
+  env: Env,
+  nowMs: number,
+  skip?: ReadonlySet<string>,
+  lists: CronLists = cronLists(env),
+): Promise<Set<string>> {
   const sent = new Set<string>()
   if ((env.REMINDERS_MODE ?? 'off').trim() !== 'all') return sent
 
   const due: { id: string; tz: number; rm?: number }[] = []
-  let cursor: string | undefined
-  do {
-    const page: KVNamespaceListResult<DataMeta> = await env.REFERRALS.list<DataMeta>({ prefix: DATA_PREFIX, cursor })
-    for (const k of page.keys) {
-      const id = k.name.slice(DATA_PREFIX.length)
-      const m = k.metadata
-      if (!id || !/^\d+$/.test(id) || skip?.has(id) || !m || !extrasAllowed(env, id)) continue
-      if ((m.c?.ops ?? 0) < MIN_OPS) continue
-      const seen = Math.max(typeof m.updatedAt === 'number' ? m.updatedAt : 0, typeof m.seen === 'number' ? m.seen : 0)
-      if (!(seen > nowMs - ACTIVE_WINDOW_DAYS * DAY_MS)) continue
-      const clock = reminderClock(m.tz, m.c?.cur)
-      if (localHour(nowMs, clock.tz) !== clock.start + slotForId(id, REM_SLOTS)) continue
-      due.push({ id, tz: clock.tz, rm: m.c?.rm })
-    }
-    cursor = page.list_complete ? undefined : page.cursor
-  } while (cursor)
+  for (const k of await lists.data()) {
+    const id = k.name.slice(DATA_PREFIX.length)
+    const m = k.metadata
+    if (!id || !/^\d+$/.test(id) || skip?.has(id) || !m || !extrasAllowed(env, id)) continue
+    if ((m.c?.ops ?? 0) < MIN_OPS) continue
+    const seen = Math.max(typeof m.updatedAt === 'number' ? m.updatedAt : 0, typeof m.seen === 'number' ? m.seen : 0)
+    if (!(seen > nowMs - ACTIVE_WINDOW_DAYS * DAY_MS)) continue
+    const clock = reminderClock(m.tz, m.c?.cur)
+    if (localHour(nowMs, clock.tz) !== clock.start + slotForId(id, REM_SLOTS)) continue
+    due.push({ id, tz: clock.tz, rm: m.c?.rm })
+  }
   if (!due.length) return sent
 
   const choices = await readChoices(env)

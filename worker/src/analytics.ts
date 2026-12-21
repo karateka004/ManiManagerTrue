@@ -166,22 +166,33 @@ export function createdAtOfId(id: unknown, now = Date.now()): number | null {
   return typeof id === 'string' ? createdAtOf(id, now) : null
 }
 
-/** Собрать карточку из persist-блоба. null — блоб не разобрать. */
-export function buildUserCard(
-  blob: string,
-  /** tz — пояс из метаданных ключа (минуты от UTC; нет — МСК); now — для тестов. */
-  opts: { tz?: unknown; now?: number } = {},
-): UserCard | null {
-  let state: Record<string, unknown>
-  let version: unknown
+/**
+ * Разобранный persist-блоб приложения (`{ state, version }`); null — не JSON или
+ * не объект. Блоб доходит до мегабайта и больше, и JSON.parse — самое дорогое в
+ * синхронизации: /data/put разбирает его один раз и отдаёт разобранным и
+ * карточке, и проверке лимитов (раньше тот же блоб разбирался до трёх раз).
+ */
+export type ParsedBlob = { state?: unknown; version?: unknown } | null
+
+export function parseBlob(blob: string): ParsedBlob {
   try {
-    const parsed = JSON.parse(blob) as { state?: Record<string, unknown>; version?: unknown }
-    if (!parsed || typeof parsed.state !== 'object' || !parsed.state) return null
-    state = parsed.state
-    version = parsed.version
+    const v: unknown = JSON.parse(blob)
+    return v && typeof v === 'object' ? (v as ParsedBlob) : null
   } catch {
     return null
   }
+}
+
+/** Собрать карточку из persist-блоба (строкой или уже разобранного). null — блоб не разобрать. */
+export function buildUserCard(
+  blob: string | ParsedBlob,
+  /** tz — пояс из метаданных ключа (минуты от UTC; нет — МСК); now — для тестов. */
+  opts: { tz?: unknown; now?: number } = {},
+): UserCard | null {
+  const parsed = typeof blob === 'string' ? parseBlob(blob) : blob
+  if (!parsed || typeof parsed.state !== 'object' || !parsed.state) return null
+  const state = parsed.state as Record<string, unknown>
+  const version = parsed.version
 
   const len = (x: unknown) => (Array.isArray(x) ? x.length : 0)
   const str = (x: unknown) => (typeof x === 'string' && x.length <= 12 ? x : undefined)

@@ -22,8 +22,9 @@
  * Суммы человек получает о СЕБЕ и в личный чат; в аналитику и рейтинг они не идут.
  */
 import type { Env } from './env'
-import { DATA_PREFIX, type DataMeta } from './analytics'
+import { DATA_PREFIX } from './analytics'
 import { INBOX_PREFIX, type InboxMeta } from './inbox'
+import { cronLists, type CronLists } from './cronLists'
 import { APP_URL, BTN_OPEN } from './app'
 import { loadContext, mondayOf, type UserContext } from './context'
 import { DAY_MS } from './days'
@@ -49,6 +50,16 @@ const SEND_PER_SEC = 20
 /** Воскресенье ли сейчас по местным суткам (эпоха — четверг). */
 export function isLocalSunday(nowMs: number, tz: number): boolean {
   return (((localDay(nowMs, tz) + 4) % 7) + 7) % 7 === 0
+}
+
+/**
+ * Воскресенье ли сейчас хоть в одном поясе, какой может достаться человеку:
+ * cleanTz пускает −12…+14 ч с шагом 15 минут, пояса по валюте и МСК — внутри.
+ * Окно — с 10:00 UTC субботы до 12:00 UTC понедельника.
+ */
+export function sundayAnywhere(nowMs: number): boolean {
+  for (let tz = -720; tz <= 840; tz += 15) if (isLocalSunday(nowMs, tz)) return true
+  return false
 }
 
 /**
@@ -151,10 +162,14 @@ const sleep = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
  * кому отчёт ушёл. Кандидаты — по метаданным; блоб читаем только у активных за
  * неделю и только в их час.
  */
-export async function runWeeklyDigest(env: Env, nowMs: number): Promise<Set<string>> {
+export async function runWeeklyDigest(env: Env, nowMs: number, lists: CronLists = cronLists(env)): Promise<Set<string>> {
   const sent = new Set<string>()
   const mode = (env.REMINDERS_MODE ?? 'off').trim()
   if (mode === 'off') return sent
+  // Отчёт уходит только в местное воскресенье. Ни в одном поясе сейчас не
+  // воскресенье (вторник–пятница целиком, ~70 % часов недели) — кандидатов нет
+  // по построению, и списки KV (`remind:`, `inbox:`, `data:`) не читаем вовсе.
+  if (!sundayAnywhere(nowMs)) return sent
 
   const due: { id: string; tz: number; rm?: number }[] = []
   // Выбор и час напоминаний — заранее: итог приходит в тот же час, что напоминание.
@@ -169,30 +184,20 @@ export async function runWeeklyDigest(env: Env, nowMs: number): Promise<Set<stri
   }
 
   const bot = new Map<string, InboxMeta>()
-  let cursor: string | undefined
-  do {
-    const page = await env.REFERRALS.list<InboxMeta>({ prefix: INBOX_PREFIX, cursor })
-    for (const k of page.keys) {
-      const id = k.name.slice(INBOX_PREFIX.length)
-      if (id && typeof k.metadata?.l === 'number') bot.set(id, k.metadata)
-    }
-    cursor = page.list_complete ? undefined : page.cursor
-  } while (cursor)
+  for (const k of await lists.inbox()) {
+    const id = k.name.slice(INBOX_PREFIX.length)
+    if (id && typeof k.metadata?.l === 'number') bot.set(id, k.metadata)
+  }
 
   const seen = new Set<string>()
-  cursor = undefined
-  do {
-    const page: KVNamespaceListResult<DataMeta> = await env.REFERRALS.list<DataMeta>({ prefix: DATA_PREFIX, cursor })
-    for (const k of page.keys) {
-      const id = k.name.slice(DATA_PREFIX.length)
-      if (!id || !/^\d+$/.test(id)) continue
-      seen.add(id)
-      const m = k.metadata
-      const app = Math.max(typeof m?.updatedAt === 'number' ? m.updatedAt : 0, typeof m?.seen === 'number' ? m.seen : 0)
-      consider(id, Math.max(app, bot.get(id)?.l ?? 0), reminderClock(m?.tz, m?.c?.cur), m?.c?.rm)
-    }
-    cursor = page.list_complete ? undefined : page.cursor
-  } while (cursor)
+  for (const k of await lists.data()) {
+    const id = k.name.slice(DATA_PREFIX.length)
+    if (!id || !/^\d+$/.test(id)) continue
+    seen.add(id)
+    const m = k.metadata
+    const app = Math.max(typeof m?.updatedAt === 'number' ? m.updatedAt : 0, typeof m?.seen === 'number' ? m.seen : 0)
+    consider(id, Math.max(app, bot.get(id)?.l ?? 0), reminderClock(m?.tz, m?.c?.cur), m?.c?.rm)
+  }
   for (const [id, b] of bot) {
     if (seen.has(id) || !/^\d+$/.test(id)) continue
     consider(id, b.l ?? 0, reminderClock(undefined, undefined))
