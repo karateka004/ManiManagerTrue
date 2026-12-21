@@ -27,12 +27,16 @@ import { showToast } from '../lib/toast'
 import { markHomeNudgeDone } from '../lib/homeNudge'
 import { weeklyMark } from '../lib/notifyNudge'
 import { buildCsv } from '../lib/csv'
-import { parseTransactionsCsv, type ParsedRow } from '../lib/csvImport'
+import type { ParsedRow } from '../lib/csvImport'
 import { CategoryIcon } from '../components/icons/CategoryIcon'
 import { SegTrack } from '../components/ui/SegTrack'
 import { Group, Row } from '../components/ui/Group'
 import { ScreenHeader } from '../components/ui/ScreenHeader'
 import { Toggle } from '../components/ui/Toggle'
+
+// Разбор CSV (lib/csvImport + shared/csv, ~1,7 КБ gzip) — лениво: нужен только при загрузке
+// файла, а чанк Настроек греется при каждом запуске.
+const loadCsvImport = () => import('../lib/csvImport')
 
 // Редактор категорий — отдельным чанком, грузится по первому открытию.
 const CategoryEditor = lazy(() => import('../components/CategoryEditor').then((m) => ({ default: m.CategoryEditor })))
@@ -796,17 +800,31 @@ function ImportRow() {
   const inputRef = useRef<HTMLInputElement>(null)
   const [pending, setPending] = useState<{ rows: ParsedRow[]; skipped: number } | null>(null)
   const [done, setDone] = useState<{ added: number; duplicates: number } | null>(null)
+  // Чанк разбора не загрузился (сеть пропала после открытия Настроек).
+  const [failed, setFailed] = useState(false)
   const t = useT()
   const catName = useCatName()
 
   const pick = () => {
     hapticTap()
     setDone(null)
+    setFailed(false)
+    // Разбор качается, пока человек выбирает файл.
+    void loadCsvImport().catch(() => {})
     inputRef.current?.click()
   }
 
   const read = async (file: File) => {
-    const text = await file.text()
+    let loaded: [string, typeof import('../lib/csvImport')]
+    try {
+      loaded = await Promise.all([file.text(), loadCsvImport()])
+    } catch {
+      setPending(null)
+      setFailed(true)
+      hapticNotify('error')
+      return
+    }
+    const [text, { parseTransactionsCsv }] = loaded
     const res = parseTransactionsCsv(text, {
       categories,
       categoryName: (c) => catName(c.id, c.name),
@@ -831,7 +849,9 @@ function ImportRow() {
 
   const result = pending
     ? t('settings.import_found', { n: pending.rows.length })
-    : done
+    : failed
+      ? t('settings.export_failed')
+      : done
       ? done.added > 0
         ? t('settings.import_added', { n: done.added })
         : t('settings.import_none')
