@@ -81,11 +81,16 @@ export const selectTrend: (s: State, g: TrendGranularity) => TrendBucket[] = mem
     // поэтому без выбранного счёта считаем основную валюту — ту же, в которой
     // подписан график (selectAnalyticsCurrency).
     const cur = s.account ?? s.currency
+    // Корзины идут подряд: операция вне [первая, последняя) — ни в одной, без
+    // перебора всех корзин (история в разы длиннее графика, пересчёт — на каждую запись).
+    const lo = buckets[0].start
+    const hi = buckets[n - 1].end
     let firstDay = Infinity
     for (const t of activeTransactions(s)) {
       if (t.adjust || txCurrency(t, s) !== cur) continue
       const x = parseDay(t.date)
       if (x < firstDay) firstDay = x
+      if (!(x >= lo && x < hi)) continue
       const b = buckets.find((bk) => x >= bk.start && x < bk.end)
       if (!b) continue
       if (t.type === 'income') b.income += t.amount

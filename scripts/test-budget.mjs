@@ -164,5 +164,49 @@ const daily = Array.from({ length: 21 }, (_, i) => spend('d' + i, i + 1, 1000))
   NOW = new Date(2026, 11, 21, 12, 0, 0).getTime()
 }
 
-console.log(`test-budget: ${n} проверок — «можно в день», запись наперёд, следующий месяц, корректировка, обычный месяц, платежи впереди, перенос, итог месяца`)
+{
+  // Смена дня без смены данных: селекторы «сегодня» и текущего месяца держат день
+  // в зависимостях (todayKey) — открытое через полночь приложение пересчитывает их
+  // на первом же set() (тут — track()), а между днями чужие set() их не будят.
+  useStore.setState({ transactions: daily, currency: 'RUB', account: null, monthlyBudget: 62000, budgetMeta: {}, demoMode: false })
+  const a = selectDailyAllowance(useStore.getState())
+  useStore.getState().track('test_tick')
+  check('тот же день: track() не пересчитывает «можно в день»', selectDailyAllowance(useStore.getState()) === a)
+  NOW = new Date(2026, 11, 22, 0, 30, 0).getTime()
+  useStore.getState().track('test_tick')
+  const b = selectDailyAllowance(useStore.getState())
+  check('после полуночи: новый день — 10 дней, сегодня 0', b !== a && b.daysLeft === 10 && b.spentToday === 0 && near(b.perDay, 41000 / 10), b)
+  const m = selectTypicalMonthSpend(useStore.getState())
+  NOW = new Date(2027, 0, 1, 0, 30, 0).getTime()
+  useStore.getState().track('test_tick')
+  const c = selectDailyAllowance(useStore.getState())
+  check('новый месяц: потрачено с 1-го — 0', c.daysLeft === 31 && c.monthLeft === 62000, c)
+  check('новый месяц: «обычный месяц» — полный декабрь', m === 0 && selectTypicalMonthSpend(useStore.getState()) === 21000, [m, selectTypicalMonthSpend(useStore.getState())])
+  NOW = new Date(2026, 11, 21, 12, 0, 0).getTime()
+}
+
+{
+  // Persist (стор): снимок на диске — байт в байт JSON.stringify состояния, хотя
+  // списки склеиваются из JSON элементов по кэшу (stringifyList).
+  const { flushPersist } = await import('../src/store/transactions.ts')
+  const KEY = 'finance-mini-app:v1'
+  const disk = () => {
+    flushPersist()
+    return localStorage.getItem(KEY)
+  }
+  const expected = () => JSON.stringify({ state: useStore.getState(), version: 23 })
+  const tricky = [
+    spend('p1', 3, 100, { note: 'Ушло "300" на кофе 😀\u2028', tags: ['работа', 'x\\y'] }),
+    spend('p2', 4, 0.1, { note: undefined }),
+    spend('p3', 5, 1e21),
+  ]
+  useStore.setState({ transactions: tricky, owned: ['a', 'b'], goals: [], budgets: { food: 1 } })
+  check('persist: снимок = JSON.stringify', disk() === expected())
+  useStore.getState().commitTransaction({ type: 'expense', amount: 5, categoryId: 'cafe', date: at(21), currency: 'RUB' }, null, { focus: false })
+  check('persist: после записи (элементы из кэша) = JSON.stringify', disk() === expected())
+  useStore.setState((s) => ({ transactions: s.transactions.map((t) => (t.id === 'p2' ? { ...t, amount: 7 } : t)) }))
+  check('persist: правка записи — новый объект, новый JSON', disk() === expected() && disk().includes('"amount":7'))
+}
+
+console.log(`test-budget: ${n} проверок — «можно в день», запись наперёд, следующий месяц, корректировка, обычный месяц, платежи впереди, перенос, итог месяца, смена дня, persist`)
 if (failed) process.exit(1)

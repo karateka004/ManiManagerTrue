@@ -9,7 +9,7 @@
  *
  * Запуск: `node scripts/test-sync.mjs` (Node 22.18+ сам понимает .ts).
  */
-import { createdAtOf, localAdditions, makeBase, mergeStates, planStartup, canonical, doubledRewards } from '../src/lib/syncMerge.ts'
+import { createdAtOf, localAdditions, makeBase, mergeStates, planStartup, canonical, doubledRewards, hashString } from '../src/lib/syncMerge.ts'
 
 let failed = 0
 let passed = 0
@@ -200,6 +200,52 @@ check('чужой формат id — неизвестно', createdAtOf('t1', N
   check('день серии записью на двух телефонах (длина разная) — вычесть награду короткой', d4.coins === 8 && d4.xp === 2, d4)
   check('день серии только на одном — не вычитаем', doubledRewards(L4, B3, B3, R).coins === 0)
   check('серия и друзья: итог как с одного устройства', m2.bonusXp === 100 + 2 + 50 && m2.coins === 50 + 8 + 20, { xp: m2.bonusXp, coins: m2.coins })
+}
+
+{
+  // Быстрые пути синка (отпечатки по JSON записи, canonical циклом, сравнение итога
+  // по ссылкам) — то же, что простое определение, на случайных данных.
+  const refCanonical = (v) => {
+    if (v === null || typeof v !== 'object') return JSON.stringify(v) ?? 'null'
+    if (Array.isArray(v)) return '[' + v.map(refCanonical).join(',') + ']'
+    return '{' + Object.keys(v).filter((k) => v[k] !== undefined).sort().map((k) => JSON.stringify(k) + ':' + refCanonical(v[k])).join(',') + '}'
+  }
+  let seed = 7
+  const rnd = () => ((seed = (Math.imul(seed, 1103515245) + 12345) >>> 0) / 4294967296)
+  const pick = (a) => a[Math.floor(rnd() * a.length)]
+  const STR = ['', 'кофе', 'Ушло "300"', 'x\\y', '\u2028', '😀', 'a\nb']
+  const val = (d) => {
+    const k = rnd()
+    if (d < 2 && k < 0.1) return [val(d + 1), val(d + 1)]
+    if (d < 2 && k < 0.2) return { [pick(STR)]: val(d + 1), z: val(d + 1) }
+    return pick([...STR, 0, -0, NaN, 1.5, 1e21, null, undefined, true])
+  }
+  let n = 0
+  const item = () => ({ id: 'r' + n++, amount: Math.floor(rnd() * 1000), note: val(0), ...(rnd() < 0.3 ? { tags: [pick(STR)] } : {}), ...(rnd() < 0.2 ? { x: val(0) } : {}) })
+  const shuffle = (t) => Object.fromEntries(Object.entries(t).sort(() => rnd() - 0.5))
+  const change = (list) =>
+    list.flatMap((t) => (rnd() < 0.1 ? [] : rnd() < 0.15 ? [{ ...t, amount: t.amount + 1 }] : rnd() < 0.1 ? [shuffle(t)] : [t])).concat(rnd() < 0.5 ? [item()] : [])
+  let canonOk = true
+  let printsOk = true
+  let mergeOk = true
+  for (let i = 0; i < 300; i++) {
+    const v = { a: val(0), b: [val(0), val(1)], c: { d: val(1) } }
+    if (canonical(v) !== refCanonical(v)) canonOk = false
+    const list = Array.from({ length: 20 }, item)
+    const B4 = { transactions: list, coins: 1 }
+    // Основа дважды подряд и от изменённого списка: кэш отпечатков отдаёт то же, что расчёт с нуля.
+    for (const S of [B4, JSON.parse(JSON.stringify(B4)), { transactions: change(list), coins: 1 }]) {
+      const b4 = makeBase(S, 1)
+      for (const t of S.transactions) if (b4.lists.transactions[t.id] !== hashString(refCanonical(t))) printsOk = false
+    }
+    const L = { transactions: change(list), coins: 2 }
+    const C = rnd() < 0.3 ? { ...L } : JSON.parse(JSON.stringify({ transactions: change(list), coins: 1 }))
+    const r = mergeStates(L, C, makeBase(B4, 1))
+    if (r.differs !== (refCanonical(r.merged) !== refCanonical(C))) mergeOk = false
+  }
+  check('canonical циклом = простое определение', canonOk)
+  check('отпечатки основы из кэша = расчёт с нуля (повтор, новые объекты, правки)', printsOk)
+  check('«итог отличается от облака» — как canonical всего состояния', mergeOk)
 }
 
 if (failed) {

@@ -730,20 +730,48 @@ type IdleWindow = Window & {
 /**
  * JSON полей стора по ссылке на значение. Снимки неизменяемы: не изменилось
  * поле — та же ссылка, и его JSON собирать заново незачем. Главное — список
- * операций: при смене периода или темы он прежний, а это ~300 КБ строки на
- * 2–3 тысячах записей (под CPU ×4 ~50 мс на каждую запись стора). WeakMap
- * отпускает строку вместе со старым массивом.
+ * операций, ~300 КБ строки на 2–3 тысячах записей (под CPU ×4 ~50 мс на каждую
+ * запись стора): его JSON склеивается из JSON операций (stringifyList), и
+ * новой записи или смене темы достаётся сериализовать только новое. WeakMap
+ * отпускает строку вместе с объектом.
  */
 const fieldJson = new WeakMap<object, string>()
 
 function stringifyField(v: unknown): string | undefined {
   if (v === null || typeof v !== 'object') return JSON.stringify(v)
+  if (Array.isArray(v)) return stringifyList(v)
   let json = fieldJson.get(v)
   if (json === undefined) {
     json = JSON.stringify(v)
     fieldJson.set(v, json)
   }
   return json
+}
+
+/**
+ * Массив — из JSON элементов, тоже по ссылке. Запись операции даёт НОВЫЙ список
+ * операций, но объекты в нём, кроме новой, прежние: склеить их готовый JSON
+ * дешевле, чем собрать весь список заново (запись на диск после записи
+ * операции, Node без замедления: 2 400 операций 1,3 → 0,5 мс, 10 000 — 8 → 3 мс).
+ * Сам список не кэшируем: строки элементов уже в памяти, вторая копия ни к чему.
+ * Байт в байт как JSON.stringify: элемент, которого JSON не пишет (undefined,
+ * функция, дырка), в массиве — null.
+ */
+function stringifyList(list: readonly unknown[]): string {
+  let s = '['
+  for (let i = 0; i < list.length; i++) {
+    const x = list[i]
+    let json: string | undefined
+    if (x !== null && typeof x === 'object') {
+      json = fieldJson.get(x)
+      if (json === undefined) {
+        json = JSON.stringify(x)
+        fieldJson.set(x, json)
+      }
+    } else json = JSON.stringify(x)
+    s += (i ? ',' : '') + (json ?? 'null')
+  }
+  return s + ']'
 }
 
 /** То же, что JSON.stringify(value), но с JSON полей стора из кэша. */
@@ -1808,6 +1836,14 @@ export function memo2<P, R>(
 }
 
 /**
+ * Сегодняшний день (местная полночь) — зависимость селекторов, которые считают
+ * от «сейчас» (текущий месяц, «сегодня»): с новым днём они пересчитываются при
+ * первом же изменении стора, как и без зависимостей, а между днями — только
+ * когда меняются их данные, а не на каждый set() (смена вкладки, периода, track).
+ */
+const todayKey = () => localDayKey(Date.now())
+
+/**
  * Источник транзакций для финансовых экранов: демо-набор, если включён
  * демо-режим, иначе реальные данные пользователя. Профиль/уровни/задания
  * читают `s.transactions` напрямую и демо не затрагивает их.
@@ -1851,11 +1887,14 @@ export const txCurrency = (t: Transaction, s: State): Currency => t.currency ?? 
  * Список доступных «счетов» = валюты, встречающиеся в данных (для переключателя
  * счёта в Аналитике). Если валюта одна — переключатель не показываем.
  */
-export const selectAccounts: (s: State) => Currency[] = memo1((s) => {
-  const seen = new Set<Currency>()
-  for (const t of activeTransactions(s)) seen.add(txCurrency(t, s))
-  return [...seen]
-})
+export const selectAccounts: (s: State) => Currency[] = memo1(
+  (s) => {
+    const seen = new Set<Currency>()
+    for (const t of activeTransactions(s)) seen.add(txCurrency(t, s))
+    return [...seen]
+  },
+  (s) => [activeTransactions(s), s.currency],
+)
 
 /**
  * Транзакции текущего периода с учётом выбранного «счёта»: если account задан —
@@ -1886,14 +1925,17 @@ export function selectAnalyticsCurrency(s: State): Currency {
  * синхронизацией и заданной валютой — чтобы €-цель считалась по €-операциям,
  * а не по смешанной сумме всех валют.
  */
-export const selectNetBalanceByCurrency: (s: State) => Record<string, number> = memo1((s) => {
-  const result: Record<string, number> = {}
-  for (const t of activeTransactions(s)) {
-    const cur = t.currency ?? s.currency
-    result[cur] = (result[cur] ?? 0) + (t.type === 'income' ? t.amount : -t.amount)
-  }
-  return result
-})
+export const selectNetBalanceByCurrency: (s: State) => Record<string, number> = memo1(
+  (s) => {
+    const result: Record<string, number> = {}
+    for (const t of activeTransactions(s)) {
+      const cur = t.currency ?? s.currency
+      result[cur] = (result[cur] ?? 0) + (t.type === 'income' ? t.amount : -t.amount)
+    }
+    return result
+  },
+  (s) => [activeTransactions(s), s.currency],
+)
 
 /**
  * Итоги текущего периода, сгруппированные по валюте операции.
@@ -1902,22 +1944,25 @@ export const selectNetBalanceByCurrency: (s: State) => Record<string, number> = 
  */
 export const selectTotalsByCurrency: (
   s: State,
-) => Record<string, { income: number; expense: number; balance: number }> = memo1((s) => {
-  const txs = selectPeriodTransactions(s)
-  const result: Record<string, { income: number; expense: number; balance: number }> = {}
-  for (const t of txs) {
-    const cur = t.currency ?? s.currency
-    if (!result[cur]) result[cur] = { income: 0, expense: 0, balance: 0 }
-    if (t.type === 'income') {
-      result[cur].income += t.amount
-      result[cur].balance += t.amount
-    } else {
-      result[cur].expense += t.amount
-      result[cur].balance -= t.amount
+) => Record<string, { income: number; expense: number; balance: number }> = memo1(
+  (s) => {
+    const txs = selectPeriodTransactions(s)
+    const result: Record<string, { income: number; expense: number; balance: number }> = {}
+    for (const t of txs) {
+      const cur = t.currency ?? s.currency
+      if (!result[cur]) result[cur] = { income: 0, expense: 0, balance: 0 }
+      if (t.type === 'income') {
+        result[cur].income += t.amount
+        result[cur].balance += t.amount
+      } else {
+        result[cur].expense += t.amount
+        result[cur].balance -= t.amount
+      }
     }
-  }
-  return result
-})
+    return result
+  },
+  (s) => [selectPeriodTransactions(s), s.currency],
+)
 
 /**
  * Сколько «накоплено» по цели: для синхронизированной с балансом — текущий
@@ -1988,6 +2033,7 @@ function aggregateByCategory(
 /** Категории по выбранному счёту (для Аналитики). */
 export const selectByCategoryAccount: (s: State, kind: CategoryKind) => CategoryAggregate[] = memo2(
   (s, kind) => aggregateByCategory(selectAllCategories(s), selectAccountTransactions(s), kind, selectAnalyticsCurrency(s)),
+  (s) => [selectAllCategories(s), selectAccountTransactions(s), selectAnalyticsCurrency(s)],
 )
 
 /** Операции категории за период с учётом выбранного счёта (для раскрытия строки). */
@@ -1996,6 +2042,7 @@ export const selectTransactionsByCategory: (s: State, categoryId: string) => Tra
     selectAccountTransactions(s)
       .filter((t) => t.categoryId === categoryId)
       .sort((a, b) => (a.date < b.date ? 1 : -1)),
+  (s) => [selectAccountTransactions(s)],
 )
 
 export interface BudgetStatus {
@@ -2013,49 +2060,56 @@ export interface BudgetStatus {
  * Бюджеты — месячная концепция, поэтому статусы считаем только когда выбран
  * режим «Месяц». В остальных режимах возвращаем [] (полос/плашек нет).
  */
-export const selectBudgetStatuses: (s: State) => BudgetStatus[] = memo1((s) => {
-  if (s.period.mode !== 'month') return []
-  const all = selectAllCategories(s)
-  // С учётом выбранного счёта: расход считаем в той же валюте, что и аналитика.
-  // Корректировка «Сверить баланс» — не трата: в лимит не идёт (бот считает так же).
-  const month = selectAccountTransactions(s).filter((t) => t.type === 'expense' && !t.adjust)
-  const spentByCat = new Map<string, number>()
-  for (const t of month) {
-    spentByCat.set(t.categoryId, (spentByCat.get(t.categoryId) ?? 0) + t.amount)
-  }
-  return Object.entries(s.budgets)
-    .filter(([, limit]) => limit > 0)
-    .map(([categoryId, limit]) => {
-      const cat = getCategory(categoryId, all)
-      const spent = spentByCat.get(categoryId) ?? 0
-      const ratio = spent / limit
-      const level: BudgetStatus['level'] = ratio >= 1 ? 'over' : ratio >= 0.8 ? 'warn' : 'ok'
-      return { categoryId, name: cat.name, color: cat.color, icon: cat.icon, limit, spent, ratio, level }
-    })
-    .sort((a, b) => b.ratio - a.ratio)
-})
+export const selectBudgetStatuses: (s: State) => BudgetStatus[] = memo1(
+  (s) => {
+    if (s.period.mode !== 'month') return []
+    const all = selectAllCategories(s)
+    // С учётом выбранного счёта: расход считаем в той же валюте, что и аналитика.
+    // Корректировка «Сверить баланс» — не трата: в лимит не идёт (бот считает так же).
+    const month = selectAccountTransactions(s).filter((t) => t.type === 'expense' && !t.adjust)
+    const spentByCat = new Map<string, number>()
+    for (const t of month) {
+      spentByCat.set(t.categoryId, (spentByCat.get(t.categoryId) ?? 0) + t.amount)
+    }
+    return Object.entries(s.budgets)
+      .filter(([, limit]) => limit > 0)
+      .map(([categoryId, limit]) => {
+        const cat = getCategory(categoryId, all)
+        const spent = spentByCat.get(categoryId) ?? 0
+        const ratio = spent / limit
+        const level: BudgetStatus['level'] = ratio >= 1 ? 'over' : ratio >= 0.8 ? 'warn' : 'ok'
+        return { categoryId, name: cat.name, color: cat.color, icon: cat.icon, limit, spent, ratio, level }
+      })
+      .sort((a, b) => b.ratio - a.ratio)
+  },
+  (s) => [s.period.mode, s.budgets, selectAllCategories(s), selectAccountTransactions(s)],
+)
 
-export const selectExceededBudgets: (s: State) => BudgetStatus[] = memo1((s) =>
-  selectBudgetStatuses(s).filter((b) => b.level !== 'ok'),
+export const selectExceededBudgets: (s: State) => BudgetStatus[] = memo1(
+  (s) => selectBudgetStatuses(s).filter((b) => b.level !== 'ok'),
+  (s) => [selectBudgetStatuses(s)],
 )
 
 /**
  * Расход за ТЕКУЩИЙ календарный месяц (для общего месячного бюджета на вкладке
  * «Планирование»). Не зависит от выбранного периода просмотра.
  */
-export const selectCurrentMonthExpense: (s: State) => number = memo1((s) => {
-  const start = +dayjs().startOf('month')
-  const end = +dayjs().startOf('month').add(1, 'month')
-  // Строго одна валюта: бюджет задан в конкретной валюте, и складывать
-  // с ним операции в другой — то же самое, что складывать метры с литрами.
-  const cur = s.account ?? s.currency
-  return activeTransactions(s)
-    .filter((t) => t.type === 'expense' && !t.adjust && txCurrency(t, s) === cur)
-    .reduce((sum, t) => {
-      const x = parseDay(t.date)
-      return x >= start && x < end ? sum + t.amount : sum
-    }, 0)
-})
+export const selectCurrentMonthExpense: (s: State) => number = memo1(
+  (s) => {
+    const start = +dayjs().startOf('month')
+    const end = +dayjs().startOf('month').add(1, 'month')
+    // Строго одна валюта: бюджет задан в конкретной валюте, и складывать
+    // с ним операции в другой — то же самое, что складывать метры с литрами.
+    const cur = s.account ?? s.currency
+    return activeTransactions(s)
+      .filter((t) => t.type === 'expense' && !t.adjust && txCurrency(t, s) === cur)
+      .reduce((sum, t) => {
+        const x = parseDay(t.date)
+        return x >= start && x < end ? sum + t.amount : sum
+      }, 0)
+  },
+  (s) => [activeTransactions(s), s.account, s.currency, todayKey()],
+)
 
 /**
  * Расход текущего календарного месяца в разрезе категорий — основа вкладки
@@ -2191,7 +2245,9 @@ export const selectDailyAllowance: (s: State) => DailyAllowance | null = memo1(
     }
   },
   // account/currency — считаем в валюте отображения, при переключении пересчитываем.
-  (s) => [activeTransactions(s), s.monthlyBudget, s.budgetMeta, s.account, s.currency, selectFixedMonth(s)],
+  // День — «сегодня» и остаток дней: открытое через полночь приложение иначе
+  // считало бы вчерашнее «сегодня», пока не сменятся данные.
+  (s) => [activeTransactions(s), s.monthlyBudget, s.budgetMeta, s.account, s.currency, selectFixedMonth(s), todayKey()],
 )
 
 /**
@@ -2212,23 +2268,26 @@ export const selectFixedMonth: (s: State) => FixedMonth = memo1(
     tx.sort((a, b) => a.at - b.at)
     return fixedOfMonth(selectRecurring(s), tx, end)
   },
-  (s) => [selectRecurring(s), activeTransactions(s), s.account, s.currency],
+  (s) => [selectRecurring(s), activeTransactions(s), s.account, s.currency, todayKey()],
 )
 
-export const selectCurrentMonthExpenseByCategory: (s: State) => Record<string, number> = memo1((s) => {
-  const start = +dayjs().startOf('month')
-  const end = +dayjs().startOf('month').add(1, 'month')
-  const out: Record<string, number> = {}
-  // Лимит стоит в одной валюте — значит и расход по нему считаем в ней же.
-  const cur = s.account ?? s.currency
-  for (const t of activeTransactions(s)) {
-    if (t.type !== 'expense' || t.adjust || txCurrency(t, s) !== cur) continue
-    const x = parseDay(t.date)
-    if (x < start || x >= end) continue
-    out[t.categoryId] = (out[t.categoryId] ?? 0) + t.amount
-  }
-  return out
-})
+export const selectCurrentMonthExpenseByCategory: (s: State) => Record<string, number> = memo1(
+  (s) => {
+    const start = +dayjs().startOf('month')
+    const end = +dayjs().startOf('month').add(1, 'month')
+    const out: Record<string, number> = {}
+    // Лимит стоит в одной валюте — значит и расход по нему считаем в ней же.
+    const cur = s.account ?? s.currency
+    for (const t of activeTransactions(s)) {
+      if (t.type !== 'expense' || t.adjust || txCurrency(t, s) !== cur) continue
+      const x = parseDay(t.date)
+      if (x < start || x >= end) continue
+      out[t.categoryId] = (out[t.categoryId] ?? 0) + t.amount
+    }
+    return out
+  },
+  (s) => [activeTransactions(s), s.account, s.currency, todayKey()],
+)
 
 /** За сколько последних ПОЛНЫХ месяцев считаем средний расход категории. */
 const AVG_MONTHS = 3
@@ -2239,45 +2298,60 @@ const AVG_MONTHS = 3
  * Нужен для подсказки «поставить лимит из среднего»: главный барьер при
  * настройке лимитов — не знать, какую цифру вписать.
  */
-export const selectAvgMonthlyExpenseByCategory: (s: State) => Record<string, number> = memo1((s) => {
-  const start = +dayjs().startOf('month').subtract(AVG_MONTHS, 'month')
-  const end = +dayjs().startOf('month')
-  const sums: Record<string, number> = {}
-  // Подсказка ставит лимит в валюте отображения — среднее считаем по ней же.
-  const cur = s.account ?? s.currency
-  for (const t of activeTransactions(s)) {
-    if (t.type !== 'expense' || t.adjust || txCurrency(t, s) !== cur) continue
-    const x = parseDay(t.date)
-    if (x < start || x >= end) continue
-    sums[t.categoryId] = (sums[t.categoryId] ?? 0) + t.amount
-  }
-  const out: Record<string, number> = {}
-  for (const [id, sum] of Object.entries(sums)) out[id] = Math.round(sum / AVG_MONTHS)
-  return out
-})
+export const selectAvgMonthlyExpenseByCategory: (s: State) => Record<string, number> = memo1(
+  (s) => {
+    const start = +dayjs().startOf('month').subtract(AVG_MONTHS, 'month')
+    const end = +dayjs().startOf('month')
+    const sums: Record<string, number> = {}
+    // Подсказка ставит лимит в валюте отображения — среднее считаем по ней же.
+    const cur = s.account ?? s.currency
+    for (const t of activeTransactions(s)) {
+      if (t.type !== 'expense' || t.adjust || txCurrency(t, s) !== cur) continue
+      const x = parseDay(t.date)
+      if (x < start || x >= end) continue
+      sums[t.categoryId] = (sums[t.categoryId] ?? 0) + t.amount
+    }
+    const out: Record<string, number> = {}
+    for (const [id, sum] of Object.entries(sums)) out[id] = Math.round(sum / AVG_MONTHS)
+    return out
+  },
+  (s) => [activeTransactions(s), s.account, s.currency, todayKey()],
+)
 
 /**
  * Обычный расход за месяц (2.16) — подсказка, какой бюджет поставить: среднее
  * последних (до трёх) ПОЛНЫХ месяцев, в которые учёт уже шёл с начала месяца
  * (допуск 3 дня). Неполный первый месяц занизил бы цифру. Нет такого месяца — 0.
  */
-export const selectTypicalMonthSpend: (s: State) => number = memo1((s) => typicalMonth(s, 'expense'))
+export const selectTypicalMonthSpend: (s: State) => number = memo1(
+  (s) => typicalMonth(s, 'expense'),
+  (s) => [activeTransactions(s), s.account, s.currency, todayKey()],
+)
 
 /** Обычный доход за месяц — тем же правилом (для бюджета «от дохода», 2.18). */
-export const selectTypicalMonthIncome: (s: State) => number = memo1((s) => typicalMonth(s, 'income'))
+export const selectTypicalMonthIncome: (s: State) => number = memo1(
+  (s) => typicalMonth(s, 'income'),
+  (s) => [activeTransactions(s), s.account, s.currency, todayKey()],
+)
 
 function typicalMonth(s: State, type: 'expense' | 'income'): number {
   const cur = s.account ?? s.currency
   const thisMonth = dayjs().startOf('month')
-  const from = +thisMonth.subtract(AVG_MONTHS, 'month')
+  // Начала трёх прошлых месяцев, старший первым: месяц операции — по ним, а не
+  // dayjs на каждую операцию (селектор Главной, пересчёт на каждую запись).
+  const starts = Array.from({ length: AVG_MONTHS }, (_, i) => +thisMonth.subtract(AVG_MONTHS - i, 'month'))
+  const from = starts[0]
+  const to = +thisMonth
   let first = Infinity
   const sums = new Map<number, number>()
   for (const t of activeTransactions(s)) {
     const x = parseDay(t.date)
     if (!Number.isFinite(x)) continue
     if (x < first) first = x
-    if (t.type !== type || t.adjust || txCurrency(t, s) !== cur || x < from || x >= +thisMonth) continue
-    const m = +dayjs(x).startOf('month')
+    if (t.type !== type || t.adjust || txCurrency(t, s) !== cur || x < from || x >= to) continue
+    let i = AVG_MONTHS - 1
+    while (x < starts[i]) i--
+    const m = starts[i]
     sums.set(m, (sums.get(m) ?? 0) + t.amount)
   }
   const full = [...sums].filter(([m, v]) => v > 0 && first <= m + 3 * DAY_MS)
@@ -2311,8 +2385,9 @@ export const selectLogDayStreak: (s: State) => number = memo1(
 
 /** Сколько накопительных целей полностью достигнуто (для задания «достигни цели»). */
 /** Валюты быстрого выбора в форме: заданные вручную либо подобранные по данным. */
-export const selectQuickCurrencies: (s: State) => Currency[] = memo1((s) =>
-  s.quickCurrencies.length > 0 ? s.quickCurrencies.slice(0, 3) : quickCurrenciesOf(s),
+export const selectQuickCurrencies: (s: State) => Currency[] = memo1(
+  (s) => (s.quickCurrencies.length > 0 ? s.quickCurrencies.slice(0, 3) : quickCurrenciesOf(s)),
+  (s) => [s.quickCurrencies, s.transactions, s.currency],
 )
 
 export const selectGoalsReached: (s: State) => number = memo1(
@@ -2339,7 +2414,7 @@ export const selectBudgetMonthKept: (s: State) => number = memo1(
     }
     return spent > 0 && spent <= s.monthlyBudget ? 1 : 0
   },
-  (s) => [s.transactions, s.monthlyBudget],
+  (s) => [s.transactions, s.monthlyBudget, todayKey()],
 )
 
 /** Глубина истории для поиска регулярных платежей. */
@@ -2370,7 +2445,7 @@ export const selectRecurring: (s: State) => Recurring[] = memo1(
     return buildRecurring(history, Date.now(), byId, selectAnalyticsCurrency(s), manual)
   },
   // «Пора записать» меняется со сменой дня, а не только данных.
-  (s) => [activeTransactions(s), s.account, s.currency, s.customCategories, s.recurringManual, s.demoMode, localDayKey(Date.now())],
+  (s) => [activeTransactions(s), s.account, s.currency, s.customCategories, s.recurringManual, s.demoMode, todayKey()],
 )
 
 /**
@@ -2402,7 +2477,8 @@ export const selectMonthlySummary: (s: State) => MonthlySummary | null = memo1(
       monthEnd: end,
     })
   },
-  (s) => [activeTransactions(s), s.customCategories, s.account, s.currency],
+  // День — чтобы с новым месяцем итог стал итогом нового прошлого месяца.
+  (s) => [activeTransactions(s), s.customCategories, s.account, s.currency, todayKey()],
 )
 
 export { getCategory }
