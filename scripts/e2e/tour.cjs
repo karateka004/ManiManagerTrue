@@ -2,7 +2,7 @@
 // сумма → категория → «Записать» → баланс → Аналитика → Прогресс → Главная →
 // итог; нажатия мимо подсветки не срабатывают и отвечают «качанием» (только
 // короткое касание: прокрутка и подсвеченное «посмотреть» — без отклика); свайп
-// между вкладками выключен; «Не сейчас», «Пропустить», «Назад»/Escape,
+// между вкладками выключен; «Сначала осмотрюсь», «Пропустить», «Назад»/Escape,
 // продолжение после перезапуска (и с «Аналитики»), закрытая шторка возвращает к
 // «+», отмена записи тостом (и на «Прогрессе»); шаг не скачет назад к сумме;
 // низкий экран и альбомная ориентация; вернувшийся с облаком не получает
@@ -107,14 +107,17 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
   /* 1. Весь путь. */
   {
     const { ctx, page, qs } = await newApp(browser)
-    ok(/Покажи/.test(await cardText(page)) && (await card(page).locator('li').count()) === 4, 'новичку предложено обучение с планом из четырёх глав')
+    ok(/Записать первую трату/.test(await cardText(page)) && /Сначала осмотрюсь/.test(await cardText(page)) && (await card(page).locator('li').count()) === 4, 'новичку предложено обучение с планом из четырёх глав: «Записать первую трату» · «Сначала осмотрюсь»')
+    // До ответа на предложение баланс уже в валюте региона (только показ, стор не тронут).
+    const pre = await page.evaluate(() => ({ h: document.querySelector('[data-tour=balance]')?.textContent || '', cur: JSON.parse(localStorage.getItem('finance-mini-app:v1') || 'null')?.state?.currency ?? null }))
+    ok(pre.h.includes('₽') && !pre.h.includes('$') && pre.cur !== 'RUB', 'на предложении баланс «0 ₽» по региону, валюта в стор не записана', pre)
     await page.screenshot({ path: path.join(OUT, 'tour-0-offer.png') })
     // Мимо карточки — не нажимается: баланс не открывает шторку, карточка качается.
     await page.tapEl(page.locator(tour('balance')), 200)
     ok(!(await sheetOpen(page)), 'на предложении остальной экран не нажимается')
     ok(await page.evaluate(() => !!document.querySelector('.tour-nudge, .tour-nudge-y')), 'нажатие мимо — карточка отвечает качанием')
     await page.waitForTimeout(400)
-    await page.tapEl(card(page).getByRole('button', { name: 'Покажи' }), 700)
+    await page.tapEl(card(page).getByRole('button', { name: 'Записать первую трату' }), 700)
     ok(/Нажми «\+»/.test(await cardText(page)), 'шаг «+»: подсвечен «+»')
     let st = await store(page)
     ok(st?.state.currency === 'RUB', 'валюта по региону поставлена при старте обучения', st?.state.currency)
@@ -133,6 +136,7 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
     b = await boxes(page, ['amount', 'keypad'])
     ok(b.card.bottom <= b.amount.top + 4 && b.card.top >= 0, 'карточка над суммой: сумма и клавиши видны', b)
     ok(b.ring && Math.abs(b.ring.top - (b.keypad.top - 4)) <= 2, 'кольцо — на клавиатуре', b)
+    ok(b.ring && Math.abs(b.ring.bottom - (b.keypad.bottom + 4)) <= 2, 'кольцо — вокруг всей клавиатуры (все четыре ряда, не два)', b)
     await page.screenshot({ path: path.join(OUT, 'tour-2-amount.png') })
     // Шапка шторки (вид операции, «×») под затемнением — не нажимается.
     await page.tapEl(page.locator('[role=dialog][aria-modal=true]').filter({ has: page.locator(tour('save')) }).getByRole('button', { name: 'Доход', exact: true }), 300)
@@ -158,6 +162,8 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
     const t0 = st?.state.transactions?.[0]
     ok(st?.state.transactions?.length === 1 && t0.amount === 350 && t0.categoryId === 'food' && t0.currency === 'RUB', 'трата записана по-настоящему: 350 ₽, Еда', st?.state.transactions)
     ok(/Первая запись!/.test(await cardText(page)) && /\+12 XP/.test(await cardText(page)) && !(await sheetOpen(page)), 'шаг баланса: шторка закрылась, «+12 XP»')
+    // «+» на этом шаге закрыт — текст не зовёт записать доход сейчас, только «потом».
+    ok(/потом тем же «\+»/.test(await cardText(page)) && !/→/.test(await cardText(page)), 'шаг баланса: доход — «потом тем же «+»», без призыва нажать закрытое', await cardText(page))
     b = await boxes(page, ['balance', 'tab-analytics'])
     ok(!overlaps(b.card, b.balance) && !overlaps(b.card, b.toast) && !overlaps(b.card, b['tab-analytics']), 'карточка не закрывает баланс, тост и вкладку', b)
     ok(b.ring && Math.abs(b.ring.left - (b['tab-analytics'].left - 4)) <= 2, 'кольцо — на «Аналитике»', b)
@@ -195,11 +201,11 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
     await ctx.close()
   }
 
-  /* 2. «Не сейчас». */
+  /* 2. «Сначала осмотрюсь». */
   {
     const { ctx, page, qs } = await newApp(browser)
-    await page.tapEl(card(page).getByRole('button', { name: 'Не сейчас' }), 800)
-    ok((await quit(page).count()) && /Точно пропустить обучение/.test(await quit(page).textContent()) && (await card(page).count()), '«Не сейчас» — сперва «Точно пропустить?», обучение ещё здесь')
+    await page.tapEl(card(page).getByRole('button', { name: 'Сначала осмотрюсь' }), 800)
+    ok((await quit(page).count()) && /Точно пропустить обучение/.test(await quit(page).textContent()) && (await card(page).count()), '«Сначала осмотрюсь» — сперва «Точно пропустить?», обучение ещё здесь')
     ok(qs.every((x) => x.x === undefined), 'пока спрашиваем — отказа в воронке нет', qs)
     await page.screenshot({ path: path.join(OUT, 'tour-quit-offer.png') })
     await skipAnyway(page)
@@ -211,10 +217,10 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
     await ctx.close()
   }
 
-  /* 2б. «Не сейчас» → «Пройти обучение» — обучение начинается. */
+  /* 2б. «Сначала осмотрюсь» → «Пройти обучение» — обучение начинается. */
   {
     const { ctx, page, qs } = await newApp(browser)
-    await page.tapEl(card(page).getByRole('button', { name: 'Не сейчас' }), 800)
+    await page.tapEl(card(page).getByRole('button', { name: 'Сначала осмотрюсь' }), 800)
     await page.tapEl(quit(page).getByRole('button', { name: 'Пройти обучение' }), 1200)
     ok(!(await quit(page).count()) && /Нажми «\+»/.test(await cardText(page)), '«Пройти обучение» с вопроса — к «+»')
     ok(qs.at(-1)?.s === 1 && qs.every((x) => x.x === undefined), '/qs: начали, отказа нет', qs)
@@ -225,7 +231,7 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
   /* 2в. Вопрос на 320×568 в светлой — кнопки в экране. */
   {
     const { ctx, page } = await newApp(browser, { width: 320, height: 568, theme: 'light' })
-    await page.tapEl(card(page).getByRole('button', { name: 'Не сейчас' }), 800)
+    await page.tapEl(card(page).getByRole('button', { name: 'Сначала осмотрюсь' }), 800)
     const b = await quit(page).getByRole('button', { name: 'Всё равно пропустить' }).boundingBox()
     ok(b && b.y + b.height <= 568, '320×568: «Всё равно пропустить» в экране', b)
     await page.screenshot({ path: path.join(OUT, 'tour-quit-320-light.png') })
@@ -236,7 +242,7 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
   /* 3. Продолжение после перезапуска, закрытая шторка, отмена записи, «Пропустить». */
   {
     const { ctx, page } = await newApp(browser)
-    await page.tapEl(card(page).getByRole('button', { name: 'Покажи' }))
+    await page.tapEl(card(page).getByRole('button', { name: 'Записать первую трату' }))
     await page.tapEl(page.locator(tour('plus')), 900)
     await page.keyboard.press('Escape')
     await page.waitForTimeout(1200)
@@ -278,7 +284,7 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
   /* 4. Низкие экраны: карточка не закрывает сумму, клавиатура уходит сама, если категориям тесно. */
   for (const [w, h] of [[320, 568], [375, 590], [360, 720]]) {
     const { ctx, page } = await newApp(browser, { width: w, height: h })
-    await page.tapEl(card(page).getByRole('button', { name: 'Покажи' }))
+    await page.tapEl(card(page).getByRole('button', { name: 'Записать первую трату' }))
     let b = await boxes(page, ['plus'])
     ok(b.card.bottom <= b.plus.top && b.card.top >= 0, `${w}×${h}: карточка над «+»`, b)
     await page.tapEl(page.locator(tour('plus')), 900)
@@ -316,7 +322,7 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
     await card(page).waitFor()
     await page.waitForTimeout(500)
     await page.screenshot({ path: path.join(OUT, 'tour-light-offer.png') })
-    await page.tapEl(card(page).getByRole('button', { name: 'Покажи' }))
+    await page.tapEl(card(page).getByRole('button', { name: 'Записать первую трату' }))
     await page.tapEl(page.locator(tour('plus')), 900)
     for (const k of ['2', '5', '0']) await page.tapEl(page.locator(tour('keypad')).getByRole('button', { name: k, exact: true }), 120)
     await page.waitForTimeout(1200)
@@ -332,7 +338,7 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
   {
     const { ctx, page } = await newApp(browser)
     await page.emulateMedia({ reducedMotion: 'reduce' })
-    await page.tapEl(card(page).getByRole('button', { name: 'Покажи' }), 300)
+    await page.tapEl(card(page).getByRole('button', { name: 'Записать первую трату' }), 300)
     let b = await boxes(page, ['plus'])
     ok(b.ring && Math.abs(b.ring.top - (b.plus.top - 4)) <= 1, 'меньше движения: кольцо сразу на «+»', b)
     await page.tapEl(page.locator(tour('plus')), 700)
@@ -360,9 +366,9 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
     const shown = /Показать, как тут всё устроено/.test(await cardText(page))
     ok(shown === want, `${name}: обучение ${want ? 'предложено' : 'не предлагаем'}`)
     if (want) {
-      await page.tapEl(card(page).getByRole('button', { name: 'Не сейчас' }), 600)
+      await page.tapEl(card(page).getByRole('button', { name: 'Сначала осмотрюсь' }), 600)
       await skipAnyway(page)
-      ok(!(await card(page).count()) && qs.length === 0, `${name}: «Не сейчас» закрывает, в воронку новичков не идёт`)
+      ok(!(await card(page).count()) && qs.length === 0, `${name}: «Сначала осмотрюсь» закрывает, в воронку новичков не идёт`)
       await page.reload(); await page.waitForTimeout(3800)
       ok(!(await card(page).count()), `${name}: в тот же день второй раз не предлагаем`)
     }
@@ -384,7 +390,8 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
   {
     const { ctx, page, qs } = await newApp(browser, { preset: { ...old, 'koshel:tourDone': '1', 'finance-mini-app:v1': blob([Date.now() - 30 * DAY, Date.now()]) }, url: '?tour=1' })
     ok(/Показать, как тут всё устроено/.test(await cardText(page)), 'ссылка ?tour=1 — обучение сразу')
-    await page.tapEl(card(page).getByRole('button', { name: 'Покажи' }))
+    // Записи уже есть — «первая трата» была бы неправдой: кнопка «Покажи, как записать».
+    await page.tapEl(card(page).getByRole('button', { name: 'Покажи, как записать' }))
     await page.tapEl(page.locator(tour('plus')), 900)
     ok(/Набери сумму/.test(await cardText(page)) && qs.length === 0, 'по ссылке проходится как обычно и в воронку не идёт')
     await ctx.close()
@@ -401,7 +408,7 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
   {
     // Шаг не скачет назад: набрал «1», пауза — категория; дописал «5» — всё ещё категория.
     const { ctx, page } = await newApp(browser)
-    await page.tapEl(card(page).getByRole('button', { name: 'Покажи' }), 600)
+    await page.tapEl(card(page).getByRole('button', { name: 'Записать первую трату' }), 600)
     await page.tapEl(page.locator(tour('plus')), 900)
     await page.tapEl(page.locator(tour('keypad')).getByRole('button', { name: '1', exact: true }), 1300)
     ok(/Выбери категорию/.test(await cardText(page)), 'пауза после первой цифры — шаг категории')
@@ -432,7 +439,7 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
   {
     // Отмена на «Прогрессе»: записали, сразу ушли на «Прогресс» и нажали «Отменить» в тосте.
     const { ctx, page } = await newApp(browser)
-    await page.tapEl(card(page).getByRole('button', { name: 'Покажи' }), 600)
+    await page.tapEl(card(page).getByRole('button', { name: 'Записать первую трату' }), 600)
     await page.tapEl(page.locator(tour('plus')), 900)
     for (const k of ['7', '0']) await page.tapEl(page.locator(tour('keypad')).getByRole('button', { name: k, exact: true }), 100)
     await page.tapEl(page.locator(tour('categories')).getByRole('button', { name: 'Еда', exact: true }), 300)
@@ -449,7 +456,7 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
     await ctx.close()
   }
   {
-    // «Назад»/Escape на предложении — «Не сейчас»: обучение закрыто, тост про Настройки.
+    // «Назад»/Escape на предложении — «Сначала осмотрюсь»: обучение закрыто, тост про Настройки.
     const { ctx, page, qs } = await newApp(browser)
     await page.keyboard.press('Escape'); await page.waitForTimeout(500)
     ok(await quit(page).count(), 'Escape на предложении — сперва «Точно пропустить?»')
@@ -464,7 +471,7 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
     await page.tapEl(settings, 1100)
     await page.tapEl(page.locator('.tab-panel:not([data-off])').getByRole('button', { name: 'Пройти обучение' }), 1500)
     ok(/Показать, как тут всё устроено/.test(await cardText(page)), 'Настройки → «Пройти обучение» — снова предложение')
-    await page.tapEl(card(page).getByRole('button', { name: 'Покажи' }), 600)
+    await page.tapEl(card(page).getByRole('button', { name: 'Записать первую трату' }), 600)
     ok(/Нажми «\+»/.test(await cardText(page)), 'из Настроек — обычный путь, с «+»')
     ok(page.errs.length === 0, 'ошибок нет', page.errs)
     await ctx.close()
@@ -477,10 +484,10 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
       return { top: Math.round(c.top), bottom: Math.round(c.bottom), h: innerHeight }
     })
     ok(box.top >= 0 && box.bottom <= box.h, '640×360: окно предложения в экране', box)
-    const btn = card(page).getByRole('button', { name: 'Покажи' })
+    const btn = card(page).getByRole('button', { name: 'Записать первую трату' })
     await btn.scrollIntoViewIfNeeded()
     await page.tapEl(btn, 600)
-    ok(/Нажми «\+»/.test(await cardText(page)), '640×360: «Покажи» достижима (окно прокручивается)')
+    ok(/Нажми «\+»/.test(await cardText(page)), '640×360: «Записать первую трату» достижима (окно прокручивается)')
     ok(page.errs.length === 0, 'ошибок нет', page.errs)
     await ctx.close()
   }

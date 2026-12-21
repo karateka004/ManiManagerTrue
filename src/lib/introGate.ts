@@ -1,4 +1,4 @@
-import { ONBOARDED_KEY, QS_KEY, TOUR_ASK_KEY, TOUR_DONE_KEY } from './introKeys'
+import { APP_VERSION, ONBOARDED_KEY, QS_KEY, TOUR_ASK_KEY, TOUR_DONE_KEY, VERSION_KEY } from './introKeys'
 import { useStore } from '../store/transactions'
 import { tg } from './telegram'
 
@@ -31,6 +31,18 @@ export function introNeeded(): boolean {
   try {
     if (localStorage.getItem(ONBOARDED_KEY)) return false
     const hasUsedApp = !!localStorage.getItem(STORE_KEY)
+    // Первый запуск на этом устройстве: всё, что вышло до него, — не новость.
+    // Раньше версия отмечалась только в конце обучения, а Профиль (скрытый сосед
+    // вкладок) читал её раньше — новичок видел «Обновления 81». Кто обновился,
+    // этой ветки не проходит: у него стор уже есть, счётчик считается как был.
+    // Своя страховка: отказ записи не должен отменить само обучение.
+    if (!hasUsedApp && !localStorage.getItem(VERSION_KEY)) {
+      try {
+        localStorage.setItem(VERSION_KEY, APP_VERSION)
+      } catch {
+        /* нет места — счётчик обновлений покажется, обучение важнее */
+      }
+    }
     return !hasUsedApp || unfinishedQuickStart()
   } catch {
     return false
@@ -77,12 +89,13 @@ function dayStart(ms: number): number {
  * (2-й, 3-й, 4-й день…). Кто прошёл обучение до конца, его больше не видит;
  * остальным — не чаще раза в день и не больше трёх раз. Проверяется через пару
  * секунд после запуска: облако на новом устройстве успевает подтянуть записи.
+ * Демо-режим — не записи: кто включил «посмотреть на примере» и так ничего и не
+ * записал, предложение получает (начать обучение — значит выключить демо).
  */
 export function tourAgainDue(now = Date.now()): boolean {
   try {
     if (localStorage.getItem(ONBOARDED_KEY) !== '1' || localStorage.getItem(TOUR_DONE_KEY) === '1') return false
-    const s = useStore.getState()
-    if (s.demoMode || s.transactions.length > 0) return false
+    if (useStore.getState().transactions.length > 0) return false
     const ask = JSON.parse(localStorage.getItem(TOUR_ASK_KEY) ?? 'null') as { n?: number; d?: number } | null
     return !ask || ((ask.n ?? 0) < TOUR_ASK_MAX && ask.d !== dayStart(now))
   } catch {

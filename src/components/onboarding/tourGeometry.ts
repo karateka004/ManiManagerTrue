@@ -105,13 +105,10 @@ export function ringRect(name: string, vw: number): Box | null {
   // Отступ от краёв экрана — как у остальных колец (лента категорий во всю ширину).
   const x = Math.max(EDGE, r.x - PAD)
   const w = Math.min(vw - EDGE, r.x + r.w + PAD) - x
-  let bottom = r.y + r.h + PAD
-  // Кольцо клавиш не заходит на «Записать» под ними.
-  if (name === 'keypad') {
-    const save = rectOf('save')
-    if (save) bottom = Math.min(bottom, save.y - 2)
-  }
-  const h = bottom - (r.y - PAD)
+  // Цель — по всей высоте. Клавиатура тоже целиком: с 2.14 «Записать» — высокая
+  // клавиша справа внутри неё (ряды 3–4), и обрезка кольца по её верху (было до
+  // 2.16) оставляла в нём два ряда цифр из четырёх.
+  const h = r.h + PAD * 2
   return { x, y: r.y - PAD, w, h, r: Math.min(Math.max(14, r.r + PAD), w / 2, h / 2) }
 }
 

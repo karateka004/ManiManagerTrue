@@ -8,6 +8,7 @@ import { formatShortDate } from '../lib/format'
 import type { Currency } from '../lib/currencies'
 import { hapticTap } from '../lib/telegram'
 import { clarityEvent } from '../lib/clarity'
+import { useShownCurrency } from '../lib/shownCurrency'
 
 /** Подпись баланса под выбранный период (значение и так считается по периоду). */
 export const BALANCE_LABEL: Record<PeriodMode, string> = {
@@ -29,6 +30,8 @@ export function BalanceCard({ onTap, onReconcile }: { onTap?: () => void; onReco
   const periodMode = useStore((s) => s.period.mode)
   const account = useStore((s) => s.account)
   const currency = useStore((s) => s.currency)
+  // Валюта региона, пока новичок не ответил на предложение обучения (в стор нельзя).
+  const shown = useShownCurrency()
   const t = useT()
   const skin = useHeroSkin()
 
@@ -49,7 +52,7 @@ export function BalanceCard({ onTap, onReconcile }: { onTap?: () => void; onReco
     ? [[account, byCurrency[account] ?? zero]]
     : allEntries.length > 0
       ? allEntries
-      : [[currency, zero]]
+      : [[shown ?? currency, zero]]
   const tap = onTap
     ? () => {
         hapticTap()

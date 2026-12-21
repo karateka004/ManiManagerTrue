@@ -76,6 +76,11 @@ export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd,
   const [reconcile, setReconcile] = useState<{ open: boolean; currency: Currency | null }>({ open: false, currency: null })
   const openReconcile = (currency: Currency) => setReconcile({ open: true, currency })
 
+  // Ни одной записи (и не демо), бюджета нет: «Задать бюджет месяца» без трат —
+  // рано, главное здесь — первая трата (CategoryList → FirstRecord). На 320×568
+  // строка бюджета уводила её кнопку под панель вкладок.
+  const noBudgetYet = useStore((s) => !s.demoMode && s.transactions.length === 0 && !s.monthlyBudget)
+
   return (
     <div className="pb-24">
       <Header onOpenProfile={onOpenProfile} onOpenSearch={onOpenSearch} onOpenAssistant={onOpenAssistant} />
@@ -83,7 +88,7 @@ export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd,
       <AccountSwitcher />
       <PeriodSwitcher />
       <BalanceCard onTap={onAdd} onReconcile={openReconcile} />
-      <BudgetBlock onOpen={openPlanning} />
+      {!noBudgetYet && <BudgetBlock onOpen={openPlanning} />}
       {/* Ниже героя: карточка появляется после первой записи и не должна
           сдвигать только что обновившийся баланс. */}
       <RemindNudgeGate />
@@ -92,7 +97,7 @@ export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd,
       <ChannelNudgeGate />
       <MonthlyRecap />
       <DueRecurring />
-      <CategoryList onEditTx={onEditTx} />
+      <CategoryList onEditTx={onEditTx} onAdd={onAdd} />
 
       <Suspense fallback={null}>
         {reconcile.currency && (

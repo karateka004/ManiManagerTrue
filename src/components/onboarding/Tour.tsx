@@ -2,6 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from
 import { ArrowDown, Bell, Check, GraduationCap, MessageCircle, Pencil, Send, Wallet, type LucideProps } from 'lucide-react'
 import { useStore } from '../../store/transactions'
 import { detectCurrency } from '../../lib/currencyDetect'
+import { setShownCurrency } from '../../lib/shownCurrency'
+import type { Currency } from '../../lib/currencies'
 import { reportQuickStart, setReminders } from '../../lib/api'
 import { TOUR_DONE_KEY } from '../../lib/introKeys'
 import type { TourReason } from '../Intro'
@@ -22,7 +24,7 @@ import { found, find, isCurrent, TABS, rectOf, MAX_HOLES, DUR, CARD_TAU, SETTLE,
  * Обучение новичка (2.10): как в играх — экран затемнён, подсвечено одно место,
  * и человек сам делает действие в настоящем интерфейсе. Четыре главы:
  *   1. Запись: «+» → сумма → категория → «Записать» (трата записывается по-настоящему);
- *   2. Баланс: что он считает и как записать доход → открой «Аналитику»;
+ *   2. Баланс: что он считает (доход — потом тем же «+») → открой «Аналитику»;
  *   3. Аналитика: куда уходят деньги → загляни в «Прогресс»;
  *   4. Прогресс: опыт, уровни, задания → вернись на «Главную» → итог (бот,
  *      ассистент, правка записей, напоминания).
@@ -207,7 +209,7 @@ export function Tour({ onDone, reason = 'new' }: { onDone: () => void; reason?: 
   // раз считался бы старым пользователем.
   // Валюту, которую человек уже выбирал (метка CURRENCY_ASKED_KEY), не трогаем:
   // повторное обучение или по ссылке меняло выбранный им USD на «местную».
-  const applyRegion = () => {
+  const regionCurrency = (): Currency | null => {
     const s = useStore.getState()
     let asked = false
     try {
@@ -215,14 +217,25 @@ export function Tour({ onDone, reason = 'new' }: { onDone: () => void; reason?: 
     } catch {
       /* приватный режим */
     }
-    const d = detectCurrency()
-    if (!asked && s.transactions.length === 0 && s.currency === 'USD' && d.currency !== 'USD') s.setCurrency(d.currency)
+    const d = detectCurrency().currency
+    return !asked && s.transactions.length === 0 && s.currency === 'USD' && d !== 'USD' ? d : null
+  }
+  const applyRegion = () => {
+    const c = regionCurrency()
+    if (c) useStore.getState().setCurrency(c)
+    setShownCurrency(null)
     try {
       localStorage.setItem(CURRENCY_ASKED_KEY, '1')
     } catch {
       /* приватный режим */
     }
   }
+  // Пока не ответил — валюта региона только на экране (карточка баланса): первым
+  // впечатлением москвича был «0 $». Ушли без ответа (облако, закрыли) — снимаем.
+  useEffect(() => {
+    setShownCurrency(regionCurrency())
+    return () => setShownCurrency(null)
+  }, [])
 
   // Уход — затемнение гаснет, потом снимаемся.
   const leave = () => {
@@ -821,6 +834,9 @@ export function Tour({ onDone, reason = 'new' }: { onDone: () => void; reason?: 
   if (askRemind && reminders) tips.push([Bell, BELL_RED, tx.remindText])
   const short = compact[step]
   const long = info[step]
+  // Главная кнопка предложения — действие, а не урок. «Первую» — только тому,
+  // у кого записей нет (по ссылке и из Настроек приходят и с записями).
+  const startLabel = useStore.getState().transactions.length === 0 ? tx.start : tx.startShow
 
   return (
     <div className={`fixed inset-0 z-[55] ${leaving ? 'tour-out' : ''}`} style={{ pointerEvents: 'none' }} data-swipe-ignore>
@@ -914,10 +930,10 @@ export function Tour({ onDone, reason = 'new' }: { onDone: () => void; reason?: 
                     })}
                   </ol>
                   {/* Кнопки прилипают к низу листа: на низком экране и в альбомной
-                      список прокручивается, а «Покажи» и «Не сейчас» всегда видны. */}
+                      список прокручивается, а обе кнопки всегда видны. */}
                   <div className="tour-actions">
                     <button type="button" onClick={start} className="tour-main press-soft">
-                      {tx.start}
+                      {startLabel}
                     </button>
                     <button type="button" onClick={requestExit} className="tour-second press-soft">
                       {tx.decline}

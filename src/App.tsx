@@ -17,7 +17,8 @@ import { TabBar, type Tab } from './components/TabBar'
 import { HomePage } from './pages/Home'
 import { useStore, type Transaction } from './store/transactions'
 import { useTheme, useAccent } from './lib/useTheme'
-import { useFormatLocale, useT } from './lib/i18n'
+import { translate, useFormatLocale, useT } from './lib/i18n'
+import { showToast } from './lib/toast'
 import { tg, hapticSelect, hapticTap, lockVerticalSwipes } from './lib/telegram'
 import { isBackendConfigured, notifyGift, parseRefParam, registerReferral, submitProfile } from './lib/api'
 import { initCloudSync } from './lib/cloud'
@@ -714,6 +715,17 @@ function DemoBanner() {
   const demoMode = useStore((s) => s.demoMode)
   const setDemoMode = useStore((s) => s.setDemoMode)
   const t = useT()
+  // Своя запись выключила демо (commitTransaction) — экран сменился сам, говорим
+  // почему: записи бота при запуске, «Пора записать». Шторка записи следом ставит
+  // свой тост с той же пометкой, и он этот заменяет (тост один, у него «Отменить»).
+  useEffect(
+    () =>
+      useStore.subscribe((s, prev) => {
+        if (prev.demoMode && !s.demoMode && s.transactions.length > prev.transactions.length)
+          showToast({ icon: 'check', text: translate(s.lang, 'demo.off'), sub: translate(s.lang, 'demo.off_sub') })
+      }),
+    [],
+  )
   if (!demoMode) return null
   return (
     <div className="card mx-4 mb-1 mt-2 flex items-center justify-between gap-3 px-4 py-2.5">

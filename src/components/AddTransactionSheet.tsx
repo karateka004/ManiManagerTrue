@@ -534,8 +534,11 @@ function AddForm({
     afterSheetStarts(() => {
       // Одно изменение стора на всё сохранение: добавление/правка, запоминание
       // валюты и сдвиг периода для операции «задним числом» (см. commitTransaction).
-      const { coins, coinDay, transactions: txBefore } = useStore.getState()
+      const { coins, coinDay, transactions: txBefore, demoMode: wasDemo } = useStore.getState()
       const id = commitTransaction(payload, before?.id ?? null)
+      // Запись в демо выключила демо (commitTransaction) — экран сменился; почему,
+      // говорит подстрока этого же тоста: отдельный тост затёр бы «Отменить».
+      const demoOff = !before && wasDemo ? tr('demo.off') + ' · ' : ''
       if (!before) {
         clarityEvent('record_added')
         if (!txBefore.length) {
@@ -553,7 +556,7 @@ function AddForm({
       if (!before) {
         // Новая запись — общий тост (lib/recordToast): день серии, монеты,
         // подарок за рубеж и «Отменить». Первая запись дня приносит монеты.
-        const gained = showRecordToast(id, { coins, coinDay }, sub)
+        const gained = showRecordToast(id, { coins, coinDay }, demoOff + sub)
         // Эффект из магазина — праздник привычки, а не трат: первая запись дня
         // (за неё и монеты) и доход. Каждый расход с конфетти — странный сигнал
         // для приложения про экономию.

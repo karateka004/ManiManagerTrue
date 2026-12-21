@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import {
   useStore,
@@ -21,6 +21,9 @@ import { isFresh, useTouchedAt } from '../lib/touched'
 import { showToast } from '../lib/toast'
 import { MASK } from '../lib/clarity'
 
+// Главная без единой записи — свой экран со своими текстами, нужен только новичкам.
+const FirstRecord = lazy(() => import('./home/FirstRecord'))
+
 /**
  * Категории периода — по одной группе на доходы и расходы.
  *
@@ -32,9 +35,18 @@ import { MASK } from '../lib/clarity'
  * обычным цветом текста: знак «+» у дохода и заголовок раздела и так говорят,
  * что это, а красный на каждой строке превращал список расходов в тревогу.
  */
-export const CategoryList = memo(function CategoryList({ onEditTx }: { onEditTx: (t: Transaction) => void }) {
+export const CategoryList = memo(function CategoryList({
+  onEditTx,
+  onAdd,
+}: {
+  onEditTx: (t: Transaction) => void
+  /** Первая запись — та же шторка, что у «+». */
+  onAdd: () => void
+}) {
   const expenses = useStore((s) => selectByCategoryAccount(s, 'expense'))
   const incomes = useStore((s) => selectByCategoryAccount(s, 'income'))
+  // Ни одной своей записи (и не демо) — это не пустой период, а первый шаг.
+  const newbie = useStore((s) => !s.demoMode && s.transactions.length === 0)
   const budgets = useStore(selectBudgetStatuses)
   // Пересобираем карту только когда изменились сами бюджеты, иначе каждая строка
   // получала бы новый объект budget и memo на ней не срабатывал бы.
@@ -46,7 +58,13 @@ export const CategoryList = memo(function CategoryList({ onEditTx }: { onEditTx:
   const intro = useIntro()
 
   if (expenses.length === 0 && incomes.length === 0) {
-    return <EmptyState />
+    return newbie ? (
+      <Suspense fallback={null}>
+        <FirstRecord onAdd={onAdd} />
+      </Suspense>
+    ) : (
+      <EmptyState />
+    )
   }
 
   return (
@@ -314,9 +332,10 @@ function RowTransactions({
 }
 
 /**
- * Пусто за период. Без большой иконки в круге — картинка без цифр ничего не
- * сообщает. Главное действие здесь — «+» в нижней панели, поэтому кнопка демо —
- * второстепенная и нейтральная.
+ * Пусто за период (записи есть, но не в нём; или демо). Без большой иконки в
+ * круге — картинка без цифр ничего не сообщает. Главное действие здесь — «+» в
+ * нижней панели, поэтому кнопка демо — второстепенная и нейтральная. У кого
+ * записей нет совсем — свой экран (home/FirstRecord).
  */
 function EmptyState() {
   const setDemoMode = useStore((s) => s.setDemoMode)

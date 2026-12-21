@@ -88,7 +88,7 @@ const SECRET_NAME = 'Тайноимя'
 
   // Обучение 2.9 — отказываемся сразу: запись дальше делаем сами.
   const tap = async (re) => { await page.getByRole('button', { name: re }).first().click(); await page.waitForTimeout(520) }
-  await tap(/Не сейчас/)
+  await tap(/Сначала осмотрюсь/)
   await tap(/Всё равно пропустить/)
   await page.waitForTimeout(600)
 
@@ -136,7 +136,7 @@ const SECRET_NAME = 'Тайноимя'
     ok(has(tag), 'метка ' + tag)
   ok(masks > 0, 'на странице помеченных для скрытия элементов: ' + masks)
   // Неизменный интерфейс читается: вопросы быстрого старта и подписи вкладок.
-  ok(has('Покажи'), 'видна карточка обучения')
+  ok(has('Сначала осмотрюсь'), 'видна карточка обучения')
   ok(has('Аналитика') && has('Прогресс'), 'видны подписи вкладок')
   ok(!has(SECRET_NOTE) && !has('Секретная'), 'заметки нет в записи')
   ok(!has(SECRET_NAME), 'имени нет в записи')
