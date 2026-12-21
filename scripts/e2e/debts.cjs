@@ -40,7 +40,7 @@ const ok = (c, m, d) => { if (!c) fails++; console.log((c ? 'OK   ' : 'FAIL ') +
     await save.click(); await page.waitForTimeout(400)
     const state = () => page.evaluate(() => { window.dispatchEvent(new Event('pagehide')); return new Promise((r) => setTimeout(() => r(JSON.parse(localStorage.getItem('finance-mini-app:v1'))), 700)) })
     let st = await state()
-    ok(st.version === 21 && st.state.debts.length === 1 && st.state.debts[0].person === 'Иван' && st.state.debts[0].dir === 'lent' && st.state.debts[0].amount === 5000, `${w}: долг сохранён, стор 21`, st.state.debts)
+    ok(st.version >= 21 && st.state.debts.length === 1 && st.state.debts[0].person === 'Иван' && st.state.debts[0].dir === 'lent' && st.state.debts[0].amount === 5000, `${w}: долг сохранён, стор v21+`, st.state.debts)
     ok(/Мне должны/.test(await sheet.innerText()) && /5[\s .]?000/.test(await sheet.innerText()), `${w}: сводка «Мне должны 5 000»`)
 
     // Второй — «я взял».
