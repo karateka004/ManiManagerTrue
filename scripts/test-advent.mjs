@@ -160,6 +160,15 @@ for (const x of advRewards) {
   if (x.kind === 'title') check(`титул ${x.id} не длиннее 14 знаков`, (x.title ?? '').length <= 14, x.title)
 }
 check('словарь берёт названия из каталога', /function rewardText/.test(dict) && /rewardText\(lang, key\) \?\? key/.test(dict))
+// Остальные вещи — наоборот: название и описание только в словаре раздела
+// (lib/dict/items.ts, ru и en). Каталог едет в стартовом чанке — копия текстов
+// там лишние байты на каждом запуске и вторая правда.
+const dictLine = (key) => (dicts.split('\n').find((l) => l.includes(`'${key}': {`)) ?? '')
+const plain = REWARDS.filter((x) => x.source !== 'advent')
+const noText = plain.filter((x) => !['name', 'hint'].every((f) => /\bru: '/.test(dictLine(`reward.${x.id}.${f}`)) && /\ben: '/.test(dictLine(`reward.${x.id}.${f}`))))
+check(`обычные вещи (${plain.length}): название и описание — в словаре раздела, ru и en`, plain.length > 0 && noText.length === 0, noText.map((x) => x.id))
+const twice = plain.filter((x) => x.name !== undefined || x.hint !== undefined || x.en !== undefined || x.title !== undefined)
+check('обычные вещи: в каталоге без name/hint/en/title', twice.length === 0, twice.map((x) => x.id))
 const { XP_ADVENT } = await import('../shared/xp.ts')
 check('опыт адвента = потолок в воркере (shared XP_ADVENT)', XP_ADVENT === A.ADVENT_TOTAL_XP, { app: A.ADVENT_TOTAL_XP, shared: XP_ADVENT })
 check('ключ → награда: окошко', A.adventKeyGift('2026-12-05')?.coins === A.ADVENT_DOORS[4].coins)

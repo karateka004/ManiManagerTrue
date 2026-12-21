@@ -49,7 +49,15 @@ export type AccentPalette = Record<50 | 100 | 200 | 300 | 400 | 500 | 600 | 700 
 export interface RewardDef {
   id: string
   kind: RewardKind
-  name: string
+  /**
+   * Название и описание (`hint`) — в словаре раздела lib/dict/items.ts
+   * (`reward.<id>.name` / `.hint`, ru и en); в каталоге их нет: каталог едет в
+   * стартовом чанке (надетое рисуется с первого кадра), а тексты нужны только
+   * экранам наград. Исключение — новогодняя коллекция: её name/hint/en живут
+   * здесь, translate берёт их отсюда (rewardText в lib/i18n.ts). Сверяет
+   * scripts/test-advent.mjs.
+   */
+  name?: string
   rarity: Rarity
   /** Уровень, с которого награда разблокирована. */
   unlockLevel: number
@@ -59,8 +67,8 @@ export interface RewardDef {
    * а серия — нет: её можно набрать только заходя изо дня в день.
    */
   unlockDays?: number
-  /** Короткое описание для витрины. */
-  hint: string
+  /** Короткое описание для витрины (см. name). */
+  hint?: string
   /**
    * Откуда берётся награда. Не задано — обычный товар магазина (за монеты);
    * 'level' — выдаётся бесплатно по достижении unlockLevel (экран «Титулы уровня»);
@@ -69,7 +77,10 @@ export interface RewardDef {
    * 'advent' — новогодняя коллекция: только из окошек адвент-календаря (lib/advent).
    */
   source?: 'level' | 'gift' | 'quest' | 'advent'
-  /** Для title — текст титула. */
+  /**
+   * Для title — текст титула: только у новогодней коллекции (длину сверяет
+   * test-advent). У остальных титул на экране — название из словаря (см. name).
+   */
   title?: string
   /** Для accent — палитра. */
   palette?: AccentPalette
@@ -178,80 +189,80 @@ const GARLAND = ['#FF5A5F', '#FFD166', '#3DDC97', '#4CC9F0']
 
 export const REWARDS: RewardDef[] = [
   // Акценты
-  { id: 'accent_mint', kind: 'accent', name: 'Мятный', rarity: 'common', unlockLevel: 1, hint: 'Классический зелёный акцент', palette: MINT },
-  { id: 'accent_ocean', kind: 'accent', name: 'Океан', rarity: 'rare', unlockLevel: 3, hint: 'Спокойный синий', palette: OCEAN },
-  { id: 'accent_grape', kind: 'accent', name: 'Виноград', rarity: 'epic', unlockLevel: 5, hint: 'Глубокий фиолетовый', palette: GRAPE },
-  { id: 'accent_sunset', kind: 'accent', name: 'Закат', rarity: 'epic', unlockLevel: 6, hint: 'Тёплый оранжевый', palette: SUNSET },
-  { id: 'accent_rose', kind: 'accent', name: 'Роза', rarity: 'legendary', unlockLevel: 7, hint: 'Яркий розовый', palette: ROSE },
-  { id: 'accent_lagoon', kind: 'accent', name: 'Лагуна', rarity: 'rare', unlockLevel: 3, hint: 'Бирюзовая свежесть', palette: LAGOON },
-  { id: 'accent_gold', kind: 'accent', name: 'Золотой', rarity: 'epic', unlockLevel: 8, hint: 'Роскошный янтарь', palette: GOLD },
-  { id: 'accent_graphite', kind: 'accent', name: 'Графит', rarity: 'legendary', unlockLevel: 9, hint: 'Строгий монохром', palette: GRAPHITE },
+  { id: 'accent_mint', kind: 'accent', rarity: 'common', unlockLevel: 1, palette: MINT },
+  { id: 'accent_ocean', kind: 'accent', rarity: 'rare', unlockLevel: 3, palette: OCEAN },
+  { id: 'accent_grape', kind: 'accent', rarity: 'epic', unlockLevel: 5, palette: GRAPE },
+  { id: 'accent_sunset', kind: 'accent', rarity: 'epic', unlockLevel: 6, palette: SUNSET },
+  { id: 'accent_rose', kind: 'accent', rarity: 'legendary', unlockLevel: 7, palette: ROSE },
+  { id: 'accent_lagoon', kind: 'accent', rarity: 'rare', unlockLevel: 3, palette: LAGOON },
+  { id: 'accent_gold', kind: 'accent', rarity: 'epic', unlockLevel: 8, palette: GOLD },
+  { id: 'accent_graphite', kind: 'accent', rarity: 'legendary', unlockLevel: 9, palette: GRAPHITE },
 
   // Титулы
-  { id: 'title_newbie', kind: 'title', name: 'Новенький', rarity: 'common', unlockLevel: 1, hint: 'Все с чего-то начинают', title: 'Новенький' },
-  { id: 'title_saver', kind: 'title', name: 'Хранитель монет', rarity: 'rare', unlockLevel: 2, hint: 'Бережёшь каждую копейку', title: 'Хранитель монет' },
-  { id: 'title_budget', kind: 'title', name: 'Магистр бюджета', rarity: 'rare', unlockLevel: 4, hint: 'Бюджет под контролем', title: 'Магистр бюджета' },
-  { id: 'title_guru', kind: 'title', name: 'Гуру финансов', rarity: 'epic', unlockLevel: 5, hint: 'Деньги слушаются тебя', title: 'Гуру финансов' },
-  { id: 'title_lord', kind: 'title', name: 'Властелин кошелька', rarity: 'legendary', unlockLevel: 7, hint: 'Вершина мастерства', title: 'Властелин кошелька' },
-  { id: 'title_investor', kind: 'title', name: 'Инвестор', rarity: 'rare', unlockLevel: 3, hint: 'Деньги работают на тебя', title: 'Инвестор' },
-  { id: 'title_shark', kind: 'title', name: 'Акула бизнеса', rarity: 'epic', unlockLevel: 6, hint: 'В финансах — как рыба в воде', title: 'Акула бизнеса' },
-  { id: 'title_crypto', kind: 'title', name: 'Криптомагнат', rarity: 'legendary', unlockLevel: 9, hint: 'Портфель в цифре', title: 'Криптомагнат' },
+  { id: 'title_newbie', kind: 'title', rarity: 'common', unlockLevel: 1 },
+  { id: 'title_saver', kind: 'title', rarity: 'rare', unlockLevel: 2 },
+  { id: 'title_budget', kind: 'title', rarity: 'rare', unlockLevel: 4 },
+  { id: 'title_guru', kind: 'title', rarity: 'epic', unlockLevel: 5 },
+  { id: 'title_lord', kind: 'title', rarity: 'legendary', unlockLevel: 7 },
+  { id: 'title_investor', kind: 'title', rarity: 'rare', unlockLevel: 3 },
+  { id: 'title_shark', kind: 'title', rarity: 'epic', unlockLevel: 6 },
+  { id: 'title_crypto', kind: 'title', rarity: 'legendary', unlockLevel: 9 },
   // 2.1 — короткие (до 14 знаков): длинный титул под именем режется многоточием.
-  { id: 'title_minimal', kind: 'title', name: 'Минималист', rarity: 'rare', unlockLevel: 1, hint: 'Меньше вещей — больше свободы', title: 'Минималист', fresh: true },
-  { id: 'title_treasurer', kind: 'title', name: 'Казначей', rarity: 'rare', unlockLevel: 1, hint: 'Каждая монета на учёте', title: 'Казначей', fresh: true },
-  { id: 'title_stoic', kind: 'title', name: 'Стоик', rarity: 'epic', unlockLevel: 1, hint: 'Распродажи тебя не берут', title: 'Стоик', fresh: true },
+  { id: 'title_minimal', kind: 'title', rarity: 'rare', unlockLevel: 1, fresh: true },
+  { id: 'title_treasurer', kind: 'title', rarity: 'rare', unlockLevel: 1, fresh: true },
+  { id: 'title_stoic', kind: 'title', rarity: 'epic', unlockLevel: 1, fresh: true },
 
   // Рамки аватара
-  { id: 'frame_none', kind: 'frame', name: 'Без рамки', rarity: 'common', unlockLevel: 1, hint: 'Простой вид', frame: { ring: 'transparent' } },
+  { id: 'frame_none', kind: 'frame', rarity: 'common', unlockLevel: 1, frame: { ring: 'transparent' } },
   // Металлы — коническим градиентом: блики по кругу, как на настоящем ободке,
   // а не плоский переход из угла в угол.
-  { id: 'frame_bronze', kind: 'frame', name: 'Бронза', rarity: 'rare', unlockLevel: 2, hint: 'Тёплый бронзовый ободок', frame: { ring: 'conic-gradient(from 200deg,#8C5326,#E8B07A,#B87333,#F3CDA4,#8C5326,#CD7F32,#8C5326)' } },
-  { id: 'frame_silver', kind: 'frame', name: 'Серебро', rarity: 'rare', unlockLevel: 4, hint: 'Холодный серебряный блеск', frame: { ring: 'conic-gradient(from 200deg,#8E959C,#F4F6F8,#B6BCC2,#FFFFFF,#8E959C,#D3D8DC,#8E959C)' } },
-  { id: 'frame_gold', kind: 'frame', name: 'Золото', rarity: 'epic', unlockLevel: 6, hint: 'Статусное золото', frame: { ring: 'conic-gradient(from 200deg,#A87A12,#FFE9A8,#E2B23C,#FFF4CC,#A87A12,#F4C430,#A87A12)', glow: '0 0 12px rgba(244,196,48,0.45)' } },
-  { id: 'frame_rainbow', kind: 'frame', name: 'Радуга', rarity: 'legendary', unlockLevel: 7, hint: 'Переливается всеми цветами', frame: { ring: 'conic-gradient(from 0deg,#F43F5E,#F59E0B,#22C55E,#3B82F6,#A855F7,#F43F5E)', glow: '0 0 14px rgba(168,85,247,0.45)' } },
-  { id: 'frame_emerald', kind: 'frame', name: 'Изумруд', rarity: 'epic', unlockLevel: 5, hint: 'Драгоценная зелень', frame: { ring: 'linear-gradient(135deg,#10B981,#6EE7B7)', glow: '0 0 12px rgba(16,185,129,0.5)' } },
-  { id: 'frame_neon', kind: 'frame', name: 'Неон', rarity: 'legendary', unlockLevel: 8, hint: 'Киберпанк-свечение', frame: { ring: 'linear-gradient(135deg,#22D3EE,#E879F9)', glow: '0 0 14px rgba(34,211,238,0.55)' } },
+  { id: 'frame_bronze', kind: 'frame', rarity: 'rare', unlockLevel: 2, frame: { ring: 'conic-gradient(from 200deg,#8C5326,#E8B07A,#B87333,#F3CDA4,#8C5326,#CD7F32,#8C5326)' } },
+  { id: 'frame_silver', kind: 'frame', rarity: 'rare', unlockLevel: 4, frame: { ring: 'conic-gradient(from 200deg,#8E959C,#F4F6F8,#B6BCC2,#FFFFFF,#8E959C,#D3D8DC,#8E959C)' } },
+  { id: 'frame_gold', kind: 'frame', rarity: 'epic', unlockLevel: 6, frame: { ring: 'conic-gradient(from 200deg,#A87A12,#FFE9A8,#E2B23C,#FFF4CC,#A87A12,#F4C430,#A87A12)', glow: '0 0 12px rgba(244,196,48,0.45)' } },
+  { id: 'frame_rainbow', kind: 'frame', rarity: 'legendary', unlockLevel: 7, frame: { ring: 'conic-gradient(from 0deg,#F43F5E,#F59E0B,#22C55E,#3B82F6,#A855F7,#F43F5E)', glow: '0 0 14px rgba(168,85,247,0.45)' } },
+  { id: 'frame_emerald', kind: 'frame', rarity: 'epic', unlockLevel: 5, frame: { ring: 'linear-gradient(135deg,#10B981,#6EE7B7)', glow: '0 0 12px rgba(16,185,129,0.5)' } },
+  { id: 'frame_neon', kind: 'frame', rarity: 'legendary', unlockLevel: 8, frame: { ring: 'linear-gradient(135deg,#22D3EE,#E879F9)', glow: '0 0 14px rgba(34,211,238,0.55)' } },
   // 2.1 — особые рамки (CSS, только transform/opacity; анимация — от 56 px).
-  { id: 'frame_ice', kind: 'frame', name: 'Лёд', rarity: 'rare', unlockLevel: 1, hint: 'Прозрачный холодный блеск', frame: { ring: 'conic-gradient(from 200deg,#7DD3FC,#F0F9FF,#38BDF8,#E0F2FE,#7DD3FC,#BAE6FD,#7DD3FC)', glow: '0 0 10px rgba(56,189,248,0.35)' }, fresh: true },
-  { id: 'frame_week', kind: 'frame', name: 'Неделя', rarity: 'epic', unlockLevel: 1, hint: 'Семь делений — дни твоей серии', frame: { ring: 'rgb(var(--brand-500))', anim: 'week' }, fresh: true },
-  { id: 'frame_pulse', kind: 'frame', name: 'Пульс', rarity: 'epic', unlockLevel: 1, hint: 'Дышит цветом твоего акцента', frame: { ring: 'conic-gradient(from 210deg, rgb(var(--brand-300)), rgb(var(--brand-600)), rgb(var(--brand-300)))', anim: 'pulse' }, fresh: true },
-  { id: 'frame_vortex', kind: 'frame', name: 'Вихрь', rarity: 'legendary', unlockLevel: 1, hint: 'Кольцо, которое не стоит на месте', frame: { ring: 'conic-gradient(from 0deg,#22D3EE,#818CF8,#E879F9,#FB7185,#FBBF24,#22D3EE)', glow: '0 0 14px rgba(129,140,248,0.45)', anim: 'spin' }, fresh: true },
+  { id: 'frame_ice', kind: 'frame', rarity: 'rare', unlockLevel: 1, frame: { ring: 'conic-gradient(from 200deg,#7DD3FC,#F0F9FF,#38BDF8,#E0F2FE,#7DD3FC,#BAE6FD,#7DD3FC)', glow: '0 0 10px rgba(56,189,248,0.35)' }, fresh: true },
+  { id: 'frame_week', kind: 'frame', rarity: 'epic', unlockLevel: 1, frame: { ring: 'rgb(var(--brand-500))', anim: 'week' }, fresh: true },
+  { id: 'frame_pulse', kind: 'frame', rarity: 'epic', unlockLevel: 1, frame: { ring: 'conic-gradient(from 210deg, rgb(var(--brand-300)), rgb(var(--brand-600)), rgb(var(--brand-300)))', anim: 'pulse' }, fresh: true },
+  { id: 'frame_vortex', kind: 'frame', rarity: 'legendary', unlockLevel: 1, frame: { ring: 'conic-gradient(from 0deg,#22D3EE,#818CF8,#E879F9,#FB7185,#FBBF24,#22D3EE)', glow: '0 0 14px rgba(129,140,248,0.45)', anim: 'spin' }, fresh: true },
 
   // Обложки карты-героя (2.1). Все тёмные: светлота фона под текстом не выше
   // 0,08, подписи white/70 читаются на худшем участке (контраст от 4,5).
-  { id: 'card_classic', kind: 'card', name: 'Классика', rarity: 'common', unlockLevel: 1, hint: 'Глубина цвета акцента', card: '' },
-  { id: 'card_midnight', kind: 'card', name: 'Полночь', rarity: 'rare', unlockLevel: 1, hint: 'Чернильная синь и холодный свет', card: 'midnight', fresh: true },
-  { id: 'card_titan', kind: 'card', name: 'Титан', rarity: 'rare', unlockLevel: 1, hint: 'Холодный металл с бликом', card: 'titan', fresh: true },
-  { id: 'card_dawn', kind: 'card', name: 'Рассвет', rarity: 'rare', unlockLevel: 1, hint: 'Сливовый вечер и янтарный свет', card: 'dawn', fresh: true },
-  { id: 'card_onyx', kind: 'card', name: 'Оникс', rarity: 'epic', unlockLevel: 1, hint: 'Чёрный камень с мягкими прожилками', card: 'onyx', fresh: true },
-  { id: 'card_blackgold', kind: 'card', name: 'Чёрное золото', rarity: 'epic', unlockLevel: 1, hint: 'Золотая кромка на чёрном', card: 'blackgold', fresh: true },
-  { id: 'card_aurora', kind: 'card', name: 'Северное сияние', rarity: 'legendary', unlockLevel: 1, hint: 'Всполохи света в углу карты', card: 'aurora', fresh: true },
-  { id: 'card_holo', kind: 'card', name: 'Голограмма', rarity: 'legendary', unlockLevel: 1, hint: 'Переливается под пальцем', card: 'holo', fresh: true },
+  { id: 'card_classic', kind: 'card', rarity: 'common', unlockLevel: 1, card: '' },
+  { id: 'card_midnight', kind: 'card', rarity: 'rare', unlockLevel: 1, card: 'midnight', fresh: true },
+  { id: 'card_titan', kind: 'card', rarity: 'rare', unlockLevel: 1, card: 'titan', fresh: true },
+  { id: 'card_dawn', kind: 'card', rarity: 'rare', unlockLevel: 1, card: 'dawn', fresh: true },
+  { id: 'card_onyx', kind: 'card', rarity: 'epic', unlockLevel: 1, card: 'onyx', fresh: true },
+  { id: 'card_blackgold', kind: 'card', rarity: 'epic', unlockLevel: 1, card: 'blackgold', fresh: true },
+  { id: 'card_aurora', kind: 'card', rarity: 'legendary', unlockLevel: 1, card: 'aurora', fresh: true },
+  { id: 'card_holo', kind: 'card', rarity: 'legendary', unlockLevel: 1, card: 'holo', fresh: true },
 
   // Эффекты записи операции (2.1).
-  { id: 'effect_none', kind: 'effect', name: 'Без эффекта', rarity: 'common', unlockLevel: 1, hint: 'Запись без украшений', effect: 'none' },
-  { id: 'effect_sparks', kind: 'effect', name: 'Искры', rarity: 'rare', unlockLevel: 1, hint: 'Вспышка цвета акцента', effect: 'sparks', fresh: true },
-  { id: 'effect_confetti', kind: 'effect', name: 'Конфетти', rarity: 'epic', unlockLevel: 1, hint: 'Маленький праздник для привычки', effect: 'confetti', fresh: true },
-  { id: 'effect_stars', kind: 'effect', name: 'Звездопад', rarity: 'legendary', unlockLevel: 1, hint: 'Звёзды летят из кнопки «Записать»', effect: 'stars', fresh: true },
+  { id: 'effect_none', kind: 'effect', rarity: 'common', unlockLevel: 1, effect: 'none' },
+  { id: 'effect_sparks', kind: 'effect', rarity: 'rare', unlockLevel: 1, effect: 'sparks', fresh: true },
+  { id: 'effect_confetti', kind: 'effect', rarity: 'epic', unlockLevel: 1, effect: 'confetti', fresh: true },
+  { id: 'effect_stars', kind: 'effect', rarity: 'legendary', unlockLevel: 1, effect: 'stars', fresh: true },
 
   // Титулы за уровень (source: 'level') — бесплатные, открываются прогрессом.
   // Два условия сразу: уровень И рекорд ежедневной серии (5/10/15/20, дальше шаг 10).
   // Основной «флекс»: надетый титул виден другим в таблице лидеров.
-  { id: 'title_lvl1', kind: 'title', name: 'Первопроходец', rarity: 'common', unlockLevel: 1, unlockDays: 5, hint: 'Начало пути', source: 'level', title: 'Первопроходец' },
-  { id: 'title_lvl2', kind: 'title', name: 'Копилка', rarity: 'common', unlockLevel: 2, unlockDays: 10, hint: 'Монетка к монетке', source: 'level', title: 'Копилка' },
-  { id: 'title_lvl3', kind: 'title', name: 'Знаток монет', rarity: 'rare', unlockLevel: 3, unlockDays: 15, hint: 'Видит цену всему', source: 'level', title: 'Знаток монет' },
-  { id: 'title_lvl4', kind: 'title', name: 'Мастер учёта', rarity: 'rare', unlockLevel: 4, unlockDays: 20, hint: 'Ни одной потерянной траты', source: 'level', title: 'Мастер учёта' },
-  { id: 'title_lvl5', kind: 'title', name: 'Стратег', rarity: 'rare', unlockLevel: 5, unlockDays: 30, hint: 'Планирует на ходы вперёд', source: 'level', title: 'Стратег' },
-  { id: 'title_lvl6', kind: 'title', name: 'Кит', rarity: 'epic', unlockLevel: 6, unlockDays: 40, hint: 'Крупная рыба в финансах', source: 'level', title: 'Кит' },
-  { id: 'title_lvl7', kind: 'title', name: 'Живая легенда', rarity: 'epic', unlockLevel: 7, unlockDays: 50, hint: 'О тебе уже рассказывают', source: 'level', title: 'Живая легенда' },
-  { id: 'title_lvl8', kind: 'title', name: 'Финансовый маг', rarity: 'epic', unlockLevel: 8, unlockDays: 60, hint: 'Деньги появляются из воздуха', source: 'level', title: 'Финансовый маг' },
-  { id: 'title_lvl9', kind: 'title', name: 'Мидас', rarity: 'legendary', unlockLevel: 9, unlockDays: 70, hint: 'Всё, к чему прикасаешься, — золото', source: 'level', title: 'Мидас' },
-  { id: 'title_lvl10', kind: 'title', name: 'Император Кошеля', rarity: 'legendary', unlockLevel: 10, unlockDays: 80, hint: 'Вершина. Выше только звёзды', source: 'level', title: 'Император Кошеля' },
+  { id: 'title_lvl1', kind: 'title', rarity: 'common', unlockLevel: 1, unlockDays: 5, source: 'level' },
+  { id: 'title_lvl2', kind: 'title', rarity: 'common', unlockLevel: 2, unlockDays: 10, source: 'level' },
+  { id: 'title_lvl3', kind: 'title', rarity: 'rare', unlockLevel: 3, unlockDays: 15, source: 'level' },
+  { id: 'title_lvl4', kind: 'title', rarity: 'rare', unlockLevel: 4, unlockDays: 20, source: 'level' },
+  { id: 'title_lvl5', kind: 'title', rarity: 'rare', unlockLevel: 5, unlockDays: 30, source: 'level' },
+  { id: 'title_lvl6', kind: 'title', rarity: 'epic', unlockLevel: 6, unlockDays: 40, source: 'level' },
+  { id: 'title_lvl7', kind: 'title', rarity: 'epic', unlockLevel: 7, unlockDays: 50, source: 'level' },
+  { id: 'title_lvl8', kind: 'title', rarity: 'epic', unlockLevel: 8, unlockDays: 60, source: 'level' },
+  { id: 'title_lvl9', kind: 'title', rarity: 'legendary', unlockLevel: 9, unlockDays: 70, source: 'level' },
+  { id: 'title_lvl10', kind: 'title', rarity: 'legendary', unlockLevel: 10, unlockDays: 80, source: 'level' },
 
   // Персональные подарки (source: 'gift') — выдаются вручную через PERSONAL_GIFTS.
-  { id: 'title_ambassador', kind: 'title', name: 'Амбассадор', rarity: 'legendary', unlockLevel: 1, hint: 'Особый знак от команды Кошеля', source: 'gift', title: 'Амбассадор' },
+  { id: 'title_ambassador', kind: 'title', rarity: 'legendary', unlockLevel: 1, source: 'gift' },
   // За особое задание (source: 'quest') — подписка на канал обновлений, только неделю.
-  { id: 'title_fan', kind: 'title', name: 'Преданный фанат', rarity: 'legendary', unlockLevel: 1, hint: 'За подписку на канал обновлений', source: 'quest', title: 'Преданный фанат' },
+  { id: 'title_fan', kind: 'title', rarity: 'legendary', unlockLevel: 1, source: 'quest' },
 
   // Новогодняя коллекция (2.12, source: 'advent') — только из окошек адвент-календаря.
   { id: 'title_snowman', kind: 'title', name: 'Снеговик', rarity: 'rare', unlockLevel: 1, hint: 'Первое окошко адвента', source: 'advent', title: 'Снеговик', en: { name: 'Snowman', hint: 'The first advent window' } },
