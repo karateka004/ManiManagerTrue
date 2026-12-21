@@ -178,13 +178,6 @@ button.row:active,
 }
 .pop { animation: pop 420ms var(--ease-out); }
 
-/* Новый знак суммы при вводе въезжает снизу — как на табло калькулятора.
-   Масштаб всего числа «мылил» текст на каждое нажатие. */
-@keyframes char-in {
-  from { opacity: 0.4; transform: translate3d(0, 35%, 0); }
-}
-.char-in { display: inline-block; animation: char-in 140ms var(--ease-out); }
-
 /* «Нет» — покачивание, когда сохранить ещё нельзя. */
 @keyframes shake {
   0%, 100% { transform: translateX(0); }
@@ -202,39 +195,6 @@ button.row:active,
   100% { background-color: rgb(var(--brand-500) / 0); }
 }
 .flash-row { animation: flash-row 1400ms var(--ease-out); }
-
-/* ---------- Блик ----------
-   Полоса света проходит по кнопке «Забрать» раз в несколько секунд — видно,
-   что награда ждёт, но без мигания. Только на маленьких элементах. */
-.sheen {
-  position: relative;
-  overflow: hidden;
-  isolation: isolate;
-}
-.sheen::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  pointer-events: none;
-  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.45) 48%, transparent 66%);
-  transform: translateX(-120%);
-  /* Три прохода — и хватит: бесконечный блик на каждой кнопке превращает
-     экран в мигающую витрину. */
-  animation: sheen 3.6s var(--ease-in-out) 3;
-  animation-delay: 0.8s;
-}
-@keyframes sheen {
-  0% { transform: translateX(-120%); }
-  32%, 100% { transform: translateX(120%); }
-}
-
-/* Дыхание: кольцо вокруг того, что ждёт действия (сегодняшний день серии). */
-@keyframes breathe {
-  0%, 100% { opacity: 0.45; }
-  50% { opacity: 1; }
-}
-.breathe { animation: breathe 2.2s var(--ease-in-out) infinite; }
 
 /* ---------- Скелетон загрузки ---------- */
 .skeleton {
@@ -340,68 +300,6 @@ button.row:active,
   height: 10%;
   text-align: center;
 }
-
-/* ---------- Плитки «Прогресса» (ui/Tile, rewards/TileScene) ----------
-   Поле обложки — градиент цвета плитки; сцена живёт на обёртках <g>.
-   Появление (падение монет, рост пьедестала) — один раз; дальше петли
-   (блёстки, пламя, сияние) играют ~10 секунд и замирают в исходной позе.
-   Бесконечные петли SVG держали главный поток занятым на 24% при CPU ×6
-   (трансформации SVG не уходят в композитор) — батарея и рывки прокрутки на
-   слабых Android. Каждая петля начинается и кончается исходным видом, поэтому
-   остановка не дёргается. На паузе в свёрнутом Telegram, выключены на слабых
-   телефонах и при «меньше движения». */
-.tile-art { background: linear-gradient(150deg, rgb(var(--tile-a) / 0.30) 0%, rgb(var(--tile-a) / 0.07) 100%); }
-.dark .tile-art { background: linear-gradient(150deg, rgb(var(--tile-a) / 0.34) 0%, rgb(var(--tile-a) / 0.08) 100%); }
-
-.ts-drop, .ts-rise, .ts-bob, .ts-twinkle, .ts-flicker, .ts-ember, .ts-halo {
-  transform-box: fill-box;
-  transform-origin: 50% 50%;
-}
-@keyframes ts-drop {
-  0% { transform: translateY(-30px); }
-  70% { transform: translateY(2px); }
-  100% { transform: none; }
-}
-.ts-drop { animation: ts-drop 620ms var(--ease-spring) var(--d, 0ms) backwards; }
-@keyframes ts-rise { from { transform: scaleY(0.15); } }
-.ts-rise { transform-origin: 50% 100%; animation: ts-rise 640ms var(--ease-spring) var(--d, 0ms) backwards; }
-@keyframes ts-bob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-3px); }
-}
-.ts-bob { animation: ts-bob 3.2s ease-in-out var(--d, 0ms) 3; }
-@keyframes ts-twinkle {
-  0%, 100% { transform: none; opacity: 1; }
-  50% { transform: scale(0.7) rotate(18deg); opacity: 0.55; }
-}
-.ts-twinkle { animation: ts-twinkle 2.4s ease-in-out var(--d, 0ms) 4; }
-@keyframes ts-flicker {
-  0%, 100% { transform: scale(1, 1) skewX(0deg); }
-  25% { transform: scale(1.04, 0.95) skewX(-2deg); }
-  50% { transform: scale(0.97, 1.05) skewX(1.5deg); }
-  75% { transform: scale(1.02, 0.98) skewX(-1deg); }
-}
-.ts-flicker { transform-origin: 50% 100%; animation: ts-flicker 1.7s ease-in-out var(--d, 0ms) 6; }
-/* Искра последний раз гаснет и остаётся погасшей (forwards): возвращение
-   точки на место в конце выглядело бы как вспышка. */
-@keyframes ts-ember {
-  0% { transform: translateY(6px); opacity: 0; }
-  25% { opacity: 1; }
-  100% { transform: translateY(-24px); opacity: 0; }
-}
-.ts-ember { animation: ts-ember 2.6s ease-out var(--d, 0ms) 4 both; }
-@keyframes ts-halo {
-  0%, 100% { transform: none; opacity: 1; }
-  50% { transform: scale(0.9); opacity: 0.7; }
-}
-.ts-halo { animation: ts-halo 3.6s ease-in-out 3; }
-/* Сцена после ухода с вкладки — сразу в итоговой позе (TileScene). */
-.ts-still, .ts-still * { animation: none !important; }
-.ts-still .ts-ember { opacity: 0; }
-html.anim-paused .ts-bob, html.anim-paused .ts-twinkle, html.anim-paused .ts-flicker,
-html.anim-paused .ts-ember, html.anim-paused .ts-halo { animation-play-state: paused; }
-html.perf-low .ts-bob, html.perf-low .ts-twinkle, html.perf-low .ts-flicker,
-html.perf-low .ts-ember, html.perf-low .ts-halo { animation: none; }
 
 /* Размытие под панелью вкладок — самый дорогой эффект на слабом Android: его
    пересчитывают на каждом кадре прокрутки, свайпа и смены вкладки. Там панель
@@ -570,21 +468,6 @@ html:not(.dark) .fx-p.fx-flake { filter: drop-shadow(0 0 1px rgb(59 130 246 / 0.
 .lvlup-badge { animation: badge-drop 760ms var(--ease-out) 80ms backwards; }
 .lvlup-glow { animation: glow-in 900ms var(--ease-out) 200ms backwards; }
 
-/* Жетон уровня на «Прогрессе»: при открытии «приземляется» с пружиной, при
-   начислении опыта подпрыгивает. Только масштаб и поворот, без прозрачности —
-   если анимация не отыграет, жетон всё равно на месте и виден. */
-@keyframes badge-land {
-  0% { transform: scale(0.55) rotate(-16deg); }
-  60% { transform: scale(1.08) rotate(3deg); }
-  100% { transform: none; }
-}
-.badge-land { animation: badge-land 640ms var(--ease-spring); }
-@keyframes badge-bump {
-  0% { transform: scale(1); }
-  40% { transform: scale(1.14) rotate(-4deg); }
-  100% { transform: scale(1); }
-}
-.badge-bump { animation: badge-bump 460ms var(--ease-spring); }
 /* Блик по жетону (RewardBadge shine): полоса внутри формы проходит один раз.
    В покое прозрачна — без анимации её просто нет. */
 @keyframes badge-glint {
@@ -600,303 +483,23 @@ html:not(.dark) .fx-p.fx-flake { filter: drop-shadow(0 0 1px rgb(59 130 246 / 0.
   100% { opacity: 0; }
 }
 
-/* ---------- Клавиатура шторки операции ----------
-   Касание пустого места сворачивает её: строка сетки 1fr → 0fr, и лист (он по
-   содержимому) плавно садится — видно всю форму. Клавиши уходят вниз и гаснут
-   одним слоем (transform и opacity — на композиторе); раскладка на каждом кадре
-   — только внутри листа, страницу под ним это не трогает. Кривая с быстрым
-   стартом: отклик виден с первого кадра. */
-.keypad-fold {
-  display: grid;
-  grid-template-rows: 1fr;
-  transition: grid-template-rows 300ms var(--ease-out);
-}
-.keypad-fold > div {
-  min-height: 0;
-  overflow: hidden;
-}
-.keypad-fold > div > * {
-  transition: opacity 220ms ease, transform 300ms var(--ease-out);
-}
-.keypad-fold.is-folded { grid-template-rows: 0fr; }
-.keypad-fold.is-folded > div > * {
-  opacity: 0;
-  transform: translateY(24px);
-}
-
-/* ---------- Обучение новичка ----------
-   Кольцо вокруг того, что нажать: позицию и размер ставит Tour, только когда
-   они меняются (transform — на композиторе). Пульс — отдельный слой, scale на
-   --px/--py: расходится на ~9 px при любом размере кольца; три раза на каждую
-   новую цель (класс .tour-pulse ставит Tour), не бесконечно: идущая анимация
-   заставляла браузер пересчитывать стили на каждом чтении рамок. Вспышка
-   (::before) — ответ на нажатие мимо подсветки; при «меньше движения» вместо
-   неё кольцо на миг ярче (.tour-lit). */
-.tour-ring {
-  position: fixed;
-  left: 0;
-  top: 0;
-  border-radius: 18px;
-  box-shadow: 0 0 0 2px rgb(var(--brand-400)), 0 0 24px rgb(var(--brand-400) / 0.4);
-  pointer-events: none;
-  will-change: transform;
-}
-.tour-ring::before,
-.tour-ring::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: 0 0 0 2px rgb(var(--brand-400));
-  opacity: 0;
-}
-.tour-ring.tour-pulse::after { animation: tour-pulse 1700ms var(--ease-out) 3; }
-.tour-ring.tour-lit { box-shadow: 0 0 0 3px rgb(var(--brand-300)), 0 0 30px rgb(var(--brand-300) / 0.65); }
-/* Светлая: brand-400 на сером затемнении и белом вырезе не дотягивал до 3:1 —
-   кольцо темнее и с белой каймой снаружи. */
-html:not(.dark) .tour-ring { box-shadow: 0 0 0 2px rgb(var(--brand-500)), 0 0 0 4px #fff, 0 0 20px rgb(var(--brand-500) / 0.45); }
-@keyframes tour-pulse {
-  0% { transform: scale(1); opacity: 0.85; }
-  100% { transform: scale(var(--px, 1.1), var(--py, 1.1)); opacity: 0; }
-}
-.tour-ring.tour-flash::before { animation: tour-flash 560ms var(--ease-out); }
-@keyframes tour-flash {
-  0% { transform: scale(1); opacity: 1; box-shadow: 0 0 0 4px rgb(var(--brand-300)); }
-  100% { transform: scale(calc(var(--px, 1.1) * 1.08), calc(var(--py, 1.1) * 1.08)); opacity: 0; }
-}
-.tour-dim { animation: tour-dim-in 320ms ease both; transition: fill 300ms ease; }
-@keyframes tour-dim-in {
-  from { opacity: 0; }
-}
-.tour-out { animation: tour-out 200ms ease forwards; }
-@keyframes tour-out {
-  to { opacity: 0; }
-}
-
-/* Карточка: место по вертикали — transform на обёртке (.tour-pos, его ведёт
-   Tour пружиной), появление и отклики — на вложенных слоях, чтобы анимация не
-   перебивала положение. Хвостик смотрит на цель: сторону задаёт data-side,
-   сдвиг по горизонтали — Tour.
-   Вид — как родной Telegram. На шагах — тёмный пузырь (.tour-tip) в обеих
-   темах, как подсказки Telegram. Предложение и итог — лист снизу (.tour-sheet)
-   во всю ширину: большая иконка, заголовок по центру, сгруппированный список с
-   цветными квадратами (.tour-list, .tour-ico), кнопка во всю ширину (.tour-main). */
-.tour-pos {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 0;
-  padding: 0 16px;
-  will-change: transform;
-  /* До первой записи места (Tour ставит visible) — не видна: иначе кадр на нуле. */
-  visibility: hidden;
-}
-.tour-pos[data-modal] { padding: 0; }
-.tour-card {
-  position: relative;
-  margin: 0 auto;
-  animation: tour-card-in 380ms var(--ease-out) both;
-}
-@keyframes tour-card-in {
-  from { opacity: 0; transform: translate3d(0, 12px, 0) scale(0.97); }
-}
-.tour-tip {
-  max-width: 24rem;
-  padding: 10px 12px 12px;
-  border-radius: 14px;
-  background: #26272a;
-  color: #fff;
-  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.08), 0 16px 44px rgb(0 0 0 / 0.5);
-}
-/* Над шторкой операции — шириной с саму шторку: в альбомной из-под узкого
-   пузыря торчали «− Расход» и «Отмена» её шапки. */
-.tour-tip[data-top] { max-width: 36rem; }
-.tour-tip p { text-wrap: pretty; }
-/* Лист: смена вида (подсказка → итог) сама перезапускает анимацию — другое имя. */
-.tour-sheet {
-  max-width: 32rem;
-  padding: 26px 16px 0;
-  border-radius: 26px 26px 0 0;
-  background: rgb(var(--c-surface-raised));
-  box-shadow: 0 0 0 1px var(--hairline), 0 -12px 48px rgb(0 0 0 / 0.42);
-  animation: tour-sheet-in 460ms var(--ease-out) both;
-  /* На низком экране и в альбомной лист не уходит за край — прокручивается. */
-  max-height: calc(100vh - var(--safe-top, 0px) - 8px);
-  max-height: calc(100dvh - var(--safe-top, 0px) - 8px);
-  overflow-y: auto;
-  overscroll-behavior: contain;
-}
-@keyframes tour-sheet-in {
-  from { transform: translate3d(0, 100%, 0); }
-}
-/* Уход листа — вниз, как в Telegram (Tour ставит класс и ждёт 200 мс). */
-.tour-sheet.tour-sheet-out { animation: tour-sheet-out 220ms cubic-bezier(0.4, 0, 1, 1) forwards; }
-@keyframes tour-sheet-out {
-  to { transform: translate3d(0, 100%, 0); }
-}
-/* Кнопки листа прилипают к его низу (лист прокручивается на низком экране). */
-.tour-actions {
-  position: sticky;
-  bottom: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  margin: 12px -16px 0;
-  padding: 8px 16px calc(12px + var(--safe-bottom, 0px));
-  background: inherit;
-}
-.tour-second {
-  width: 100%;
-  height: 44px;
-  border-radius: 14px;
-  font-size: 15px;
-  font-weight: 600;
-  color: rgb(var(--brand-700));
-}
-html.dark .tour-second { color: rgb(var(--brand-300)); }
-.tour-sheet-title, .tour-sheet-text { text-wrap: balance; }
-/* Светлая — как у Telegram: серый лист, белая плашка списка. */
-html:not(.dark) .tour-sheet { background: rgb(var(--c-surface)); }
-.tour-sheet-title { font-size: 24px; }
-.tour-hero {
-  width: 76px;
-  height: 76px;
-  background: radial-gradient(120% 120% at 28% 18%, rgb(var(--brand-300)), rgb(var(--brand-500)) 48%, rgb(var(--brand-700)));
-  box-shadow: 0 10px 28px rgb(var(--brand-500) / 0.35);
-}
-.tour-list {
-  overflow: hidden;
-  border-radius: 16px;
-  background: rgb(var(--c-surface-sunken) / 0.7);
-}
-html:not(.dark) .tour-list { background: rgb(var(--c-surface-raised)); box-shadow: 0 0 0 1px var(--hairline); }
-.tour-row { padding-top: 12px; padding-bottom: 12px; text-wrap: pretty; }
-/* Разделитель — от текста, а не от края, и тонкий (полпикселя): как в списках Telegram.
-   Строка — прямо в li (план предложения) или в кнопке/обёртке (итог обучения). */
-.tour-list > li + li > .tour-row,
-.tour-list > li + li > * > .tour-row { box-shadow: inset 0 0.5px 0 var(--hairline); }
-html:not(.dark) .tour-list > li + li > .tour-row,
-html:not(.dark) .tour-list > li + li > * > .tour-row { box-shadow: inset 0 0.5px 0 rgb(60 60 67 / 0.22); }
-.tour-ico {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  border-radius: 8px;
-  color: #fff;
-}
-.tour-main {
-  display: flex;
-  width: 100%;
-  height: 50px;
-  align-items: center;
-  justify-content: center;
-  gap: 8px;
-  border-radius: 14px;
-  background: rgb(var(--brand-500));
-  color: #fff;
-  font-size: 16px;
-  font-weight: 700;
-}
-/* «Точно пропустить?» — лист поверх всего обучения (и поверх его листа). */
-.tour-quit {
-  position: absolute;
-  inset: 0;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-}
-.tour-quit-dim {
-  position: absolute;
-  inset: 0;
-  background: rgb(0 0 0 / 0.45);
-  animation: tour-quit-dim 260ms ease-out both;
-}
-@keyframes tour-quit-dim { from { opacity: 0; } }
-.tour-quit > .tour-sheet { width: 100%; }
-.tour-hero-warn {
-  background: radial-gradient(120% 120% at 28% 18%, #ffd27a, #f5a524 48%, #c77a06);
-  box-shadow: 0 10px 28px rgb(245 165 36 / 0.35);
-}
-.tour-second-muted, html.dark .tour-second-muted { color: rgb(var(--c-ink-muted)); }
-@media (max-height: 640px) {
-  .tour-sheet { padding-top: 18px; }
-  .tour-hero { width: 56px; height: 56px; }
-  .tour-hero svg { width: 28px; height: 28px; }
-  .tour-sheet-title { font-size: 20px; margin-top: 10px; }
-  .tour-row { padding-top: 8px; padding-bottom: 8px; }
-  .tour-sheet .tour-list { margin-top: 12px; }
-}
-/* Альбомная: большая иконка уступает место списку (кнопки и так прилипли к низу). */
-@media (max-height: 480px) {
-  .tour-sheet .tour-hero { display: none; }
-  .tour-sheet-title { margin-top: 0; }
-}
-.tour-tail {
-  position: absolute;
-  left: 0;
-  width: 16px;
-  height: 16px;
-  border-radius: 3px;
-  background: inherit;
-  display: none;
-}
-.tour-tip[data-side='up'] .tour-tail { display: block; top: -7px; box-shadow: -1px -1px 0 rgb(255 255 255 / 0.08); }
-.tour-tip[data-side='down'] .tour-tail { display: block; bottom: -7px; box-shadow: 1px 1px 0 rgb(255 255 255 / 0.08); }
-.tour-swap { animation: tour-swap 280ms var(--ease-out) both; }
-@keyframes tour-swap {
-  from { opacity: 0; transform: translate3d(0, 6px, 0); }
-}
-.tour-nudge { animation: tour-nudge 420ms var(--ease-out); }
-.tour-nudge-y { animation: tour-nudge-y 380ms var(--ease-out); }
-@keyframes tour-nudge-y {
-  35% { transform: translate3d(0, -4px, 0); }
-}
-@keyframes tour-nudge {
-  20% { transform: translate3d(-6px, 0, 0); }
-  45% { transform: translate3d(5px, 0, 0); }
-  70% { transform: translate3d(-2px, 0, 0); }
-}
-.tour-check { animation: tour-check 560ms var(--ease-spring) 120ms both; }
-@keyframes tour-check {
-  from { transform: scale(0.3); opacity: 0; }
-}
-html.anim-paused .tour-ring::after { animation-play-state: paused; }
-html.perf-low .tour-ring::after { animation: none; }
-
 /* ---------- Меньше движения ----------
    Человек попросил систему не двигать интерфейс — гасим всё декоративное.
    Переходы цифр тоже: значение сразу встаёт на место. */
 @media (prefers-reduced-motion: reduce) {
   .tab-in-r, .tab-in-l, .tab-in-deep, .tab-in-back,
   .stagger > *, .rise-in-d, .grow-x, .grow-y-d, .grow-x-d,
-  .pop, .char-in, .shake, .flash-row, .breathe, .fade-up, .tab-icon-pop,
-  .overlay-in, .card-in, .lvlup-badge, .lvlup-glow, .badge-land, .badge-bump, .badge-glint,
-  .ts-drop, .ts-rise, .ts-bob, .ts-twinkle, .ts-flicker, .ts-ember, .ts-halo,
+  .pop, .shake, .flash-row, .fade-up, .tab-icon-pop,
+  .overlay-in, .card-in, .lvlup-badge, .lvlup-glow, .badge-glint,
   .bubble-in-r, .bubble-in-l, .menu-in,
   .toast-in {
     animation: none !important;
   }
-  .sheen::after { display: none; }
   .fx-float {
     animation: fx-fade 1300ms forwards;
     transform: translate3d(var(--x0), var(--y0), 0) translate(-50%, -120%);
   }
-  .odo-roll, .tour-ring::after, .tour-ring::before, .tour-dim, .tour-out, .tour-card, .tour-sheet, .tour-sheet-out, .tour-swap, .tour-nudge, .tour-nudge-y, .tour-check { animation: none !important; }
-  .seg-pill, .reveal, .press, .press-soft, .press-icon, .keypad-fold, .keypad-fold > div > * { transition: none !important; }
+  .odo-roll { animation: none !important; }
+  .seg-pill, .reveal, .press, .press-soft, .press-icon { transition: none !important; }
   .skeleton { animation: none; }
-}
-
-/* ---------- Перестановка категорий в шторке записи (2.14) ----------
-   Плитки покачиваются, пока включён режим; поднятая — крупнее, с тенью.
-   Только transform: под «меньше движения» и anim-paused — без качания. */
-.cat-editing .cat-tile { animation: cat-jiggle 0.26s ease-in-out infinite alternate; }
-.cat-editing .cat-tile:nth-child(2n) { animation-delay: -0.13s; }
-.cat-tile.is-lifted { animation: none !important; transform: scale(1.14); position: relative; z-index: 2; filter: drop-shadow(0 8px 12px rgb(0 0 0 / 0.35)); }
-@keyframes cat-jiggle { from { transform: rotate(-2.2deg); } to { transform: rotate(2.2deg); } }
-html.anim-paused .cat-editing .cat-tile, html.perf-low .cat-editing .cat-tile { animation: none; }
-@media (prefers-reduced-motion: reduce) {
-  .cat-editing .cat-tile { animation: none; outline: 1px dashed rgb(var(--c-ink) / 0.25); outline-offset: -2px; }
 }

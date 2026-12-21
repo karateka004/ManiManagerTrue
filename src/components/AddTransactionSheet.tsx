@@ -27,6 +27,8 @@ import { showRecordToast } from '../lib/recordToast'
 import { markTouched } from '../lib/touched'
 import { playSaveEffect } from '../lib/saveEffect'
 import { clarityEvent, clarityKeep } from '../lib/clarity'
+// Клавиатура, знак суммы, перестановка категорий — CSS с чанком шторки, не в стартовом.
+import '../styles/add-sheet.css'
 
 
 // Редактор категорий — общий ленивый чанк (тот же, что в Settings).

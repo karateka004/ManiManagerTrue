@@ -1,0 +1,184 @@
+/* =====================================================================
+   Вкладка «Прогресс»: плитки, блик «Забрать», дыхание дня серии, жетон, особое задание
+   Ленивый CSS: едет с чанком вкладки «Прогресс», а не в стартовом index-*.css
+   (раньше лежало в styles/motion.css, skins.css).
+   ===================================================================== */
+
+/* ---------- Блик ----------
+   Полоса света проходит по кнопке «Забрать» раз в несколько секунд — видно,
+   что награда ждёт, но без мигания. Только на маленьких элементах. */
+.sheen {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+}
+.sheen::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 30%, rgb(255 255 255 / 0.45) 48%, transparent 66%);
+  transform: translateX(-120%);
+  /* Три прохода — и хватит: бесконечный блик на каждой кнопке превращает
+     экран в мигающую витрину. */
+  animation: sheen 3.6s var(--ease-in-out) 3;
+  animation-delay: 0.8s;
+}
+@keyframes sheen {
+  0% { transform: translateX(-120%); }
+  32%, 100% { transform: translateX(120%); }
+}
+
+/* Дыхание: кольцо вокруг того, что ждёт действия (сегодняшний день серии). */
+@keyframes breathe {
+  0%, 100% { opacity: 0.45; }
+  50% { opacity: 1; }
+}
+.breathe { animation: breathe 2.2s var(--ease-in-out) infinite; }
+
+/* Жетон уровня на «Прогрессе»: при открытии «приземляется» с пружиной, при
+   начислении опыта подпрыгивает. Только масштаб и поворот, без прозрачности —
+   если анимация не отыграет, жетон всё равно на месте и виден. */
+@keyframes badge-land {
+  0% { transform: scale(0.55) rotate(-16deg); }
+  60% { transform: scale(1.08) rotate(3deg); }
+  100% { transform: none; }
+}
+.badge-land { animation: badge-land 640ms var(--ease-spring); }
+@keyframes badge-bump {
+  0% { transform: scale(1); }
+  40% { transform: scale(1.14) rotate(-4deg); }
+  100% { transform: scale(1); }
+}
+.badge-bump { animation: badge-bump 460ms var(--ease-spring); }
+
+/* ---------- Плитки «Прогресса» (ui/Tile, rewards/TileScene) ----------
+   Поле обложки — градиент цвета плитки; сцена живёт на обёртках <g>.
+   Появление (падение монет, рост пьедестала) — один раз; дальше петли
+   (блёстки, пламя, сияние) играют ~10 секунд и замирают в исходной позе.
+   Бесконечные петли SVG держали главный поток занятым на 24% при CPU ×6
+   (трансформации SVG не уходят в композитор) — батарея и рывки прокрутки на
+   слабых Android. Каждая петля начинается и кончается исходным видом, поэтому
+   остановка не дёргается. На паузе в свёрнутом Telegram, выключены на слабых
+   телефонах и при «меньше движения». */
+.tile-art { background: linear-gradient(150deg, rgb(var(--tile-a) / 0.30) 0%, rgb(var(--tile-a) / 0.07) 100%); }
+.dark .tile-art { background: linear-gradient(150deg, rgb(var(--tile-a) / 0.34) 0%, rgb(var(--tile-a) / 0.08) 100%); }
+
+.ts-drop, .ts-rise, .ts-bob, .ts-twinkle, .ts-flicker, .ts-ember, .ts-halo {
+  transform-box: fill-box;
+  transform-origin: 50% 50%;
+}
+@keyframes ts-drop {
+  0% { transform: translateY(-30px); }
+  70% { transform: translateY(2px); }
+  100% { transform: none; }
+}
+.ts-drop { animation: ts-drop 620ms var(--ease-spring) var(--d, 0ms) backwards; }
+@keyframes ts-rise { from { transform: scaleY(0.15); } }
+.ts-rise { transform-origin: 50% 100%; animation: ts-rise 640ms var(--ease-spring) var(--d, 0ms) backwards; }
+@keyframes ts-bob {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-3px); }
+}
+.ts-bob { animation: ts-bob 3.2s ease-in-out var(--d, 0ms) 3; }
+@keyframes ts-twinkle {
+  0%, 100% { transform: none; opacity: 1; }
+  50% { transform: scale(0.7) rotate(18deg); opacity: 0.55; }
+}
+.ts-twinkle { animation: ts-twinkle 2.4s ease-in-out var(--d, 0ms) 4; }
+@keyframes ts-flicker {
+  0%, 100% { transform: scale(1, 1) skewX(0deg); }
+  25% { transform: scale(1.04, 0.95) skewX(-2deg); }
+  50% { transform: scale(0.97, 1.05) skewX(1.5deg); }
+  75% { transform: scale(1.02, 0.98) skewX(-1deg); }
+}
+.ts-flicker { transform-origin: 50% 100%; animation: ts-flicker 1.7s ease-in-out var(--d, 0ms) 6; }
+/* Искра последний раз гаснет и остаётся погасшей (forwards): возвращение
+   точки на место в конце выглядело бы как вспышка. */
+@keyframes ts-ember {
+  0% { transform: translateY(6px); opacity: 0; }
+  25% { opacity: 1; }
+  100% { transform: translateY(-24px); opacity: 0; }
+}
+.ts-ember { animation: ts-ember 2.6s ease-out var(--d, 0ms) 4 both; }
+@keyframes ts-halo {
+  0%, 100% { transform: none; opacity: 1; }
+  50% { transform: scale(0.9); opacity: 0.7; }
+}
+.ts-halo { animation: ts-halo 3.6s ease-in-out 3; }
+/* Сцена после ухода с вкладки — сразу в итоговой позе (TileScene). */
+.ts-still, .ts-still * { animation: none !important; }
+.ts-still .ts-ember { opacity: 0; }
+html.anim-paused .ts-bob, html.anim-paused .ts-twinkle, html.anim-paused .ts-flicker,
+html.anim-paused .ts-ember, html.anim-paused .ts-halo { animation-play-state: paused; }
+html.perf-low .ts-bob, html.perf-low .ts-twinkle, html.perf-low .ts-flicker,
+html.perf-low .ts-ember, html.perf-low .ts-halo { animation: none; }
+
+/* ---------- Особое задание (Прогресс): светящаяся рамка ----------
+   Под карточкой крутится подложка с бегущим светом — только transform, на
+   композиторе; карточка поверх оставляет видимым кант в 2 px. Свечение
+   вокруг — статичная тень. На паузе и на слабых устройствах подложка стоит. */
+.quest-glow {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  border-radius: 1.5rem;
+  padding: 2px;
+  background: rgb(var(--brand-400) / 0.45);
+  box-shadow:
+    0 0 22px -4px rgb(var(--brand-400) / 0.6),
+    0 12px 30px -12px rgb(var(--brand-500) / 0.7);
+}
+.quest-glow::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  left: 50%;
+  top: 50%;
+  width: 170%;
+  aspect-ratio: 1;
+  background: conic-gradient(
+    from 0deg,
+    transparent 0deg,
+    rgb(var(--brand-200)) 45deg,
+    #ffffff 70deg,
+    #f5c451 95deg,
+    transparent 140deg,
+    transparent 180deg,
+    rgb(var(--brand-200)) 225deg,
+    #ffffff 250deg,
+    #f5c451 275deg,
+    transparent 320deg
+  );
+  transform: translate(-50%, -50%) rotate(0deg);
+  animation: quest-glow-spin 5s linear infinite;
+}
+.quest-glow-body {
+  position: relative;
+  border-radius: calc(1.5rem - 2px);
+  background: rgb(var(--c-surface-raised));
+}
+@keyframes quest-glow-spin {
+  to { transform: translate(-50%, -50%) rotate(360deg); }
+}
+
+/* Telegram свёрнут или вкладка скрыта — бесконечное на паузе; слабое устройство — без него. */
+html.anim-paused .breathe,
+html.anim-paused .quest-glow::before {
+  animation-play-state: paused !important;
+}
+html.perf-low .quest-glow::before,
+html.perf-low .breathe {
+  animation: none !important;
+}
+
+/* Меньше движения (общий список — в styles/motion.css). */
+@media (prefers-reduced-motion: reduce) {
+  .breathe, .badge-land, .badge-bump,
+  .ts-drop, .ts-rise, .ts-bob, .ts-twinkle, .ts-flicker, .ts-ember, .ts-halo,
+  .quest-glow::before {
+    animation: none !important;
+  }
+  .sheen::after { display: none; }
+}

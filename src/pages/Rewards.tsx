@@ -55,6 +55,8 @@ import { AdventTile } from '../components/advent/AdventHub'
 import { Bullfinch, FestiveSky, Garland } from '../components/advent/Festive'
 import { useAdventT } from '../components/advent/text'
 import { TreePine } from 'lucide-react'
+// Плитки, блик, жетон, особое задание — CSS вкладки (раньше в стартовом); до advent.css, как и было.
+import '../styles/progress.css'
 import '../styles/advent.css'
 
 // Таблица лидеров — отдельным чанком, грузится по первому открытию.
