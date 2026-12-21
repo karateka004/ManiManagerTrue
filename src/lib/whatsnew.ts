@@ -33,6 +33,31 @@ export interface ReleaseNote {
 /** Новые записи — сверху. */
 export const RELEASES: ReleaseNote[] = [
   {
+    version: '2.17.0',
+    date: '2026-12-21',
+    title: { ru: 'Новая вкладка «Бюджет»', en: 'A new Budget tab' },
+    items: [
+      {
+        text: {
+          ru: 'Главное сразу: сколько осталось на месяц, полоса с засечкой «сегодня» и темп — идёшь с запасом или быстрее плана.',
+          en: 'The essentials first: what’s left for the month, a bar with a “today” mark and your pace — ahead of plan or with room to spare.',
+        },
+      },
+      {
+        text: {
+          ru: 'Бюджет ставится в одно касание: как обычный месяц, сэкономить 10 % или 20 % — или своя сумма с кнопкой «Сохранить».',
+          en: 'Set a budget in one tap: a typical month, save 10% or 20% — or your own amount with a Save button.',
+        },
+      },
+      {
+        text: {
+          ru: '«Куда уходит»: крупнейшие категории месяца долей бюджета и с их лимитами, а прогноз говорит, уложишься ли и с каким запасом.',
+          en: '“Where it goes”: the month’s biggest categories as a share of the budget with their limits, and the forecast says whether you’ll fit and by how much.',
+        },
+      },
+    ],
+  },
+  {
     version: '2.16.0',
     date: '2026-12-21',
     title: { ru: 'Серия дня от записей и итог недели', en: 'Streak from entries and weekly summary' },
