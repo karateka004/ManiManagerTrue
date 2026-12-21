@@ -5,11 +5,16 @@ import { buildReferralLink, type ReferralFriend } from '../../lib/api'
 import { REF_REWARD } from '../../store/transactions'
 import { openTelegramLink, hapticTap, hapticSelect } from '../../lib/telegram'
 import { dayjs } from '../../lib/format'
+import relativeTime from 'dayjs/plugin/relativeTime'
 import type { TFunc } from '../../lib/i18n'
 import '../../lib/dict/progress'
 import { Group, Row } from '../ui/Group'
 import { showToast } from '../../lib/toast'
 import { MASK } from '../../lib/clarity'
+
+// «2 дня назад» у друга — единственное место с fromNow: плагин едет с «Прогрессом»,
+// а не в стартовом чанке (раньше расширялся в lib/format).
+dayjs.extend(relativeTime)
 
 /**
  * Друзья: задания за приглашения, ссылка и список присоединившихся — одной

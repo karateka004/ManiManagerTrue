@@ -197,17 +197,8 @@ export function flyCoins(from: Point | Element | null | undefined, n = 6, onArri
   }
 }
 
-/**
- * Перезапустить CSS-анимацию на элементе: снять класс, дать браузеру это
- * заметить и вернуть. Для откликов, которые повторяются на одном и том же
- * элементе (тряска суммы, «толчок» при вводе).
- */
-export function replay(el: Element | null | undefined, cls: string) {
-  if (!el) return
-  el.classList.remove(cls)
-  void (el as HTMLElement).offsetWidth
-  el.classList.add(cls)
-}
+/** Перезапуск CSS-анимации — в lib/replay (его берёт стартовая Главная). */
+export { replay } from './replay'
 
 /** Цвета редкости для празднований (совпадают с RARITY в lib/rewards). */
 export const RARITY_FX: Record<string, string[]> = {

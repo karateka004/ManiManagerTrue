@@ -1,10 +1,8 @@
 import dayjs from 'dayjs'
 import 'dayjs/locale/ru'
 import 'dayjs/locale/en'
-import relativeTime from 'dayjs/plugin/relativeTime'
 import { getCurrency, type Currency } from './currencies'
 
-dayjs.extend(relativeTime)
 dayjs.locale('ru')
 
 export type { Currency }
