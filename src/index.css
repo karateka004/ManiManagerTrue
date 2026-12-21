@@ -277,3 +277,8 @@
   .tab-enter { animation: none; }
 }
 
+
+/* Обязательные платежи впереди на полосе бюджета (2.18): заняты, но ещё не списаны. */
+.budget-fixed-stripe {
+  background: repeating-linear-gradient(-45deg, rgb(138 150 143 / 0.55) 0 4px, rgb(138 150 143 / 0.2) 4px 8px);
+}

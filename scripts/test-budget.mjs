@@ -7,7 +7,7 @@
 process.env.TZ = 'Europe/Moscow'
 
 // Часы — 21 декабря 2026, полдень: расчёт берёт «сейчас» сам (dayjs()).
-const NOW = new Date(2026, 11, 21, 12, 0, 0).getTime()
+let NOW = new Date(2026, 11, 21, 12, 0, 0).getTime()
 const RealDate = Date
 class FixedDate extends RealDate {
   constructor(...a) {
@@ -44,7 +44,8 @@ registerHooks({
   },
 })
 
-const { useStore, selectDailyAllowance, selectTypicalMonthSpend } = await import('../src/store/transactions.ts')
+const { useStore, selectDailyAllowance, selectTypicalMonthSpend, selectFixedMonth, effectiveBudget } = await import('../src/store/transactions.ts')
+const { selectBudgetLastMonth } = await import('../src/store/analytics.ts')
 
 let n = 0
 let failed = 0
@@ -105,5 +106,63 @@ const daily = Array.from({ length: 21 }, (_, i) => spend('d' + i, i + 1, 1000))
   check('корректировка — не расход', typical([on(9, 1, 30000, 'a'), on(10, 1, 30000, 'b'), on(10, 2, 99999, 'c') && { ...on(10, 2, 99999, 'c'), adjust: true }]) === 30000)
 }
 
-console.log(`test-budget: ${n} проверок — «можно в день», запись наперёд, следующий месяц, корректировка, обычный месяц`)
+{
+  // Обязательные платежи (2.18): аренда 30 000 отмечена ⟳ на 25-е и ещё не оплачена —
+  // «можно в день» вычитает её заранее.
+  const rent = { id: 'r1', categoryId: 'housing', amount: 30000, day: 25, createdAt: new Date(2026, 10, 1).getTime() }
+  useStore.setState({ recurringManual: [rent] })
+  const a = allowance(daily)
+  const f = selectFixedMonth(useStore.getState())
+  check('платёж впереди: pending 30 000', f.pending === 30000 && f.paid === 0, f)
+  check('платёж впереди вычтен: (62 000 − 21 000 + 1 000 − 30 000) / 11', near(a.perDay, 12000 / 11) && a.fixedAhead === 30000, a)
+  // Оплатил сегодня — это не сегодняшняя «гибкая» трата.
+  const b = allowance([...daily, spend('rent-paid', 21, 30000, { categoryId: 'housing' })])
+  const g = selectFixedMonth(useStore.getState())
+  check('оплачен сегодня: в зачёт платежа', g.paid === 30000 && g.pending === 0, g)
+  check('оплаченный сегодня платёж не тратит «сегодня»', b.spentToday === 1000 && b.leftToday > 0 && near(b.perDay, 12000 / 11), b)
+  // Подорожал на 10 % — тот же платёж.
+  allowance([...daily, spend('rent-paid', 20, 33000, { categoryId: 'housing' })])
+  check('подорожавший платёж узнаётся', selectFixedMonth(useStore.getState()).paid === 33000)
+  useStore.setState({ recurringManual: [] })
+}
+{
+  // Перенос остатка: +5 000 к декабрю, к ноябрю — нет.
+  useStore.setState({ budgetMeta: { carry: { m: '2026-12', v: 5000 } } })
+  const a = allowance(daily)
+  check('перенос добавлен к бюджету месяца', a.monthLeft === 46000, a)
+  check('перенос — только своему месяцу', effectiveBudget(useStore.getState(), new Date(2026, 10, 5).getTime()) === 62000)
+  useStore.setState({ budgetMeta: {} })
+}
+{
+  // Итог ноября — первые две недели декабря.
+  const nov = (d, amount, id) => ({ id, type: 'expense', amount, categoryId: 'food', date: new Date(2026, 10, d, 12).toISOString(), currency: 'RUB' })
+  const tx = [nov(3, 20000, 'n1'), nov(15, 30000, 'n2')]
+  useStore.setState({ transactions: tx, monthlyBudget: 62000, budgetMeta: {}, goals: [{ id: 'g1', title: 'Отпуск', target: 100000, saved: 1000, icon: '', createdAt: 0 }] })
+  check('после 14-го итога нет', selectBudgetLastMonth(useStore.getState()) === null)
+  NOW = new Date(2026, 11, 5, 12).getTime()
+  useStore.setState({}) // новое состояние: селектор помнит прошлое по ссылке на него
+  const r = selectBudgetLastMonth(useStore.getState())
+  check('5 декабря: итог ноября 50 000 из 62 000', r && r.m === '2026-11' && r.spent === 50000 && r.budget === 62000, r)
+  useStore.setState({ budgetMeta: { from: '2026-11-20' } })
+  check('бюджет поставлен 20 ноября — итога нет', selectBudgetLastMonth(useStore.getState()) === null)
+  useStore.setState({ budgetMeta: { from: '2026-11-05' } })
+  useStore.getState().closeBudgetMonth('2026-11', { carry: 12000 })
+  const m = useStore.getState().budgetMeta
+  check('перенос: +12 000 к декабрю, ноябрь закрыт', m.carry?.m === '2026-12' && m.carry.v === 12000 && m.closed === '2026-11' && m.from === '2026-11-05', m)
+  check('закрытый итог больше не показывается', selectBudgetLastMonth(useStore.getState()) === null)
+  useStore.getState().closeBudgetMonth('2026-11', { goalId: 'g1', amount: 12000 })
+  check('повторное закрытие ничего не делает', useStore.getState().goals[0].saved === 1000)
+  useStore.setState({ budgetMeta: {} })
+  useStore.getState().closeBudgetMonth('2026-11', { goalId: 'g1', amount: 12000 })
+  check('остаток в цель', useStore.getState().goals[0].saved === 13000 && !useStore.getState().budgetMeta.carry)
+  // Бюджет с нуля помечает день; снятие — забывает перенос.
+  useStore.setState({ monthlyBudget: 0, budgetMeta: { closed: '2026-11', carry: { m: '2026-12', v: 1 } } })
+  useStore.getState().setMonthlyBudget(50000)
+  check('бюджет с нуля: from = сегодня', useStore.getState().budgetMeta.from === '2026-12-05', useStore.getState().budgetMeta)
+  useStore.getState().setMonthlyBudget(0)
+  check('снятие бюджета: перенос забыт, закрытый месяц помнится', JSON.stringify(useStore.getState().budgetMeta) === '{"closed":"2026-11"}', useStore.getState().budgetMeta)
+  NOW = new Date(2026, 11, 21, 12, 0, 0).getTime()
+}
+
+console.log(`test-budget: ${n} проверок — «можно в день», запись наперёд, следующий месяц, корректировка, обычный месяц, платежи впереди, перенос, итог месяца`)
 if (failed) process.exit(1)

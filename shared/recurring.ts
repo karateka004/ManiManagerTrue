@@ -350,3 +350,64 @@ export function buildRecurring(
   // «разовые покупки») нужен каждый платёж, а не первые шесть.
   return [...out.filter((r) => !taken.has(r.id)), ...manualOut].sort((a, b) => b.amount - a.amount)
 }
+
+/** Обязательный платёж в разрезе месяца (вкладка «Бюджет», 2.18). */
+export interface FixedItem {
+  r: Recurring
+  /** Оплачен в этом месяце (нашлась трата) — сколько записали. */
+  paid?: number
+  /** Местный день этой траты (мс), если передан. */
+  paidAt?: number
+  /** Ещё впереди: срок в этом месяце или уже прошёл, а записи нет. */
+  pending?: number
+}
+
+export interface FixedMonth {
+  /** Уже записанные в этом месяце регулярные платежи. */
+  paid: number
+  /** Ждём до конца месяца (включая просроченные). */
+  pending: number
+  items: FixedItem[]
+}
+
+/**
+ * Обязательные платежи месяца: какие уже оплачены, какие впереди. Так считают
+ * «свободные деньги» в Simplifi и Monarch: бюджет минус то, что всё равно
+ * спишется, — остальное можно тратить. Оплачен — трата этого месяца с ключом
+ * платежа или той же категории в пределах четверти суммы (каждая трата идёт
+ * в зачёт одному платежу). Не оплачен и срок до конца месяца — впереди.
+ */
+export function fixedOfMonth(
+  recurring: readonly Recurring[],
+  monthTx: readonly { categoryId: string; amount: number; at?: number }[],
+  monthEnd: number,
+): FixedMonth {
+  const used = new Set<number>()
+  const items: FixedItem[] = []
+  let paid = 0
+  let pending = 0
+  for (const r of recurring) {
+    const keys = new Set(r.keys)
+    let hit = -1
+    for (let i = 0; i < monthTx.length; i++) {
+      if (used.has(i)) continue
+      const t = monthTx[i]
+      if (t.categoryId !== r.categoryId) continue
+      if (keys.has(recurringKey(t.categoryId, t.amount)) || Math.abs(t.amount - r.amount) <= r.amount * RECUR_REPRICE_SHARE) {
+        hit = i
+        break
+      }
+    }
+    if (hit >= 0) {
+      used.add(hit)
+      paid += monthTx[hit].amount
+      items.push({ r, paid: monthTx[hit].amount, ...(monthTx[hit].at !== undefined ? { paidAt: monthTx[hit].at } : {}) })
+    } else if (r.nextDay < monthEnd) {
+      pending += r.amount
+      items.push({ r, pending: r.amount })
+    }
+  }
+  // Сначала ждущие по сроку, затем оплаченные.
+  items.sort((a, b) => (a.pending ? 0 : 1) - (b.pending ? 0 : 1) || a.r.nextDay - b.r.nextDay)
+  return { paid, pending, items }
+}

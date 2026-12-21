@@ -177,6 +177,47 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
     ok(page.errs.length === 0, 'светлая: без ошибок', page.errs)
     await ctx.close()
   }
+  // 2.18: 5 декабря — итог ноября и перенос остатка, аренда отмечена ⟳ на 25-е (впереди).
+  {
+    const nov = (d, amount, i) => ({ id: 'n' + i, type: 'expense', amount, categoryId: 'food', date: new Date(2026, 10, d, 12).toISOString(), currency: 'RUB' })
+    const rent = { id: 'rent1', categoryId: 'home', amount: 30000, day: 25, title: 'Аренда', createdAt: new Date(2026, 9, 1).getTime() }
+    const goal = { id: 'g1', title: 'Отпуск', target: 100000, saved: 1000, icon: '', createdAt: 0 }
+    const { ctx, page } = await newApp(browser, {
+      date: '2026-12-05T12:00:00',
+      tx: [nov(3, 20000, 1), nov(15, 30000, 2), { ...nov(2, 2000, 3), date: new Date(2026, 11, 2, 12).toISOString() }],
+      state: { currency: 'RUB', lastTxCurrency: 'RUB', monthlyBudget: 62000, recurringManual: [rent], goals: [goal] },
+    })
+    const homeLine = (await page.locator(`${ACTIVE} [data-fixed-ahead]`).innerText().catch(() => '')).replace(/\u00A0|\u202F/g, ' ')
+    ok(/впереди платежи на 30 000/.test(homeLine), 'Главная: «впереди платежи на 30 000»', homeLine)
+    await page.locator(ACTIVE).locator('button').filter({ hasText: /сегодня/i }).first().click()
+    await page.waitForTimeout(1000)
+    const res = sheet(page).locator('[data-budget-result]')
+    const rt = (await res.innerText().catch(() => '')).replace(/\u00A0|\u202F/g, ' ')
+    ok(/Итог: ноябрь/i.test(rt) && /Уложился, осталось 12 000/.test(rt), 'итог ноября: «Уложился, осталось 12 000»', rt)
+    ok(await res.locator('[data-close-goal="g1"]').count() === 1, 'остаток можно отложить в цель «Отпуск»')
+    let tt = (await sheet(page).locator('[data-budget-tab]').innerText().catch(() => '')).replace(/\u00A0|\u202F/g, ' ')
+    ok(/Свободно на траты/.test(tt) && /30 000/.test(tt), 'главное: «Свободно на траты» (62 000 − 2 000 − 30 000)', tt.slice(0, 300))
+    ok(/Осталось 60 000 ₽, из них 30 000 ₽ — платежи впереди/.test(tt), 'подпись: сколько из остатка — платежи впереди', tt.slice(0, 400))
+    const fx = sheet(page).locator('[data-budget-fixed]')
+    const ft = (await fx.innerText().catch(() => '')).replace(/\u00A0|\u202F/g, ' ')
+    ok(/Аренда/.test(ft) && /25 декабря/.test(ft) && /30 000/.test(ft), '«Обязательные платежи»: аренда 25 декабря', ft)
+    await page.screenshot({ path: path.join(OUT, 'budget-5-result.png') })
+    await res.locator('[data-close-carry]').click()
+    await page.waitForTimeout(800)
+    const st = await store(page)
+    ok(st.budgetMeta?.carry?.m === '2026-12' && st.budgetMeta.carry.v === 12000 && st.budgetMeta.closed === '2026-11', 'перенос: +12 000 к декабрю, ноябрь закрыт', st.budgetMeta)
+    ok(/12 000.*декабрь/.test((await toastText(page)).replace(/\u00A0|\u202F/g, ' ')), 'тост про перенос', await toastText(page))
+    ok(await sheet(page).locator('[data-budget-result]').count() === 0, 'итог закрыт — карточка ушла')
+    tt = (await sheet(page).locator('[data-budget-tab]').innerText().catch(() => '')).replace(/\u00A0|\u202F/g, ' ')
+    ok(/\+12 000 ₽ перенесено/.test(tt) && /Потрачено 2 000 ₽ из 74 000 ₽/.test(tt) && /42 000/.test(tt), 'бюджет декабря 74 000, свободно 42 000', tt.slice(0, 400))
+    await page.screenshot({ path: path.join(OUT, 'budget-6-carry.png') })
+    await page.setViewportSize({ width: 320, height: 640 })
+    await page.waitForTimeout(300)
+    const wide = await page.evaluate(() => [...document.querySelectorAll('[data-budget-tab] *')].some((e) => e.getBoundingClientRect().right > window.innerWidth + 1))
+    ok(!wide, '320 px: платежи и перенос не вылезают за край')
+    ok(page.errs.length === 0, 'итог месяца: без ошибок', page.errs)
+    await ctx.close()
+  }
   await browser.close()
   console.log(fails ? `budget: упало ${fails} из ${fails + passes}` : `budget: ${passes} проверок OK`)
   process.exit(fails ? 1 : 0)

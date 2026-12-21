@@ -643,6 +643,12 @@ export async function loadContext(
         ctx.currency = main ?? account
         if (state.lang === 'ru' || state.lang === 'en') ctx.lang = state.lang
         ctx.monthlyBudget = Number(state.monthlyBudget) > 0 ? Number(state.monthlyBudget) : 0
+        // Перенесённый остаток прошлого месяца (2.18) — к бюджету своего месяца.
+        const carry = (state.budgetMeta as { carry?: { m?: unknown; v?: unknown } } | undefined)?.carry
+        if (ctx.monthlyBudget > 0 && carry && typeof carry.m === 'string' && Number(carry.v) > 0) {
+          const { y, m } = yearMonth(today)
+          if (carry.m === `${y}-${String(m + 1).padStart(2, '0')}`) ctx.monthlyBudget += Number(carry.v)
+        }
         const custom = Array.isArray(state.customCategories) ? state.customCategories : []
         const extra: UserCategory[] = []
         for (const c of custom as { id?: unknown; name?: unknown; kind?: unknown }[]) {

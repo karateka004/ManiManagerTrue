@@ -6,6 +6,7 @@
  */
 import dayjs, { type Dayjs } from 'dayjs'
 import {
+  effectiveBudget,
   activeTransactions,
   memo1,
   memo2,
@@ -147,7 +148,7 @@ export const selectOverview: (s: State) => Overview = memo1(
   (s) => overviewFor(s, s.period, selectAccountTransactions(s)),
   // Сегодняшний день — тоже зависимость: открытое через полночь приложение
   // иначе показывало бы «сегодня» вчерашним.
-  (s) => [activeTransactions(s), s.period, s.account, s.currency, s.monthlyBudget, s.customCategories, localDayKey(Date.now())],
+  (s) => [activeTransactions(s), s.period, s.account, s.currency, s.monthlyBudget, s.budgetMeta, s.customCategories, localDayKey(Date.now())],
 )
 
 const localDayKeyIso = () => dayjs().format('YYYY-MM-DD')
@@ -180,7 +181,7 @@ const selectThisMonth: (s: State) => Overview = memo1(
     })
     return overviewFor(s, p, current)
   },
-  (s) => [activeTransactions(s), s.account, s.currency, s.monthlyBudget, s.customCategories, localDayKey(Date.now())],
+  (s) => [activeTransactions(s), s.account, s.currency, s.monthlyBudget, s.budgetMeta, s.customCategories, localDayKey(Date.now())],
 )
 
 /** Обзор периода `period`; `inPeriod` — его операции в валюте счёта (с корректировками). */
@@ -223,7 +224,8 @@ function overviewFor(s: State, period: Period, inPeriod: Transaction[]): Overvie
     startKey: localDayKey(+start),
     endKey: localDayKey(+end),
     now: Date.now(),
-    budget: s.monthlyBudget,
+    // С перенесённым из прошлого месяца остатком (2.18) — для того месяца, куда перенесли.
+    budget: effectiveBudget(s, +start),
     // Бюджет месячный — на неделе или годе полоса врала бы.
     budgetApplies: period.mode === 'month',
     // «За всё время» — окно 1970…2100, реальных границ у него нет.
@@ -329,4 +331,43 @@ export const selectCategoryMonths: (s: State, categoryId: string) => CategoryMon
     return buckets.map(({ label, amount, start }) => ({ label, amount, start }))
   },
   (s, categoryId) => [activeTransactions(s), s.account, s.currency, categoryId],
+)
+
+/** Итог прошлого месяца по бюджету — для карточки в начале месяца (2.18). */
+export interface BudgetMonthResult {
+  /** Месяц 'YYYY-MM'. */
+  m: string
+  budget: number
+  spent: number
+}
+
+/**
+ * Итог прошлого месяца: показываем первые две недели нового, пока его не
+ * закрыли (перенос, цель, «Понятно»). Нет, если бюджет поставили позже 10-го
+ * числа того месяца (сравнение с полным бюджетом было бы нечестным), в демо и
+ * если трат в нём не было.
+ */
+export const selectBudgetLastMonth: (s: State) => BudgetMonthResult | null = memo1(
+  (s) => {
+    if (s.demoMode || !(s.monthlyBudget > 0)) return null
+    const now = dayjs()
+    if (now.date() > 14) return null
+    const prev = now.startOf('month').subtract(1, 'month')
+    const m = prev.format('YYYY-MM')
+    const meta = s.budgetMeta
+    if (meta.closed && meta.closed >= m) return null
+    if (meta.from && meta.from > m + '-10') return null
+    const start = +prev
+    const end = +now.startOf('month')
+    const cur = s.account ?? s.currency
+    let spent = 0
+    for (const t of s.transactions) {
+      if (t.type !== 'expense' || t.adjust || txCurrency(t, s) !== cur) continue
+      const at = parseDay(t.date)
+      if (at >= start && at < end) spent += t.amount
+    }
+    if (!(spent > 0)) return null
+    return { m, budget: effectiveBudget(s, +prev), spent: Math.round(spent * 100) / 100 }
+  },
+  (s) => [s.transactions, s.demoMode, s.monthlyBudget, s.budgetMeta, s.account, s.currency, localDayKey(Date.now())],
 )

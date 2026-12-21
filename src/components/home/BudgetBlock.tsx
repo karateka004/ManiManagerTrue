@@ -7,6 +7,7 @@ import {
   selectDailyAllowance,
   selectExceededBudgets,
   selectTypicalMonthSpend,
+  effectiveBudget,
 } from '../../store/transactions'
 import { AnimatedMoney } from '../ui/Odometer'
 import { formatMoney } from '../../lib/format'
@@ -41,7 +42,8 @@ export function BudgetBlock({ onOpen }: { onOpen: (tab: PlanTab) => void }) {
   const allowance = useStore(selectDailyAllowance)
   const exceeded = useStore(selectExceededBudgets)
   const currency = useStore(selectAnalyticsCurrency)
-  const budget = useStore((s) => s.monthlyBudget)
+  // С перенесённым остатком прошлого месяца (2.18).
+  const budget = useStore((s) => effectiveBudget(s))
   const spentMonth = useStore(selectCurrentMonthExpense)
   const typical = useStore(selectTypicalMonthSpend)
 
@@ -104,7 +106,8 @@ export function BudgetBlock({ onOpen }: { onOpen: (tab: PlanTab) => void }) {
 
           {exhausted ? (
             <div className="mt-1 text-[22px] font-bold leading-tight text-expense-deep dark:text-expense">
-              {t('home.today_exhausted')}
+              {/* Не «исчерпан»: деньги есть, но их ждут аренда и подписки впереди. */}
+              {monthLeft > 0 && allowance.fixedAhead > 0 ? t('home.today_bills') : t('home.today_exhausted')}
             </div>
           ) : (
             <AnimatedMoney
@@ -133,6 +136,8 @@ export function BudgetBlock({ onOpen }: { onOpen: (tab: PlanTab) => void }) {
           </div>
           <div className="caption-sm mt-1.5 tabular-nums text-ink-subtle">
             {t('home.month_line', { spent: money(spentMonth), budget: money(budget) })}
+            {/* «Можно сегодня» уже без аренды и подписок, что ещё спишутся. */}
+            {allowance.fixedAhead > 0 && <span data-fixed-ahead> · {t('home.fixed_ahead', { sum: money(allowance.fixedAhead) })}</span>}
           </div>
         </button>
 

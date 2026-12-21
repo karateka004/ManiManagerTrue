@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Target, Plus, Trash2, Link2, Wand2, Pencil } from 'lucide-react'
+import { Target, Plus, Trash2, Link2, Wand2, Pencil, Check } from 'lucide-react'
 import { InvestmentsTab, useCurrencyOptions } from './planning/InvestmentsTab'
 import { CurrencyFlag } from './ui/CurrencyFlag'
 import { BottomSheet, SheetHeader } from './ui/BottomSheet'
@@ -15,8 +15,13 @@ import {
   selectDailyAllowance,
   type Goal,
   selectTypicalMonthSpend,
+  selectTypicalMonthIncome,
+  selectFixedMonth,
+  effectiveBudget,
 } from '../store/transactions'
-import { selectMonthOverview } from '../store/analytics'
+import type { FixedMonth } from '../../shared/recurring'
+import { showToast } from '../lib/toast'
+import { selectMonthOverview, selectBudgetLastMonth } from '../store/analytics'
 import { roundUp2 } from '../lib/overview'
 import { roundNice } from './home/BudgetBlock'
 import { getCurrency, type Currency } from '../lib/currencies'
@@ -103,6 +108,13 @@ function daysLeftInMonth(): number {
   return Math.max(1, now.daysInMonth() - now.date() + 1)
 }
 
+/** Круглая цифра вниз: 81 730 → 81 000 (бюджет от дохода не выше дохода). */
+function floorNice(v: number): number {
+  if (!(v > 0)) return 0
+  const step = v >= 10_000 ? 1000 : v >= 1000 ? 100 : 10
+  return Math.floor(v / step) * step
+}
+
 /*
  * Тексты честного бюджета и сводки лимитов — здесь, а не в общем словаре:
  * тот целиком едет в стартовом чанке, а шторка ленивая.
@@ -136,6 +148,28 @@ const PT = {
     preset_save: 'Сэкономить {n}\u00A0%',
     typical_hint: 'Обычно за месяц уходит около {sum}.',
     spent_now: 'В этом месяце уже потрачено {sum}.',
+    free_label: 'Свободно на траты',
+    free_short: 'Не хватает до платежей',
+    free_hint: 'Осталось {left}, из них {fixed}\u00A0— платежи впереди',
+    carry_in: '+{sum} перенесено с прошлого месяца',
+    per_day_fixed: 'уже без платежей впереди',
+    fixed_title: 'Обязательные платежи',
+    fixed_empty: 'Аренда, связь, подписки: отметь трату ⟳ «каждый месяц» при правке\u00A0— бюджет вычтет её заранее, и «можно в день» станет честнее.',
+    fixed_paid: 'оплачено',
+    fixed_today: 'сегодня',
+    fixed_late: 'ждали {date}',
+    result_title: 'Итог: {month}',
+    result_fit: 'Уложился, осталось {sum}',
+    result_over: 'Вышел за бюджет на {sum}',
+    carry_btn: 'Перенести остаток на {month}',
+    carry_done: '{sum} добавлено к бюджету на {month}',
+    goal_btn: 'Отложить в «{goal}»',
+    goal_done: '{sum} отложено в «{goal}»',
+    result_skip: 'Не нужно',
+    result_ok: 'Понятно',
+    preset_income: 'От дохода, 10\u00A0% в копилку',
+    income_hint: 'Приходит обычно около {sum}.',
+    fixed_hint: 'Обязательные платежи\u00A0— {sum} в месяц.',
   },
   en: {
     over_label: 'Over budget',
@@ -165,6 +199,28 @@ const PT = {
     preset_save: 'Save {n}%',
     typical_hint: 'You usually spend about {sum} a month.',
     spent_now: 'Spent so far this month: {sum}.',
+    free_label: 'Free to spend',
+    free_short: 'Short of bills ahead',
+    free_hint: '{left} left, {fixed} of it\u00A0— bills ahead',
+    carry_in: '+{sum} carried over from last month',
+    per_day_fixed: 'bills ahead already set aside',
+    fixed_title: 'Bills',
+    fixed_empty: 'Rent, phone, subscriptions: mark an expense ⟳ “every month” when editing\u00A0— the budget will set it aside, and “per day” gets honest.',
+    fixed_paid: 'paid',
+    fixed_today: 'today',
+    fixed_late: 'due {date}',
+    result_title: '{month} result',
+    result_fit: 'On budget, {sum} left',
+    result_over: 'Over budget by {sum}',
+    carry_btn: 'Carry it over to {month}',
+    carry_done: '{sum} added to the {month} budget',
+    goal_btn: 'Put it into “{goal}”',
+    goal_done: '{sum} put into “{goal}”',
+    result_skip: 'No, thanks',
+    result_ok: 'Got it',
+    preset_income: 'From income, 10% saved',
+    income_hint: 'Income is usually about {sum}.',
+    fixed_hint: 'Bills\u00A0— {sum} a month.',
   },
 }
 type PtKey = keyof typeof PT.ru
@@ -181,11 +237,15 @@ function usePt() {
 function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
   const pt = usePt()
   const currency = useStore(selectAnalyticsCurrency)
-  const budget = useStore((s) => s.monthlyBudget)
+  const base = useStore((s) => s.monthlyBudget)
+  // С перенесённым остатком прошлого месяца (2.18).
+  const budget = useStore((s) => effectiveBudget(s))
+  const carry = useStore((s) => s.budgetMeta.carry)
   const setBudget = useStore((s) => s.setMonthlyBudget)
   const spent = useStore(selectCurrentMonthExpense)
   const limits = useStore((s) => s.budgets)
   const allowance = useStore(selectDailyAllowance)
+  const fixed = useStore(selectFixedMonth)
   const spentByCat = useStore(selectCurrentMonthExpenseByCategory)
   const cats = useStore((s) => selectCategoriesByKind(s, 'expense'))
   const catName = useCatName()
@@ -193,11 +253,13 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
   // платежи в свой день), а не «средний день × дней в месяце».
   const month = useStore(selectMonthOverview)
   const typical = roundNice(useStore(selectTypicalMonthSpend))
+  const income = useStore(selectTypicalMonthIncome)
   // Редактор суммы: открыт, пока бюджета нет, или по «Изменить».
   const [editing, setEditing] = useState(false)
 
   const limitsTotal = useMemo(() => Object.values(limits).reduce((sum, v) => sum + (v > 0 ? v : 0), 0), [limits])
   const money = (v: number) => formatMoney(Math.round(v), currency)
+  const fixedTotal = fixed.paid + fixed.pending
 
   const save = (v: number) => {
     hapticNotify('success')
@@ -205,19 +267,21 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
     setEditing(false)
   }
 
-  if (!(budget > 0) || editing) {
+  if (!(base > 0) || editing) {
     return (
       <BudgetEditor
         t={t}
         pt={pt}
         currency={currency}
-        current={budget}
+        current={base}
         typical={typical}
+        income={income}
+        fixedTotal={fixedTotal}
         spent={spent}
         onSave={save}
-        onCancel={budget > 0 ? () => setEditing(false) : undefined}
+        onCancel={base > 0 ? () => setEditing(false) : undefined}
         onRemove={
-          budget > 0
+          base > 0
             ? () => {
                 hapticSelect()
                 setBudget(0)
@@ -231,11 +295,16 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
 
   const over = spent > budget
   const left = budget - spent
+  // Свободно на гибкие траты: остаток минус обязательные платежи, что ещё спишутся.
+  const free = left - fixed.pending
+  const showFree = fixed.pending > 0
   const ratio = Math.min(1, spent / budget)
-  // Где «должен быть» к сегодняшнему дню при ровном темпе — засечка на полосе.
+  const pendingRatio = Math.max(0, Math.min(1 - ratio, fixed.pending / budget))
+  // Темп — по гибким тратам: аренда 1-го числа не значит «быстрее плана».
   const pace = month.daysTotal > 0 ? Math.min(1, month.daysPassed / month.daysTotal) : 0
-  const planned = budget * pace
-  const ahead = spent - planned
+  const flexBudget = Math.max(0, budget - fixedTotal)
+  const flexSpent = Math.max(0, spent - fixed.paid)
+  const ahead = flexSpent - flexBudget * pace
   const daysLeft = allowance?.daysLeft ?? daysLeftInMonth()
   const perDay = allowance?.perDay ?? 0
   const lastDay = month.daysPassed >= month.daysTotal
@@ -244,9 +313,12 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
   const noForecast = month.daysTracked < month.daysPassed ? pt('no_forecast') : pt('no_forecast_early')
   // Перерасход: «трать до 0 в день» — не совет. Говорим, на сколько вышли, и
   // предлагаем бюджет, в который месяц на самом деле влезает.
-  const suggest = roundUp2(Math.max(projected, spent))
-  const tone = over ? 'bad' : forecastOver || ahead > budget * 0.05 ? 'warn' : 'good'
+  const suggest = roundUp2(Math.max(projected, spent, spent + fixed.pending))
+  const tight = over || free < 0
+  const fastPace = flexBudget > 0 && ahead > flexBudget * 0.05
+  const tone = tight ? 'bad' : forecastOver || fastPace ? 'warn' : 'good'
   const barColor = tone === 'bad' ? 'bg-expense' : tone === 'warn' ? 'bg-amber-400' : 'bg-income'
+  const monthName = dayjs().format('MMMM')
 
   // Куда уходит бюджет: крупнейшие категории месяца долей бюджета.
   const byId = new Map(cats.map((c) => [c.id, c]))
@@ -257,10 +329,14 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
 
   return (
     <div data-budget-tab>
-      {/* Главное — одной карточкой: сколько осталось, темп и сам бюджет. */}
+      <MonthResult pt={pt} currency={currency} />
+
+      {/* Главное — одной карточкой: сколько свободно, темп и сам бюджет. */}
       <div className="card p-4">
         <div className="flex items-baseline justify-between gap-3">
-          <span className="caption text-ink-subtle">{over ? pt('over_label') : pt('left_month', { month: dayjs().format('MMMM') })}</span>
+          <span className="caption text-ink-subtle">
+            {over ? pt('over_label') : showFree ? (free < 0 ? pt('free_short') : pt('free_label')) : pt('left_month', { month: monthName })}
+          </span>
           <button
             type="button"
             onClick={() => { hapticSelect(); setEditing(true) }}
@@ -268,20 +344,32 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
             className="press caption-sm flex shrink-0 items-center gap-1 rounded-full bg-surface-sunken px-2.5 py-1 font-semibold text-ink-muted"
           >
             <Pencil size={12} strokeWidth={2.4} aria-hidden />
-            <span {...MASK}>{money(budget)}</span>
+            <span {...MASK}>{money(base)}</span>
           </button>
         </div>
         <div
-          className={`mt-1 text-[34px] font-bold leading-none tracking-tight tabular ${over ? 'text-expense-deep dark:text-expense' : 'text-ink'}`}
+          className={`mt-1 text-[34px] font-bold leading-none tracking-tight tabular ${tight ? 'text-expense-deep dark:text-expense' : 'text-ink'}`}
           data-budget-left
           {...MASK}
         >
-          {money(Math.abs(left))}
+          {money(Math.abs(over ? left : showFree ? free : left))}
         </div>
+        {showFree && !over && (
+          <div className="caption mt-1.5 tabular text-ink-subtle" data-budget-free-hint {...MASK}>
+            {pt('free_hint', { left: money(left), fixed: money(fixed.pending) })}
+          </div>
+        )}
+        {carry && budget > base && (
+          <div className="caption-sm mt-1.5 font-semibold text-income-deep dark:text-income-light" data-budget-carry {...MASK}>
+            {pt('carry_in', { sum: money(budget - base) })}
+          </div>
+        )}
 
         <div className="relative mt-4">
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-surface-sunken">
-            <div className={`grow-x h-full rounded-full transition-[width] duration-500 ${barColor}`} style={{ width: `${ratio * 100}%` }} />
+          <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-surface-sunken">
+            <div className={`grow-x h-full transition-[width] duration-500 ${barColor}`} style={{ width: `${ratio * 100}%` }} />
+            {/* Обязательные платежи впереди — уже «заняты», полоса их показывает. */}
+            {pendingRatio > 0 && <div className="budget-fixed-stripe h-full" style={{ width: `${pendingRatio * 100}%` }} aria-hidden />}
           </div>
           {/* Засечка «сегодня»: левее неё — идёшь с запасом, правее — быстрее плана. */}
           {!lastDay && (
@@ -296,11 +384,11 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
           <span {...MASK}>{pt('spent_of', { spent: money(spent), budget: money(budget) })}</span>
           <span className="shrink-0">{t('plan.days_left', { n: daysLeft })}</span>
         </div>
-        {!over && !lastDay && month.daysPassed > 1 && (
-          <div className={`mt-2 text-[13px] font-semibold ${ahead > budget * 0.05 ? 'text-amber-600 dark:text-amber-300' : 'text-income-deep dark:text-income-light'}`} data-budget-pace>
-            {ahead > budget * 0.05
+        {!over && !lastDay && month.daysPassed > 1 && flexBudget > 0 && (
+          <div className={`mt-2 text-[13px] font-semibold ${fastPace ? 'text-amber-600 dark:text-amber-300' : 'text-income-deep dark:text-income-light'}`} data-budget-pace>
+            {fastPace
               ? pt('pace_fast', { sum: money(ahead) })
-              : ahead < -budget * 0.05
+              : ahead < -flexBudget * 0.05
                 ? pt('pace_saved', { sum: money(-ahead) })
                 : pt('pace_ok')}
           </div>
@@ -311,7 +399,7 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
         {over ? (
           <InfoBox label={pt('over_label')} value={money(spent - budget)} hint={pt('over_hint')} tone="bad" />
         ) : (
-          <InfoBox label={t('plan.per_day')} value={money(perDay)} hint={pt('per_day_hint')} tone="good" />
+          <InfoBox label={t('plan.per_day')} value={money(perDay)} hint={showFree ? pt('per_day_fixed') : pt('per_day_hint')} tone="good" />
         )}
         <InfoBox
           label={t('plan.forecast')}
@@ -320,15 +408,17 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
           tone={forecastOver ? 'bad' : 'good'}
         />
       </div>
-      {(over || forecastOver) && suggest > budget && (
+      {(tight || forecastOver) && suggest > budget && (
         <button
           type="button"
-          onClick={() => save(suggest)}
+          onClick={() => save(Math.max(1, suggest - (budget - base)))}
           className="press mt-2 w-full rounded-full bg-surface-sunken px-4 py-2.5 text-[14px] font-semibold text-ink"
         >
           {pt('raise', { sum: money(suggest) })}
         </button>
       )}
+
+      <FixedList pt={pt} currency={currency} fixed={fixed} />
 
       {top.length > 0 && (
         <>
@@ -400,6 +490,133 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
 }
 
 /**
+ * Обязательные платежи месяца (аренда, подписки, связь): что оплачено, что
+ * впереди. Их сумма заранее вычтена из «свободно» и «можно в день» — как
+ * «bills» в Simplifi и Fixed в Monarch. Пусто — подсказка, как отметить.
+ */
+function FixedList({ pt, currency, fixed }: { pt: ReturnType<typeof usePt>; currency: Currency; fixed: FixedMonth }) {
+  const money = (v: number) => formatMoney(Math.round(v), currency)
+  const today = +dayjs().startOf('day')
+  return (
+    <>
+      <div className="mb-1 mt-5 flex items-baseline justify-between px-1">
+        <span className="section-title">{pt('fixed_title')}</span>
+        {fixed.items.length > 0 && (
+          <span className="caption tabular text-ink-subtle" {...MASK}>{money(fixed.paid + fixed.pending)}</span>
+        )}
+      </div>
+      {fixed.items.length === 0 ? (
+        <p className="card px-4 py-3 text-[13px] leading-relaxed text-ink-muted" data-budget-fixed-empty>
+          {pt('fixed_empty')}
+        </p>
+      ) : (
+        <div className="card grouped overflow-hidden" data-budget-fixed>
+          {fixed.items.map(({ r, paid, pending }) => {
+            const late = !!pending && r.nextDay < today
+            const status = paid
+              ? pt('fixed_paid')
+              : late
+                ? pt('fixed_late', { date: dayjs(r.nextDay).format('D MMMM') })
+                : r.nextDay === today
+                  ? pt('fixed_today')
+                  : dayjs(r.nextDay).format('D MMMM')
+            return (
+              <div key={r.id} className="row" data-fixed-item={paid ? 'paid' : 'pending'}>
+                <span
+                  className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                  style={{ background: r.color + '22', color: r.color }}
+                  aria-hidden
+                >
+                  <CategoryIcon id={r.icon} size={18} />
+                </span>
+                <div className="row-main">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[14px] font-semibold text-ink" {...MASK}>{r.title || r.name}</span>
+                    <span className={`caption-sm flex items-center gap-1 ${paid ? 'text-income-deep dark:text-income-light' : late ? 'text-expense-deep dark:text-expense' : 'text-ink-subtle'}`}>
+                      {paid && <Check size={12} strokeWidth={3} aria-hidden />}
+                      {status}
+                    </span>
+                  </span>
+                  <span className={`shrink-0 text-[14px] font-bold tabular ${paid ? 'text-ink-subtle' : 'text-ink'}`} {...MASK}>
+                    {money(paid ?? pending ?? r.amount)}
+                  </span>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      )}
+    </>
+  )
+}
+
+/**
+ * Итог прошлого месяца — первые две недели нового (2.18). Остаток можно
+ * перенести на этот месяц (как rollover в Copilot и Monarch) или отложить в
+ * цель (как в Дзен-мани и EveryDollar). Перерасход — честно, без переноса долга.
+ */
+function MonthResult({ pt, currency }: { pt: ReturnType<typeof usePt>; currency: Currency }) {
+  const res = useStore(selectBudgetLastMonth)
+  const goals = useStore((s) => s.goals)
+  const close = useStore((s) => s.closeBudgetMonth)
+  if (!res) return null
+  const money = (v: number) => formatMoney(Math.round(v), currency)
+  const left = Math.round(res.budget - res.spent)
+  const name = dayjs(res.m + '-01').format('MMMM')
+  const next = dayjs(res.m + '-01').add(1, 'month').format('MMMM')
+  // Цели, куда остаток можно положить: ручные (не «по балансу»), той же валюты, не закрытые.
+  const fit = goals.filter((g) => !g.syncBalance && (g.currency ?? currency) === currency && g.saved < g.target).slice(0, 2)
+  const done = (how: Parameters<typeof close>[1], msg?: string) => {
+    hapticNotify('success')
+    close(res.m, how)
+    if (msg) showToast({ icon: 'check', text: msg })
+  }
+  return (
+    <div className="card mb-3 p-4" data-budget-result>
+      <div className="caption text-ink-subtle">{pt('result_title', { month: name })}</div>
+      <div className={`mt-1 text-[20px] font-bold leading-tight ${left >= 0 ? 'text-ink' : 'text-expense-deep dark:text-expense'}`} {...MASK}>
+        {left >= 0 ? pt('result_fit', { sum: money(left) }) : pt('result_over', { sum: money(-left) })}
+      </div>
+      <div className="caption-sm mt-1 tabular text-ink-subtle" {...MASK}>
+        {pt('spent_of', { spent: money(res.spent), budget: money(res.budget) })}
+      </div>
+      <div className="mt-3 grid gap-2">
+        {left > 0 && (
+          <button
+            type="button"
+            data-close-carry
+            onClick={() => done({ carry: left }, pt('carry_done', { sum: money(left), month: next }))}
+            className="press rounded-full bg-brand-500 px-4 py-2.5 text-[14px] font-bold text-white"
+          >
+            {pt('carry_btn', { month: next })}
+          </button>
+        )}
+        {left > 0 &&
+          fit.map((g) => (
+            <button
+              key={g.id}
+              type="button"
+              data-close-goal={g.id}
+              onClick={() => done({ goalId: g.id, amount: left }, pt('goal_done', { sum: money(left), goal: g.title }))}
+              className="press rounded-full bg-surface-sunken px-4 py-2.5 text-[14px] font-semibold text-ink"
+            >
+              <span {...MASK}>{pt('goal_btn', { goal: g.title })}</span>
+            </button>
+          ))}
+        <button
+          type="button"
+          data-close-skip
+          onClick={() => done({})}
+          className="press rounded-full px-4 py-2 text-[13px] font-semibold text-ink-muted"
+        >
+          {left > 0 ? pt('result_skip') : pt('result_ok')}
+        </button>
+      </div>
+    </div>
+  )
+}
+
+/**
  * Ввод суммы бюджета. Готовые варианты — кнопками (обычный месяц, −10 %, −20 %):
  * «какую цифру вписать» — главный барьер. Своя сумма — полем с явным «Сохранить»
  * (раньше бюджет сохранялся только при уходе из поля, и было непонятно, принят ли он).
@@ -410,6 +627,8 @@ function BudgetEditor({
   currency,
   current,
   typical,
+  income,
+  fixedTotal,
   spent,
   onSave,
   onCancel,
@@ -420,6 +639,10 @@ function BudgetEditor({
   currency: Currency
   current: number
   typical: number
+  /** Обычный доход за месяц (0 — не знаем). */
+  income: number
+  /** Обязательные платежи этого месяца. */
+  fixedTotal: number
   spent: number
   onSave: (v: number) => void
   onCancel?: () => void
@@ -430,13 +653,19 @@ function BudgetEditor({
   const money = (v: number) => formatMoney(Math.round(v), currency)
   const n = parseFloat(draft.replace(/\s/g, '').replace(',', '.'))
   const valid = Number.isFinite(n) && n > 0
-  const presets = typical > 0
+  const presets: { v: number; label: string }[] = typical > 0
     ? [
         { v: typical, label: pt('preset_typical') },
         { v: roundNice(typical * 0.9), label: pt('preset_save', { n: 10 }) },
         { v: roundNice(typical * 0.8), label: pt('preset_save', { n: 20 }) },
       ]
     : []
+  // От дохода (как Spending Plan в Simplifi): доход минус десятая часть в копилку.
+  // Округляем вниз — бюджет от дохода не должен его превышать.
+  const fromIncome = floorNice(income * 0.9)
+  if (fromIncome > 0 && !presets.some((p) => Math.abs(p.v - fromIncome) < fromIncome * 0.03)) {
+    presets.push({ v: fromIncome, label: pt('preset_income') })
+  }
 
   return (
     <div data-budget-editor>
@@ -491,6 +720,8 @@ function BudgetEditor({
         )}
         <p className="mt-3 px-1 text-[11px] leading-relaxed text-ink-subtle">
           {typical > 0 ? pt('typical_hint', { sum: money(typical) }) : t('plan.budget_hint')}
+          {income > 0 && <span {...MASK}> {pt('income_hint', { sum: money(income) })}</span>}
+          {fixedTotal > 0 && <span {...MASK}> {pt('fixed_hint', { sum: money(fixedTotal) })}</span>}
           {spent > 0 && <span {...MASK}> {pt('spent_now', { sum: money(spent) })}</span>}
         </p>
       </div>

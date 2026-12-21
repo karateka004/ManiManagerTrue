@@ -23,7 +23,7 @@ import type { Lang } from '../lib/i18n'
 import { tg } from '../lib/telegram'
 import { DAY_MS, localDayKey, parseDay } from '../lib/day'
 import { buildRecurring, type Recurring } from '../lib/recurring'
-import { cleanManual, type ManualRecur } from '../../shared/recurring'
+import { cleanManual, fixedOfMonth, type FixedMonth, type ManualRecur } from '../../shared/recurring'
 import { buildMonthlySummary, previousMonthBounds, type MonthlySummary } from '../lib/monthly'
 import { dedupeKey } from '../../shared/dedupe'
 import { setFormatLocale } from '../lib/format'
@@ -76,6 +76,37 @@ export interface Debt {
   note?: string
   /** Момент закрытия (вернули всё или простили). */
   closedAt?: number
+}
+
+/** Служебное бюджета (2.18). Месяцы — 'YYYY-MM' по местным часам. */
+export interface BudgetMeta {
+  /** День ('YYYY-MM-DD'), когда бюджет поставили с нуля; нет — давно. */
+  from?: string
+  /** Перенесённый остаток: +v к бюджету месяца m. */
+  carry?: { m: string; v: number }
+  /** Последний месяц, итог которого показан и решён. */
+  closed?: string
+}
+
+/** Служебное бюджета из недоверенного блоба: лишнее и не того типа — прочь. */
+export function cleanBudgetMeta(x: unknown): BudgetMeta {
+  if (!x || typeof x !== 'object' || Array.isArray(x)) return {}
+  const r = x as Record<string, unknown>
+  const out: BudgetMeta = {}
+  if (typeof r.from === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(r.from)) out.from = r.from
+  if (typeof r.closed === 'string' && /^\d{4}-\d{2}$/.test(r.closed)) out.closed = r.closed
+  const c = r.carry as Record<string, unknown> | undefined
+  if (c && typeof c === 'object' && typeof c.m === 'string' && /^\d{4}-\d{2}$/.test(c.m) && typeof c.v === 'number' && c.v > 0 && c.v <= MAX_MONEY) {
+    out.carry = { m: c.m, v: c.v }
+  }
+  return out
+}
+
+/** Бюджет этого месяца с перенесённым остатком (0 — бюджета нет). */
+export function effectiveBudget(s: { monthlyBudget: number; budgetMeta: BudgetMeta }, now = Date.now()): number {
+  if (!(s.monthlyBudget > 0)) return 0
+  const c = s.budgetMeta?.carry
+  return s.monthlyBudget + (c && c.m === dayjs(now).format('YYYY-MM') ? c.v : 0)
 }
 
 export interface Goal {
@@ -192,6 +223,8 @@ export interface State {
   questClaims: Record<string, number>
   /** Общий месячный бюджет (0 = не задан). */
   monthlyBudget: number
+  /** Служебное бюджета (2.18): с какого дня, перенос остатка, закрытый месяц. */
+  budgetMeta: BudgetMeta
   /** Накопительные цели. */
   goals: Goal[]
   /** Инвестиции и сбережения (витрина капитала, на бюджеты не влияет). */
@@ -332,6 +365,11 @@ interface Actions {
   setLang: (lang: Lang) => void
   /** Задать общий месячный бюджет (0 = снять). */
   setMonthlyBudget: (amount: number) => void
+  /**
+   * Итог прошлого месяца решён (2.18): остаток перенести на этот месяц
+   * (`carry`), отложить в цель (`goalId` + `amount`) или просто закрыть.
+   */
+  closeBudgetMonth: (m: string, how: { carry?: number; goalId?: string; amount?: number }) => void
   /** Создать накопительную цель. */
   addGoal: (g: { title: string; target: number; icon?: string; syncBalance?: boolean; currency?: Currency }) => void
   /** Обновить цель. */
@@ -649,6 +687,7 @@ function sanitizePersisted(raw: unknown): Record<string, unknown> {
   if (s.bonusXp !== undefined) s.bonusXp = clampNumber(s.bonusXp, 0, 1e9, 0)
   if (s.rewardedReferrals !== undefined) s.rewardedReferrals = clampNumber(s.rewardedReferrals, 0, 1e9, 0)
   if (s.monthlyBudget !== undefined) s.monthlyBudget = clampNumber(s.monthlyBudget, 0, MAX_MONEY, 0)
+  if (s.budgetMeta !== undefined) s.budgetMeta = cleanBudgetMeta(s.budgetMeta)
 
   return s
 }
@@ -861,6 +900,7 @@ export const useStore = create<State & Actions>()(
       lang: initialLang(),
       questClaims: {},
       monthlyBudget: 0,
+      budgetMeta: {},
       goals: [],
       investments: [],
       debts: [],
@@ -1181,10 +1221,26 @@ export const useStore = create<State & Actions>()(
       },
 
       setMonthlyBudget: (amount) =>
-        set((s) => ({
-          monthlyBudget: Number.isFinite(amount) && amount > 0 ? amount : 0,
-          events: bumpEvent(s.events, 'set_budget'),
-        })),
+        set((s) => {
+          const v = Number.isFinite(amount) && amount > 0 ? amount : 0
+          // С какого дня бюджет есть: итог месяца, в котором его поставили
+          // в середине, сравнивал бы с полным бюджетом — не показываем.
+          const meta: BudgetMeta = v > 0 && !(s.monthlyBudget > 0) ? { ...s.budgetMeta, from: dayjs().format('YYYY-MM-DD') } : v > 0 ? s.budgetMeta : { closed: s.budgetMeta.closed }
+          return { monthlyBudget: v, budgetMeta: meta, events: bumpEvent(s.events, 'set_budget') }
+        }),
+      closeBudgetMonth: (m, how) =>
+        set((s) => {
+          if (s.budgetMeta.closed && s.budgetMeta.closed >= m) return s
+          const meta: BudgetMeta = { ...s.budgetMeta, closed: m }
+          if (how.carry && how.carry > 0) meta.carry = { m: dayjs(m + '-01').add(1, 'month').format('YYYY-MM'), v: Math.round(how.carry * 100) / 100 }
+          const add = how.goalId && how.amount && how.amount > 0 ? how.amount : 0
+          return {
+            budgetMeta: meta,
+            ...(add
+              ? { goals: s.goals.map((g) => (g.id === how.goalId ? { ...g, saved: Math.round((g.saved + add) * 100) / 100 } : g)) }
+              : {}),
+          }
+        }),
       addGoal: ({ title, target, icon, syncBalance, currency }) =>
         set((s) => ({
           goals: [
@@ -1409,7 +1465,7 @@ export const useStore = create<State & Actions>()(
     }),
     {
       name: 'finance-mini-app:v1',
-      version: 22,
+      version: 23,
       storage: throttledStorage as PersistStorage<State & Actions>,
       // Нормализуем снимок ПОСЛЕ миграций и перед тем, как он станет состоянием.
       merge: (persisted, current) => ({ ...current, ...sanitizePersisted(persisted) }),
@@ -1521,6 +1577,10 @@ export const useStore = create<State & Actions>()(
         // v22 (2.16): регулярные платежи, отмеченные вручную.
         if (persisted && version < 22) {
           if (!Array.isArray(persisted.recurringManual)) persisted.recurringManual = []
+        }
+        // v23 (2.18): служебное бюджета (перенос остатка, закрытый месяц).
+        if (persisted && version < 23) {
+          if (!persisted.budgetMeta || typeof persisted.budgetMeta !== 'object') persisted.budgetMeta = {}
         }
         return persisted
       },
@@ -2070,6 +2130,8 @@ export interface DailyAllowance {
   daysLeft: number
   /** Остаток месячного бюджета с учётом сегодняшних трат (отрицательный — перерасход месяца). */
   monthLeft: number
+  /** Обязательные платежи месяца, ещё не оплаченные (уже вычтены из perDay). */
+  fixedAhead: number
 }
 
 /**
@@ -2081,7 +2143,8 @@ export interface DailyAllowance {
  */
 export const selectDailyAllowance: (s: State) => DailyAllowance | null = memo1(
   (s) => {
-    if (!(s.monthlyBudget > 0)) return null
+    const budget = effectiveBudget(s)
+    if (!(budget > 0)) return null
     const now = dayjs()
     const monthStart = +now.startOf('month')
     const monthEnd = +now.startOf('month').add(1, 'month')
@@ -2105,14 +2168,51 @@ export const selectDailyAllowance: (s: State) => DailyAllowance | null = memo1(
       if (at >= dayStart && at < dayEnd) spentToday += t.amount
     }
 
+    // Обязательные платежи (2.18, как «свободные деньги» в Simplifi/Monarch):
+    // ещё не оплаченные в этом месяце вычитаем из остатка заранее — аренда 25-го
+    // не должна сначала разрешать тратить её по частям, а потом «съедать» месяц.
+    // Оплаченный сегодня платёж — не сегодняшняя гибкая трата: «сегодня» его не считает.
+    const fixed = selectFixedMonth(s)
+    let fixedToday = 0
+    for (const it of fixed.items) if (it.paid && it.paidAt !== undefined && it.paidAt >= dayStart && it.paidAt < dayEnd) fixedToday += it.paid
+    const flexToday = Math.max(0, spentToday - fixedToday)
+
     // Сегодняшний день тоже считается оставшимся — иначе в последний день месяца
     // получилось бы деление на ноль.
     const daysLeft = Math.max(1, now.daysInMonth() - now.date() + 1)
-    const perDay = Math.max(0, (s.monthlyBudget - spentMonth + spentToday) / daysLeft)
-    return { perDay, leftToday: perDay - spentToday, spentToday, daysLeft, monthLeft: s.monthlyBudget - spentMonth }
+    const perDay = Math.max(0, (budget - spentMonth + flexToday - fixed.pending) / daysLeft)
+    return {
+      perDay,
+      leftToday: perDay - flexToday,
+      spentToday: flexToday,
+      daysLeft,
+      monthLeft: budget - spentMonth,
+      fixedAhead: fixed.pending,
+    }
   },
   // account/currency — считаем в валюте отображения, при переключении пересчитываем.
-  (s) => [activeTransactions(s), s.monthlyBudget, s.account, s.currency],
+  (s) => [activeTransactions(s), s.monthlyBudget, s.budgetMeta, s.account, s.currency, selectFixedMonth(s)],
+)
+
+/**
+ * Обязательные платежи текущего месяца (2.18): регулярные (найденные и
+ * отмеченные ⟳), оплаченные и ещё впереди, — в валюте счёта.
+ */
+export const selectFixedMonth: (s: State) => FixedMonth = memo1(
+  (s) => {
+    const start = +dayjs().startOf('month')
+    const end = +dayjs().startOf('month').add(1, 'month')
+    const cur = s.account ?? s.currency
+    const tx: { categoryId: string; amount: number; at: number }[] = []
+    for (const t of activeTransactions(s)) {
+      if (t.type !== 'expense' || t.adjust || txCurrency(t, s) !== cur) continue
+      const at = parseDay(t.date)
+      if (at >= start && at < end) tx.push({ categoryId: t.categoryId, amount: t.amount, at })
+    }
+    tx.sort((a, b) => a.at - b.at)
+    return fixedOfMonth(selectRecurring(s), tx, end)
+  },
+  (s) => [selectRecurring(s), activeTransactions(s), s.account, s.currency],
 )
 
 export const selectCurrentMonthExpenseByCategory: (s: State) => Record<string, number> = memo1((s) => {
@@ -2161,7 +2261,12 @@ export const selectAvgMonthlyExpenseByCategory: (s: State) => Record<string, num
  * последних (до трёх) ПОЛНЫХ месяцев, в которые учёт уже шёл с начала месяца
  * (допуск 3 дня). Неполный первый месяц занизил бы цифру. Нет такого месяца — 0.
  */
-export const selectTypicalMonthSpend: (s: State) => number = memo1((s) => {
+export const selectTypicalMonthSpend: (s: State) => number = memo1((s) => typicalMonth(s, 'expense'))
+
+/** Обычный доход за месяц — тем же правилом (для бюджета «от дохода», 2.18). */
+export const selectTypicalMonthIncome: (s: State) => number = memo1((s) => typicalMonth(s, 'income'))
+
+function typicalMonth(s: State, type: 'expense' | 'income'): number {
   const cur = s.account ?? s.currency
   const thisMonth = dayjs().startOf('month')
   const from = +thisMonth.subtract(AVG_MONTHS, 'month')
@@ -2171,14 +2276,14 @@ export const selectTypicalMonthSpend: (s: State) => number = memo1((s) => {
     const x = parseDay(t.date)
     if (!Number.isFinite(x)) continue
     if (x < first) first = x
-    if (t.type !== 'expense' || t.adjust || txCurrency(t, s) !== cur || x < from || x >= +thisMonth) continue
+    if (t.type !== type || t.adjust || txCurrency(t, s) !== cur || x < from || x >= +thisMonth) continue
     const m = +dayjs(x).startOf('month')
     sums.set(m, (sums.get(m) ?? 0) + t.amount)
   }
   const full = [...sums].filter(([m, v]) => v > 0 && first <= m + 3 * DAY_MS)
   if (full.length === 0) return 0
   return Math.round(full.reduce((a, [, v]) => a + v, 0) / full.length)
-})
+}
 
 /* ---------- Метрики для финансовых заданий ---------- */
 /*

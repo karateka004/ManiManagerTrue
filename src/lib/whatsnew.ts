@@ -33,6 +33,37 @@ export interface ReleaseNote {
 /** Новые записи — сверху. */
 export const RELEASES: ReleaseNote[] = [
   {
+    version: '2.18.0',
+    date: '2026-12-21',
+    title: { ru: 'Бюджет с обязательными платежами', en: 'Budget with bills' },
+    items: [
+      {
+        text: {
+          ru: 'Аренда, связь и подписки теперь вычитаются из бюджета заранее: крупно видно, сколько свободно на траты, а «можно в день» не разрешает тратить деньги на аренду.',
+          en: 'Rent, phone and subscriptions are now set aside up front: you see what’s free to spend, and “per day” no longer lets you spend the rent.',
+        },
+      },
+      {
+        text: {
+          ru: '«Обязательные платежи» во вкладке «Бюджет»: что уже оплачено и что впереди. Платёж отмечается ⟳ при правке траты.',
+          en: '“Bills” in the Budget tab: what’s paid and what’s ahead. Mark an expense with ⟳ when editing it.',
+        },
+      },
+      {
+        text: {
+          ru: 'В начале месяца — итог прошлого: остаток можно перенести на новый месяц или отложить в цель.',
+          en: 'At the start of the month — last month’s result: carry the leftover over or put it into a goal.',
+        },
+      },
+      {
+        text: {
+          ru: 'Бюджет можно поставить от дохода: обычный доход минус 10 % в копилку.',
+          en: 'Set a budget from income: your usual income minus 10% saved.',
+        },
+      },
+    ],
+  },
+  {
     version: '2.17.0',
     date: '2026-12-21',
     title: { ru: 'Новая вкладка «Бюджет»', en: 'A new Budget tab' },
