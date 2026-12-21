@@ -1,4 +1,4 @@
-import type { CSSProperties } from 'react'
+import { memo, type CSSProperties } from 'react'
 import { Gift, Snowflake } from 'lucide-react'
 import { useStore } from '../../../store/transactions'
 import { doorPrize } from '../../../lib/advent'
@@ -17,7 +17,8 @@ const WEEK = {
   en: ['Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa', 'Su'],
 }
 
-export function BoxBoard({ year, phase, states, selected, opening, doorRef, onDoor, label }: BoardProps) {
+/** memo: см. AdventCalendar — пропсы стабильны, пока окошки и день те же. */
+export const BoxBoard = memo(function BoxBoard({ year, phase, states, selected, opening, doorRef, onDoor, label }: BoardProps) {
   const lang = useStore((s) => s.lang)
   const advent = useStore((s) => s.advent)
   const t = useAdventT()
@@ -120,4 +121,4 @@ export function BoxBoard({ year, phase, states, selected, opening, doorRef, onDo
       </div>
     </div>
   )
-}
+})
