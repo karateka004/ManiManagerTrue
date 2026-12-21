@@ -32,7 +32,7 @@ import { TabActiveContext } from './lib/tabActive'
 import { Toaster } from './components/ui/Toaster'
 import { LevelUpWatcher } from './components/LevelUp'
 import type { CategoryKind } from './store/categories'
-import { clarityEvent } from './lib/clarity'
+import { addOrigin, clarityEvent } from './lib/clarity'
 import { introNeeded, markOnboarded, markTourAsked, tourAgainDue, tourForced } from './lib/introGate'
 import { QS_KEY, TOUR_EVENT } from './lib/introKeys'
 
@@ -295,20 +295,21 @@ export default function App() {
   // Шторка операции: «+» в панели создаёт новую, тап по строке на Главной —
   // правит существующую. Монтируем только после первого открытия и больше не
   // размонтируем, чтобы отыграла анимация закрытия.
-  const [sheet, setSheet] = useState<{ open: boolean; kind: CategoryKind }>({ open: false, kind: 'expense' })
+  // from — откуда открыли новую запись (метка Clarity add_open:<from>, без данных).
+  const [sheet, setSheet] = useState<{ open: boolean; kind: CategoryKind; from?: string }>({ open: false, kind: 'expense' })
   const [sheetMounted, setSheetMounted] = useState(false)
   const [editing, setEditing] = useState<Transaction | null>(null)
 
   const openAdd = useCallback(() => {
     setSheetMounted(true)
     setEditing(null)
-    setSheet({ open: true, kind: 'expense' })
+    setSheet({ open: true, kind: 'expense', from: addOrigin() })
   }, [])
   // Та же шторка сразу на «Доходе» — из подсказки Аналитики «Доходов пока нет».
   const openAddIncome = useCallback(() => {
     setSheetMounted(true)
     setEditing(null)
-    setSheet({ open: true, kind: 'income' })
+    setSheet({ open: true, kind: 'income', from: addOrigin() })
   }, [])
 
   const openEdit = useCallback((t: Transaction) => {
@@ -523,6 +524,7 @@ export default function App() {
           <AddTransactionSheet
             open={sheet.open}
             kind={sheet.kind}
+            from={sheet.from}
             editing={editing}
             onClose={closeSheet}
           />

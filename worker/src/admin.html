@@ -276,6 +276,7 @@
   .heat td.c0{text-align:left;padding-left:2px;font-size:13px;font-weight:650;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .heat td.c0 small{font-size:10.5px;font-weight:500;color:var(--ink-3);opacity:1;margin-top:3px}
   .heat td.cn{color:var(--ink-3);font-weight:650;font-size:12px}
+  .hb-tab th small{display:block;font-size:10.5px;font-weight:600;margin-top:1px}
   .heat td.zero{background:var(--well);color:var(--ink-3);font-weight:650}
   .heat td.na{color:var(--ink-4);font-weight:500}
   .heat tr.nobody td.c0,.heat tr.nobody td.cn{color:var(--ink-4)}
@@ -685,7 +686,8 @@
   function autoBackfill(){
     if(bfBusy||bfDone||!D) return;
     var cov=D.coverage||{};
-    if(((cov.cloudKeys||0)-(cov.withCard||0))<=0){ bfDone=true; return; }
+    // Дозаполнять есть что: карточек нет или они без дней записи (2.16) у тихих ключей.
+    if(((cov.cloudKeys||0)-(cov.withCard||0))<=0 && !(cov.stale>0)){ bfDone=true; return; }
     bfBusy=true; paintBanner();
     var rounds=0;
     (function step(){
@@ -703,7 +705,8 @@
     var cov=D.coverage||{}, miss=(cov.cloudKeys||0)-(cov.withCard||0);
     if(miss<=0 && !bfBusy){ host.innerHTML=''; return; }
     host.innerHTML='<div class="banner">'+(bfBusy?'<span class="spin"></span>':'')
-      +'<span>Собраны данные по '+nf(cov.withCard)+' из '+nf(cov.cloudKeys)+' человек — пока идёт сбор, разделы и настройки занижены.</span></div>';
+      +'<span>'+(miss>0?'Собраны данные по '+nf(cov.withCard)+' из '+nf(cov.cloudKeys)+' человек — пока идёт сбор, разделы и настройки занижены.'
+        :'Дни записи посчитаны не у всех: карточек старого вида '+nf(cov.oldCards||0)+' — дозаполняются у тех, кто молчит больше двух суток, остальные обновятся при следующем заходе.')+'</span></div>';
   }
 
   /* ---------- Вкладки ---------- */
@@ -760,7 +763,7 @@
   /* Сводка                                                              */
   /* ================================================================== */
   function viewOverview(){
-    return heroToday()+kpis()+insightsBlock()+funnelBlock()+growthBlock();
+    return heroToday()+kpis()+habitBlock()+insightsBlock()+funnelBlock()+growthBlock();
   }
 
   function heroToday(){
@@ -874,6 +877,61 @@
       ];
     }
     return sec('Главное',segButtons('win',WIN_SEGS,S.win))+panel(cells);
+  }
+
+  /** Привычка записи (2.16): дни ЗАПИСИ, а не заходы — рядом с «Главным», его числа не меняет. */
+  function habitBlock(){
+    var h=D.habit;
+    if(!h) return '';
+    SPARK.habit=h.spark;
+    var c=h.cohort, unk=h.unknown?'<span>дни записи неизвестны у '+nf(h.unknown)+' — карточки старого вида</span>':'';
+    return sec('Привычка записи','за 7 дней')+panel([
+      cell('Писали в 2+ разных дня',nf(h.w2),(h.knownPrev?delta(h.w2,h.w2prev,true,'неделей раньше'):'')+'<span>из '+nf(h.known)+' с известными днями записи</span>','habit'),
+      cell('Писали хоть в один день',nf(h.wr),'<span>за 7 дней по местным суткам</span>',null),
+      cell('Дней записи на пишущего',h.wr?avg1(h.avg):'—','<span>из 7 возможных</span>'+unk,null),
+      cell('Северная метрика',c?pct(c.main,c.base):'—',c?'<span>новички недели с '+dshort(c.week)+': записи в 2+ дня на 7–13-й день · '+nf(c.main)+' из '+nf(c.base)+'</span>':'<span>копится: нужна неделя новичков с прожитым 14-м днём</span>',null)
+    ]);
+  }
+  /** Длительность в минутах — словами покороче. */
+  function hbDur(m){
+    if(m<1) return 'меньше минуты';
+    if(m<60) return Math.round(m)+' мин';
+    if(m<1440) return avg1(m/60)+' ч';
+    return avg1(m/1440)+' дн.';
+  }
+  /** Ячейка доли когорты: тепло по той же шкале, что у удержания, без подсказки по наведению. */
+  function hbTd(n,base){
+    if(!base) return '<td class="na">—</td>';
+    if(!n) return '<td class="zero">0%<small>0/'+base+'</small></td>';
+    var p=n/base;
+    return '<td style="background:'+heatColor(p)+';color:'+heatInk(p)+'">'+Math.round(p*100)+'%<small>'+n+'/'+base+'</small></td>';
+  }
+  /** Северная метрика на «Удержании»: недельные когорты новичков и время до первой записи. */
+  function habitRetention(){
+    var r=D.retention[S.retSrc]||D.retention.all, rows=(r&&r.habit)||[], fw=r&&r.first;
+    if(!rows.length) return '';
+    var body=rows.map(function(x){
+      var lb='с '+dshort(x.week)+(x.size&&x.state==='ok'&&x.base<x.size?'<small>известно у '+nf(x.base)+'</small>':'');
+      if(!x.size) return '<tr class="nobody"><td class="c0">'+lb+'</td><td class="cn">—</td><td class="future"></td><td class="future"></td></tr>';
+      if(x.state!=='ok') return '<tr><td class="c0">'+lb+'</td><td class="cn">'+nf(x.size)+'</td><td class="future"></td><td class="future"></td></tr>';
+      return '<tr><td class="c0">'+lb+'</td><td class="cn">'+nf(x.size)+'</td>'+hbTd(x.main,x.base)+hbTd(x.sec,x.base)+'</tr>';
+    }).join('');
+    var tbl='<table class="heat hb-tab"><colgroup><col style="width:92px"><col style="width:40px"><col><col></colgroup>'
+      +'<thead><tr><th class="c0">Неделя</th><th class="cn">чел.</th><th>2+ дня<small>на 7–13-й</small></th><th>3+ дня<small>за 14</small></th></tr></thead><tbody>'+body+'</tbody></table>';
+    var html=sec('Привычка записи',segSelect('retsrc',S.retSrc))
+      +'<div class="card">'+tbl+'<div class="hkey"><span>главная — записи в 2+ разных дня среди дней 7–13 после прихода; вторая — в 3+ дня за первые 14</span>'
+      +'<span>пусто — 14-й день прожит не у всех · прочерк — дни записи неизвестны</span></div></div>';
+    if(fw&&fw.size){
+      var B=['≤ 1 мин','≤ 3 мин','≤ 10 мин','≤ 1 ч','≤ сутки','дольше суток'];
+      var ramp=isDark()?['#B8E5CC','#6CC39E','#3FA077','#2C6E52','#255840','#1E4A36']:['#164B37','#1F6248','#3C9871','#58AF87','#78C59D','#A9DBBF'];
+      var parts=fw.buckets.map(function(n,i){ return { lb:B[i], n:n, c:ramp[i] }; });
+      parts.push({ lb:'Ещё ничего не записали', n:fw.none, c:'var(--context)' });
+      if(fw.unk) parts.push({ lb:'Неизвестно (карточка старого вида)', n:fw.unk, c:'var(--well)' });
+      html+=sec('Время до первой записи','за '+fw.days+' дн.')
+        +'<div class="card"><div class="comp-head"><b>'+nf(fw.size)+'</b> чел. пришли'+(fw.median!=null?' · медиана '+esc(hbDur(fw.median)):'')+'</div>'
+        +stackBar(parts)+legendList(parts,fw.size,-1)+'</div>';
+    }
+    return html;
   }
 
   function insightsBlock(){
@@ -1256,7 +1314,7 @@
       {lb:'Последний раз 7–30 дней назад',n:lc.sleeping,c:'var(--mark-2)'},
       {lb:'Больше месяца не заходили',n:lc.gone,c:'var(--context)'}
     ];
-    return firstDayBlock()+qsBlock()
+    return firstDayBlock()+habitRetention()+qsBlock()
       +sec('Возвращаются ли люди',segSelect('retsrc',S.retSrc))
       +'<div class="card">'+segButtons('ret',[['d','По дням'],['w','По неделям']],S.retMode,'full')+html+key+'<p class="note" style="margin:10px 0 0">'+esc(since+hiddenNote)+'</p></div>'
       +sec('Что с базой сейчас',nf(D.kpi.total)+' чел.')
@@ -1355,7 +1413,7 @@
     var tags=(p.s?'<span class="tag src">'+esc(p.s)+'</span>':'')+(p.r?'<span class="tag">по приглашению</span>':'')
       +(p.b?'<span class="tag">бот</span>':'')+(p.a?'':'<span class="tag">без приложения</span>')+(p.x?'<span class="tag blk">заблокировал</span>':'');
     var ops=opsOf(p);
-    var l2=ops?('<b>'+nf(ops)+'</b> оп.'+(p.w?' · последняя '+ago(p.w):'')+(p.d?' · дней активности '+nf(p.d):'')):'операций нет';
+    var l2=ops?('<b>'+nf(ops)+'</b> оп.'+(p.w?' · последняя '+ago(p.w):'')+(p.d?' · дней активности '+nf(p.d):'')+(p.k!=null?' · дней с записью '+nf(p.k):'')):'операций нет';
     return '<button class="row" data-act="person" data-v="'+esc(p.i)+'"><div class="ava'+(ops?' on':'')+'">'+initial+'</div><div class="row-main">'
       +'<div class="who"><div class="l1"><span class="nm">'+esc(p.n)+'</span>'+(p.u?'<span class="un">@'+esc(p.u)+'</span>':'')+tags+'</div>'
       +'<div class="l2">'+l2+'</div>'
@@ -1440,6 +1498,9 @@
     // Дни с прихода, слева направо: так у новичка видно «три дня — был, не был,
     // был», а не одинокий хвост в конце пустой сетки.
     var cal=cells.slice(firstReal).join('');
+    // Дни ЗАПИСИ (2.16) — той же сеткой: писал / не писал / неизвестно.
+    var ws=p.wstrip||[], wcells=[];
+    for(i=firstReal;i<ws.length;i++) wcells.push('<span class="'+(ws[i]===1?'y':(ws[i]===0?'':'u'))+(i===ws.length-1?' t':'')+'"></span>');
     var weeks=Math.ceil((p.strip.length-firstReal)/7);
     var rows=[];
     function row(t,v,s){ rows.push('<div class="row"><div class="row-main"><div class="who"><div class="t">'+esc(t)+'</div>'+(s?'<div class="s">'+s+'</div>':'')+'</div><div class="v">'+v+'</div></div></div>'); }
@@ -1448,6 +1509,8 @@
     row('Операций в приложении',nf(p.ops),c.dd?('дней с записями: '+nf(c.dd)):'');
     if(p.botOps||p.botLast) row('Записей через бота',nf(p.botOps),p.botLast?('последняя '+esc(ago(p.botLast))):'');
     if(p.lastWrite) row('Последняя запись',esc(dmsk(p.lastWrite)));
+    row('Дней с записью за 30',p.writes30==null?'—':nf(p.writes30),p.writes30==null?'неизвестно: карточка ещё старого вида':'приложение и бот, по местным суткам');
+    if(p.firstWrite&&p.firstWrite>0) row('Первая запись',esc(dtmsk(p.firstWrite))+' МСК',p.firstWrite>=p.firstSeen?('через '+esc(hbDur((p.firstWrite-p.firstSeen)/60000))+' после прихода'):'раньше первой синхронизации');
     row('Уровень и опыт',nf(g.level)+' · '+nf(g.xp)+' XP',g.streakBest?('рекорд серии '+nf(g.streakBest)+' дн.'):'');
     if(g.refs) row('Привёл друзей',nf(g.refs));
     var plan=[]; if(c.bud) plan.push('бюджет'); if(c.lim) plan.push('лимиты: '+c.lim); if(c.gl) plan.push('цели: '+c.gl); if(c.iv) plan.push('активы'); if(c.cat) plan.push('свои категории: '+c.cat);
@@ -1465,6 +1528,7 @@
       +'<div class="sec" style="margin-top:18px"><h2>Активность</h2><span class="aside">'+(weeks>=5?'за 5 недель':'с прихода')+'</span></div>'
       +'<div class="cal">'+cal+'</div>'
       +'<div class="kv" style="margin-top:8px"><span><i class="dotkey" style="background:var(--mark)"></i>был</span><span><i class="dotkey" style="background:var(--well)"></i>не был</span><span><i class="dotkey" style="box-shadow:inset 0 0 0 1px var(--hair)"></i>неизвестно</span></div>'
+      +(wcells.length&&ws.some(function(x){ return x!==null; })?'<div class="sec" style="margin-top:14px"><h2>Дни записи</h2><span class="aside">когда вносил операции</span></div><div class="cal">'+wcells.join('')+'</div>':'')
       +'<div class="group" style="margin-top:16px">'+rows.join('')+'</div>'
       +(secs?'<div class="sec"><h2>Что открывал</h2></div><div class="chips" style="margin-top:0">'+secs+'</div>':'');
   }
@@ -1503,6 +1567,14 @@
         cell('Нажали «Старт» и ушли',nf(b.startOnly),'<span>ни записи, ни приложения</span>')
       ])+(wh?'<div class="card" style="margin-top:10px;padding:13px 16px">'+wh+'</div>':'');
 
+    // Шторка НОВОЙ записи (2.16): сколько раз открывали и сколько закрыли, ничего не записав.
+    var sh=pr.sheet, sheetBlock='';
+    if(sh&&(sh.opens||sh.drops)){
+      sheetBlock=sec('Шторка записи','новая операция')+panel([
+        cell('Открыли',nf(sh.opens),'<span>у '+nf(sh.users)+' чел.</span>',null),
+        cell('Закрыли без записи',nf(sh.drops),'<span>'+pct(sh.drops,sh.opens)+' открытий · у '+nf(sh.dropUsers)+' чел.</span>',null)
+      ]);
+    }
     var secs=pr.sections.map(function(s){ return { label:s.label, n:s.active, under:s.users, sub:'из '+nf(s.users) }; });
     var sectionBlock=sec('Разделы','кто открывал')+'<div class="card">'
       +(secs.length?bars(secs)+'<div class="lgd"><span><i style="background:var(--context)"></i>открывали когда-либо</span><span><i style="background:var(--mark)"></i>из них заходили за 30 дней</span></div>':'<div class="empty">данные ещё собираются</div>')+'</div>';
@@ -1548,7 +1620,7 @@
         +'<div class="facts"><span>по кнопке за неделю <b>'+nf(f.joined7)+'</b></span><span>подписались сами <b>'+nf(f.self||0)+'</b></span><span>уже были подписаны <b>'+nf(f.had)+'</b></span></div>'
         +'</div><p class="note cap">Видели — не будучи подписанными; кто уже был в канале, считается отдельно: задание у него сразу готово.</p>';
     }
-    return fanBlock+botBlock+sectionBlock
+    return fanBlock+botBlock+sheetBlock+sectionBlock
       +sec('Глубина использования','')+'<div class="grid g2 start">'+planBlock+opsBlock+daysBlock+setBlock+'</div>'
       +sec('Игра','средний уровень '+esc(String(g.avgLevel)))
       +'<p class="note" style="margin:-4px 4px 10px">Опыта у всех <b>'+nf(g.sumXp)+'</b> · монет <b>'+nf(g.sumCoins)+'</b></p>'

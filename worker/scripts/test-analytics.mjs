@@ -26,6 +26,17 @@ import {
   firstDayOutcome,
   digestText,
   snapshotRow,
+  buildUserCard,
+  createdAtOfId,
+  fitMeta,
+  firstWriteTimes,
+  habitCohorts,
+  habitWeek,
+  mergePerson,
+  writeDaysIn,
+  writeView,
+  EVENT_CODE,
+  META_BUDGET,
 } from '../src/analytics.ts'
 
 let failed = 0
@@ -305,4 +316,100 @@ if (failed) {
   check('первый день: вчерашних и старше месяца не берём; бот не смог написать — 1', fd.goneTotal === 3 && fd.goneNoBot === 1, fd)
 }
 
-console.log(`test-analytics: ${passed} проверок — маски, бот, метки, люди, воронка, удержание, сводка`)
+/* ---------- Дни записи (2.16): маска по моменту создания операции ---------- */
+{
+  const T = Date.parse('2026-12-21T12:00:00.000Z')
+  const idAt = (ms, pre = 'c') => pre + 'abcdefgh'.slice(0, 8) + ms.toString(36)
+  const tx = (ms, extra = {}) => ({ id: idAt(ms), date: new Date(ms - 5 * 86400e3).toISOString(), amount: 1, ...extra })
+  const blob = (txs) => JSON.stringify({ state: { transactions: txs }, version: 21 })
+  const dayOf = (iso) => Math.floor(Date.parse(iso + 'T00:00:00Z') / 86400e3)
+  // 20.12 22:30 UTC: в МСК уже 21.12 01:30, в Лондоне (tz 0) ещё 20.12, в Нью-Йорке (−300) — 20.12 17:30.
+  const late = Date.parse('2026-12-20T22:30:00.000Z')
+  const early = Date.parse('2026-12-19T10:00:00.000Z')
+  const txs = [
+    tx(late),
+    tx(early),
+    tx(early + 60_000), // тот же день — не второй день
+    { ...tx(Date.parse('2026-12-15T10:00:00Z')), id: 'imp_' + idAt(Date.parse('2026-12-15T10:00:00Z')).slice(1) }, // импорт
+    tx(Date.parse('2026-12-16T10:00:00Z'), { adjust: true }), // «Сверить баланс»
+    { id: 'плохой-id-без-хвоста', date: '2026-12-17T10:00:00Z' }, // чужой формат
+    { id: 'c' + 'zzzzzzzz', date: '2026-12-17T10:00:00Z' }, // хвост из далёкого будущего
+    { id: 42 },
+  ]
+  const msk = buildUserCard(blob(txs), { now: T })
+  const lon = buildUserCard(blob(txs), { tz: 0, now: T })
+  const ny = buildUserCard(blob(txs), { tz: -300, now: T })
+  eq('дни записи: без пояса — МСК, полночь МСК переводит запись в 21.12', [msk.wn, msk.wd], [2, dayOf('2026-12-21')])
+  eq('дни записи: Лондон — та же запись ещё 20.12', [lon.wn, lon.wd], [2, dayOf('2026-12-20')])
+  eq('дни записи: Нью-Йорк — 20.12', ny.wd, dayOf('2026-12-20'))
+  eq('дни записи: f1 — самый ранний момент создания, импорт и adjust не в счёт', msk.f1, early)
+  eq('дни записи: чужой пояс — как МСК', buildUserCard(blob(txs), { tz: 7, now: T }).wd, msk.wd)
+  eq('дни записи: только импорт и adjust — 0 дней, маски нет', (() => { const c = buildUserCard(blob(txs.slice(3, 5)), { now: T }); return [c.wn, c.wm, c.f1] })(), [0, undefined, undefined])
+  check('createdAtOfId: хвост вне 2020…завтра — null', createdAtOfId('c' + 'zzzzzzzz', T) === null && createdAtOfId('c00000001', T) === null && createdAtOfId('cabc' + T.toString(36), T) === T)
+  // День записи ≠ дата операции: трата задним числом — день, когда внесли.
+  const back = buildUserCard(blob([{ id: idAt(T), date: '2026-11-01T10:00:00Z' }]), { now: T })
+  eq('дни записи: трата задним числом — сегодняшний день записи', [back.wn, back.wd, back.ft !== back.wd], [1, dayOf('2026-12-21'), true])
+  // Больше 64 дней — маска держит окно, wn — всё.
+  const many = []
+  for (let i = 0; i < 100; i++) many.push(tx(T - i * 86400e3))
+  const mc = buildUserCard(blob(many), { now: T })
+  const view = writeView({ c: mc }, undefined, undefined)
+  check('дни записи: 100 дней — wn 100, маска 64, раньше окна неизвестно', mc.wn === 100 && view.days.length === 64 && view.from === view.days[0], { wn: mc.wn, n: view.days.length, from: view.from, d0: view.days[0] })
+  // Бюджет метаданных: большая настоящая карточка с ev и всеми метками влезает целиком.
+  const big = []
+  for (let i = 0; i < 3000; i++) { const t = T - i * 3.1 * 3600e3; big.push({ id: 'c' + 'k2j3h4g5' + t.toString(36), date: new Date(t).toISOString(), currency: ['RUB', 'USD', 'EUR', 'AMD', 'GEL', 'KZT', 'TRY', 'THB'][i % 8] }) }
+  const events = Object.fromEntries(Object.keys(EVENT_CODE).map((k) => [k, 987654]))
+  const bigState = { transactions: big, events, budgets: { total: 5000, categories: { a: 1, b: 2, c: 3, d: 4, e: 5, f: 6 } }, goals: new Array(12).fill({}), investments: [{}, {}, {}], customCategories: new Array(40).fill({}), currency: 'RUB', language: 'ru', themeMode: 'system', debts: [{ due: '2026-12-25' }, { due: '2026-12-28' }, { due: '2027-01-03' }, { due: '2027-02-05' }] }
+  const bc = buildUserCard(JSON.stringify({ state: bigState, version: 21 }), { tz: 330, now: T })
+  const bm = { updatedAt: T, firstSeen: T - 9e10, c: bc, vm: 'ffffffffffffffff', vd: 20808, seen: T, tz: 330 }
+  const fm = fitMeta(bm)
+  check('бюджет метаданных: большая карточка с ev и днями записи влезает без обрезки', fm === bm && JSON.stringify(fm).length <= META_BUDGET && fm.c.ev && fm.c.wm, JSON.stringify(bm).length)
+  const huge = fitMeta({ ...bm, c: { ...bc, ev: Object.fromEntries(Array.from({ length: 80 }, (_, i) => ['x' + i, 987654321])), cur: 'XXXXXXXXXXXX' } })
+  check('бюджет метаданных: не влезло и без ev — дни записи остаются', JSON.stringify(huge).length <= META_BUDGET && huge.c && huge.c.wm === bc.wm && huge.c.wn === bc.wn)
+}
+
+/* ---------- Северная метрика: недельные когорты по дням записи ---------- */
+{
+  const T = Date.parse('2026-12-21T12:00:00.000Z') // понедельник
+  const D = 86400e3
+  const idAt = (ms) => 'cqwertyui' + ms.toString(36)
+  const person = (id, arrived, writeOffsets, opts = {}) => {
+    const txs = writeOffsets.map((o) => ({ id: idAt(arrived + o * D + 3600e3), date: '2026-01-01T00:00:00Z' }))
+    const c = opts.old ? { ops: txs.length } : buildUserCard(JSON.stringify({ state: { transactions: txs } }), { now: T })
+    return mergePerson(id, { updatedAt: arrived + D, firstSeen: arrived, c }, undefined, undefined, undefined, false, false)
+  }
+  // Когорта недели 30.11 (14-й день прожит у всех): 4 человека.
+  const w1 = Date.parse('2026-11-30T09:00:00Z')
+  const ps = [
+    person('1', w1, [0, 8, 10]), // главная да (8 и 10), вторичная да (3 дня)
+    person('2', w1 + D, [0, 1, 2]), // главная нет, вторичная да
+    person('3', w1 + 2 * D, [0, 9]), // ни то ни другое
+    person('4', w1, [0, 8, 9], { old: true }), // карточка старого вида — неизвестно
+    // Неделя 14.12 — 14-й день ещё не прожит.
+    person('5', Date.parse('2026-12-15T09:00:00Z'), [0, 1, 2]),
+  ]
+  const rows = habitCohorts(ps, T, 4)
+  const r30 = rows.find((r) => r.week === '2026-11-30')
+  eq('когорта 30.11: n 4, известно 3, главная 1, вторичная 2', [r30.size, r30.state, r30.base, r30.main, r30.sec], [4, 'ok', 3, 1, 2])
+  const r14 = rows.find((r) => r.week === '2026-12-14')
+  eq('когорта 14.12: незрелая — пусто', [r14.size, r14.state, r14.base], [1, 'wait', 0])
+  eq('когорта 07.12: никого', rows.find((r) => r.week === '2026-12-07').size, 0)
+  // Вне окна маски: пришёл 100 дней назад — дни 0–13 раньше окна, прочерк (base 0).
+  const old = person('9', T - 100 * D, Array.from({ length: 100 }, (_, i) => i))
+  const ro = habitCohorts([old], T, 16).find((r) => r.size === 1)
+  check('когорта вне окна маски — дни записи неизвестны', !ro || (ro.state === 'ok' && ro.base === 0), ro)
+  check('writeDaysIn: раньше окна — null, в окне — число', writeDaysIn(old, T / D - 90, T / D) === null && writeDaysIn(old, Math.floor(T / D) - 6, Math.floor(T / D)) === 6)
+  // Время до первой записи: корзины.
+  const ft = firstWriteTimes([
+    person('a', T - 2 * D, [0]), // +1 ч → ≤ 1 ч
+    mergePerson('b', { updatedAt: T - D, firstSeen: T - D, c: buildUserCard(JSON.stringify({ state: { transactions: [{ id: idAt(T - D + 30_000) }] } }), { now: T }) }, undefined, undefined, undefined, false, false), // 30 с
+    mergePerson('c', { updatedAt: T - D, firstSeen: T - D, c: buildUserCard(JSON.stringify({ state: { transactions: [] } }), { now: T }) }, undefined, undefined, undefined, false, false), // не писал
+    person('d', T - 3 * D, [0], { old: true }), // неизвестно
+    person('e', T - 40 * D, [0]), // вне 30 дней
+  ], T)
+  eq('время до первой записи: ≤1 мин, ≤1 ч, нет, неизвестно', [ft.size, ft.buckets, ft.none, ft.unk], [4, [1, 0, 0, 1, 0, 0], 1, 1])
+  const hw = habitWeek([person('x', T - 20 * D, [14, 16, 19]), person('y', T - 20 * D, [19]), person('z', T - 20 * D, [0], { old: true })], T)
+  eq('неделя: 2+ дня — 1, хоть один — 2, неизвестно — 1', [hw.w2, hw.wr, hw.known, hw.unknown], [1, 2, 2, 1])
+}
+
+console.log(`test-analytics: ${passed} проверок — маски, бот, метки, люди, воронка, удержание, сводка, дни записи, северная метрика`)

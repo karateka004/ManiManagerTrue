@@ -18,8 +18,10 @@
 import type { Env } from './env'
 import {
   DAY_MS,
+  MASK_DAYS,
   MSK_OFFSET_MS,
   isMask,
+  markDay,
   maskDays,
   maskWindowStart,
   mskDateStr,
@@ -58,6 +60,9 @@ export const EVENT_CODE: Record<string, string> = {
   open_leaderboard: 'r',
   use_repeat: 'e',
   use_search: 's',
+  // 2.16: шторка НОВОЙ записи — открыли и закрыли, ничего не записав (правка не в счёт).
+  add_open: 'o',
+  add_drop: 'd',
 }
 
 export interface UserCard {
@@ -90,6 +95,24 @@ export interface UserCard {
   ev?: Record<string, number>
   /** Версия persist-стора — видно, кто ещё не обновился. */
   v?: number
+  /**
+   * Дни ЗАПИСИ (2.16) — когда операции создавали, а не на какие даты их
+   * записали: трата за прошлую пятницу, внесённая сегодня, — сегодняшний день
+   * записи. Момент создания — хвост id (см. createdAtOf), сутки — местные, по
+   * поясу из метаданных (`tz`; нет — МСК). Импорт (`imp_…`) и «Сверить баланс»
+   * (`adjust`) днями записи не считаются. Маска того же вида, что у активности
+   * (days.ts): 64 дня, `wd` — номер местных суток последнего дня записи.
+   */
+  wm?: string
+  wd?: number
+  /**
+   * Всего разных дней записи. Есть у каждой карточки 2.16+ (0 — записей нет);
+   * нет поля — карточка старого вида: дни записи неизвестны, её пересчитает
+   * следующая отправка или дозаполнение (backfillCards).
+   */
+  wn?: number
+  /** Самый ранний момент создания операции, epoch ms: время от прихода до первой записи. */
+  f1?: number
 }
 
 export interface DataMeta {
@@ -107,12 +130,54 @@ export interface DataMeta {
 }
 
 /** Потолок метаданных KV — 1024 байта. Держимся ниже с запасом. */
-const META_BUDGET = 950
+export const META_BUDGET = 950
 
 const EPOCH_DAY = 86_400_000
 
+/* ---------- Дни записи: когда операции создавали ---------- */
+
+/** Пояс без данных — МСК, как у напоминаний (DEFAULT_TZ в reminders.ts). */
+export const WRITE_TZ_DEFAULT = 180
+/** id операций, пришедших импортом (CSV в Настройках и файлом в бот): днём записи не считаются. */
+export const IMPORT_ID_PREFIX = 'imp_'
+/** Хвост cuid — Date.now() в base36, восемь знаков до 2059 года. */
+const STAMP_LEN = 8
+/** Раньше этого момента наших id не было — значит, хвост не метка времени. */
+const STAMP_MIN = Date.UTC(2020, 0, 1)
+
+/**
+ * Пояс из метаданных: минуты от UTC, кратные 15, от −12 до +14 часов (та же
+ * проверка, что cleanTz в reminders.ts; своя копия — аналитика остаётся чистой и
+ * не тянет модуль рассылки). Чужое и пустое — МСК.
+ */
+export function writeTz(x: unknown): number {
+  return typeof x === 'number' && Number.isInteger(x) && x >= -720 && x <= 840 && x % 15 === 0 ? x : WRITE_TZ_DEFAULT
+}
+
+/** Номер местных суток (как mskDay, но для любого пояса): сутки N — та же дата календаря, что у mskDay. */
+export function writeLocalDay(ms: number, tz: number): number {
+  return Math.floor((ms + tz * 60_000) / DAY_MS)
+}
+
+/**
+ * Когда создана операция с таким id — копия createdAtOf из src/lib/syncMerge.ts.
+ * null — хвост не наш (id чужого формата, испорченный, из будущего): такая
+ * операция днём записи не считается, а не попадает в выдуманный день.
+ */
+export function createdAtOfId(id: unknown, now = Date.now()): number | null {
+  if (typeof id !== 'string' || id.length < STAMP_LEN + 1) return null
+  const tail = id.slice(-STAMP_LEN)
+  if (!/^[0-9a-z]+$/.test(tail)) return null
+  const t = parseInt(tail, 36)
+  return t >= STAMP_MIN && t <= now + DAY_MS ? t : null
+}
+
 /** Собрать карточку из persist-блоба. null — блоб не разобрать. */
-export function buildUserCard(blob: string): UserCard | null {
+export function buildUserCard(
+  blob: string,
+  /** tz — пояс из метаданных ключа (минуты от UTC; нет — МСК); now — для тестов. */
+  opts: { tz?: unknown; now?: number } = {},
+): UserCard | null {
   let state: Record<string, unknown>
   let version: unknown
   try {
@@ -127,11 +192,17 @@ export function buildUserCard(blob: string): UserCard | null {
   const len = (x: unknown) => (Array.isArray(x) ? x.length : 0)
   const str = (x: unknown) => (typeof x === 'string' && x.length <= 12 ? x : undefined)
 
-  const txs = Array.isArray(state.transactions) ? (state.transactions as { date?: unknown; currency?: unknown }[]) : []
+  const txs = Array.isArray(state.transactions)
+    ? (state.transactions as { id?: unknown; date?: unknown; currency?: unknown; adjust?: unknown }[])
+    : []
+  const tz = writeTz(opts.tz)
+  const now = opts.now ?? Date.now()
   let first = Infinity
   let last = -Infinity
+  let firstMade = Infinity
   const currencies = new Set<string>()
   const days = new Set<number>()
+  const writeDays = new Set<number>()
   for (const t of txs) {
     const ms = typeof t?.date === 'string' ? Date.parse(t.date) : NaN
     if (Number.isFinite(ms)) {
@@ -140,6 +211,15 @@ export function buildUserCard(blob: string): UserCard | null {
       if (days.size < 3650) days.add(Math.floor(ms / EPOCH_DAY))
     }
     if (typeof t?.currency === 'string' && currencies.size < 12) currencies.add(t.currency)
+    // День записи — местные сутки момента создания. Импорт и корректировка
+    // баланса — не запись руками, их пропускаем.
+    if (t && t.adjust !== true && typeof t.id === 'string' && !t.id.startsWith(IMPORT_ID_PREFIX)) {
+      const made = createdAtOfId(t.id, now)
+      if (made !== null) {
+        if (made < firstMade) firstMade = made
+        if (writeDays.size < 4000) writeDays.add(writeLocalDay(made, tz))
+      }
+    }
   }
 
   const budgets = (state.budgets ?? {}) as Record<string, unknown>
@@ -179,6 +259,18 @@ export function buildUserCard(blob: string): UserCard | null {
   if (due.length) card.du = [...new Set(due)].sort((a, b) => a - b).slice(0, 4)
   if (Object.keys(ev).length) card.ev = ev
   if (typeof version === 'number') card.v = version
+  // Дни записи: маска последних 64 дней (по возрастанию — markDay сдвигает окно
+  // вперёд), всего дней и первый момент. wn есть всегда — признак карточки 2.16.
+  card.wn = writeDays.size
+  if (writeDays.size) {
+    const sorted = [...writeDays].sort((a, b) => a - b)
+    const lastDay = sorted[sorted.length - 1]
+    let mask: DayMask | undefined
+    for (const d of sorted) if (d > lastDay - MASK_DAYS) mask = markDay(mask, d)
+    card.wm = mask!.m
+    card.wd = mask!.d
+    card.f1 = firstMade
+  }
   return card
 }
 
@@ -193,6 +285,15 @@ export function fitMeta(meta: DataMeta): DataMeta {
     const trimmed: DataMeta = { ...meta, c: { ...meta.c } }
     delete trimmed.c!.ev
     if (JSON.stringify(trimmed).length <= META_BUDGET) return trimmed
+  }
+  // Последний шаг перед голыми метаданными: счёт операций и дни записи (2.16) —
+  // на них держатся удержание и северная метрика.
+  if (meta.c) {
+    const c = meta.c
+    const core: UserCard = { ops: c.ops }
+    for (const k of ['ft', 'lt', 'dd', 'v', 'wn', 'wm', 'wd', 'f1'] as const) if (c[k] !== undefined) (core as unknown as Record<string, unknown>)[k] = c[k]
+    const slim: DataMeta = { ...meta, c: core }
+    if (JSON.stringify(slim).length <= META_BUDGET) return slim
   }
   const bare: DataMeta = { updatedAt: meta.updatedAt, firstSeen: meta.firstSeen }
   if (meta.tz !== undefined) bare.tz = meta.tz
@@ -280,6 +381,22 @@ export interface Person {
   knownFrom: number
   /** Последняя запись операции (в приложении или боту), epoch ms; 0 — не было. */
   lastWrite: number
+  /**
+   * Дни ЗАПИСИ (2.16), по возрастанию: приложение (местные сутки создания
+   * операций — карточка) ∪ бот (сутки МСК записей боту). Номер суток — дата
+   * календаря, как у mskDay.
+   */
+  wdays: number[]
+  /**
+   * С какого дня `wdays` знают правду: раньше — за краем окна масок;
+   * +Infinity — дни записи неизвестны (карточка старого вида или её нет).
+   */
+  wFrom: number
+  /** Пояс приложения (минуты от UTC; нет — МСК) и местный день прихода: от него считаются «дни 7–13». */
+  tz: number
+  lday: number
+  /** Первая запись, epoch ms: Infinity — записей нет, null — неизвестно. */
+  firstWrite: number | null
 }
 
 export interface Collected {
@@ -287,6 +404,10 @@ export interface Collected {
   /** Сколько облачных ключей с карточкой / всего. */
   withCard: number
   cloudKeys: number
+  /** Карточек старого вида (без дней записи, до 2.16). */
+  oldCards?: number
+  /** Ключей, которые ждут дозаполнения: карточки нет или она старого вида, и ключ молчит больше двух суток. */
+  stale?: number
   /**
    * Первый день, с которого маски знают активность всех людей; null — масок
    * ещё нет ни у кого. Раньше этого дня посуточной правды нет.
@@ -321,6 +442,74 @@ function maskOf(m: unknown, d: unknown): DayMask | undefined {
 function botMeta(x: InboxMeta | null | undefined): InboxMeta | undefined {
   if (!x || typeof x !== 'object' || typeof x.n !== 'number') return undefined
   return x
+}
+
+/**
+ * Дни записи человека: карточка приложения ∪ маска бота.
+ *
+ * Приложение: у карточки 2.16 есть `wn` — маска местных суток (wn === 0 — не
+ * записывал вовсе; все дни влезли в окно — до окна записей не было, знаем всё).
+ * Карточки нет или она старого вида — дни записи неизвестны; кроме тех, у кого
+ * нет облачного ключа и в рейтинге ноль операций: они в приложении не писали.
+ * Бот: маска суток МСК; без маски (очередь старше масок) знаем только, что после
+ * последней записи записей не было. Отменённые записи маска бота не снимает.
+ */
+export function writeView(
+  m: DataMeta | undefined,
+  e: Pick<LbEntry, 'ops'> | undefined,
+  b: InboxMeta | undefined,
+): { days: number[]; from: number; first: number | null } {
+  const set = new Set<number>()
+  let from = -Infinity
+  let first: number | null = Infinity
+  const c = m?.c
+  if (c && typeof c.wn === 'number') {
+    if (c.wn > 0) {
+      const mk = maskOf(c.wm, c.wd)
+      if (mk) {
+        const ds = maskDays(mk)
+        for (const d of ds) set.add(d)
+        if (ds.length < c.wn) from = maskWindowStart(mk)
+      } else from = Infinity
+      first = typeof c.f1 === 'number' && Number.isFinite(c.f1) ? c.f1 : null
+    }
+  } else if (m || (e?.ops ?? 0) > 0) {
+    from = Infinity
+    first = null
+  }
+  if (b && (b.n ?? 0) > 0) {
+    const mk = maskOf(b.m, b.d)
+    const bf = typeof b.f === 'number' && Number.isFinite(b.f) && b.f > 0 ? b.f : null
+    if (mk) {
+      for (const d of maskDays(mk)) set.add(d)
+      // Первая запись боту внутри окна — до окна записей боту не было.
+      if (bf === null || mskDay(bf) < maskWindowStart(mk)) from = Math.max(from, maskWindowStart(mk))
+    } else {
+      from = Math.max(from, typeof b.l === 'number' && b.l > 0 ? mskDay(b.l) + 1 : Infinity)
+    }
+    if (first !== null && bf !== null) first = Math.min(first, bf)
+  }
+  return { days: [...set].sort((x, y) => x - y), from, first }
+}
+
+/**
+ * Сколько разных дней записи в отрезке [a, z] (номера суток включительно).
+ * null — отрезок начинается раньше, чем дни записи человека известны.
+ */
+export function writeDaysIn(p: Pick<Person, 'wdays' | 'wFrom'>, a: number, z: number): number | null {
+  if (a < p.wFrom) return null
+  let n = 0
+  for (let i = p.wdays.length - 1; i >= 0; i--) {
+    const d = p.wdays[i]
+    if (d < a) break
+    if (d <= z) n++
+  }
+  return n
+}
+
+/** Местный «сегодня» человека — номер суток по его поясу. */
+export function localToday(p: Pick<Person, 'tz'>, now: number): number {
+  return writeLocalDay(now, p.tz)
 }
 
 /**
@@ -364,6 +553,8 @@ export function mergePerson(
   const ltMs = card?.lt !== undefined ? card.lt * EPOCH_DAY : 0
   const botLast = b && typeof b.l === 'number' && (b.n ?? 0) > 0 ? b.l : 0
   const lastWrite = Math.max(ltMs, botLast)
+  const w = writeView(m, e, b)
+  const tz = writeTz(m?.tz)
 
   return {
     id,
@@ -389,6 +580,11 @@ export function mergePerson(
     days,
     knownFrom,
     lastWrite,
+    wdays: w.days,
+    wFrom: w.from,
+    tz,
+    lday: writeLocalDay(firstSeen, tz),
+    firstWrite: w.first,
   }
 }
 
@@ -439,8 +635,15 @@ export function assemble(
   claimed: string[],
   blocked: string[],
   remind: [string, unknown][] = [],
+  now = Date.now(),
 ): Collected {
   const meta = new Map(data)
+  let oldCards = 0
+  let stale = 0
+  for (const m of meta.values()) {
+    if (m?.c && typeof m.c.wn !== 'number') oldCards++
+    if (cardStale(m) && keyQuiet(m, now)) stale++
+  }
   const choices = new Map<string, '1' | '0' | 'b' | 'n'>()
   for (const [id, v] of remind) if (v === '1' || v === '0' || v === 'b' || v === 'n') choices.set(id, v)
   const bots = new Map<string, InboxMeta>()
@@ -482,7 +685,7 @@ export function assemble(
     }
   }
   people.sort((a, b) => b.lastSeen - a.lastSeen)
-  return { people, withCard, cloudKeys: meta.size, trackFrom, lb }
+  return { people, withCard, cloudKeys: meta.size, oldCards, stale, trackFrom, lb }
 }
 
 /* ------------------------------------------------------------------ */
@@ -596,6 +799,12 @@ export interface MetricsRow {
   writers?: number
   /** Из пришедших в этот день — сколько успели записать операцию (в тот же день). */
   newAct?: number
+  /**
+   * 2.16: сколько человек записывали операции в 2+ разных дня за 7 суток по этот
+   * день включительно — по дням ЗАПИСИ (маски карточек и бота), только те, чьи
+   * дни записи известны. Новый ряд рядом со старыми, старые не меняются.
+   */
+  w2?: number
 }
 
 export interface WebhookHealth {
@@ -621,7 +830,11 @@ export const EVENT_LABELS: Record<string, string> = {
   customize: 'Оформление',
   open_achievements: 'Достижения',
   open_leaderboard: 'Лидерборд',
+  add_open: 'Шторка записи: открыли',
+  add_drop: 'Шторка записи: закрыли без записи',
 }
+/** События шторки записи — не «разделы»: их показывает отдельная строка «Продукта». */
+const SHEET_EVENTS = new Set(['add_open', 'add_drop'])
 const CODE_EVENT: Record<string, string> = Object.fromEntries(Object.entries(EVENT_CODE).map(([ev, code]) => [code, ev]))
 
 /** Дни в днях удержания: D1, D3, D7, D14, D30. */
@@ -769,6 +982,150 @@ function d1Today(ps: Person[], trackFrom: number | null, today: number): { base:
   return { base, n }
 }
 
+/* ---------- Привычка записи (2.16): дни ЗАПИСИ, а не дни захода ---------- */
+
+/** Недельных когорт в блоке «Привычка записи» на «Удержании». */
+export const HABIT_WEEKS = 8
+
+export interface HabitRow {
+  /** Понедельник недели прихода (МСК). */
+  week: string
+  /** Новичков в когорте (без оценочной даты прихода). */
+  size: number
+  /** 'wait' — у кого-то из когорты 14-й день ещё не прожит: ячейки пустые. */
+  state: 'ok' | 'wait'
+  /** Из скольких известны дни записи (у остальных карточка старого вида или окно маски не достаёт). */
+  base: number
+  /** Главная: записи в 2+ разных дня среди дней 7–13 после прихода. */
+  main: number
+  /** Вторичная: записи в 3+ разных дня за первые 14 дней (0–13). */
+  sec: number
+}
+
+/**
+ * Северная метрика: сложилась ли привычка записывать. Недельные когорты по
+ * дню прихода (МСК); дни после прихода — по местным суткам человека. Когорта
+ * зрелая, когда у всех её людей 14-й день прожит целиком.
+ */
+export function habitCohorts(ps: Person[], now: number, weeks = HABIT_WEEKS): HabitRow[] {
+  const today = mskDay(now)
+  const thisWeek = weekStartDay(today)
+  const groups = byArrival(
+    ps.filter((p) => !p.approx),
+    (p) => weekStartDay(p.fday),
+  )
+  const rows: HabitRow[] = []
+  for (let w = thisWeek; w > thisWeek - weeks * 7; w -= 7) {
+    const cohort = groups.get(w) ?? []
+    const mature = cohort.every((p) => localToday(p, now) > p.lday + 13)
+    let base = 0
+    let main = 0
+    let sec = 0
+    if (mature) {
+      for (const p of cohort) {
+        const all = writeDaysIn(p, p.lday, p.lday + 13)
+        if (all === null) continue
+        base++
+        if (all >= 3) sec++
+        if ((writeDaysIn(p, p.lday + 7, p.lday + 13) ?? 0) >= 2) main++
+      }
+    }
+    rows.push({ week: mskDateStr(mskDayStart(w)), size: cohort.length, state: mature ? 'ok' : 'wait', base, main, sec })
+  }
+  return rows
+}
+
+/** Корзины «время до первой записи», минуты (≤); последняя корзина — больше суток. */
+export const FIRST_WRITE_BUCKETS = [1, 3, 10, 60, 1440]
+
+/**
+ * Время от прихода (первое касание: бот, приложение, реклама) до первой записи
+ * у пришедших за `days` суток. Первая запись — самый ранний момент создания
+ * операции (карточка, `f1`) или первая запись боту.
+ */
+export function firstWriteTimes(ps: Person[], now: number, days = 30) {
+  const out = { days, size: 0, buckets: new Array(FIRST_WRITE_BUCKETS.length + 1).fill(0) as number[], none: 0, unk: 0, median: null as number | null }
+  const mins: number[] = []
+  for (const p of ps) {
+    if (p.approx || p.firstSeen < now - days * DAY_MS || p.firstSeen > now) continue
+    out.size++
+    const f = p.firstWrite
+    if (f === null) {
+      out.unk++
+      continue
+    }
+    if (f === Infinity) {
+      out.none++
+      continue
+    }
+    // Записи раньше прихода (вёл учёт в браузере до первой синхронизации) — «сразу».
+    const m = Math.max(0, (f - p.firstSeen) / 60_000)
+    mins.push(m)
+    const i = FIRST_WRITE_BUCKETS.findIndex((b) => m <= b)
+    out.buckets[i === -1 ? FIRST_WRITE_BUCKETS.length : i]++
+  }
+  if (mins.length) {
+    mins.sort((a, b) => a - b)
+    const mid = mins.length >> 1
+    out.median = Math.round((mins.length % 2 ? mins[mid] : (mins[mid - 1] + mins[mid]) / 2) * 10) / 10
+  }
+  return out
+}
+
+/**
+ * Привычка за 7 дней — для «Сводки»: у кого дни записи известны, сколько писали
+ * хоть в один день и в 2+ разных дня (окно — местные сутки человека), сколько
+ * дней на пишущего, неделей раньше и ряд «2+ дня» за 14 дней.
+ */
+export function habitWeek(ps: Person[], now: number) {
+  let known = 0
+  let unknown = 0
+  let wr = 0
+  let w2 = 0
+  let days = 0
+  let w2prev = 0
+  let knownPrev = 0
+  const spark = new Array(14).fill(0) as number[]
+  for (const p of ps) {
+    if (p.firstSeen > now) continue
+    const lt = localToday(p, now)
+    const n = writeDaysIn(p, lt - 6, lt)
+    if (n === null) {
+      unknown++
+      continue
+    }
+    known++
+    if (n >= 1) {
+      wr++
+      days += n
+    }
+    if (n >= 2) w2++
+    const prev = writeDaysIn(p, lt - 13, lt - 7)
+    if (prev !== null) {
+      knownPrev++
+      if (prev >= 2) w2prev++
+    }
+    // Ряд: у кого за 20 дней меньше двух дней записи, во все точки даёт ноль.
+    if ((writeDaysIn(p, lt - 19, lt) ?? 0) < 2) continue
+    for (let i = 0; i < 14; i++) {
+      const e = lt - 13 + i
+      if ((writeDaysIn(p, e - 6, e) ?? 0) >= 2) spark[i]++
+    }
+  }
+  return { known, unknown, wr, w2, days, avg: wr ? Math.round((days / wr) * 10) / 10 : 0, w2prev, knownPrev, spark }
+}
+
+/** Отметки дней записи за последние `span` суток (номера — даты календаря): 1 — писал, 0 — нет, null — неизвестно. */
+export function writeStrip(p: Person, today: number, span: number): (0 | 1 | null)[] {
+  const out: (0 | 1 | null)[] = []
+  const first = Math.min(p.lday, p.fday)
+  for (let d = today - span + 1; d <= today; d++) {
+    if (d < first || d < p.wFrom) out.push(null)
+    else out.push(binaryHas(p.wdays, d) ? 1 : 0)
+  }
+  return out
+}
+
 export interface PersonRow {
   i: string
   n: string
@@ -783,6 +1140,8 @@ export interface PersonRow {
   a?: 1
   w?: number
   d?: number
+  /** 2.16: дней с записью за 30 суток (приложение ∪ бот); нет — неизвестно. */
+  k?: number
   xp: number
   rf?: number
   e?: 1
@@ -951,7 +1310,15 @@ export function computeDashboard(
   /* ---------- Сегменты ---------- */
   const segs = segmentsFor(ps)
   const funnels: Record<string, Record<string, ReturnType<typeof funnelOf>>> = {}
-  const retention: Record<string, { daily: ReturnType<typeof retentionDaily>; weekly: ReturnType<typeof retentionWeekly> }> = {}
+  const retention: Record<
+    string,
+    {
+      daily: ReturnType<typeof retentionDaily>
+      weekly: ReturnType<typeof retentionWeekly>
+      habit: HabitRow[]
+      first: ReturnType<typeof firstWriteTimes>
+    }
+  > = {}
   const sources: {
     key: string
     label: string
@@ -972,6 +1339,8 @@ export function computeDashboard(
     retention[seg.key] = {
       daily: retentionDaily(members, tf, today),
       weekly: retentionWeekly(members, tf, today, now),
+      habit: habitCohorts(members, now),
+      first: firstWriteTimes(members, now),
     }
     if (seg.key === 'all') continue
     const d1s = d1Recent(members, tf, today)
@@ -996,6 +1365,9 @@ export function computeDashboard(
   const planning = { cards: 0, budget: 0, limits: 0, goals: 0, invest: 0, cats: 0, demo: 0 }
   const opsBuckets = [0, 0, 0, 0, 0] // 0 / 1–4 / 5–19 / 20–99 / 100+
   const daysBuckets = [0, 0, 0, 0, 0] // 1 / 2–3 / 4–7 / 8–30 / 31+
+  // Шторка НОВОЙ записи (2.16): у скольких есть счётчики, сколько раз открыли и
+  // сколько из них закрыли, ничего не записав.
+  const sheet = { users: 0, opens: 0, drops: 0, dropUsers: 0 }
   const bump = (m: Record<string, number>, k?: string | number) => {
     if (k === undefined) return
     const key = String(k)
@@ -1020,9 +1392,19 @@ export function computeDashboard(
     bump(dist.version, c.v)
     if (c.ev) {
       const activeNow = p.lastSeen >= d30
+      const opened = c.ev[EVENT_CODE.add_open] ?? 0
+      const dropped = c.ev[EVENT_CODE.add_drop] ?? 0
+      if (opened > 0) {
+        sheet.users++
+        sheet.opens += opened
+      }
+      if (dropped > 0) {
+        sheet.dropUsers++
+        sheet.drops += dropped
+      }
       for (const code of Object.keys(c.ev)) {
         const ev = CODE_EVENT[code]
-        if (!ev) continue
+        if (!ev || SHEET_EVENTS.has(ev)) continue
         const s = sections[ev] ?? { users: 0, total: 0, active: 0 }
         s.users++
         s.total += c.ev[code]
@@ -1066,8 +1448,17 @@ export function computeDashboard(
     if (p.approx) r.e = 1
     const recent = p.days.filter((d) => d > today - 30).length
     if (recent) r.d = recent
+    const lt = localToday(p, now)
+    const wrote = writeDaysIn(p, lt - 29, lt)
+    if (wrote !== null) r.k = wrote
     return r
   })
+
+  /* ---------- Привычка записи (2.16) ---------- */
+  // Последняя зрелая когорта с известными днями записи — одно число для «Сводки».
+  const habitAll = retention.all?.habit ?? []
+  const lastCohort = habitAll.find((r) => r.state === 'ok' && r.base > 0) ?? null
+  const habit = { ...habitWeek(ps, now), cohort: lastCohort }
 
   const kpi = {
     total: ps.length,
@@ -1112,9 +1503,13 @@ export function computeDashboard(
       total: ps.length,
       pct: pct(c.withCard, c.cloudKeys),
       launchOnly: ps.filter((p) => p.inApp).length - c.cloudKeys,
+      /** Карточек без дней записи (до 2.16) и сколько из них можно дозаполнить сейчас (ключ молчит > 48 ч). */
+      oldCards: c.oldCards ?? 0,
+      stale: c.stale ?? 0,
     },
     kpi,
     spark,
+    habit,
     today: { hours, hoursY, hourNow, act: todayAct, bot: todayBot, newcomers: newcomers.slice(0, 60) },
     segments: segs.map((s) => ({ key: s.key, label: s.label })),
     funnels,
@@ -1133,6 +1528,7 @@ export function computeDashboard(
       settings: { currency: top(dist.currency), lang: top(dist.lang), theme: top(dist.theme), version: top(dist.version) },
       opsBuckets,
       daysBuckets,
+      sheet,
     },
     game: { sumXp, sumCoins, avgLevel: entries.length ? Math.round((sumLevel / entries.length) * 10) / 10 : 0, refs: totalRefs },
     topXp,
@@ -1299,8 +1695,11 @@ export function snapshotRow(c: Collected, day: number, now: number): MetricsRow 
   let withData = 0
   let blocked = 0
   let writers = 0
+  let w2 = 0
   for (const p of c.people) {
     if (p.firstSeen >= end) continue // пришёл уже после этих суток
+    // Дни записи — по дате календаря (сутки `day` у каждого свои, местные).
+    if ((writeDaysIn(p, day - 6, day) ?? 0) >= 2) w2++
     // Активность за сами сутки: по маске, если она знает этот день; иначе —
     // по последнему визиту (это занижает: вчерашний гость, зашедший и сегодня,
     // не попадёт во вчерашний день — так было до масок).
@@ -1327,6 +1726,7 @@ export function snapshotRow(c: Collected, day: number, now: number): MetricsRow 
     blocked,
     writers,
     newAct: freshAct,
+    w2,
   }
 }
 
@@ -1369,33 +1769,62 @@ export async function readHistory(env: Env): Promise<MetricsRow[]> {
 /* ---------- Дозаполнение карточек ---------- */
 /*
  * Карточка появляется у ключа при первой записи после выката. У тех, кто с тех
- * пор не заходил, её нет, и в разрезах они не видны. Проходим базу порциями:
- * читаем блоб, считаем карточку, кладём значение обратно с новыми метаданными.
- * Порция маленькая намеренно — у Worker есть потолок подзапросов на вызов.
+ * пор не заходил, её нет (или она старого вида — без дней записи, 2.16), и в
+ * разрезах они не видны. Проходим базу порциями: читаем блоб, считаем карточку,
+ * кладём значение обратно с новыми метаданными. Порция маленькая намеренно — у
+ * Worker есть потолок подзапросов на вызов.
+ *
+ * Значение кладём то же, что прочли, — а KV не атомарен: отправка из приложения
+ * между нашим чтением и записью была бы затёрта старым блобом. Поэтому трогаем
+ * только «тихие» ключи (ни отправки, ни синхронизации дольше двух суток) и перед
+ * записью перечитываем метаданные: сменились — пропускаем. Активным карточку
+ * пересчитает их же следующая синхронизация.
  */
 const BACKFILL_CURSOR_KEY = 'admin:backfill-cursor'
 export const BACKFILL_SLICE = 12
+/** Сколько ключ должен молчать, чтобы его можно было переписать дозаполнением. */
+export const BACKFILL_QUIET_MS = 48 * 3_600_000
 
-export async function backfillCards(env: Env, slice: number): Promise<{ scanned: number; filled: number; done: boolean }> {
+/** Карточку нужно пересчитать: её нет или она старого вида (без дней записи). */
+export function cardStale(m: DataMeta | null | undefined): boolean {
+  return !m?.c || typeof m.c.wn !== 'number'
+}
+
+/** Ключ давно не трогали: и отправка, и синхронизация старше двух суток (меток нет вовсе — тоже). */
+export function keyQuiet(m: DataMeta | null | undefined, now: number, storedAt?: unknown): boolean {
+  const last = Math.max(Number(m?.updatedAt) || 0, Number(m?.seen) || 0, Number(storedAt) || 0)
+  return now - last > BACKFILL_QUIET_MS
+}
+
+export async function backfillCards(
+  env: Env,
+  slice: number,
+  now = Date.now(),
+): Promise<{ scanned: number; filled: number; done: boolean }> {
   const startCursor = (await env.REFERRALS.get(BACKFILL_CURSOR_KEY)) ?? undefined
   const page = await env.REFERRALS.list<DataMeta>({ prefix: DATA_PREFIX, cursor: startCursor, limit: 200 })
 
   let scanned = 0
   let filled = 0
+  // Чтения — тоже подзапросы: список KV отстаёт от записей до минуты, и только
+  // что дозаполненный ключ может ещё числиться старым. Такой ключ стоит чтения,
+  // но не записи — ограничиваем чтения отдельно.
+  let reads = 0
   for (const k of page.keys) {
-    if (filled >= slice) break
+    if (filled >= slice || reads >= slice * 4) break
     scanned++
-    if (k.metadata?.c) continue
+    if (!cardStale(k.metadata) || !keyQuiet(k.metadata, now)) continue
+    reads++
     const got = await env.REFERRALS.getWithMetadata<DataMeta>(k.name)
-    if (!got.value) continue
+    if (!got.value || !cardStale(got.metadata) || !keyQuiet(got.metadata, now)) continue
     let stored: { blob?: string; updatedAt?: number }
     try {
       stored = JSON.parse(got.value) as { blob?: string; updatedAt?: number }
     } catch {
       continue
     }
-    if (typeof stored.blob !== 'string') continue
-    const card = buildUserCard(stored.blob)
+    if (typeof stored.blob !== 'string' || !keyQuiet(got.metadata, now, stored.updatedAt)) continue
+    const card = buildUserCard(stored.blob, { tz: got.metadata?.tz, now })
     if (!card) continue
     const updatedAt = parseUpdatedAt(stored.updatedAt)
     const meta = fitMeta({
@@ -1404,6 +1833,11 @@ export async function backfillCards(env: Env, slice: number): Promise<{ scanned:
       firstSeen: got.metadata?.firstSeen ?? updatedAt,
       c: card,
     })
+    // Перечитать метаданные перед записью (списком — без самого блоба): сменились
+    // — человек синхронизировался, пока мы считали; его значение не трогаем.
+    const again = await env.REFERRALS.list<DataMeta>({ prefix: k.name, limit: 1 })
+    const cur = again.keys[0]
+    if (!cur || cur.name !== k.name || JSON.stringify(cur.metadata ?? null) !== JSON.stringify(got.metadata ?? null)) continue
     await env.REFERRALS.put(k.name, got.value, { metadata: meta })
     filled++
   }

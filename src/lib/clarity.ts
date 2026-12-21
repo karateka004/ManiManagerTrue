@@ -133,6 +133,23 @@ export function startClarity() {
   else setTimeout(load, 2000)
 }
 
+/**
+ * Откуда открыли шторку новой записи — по нажатию, которое её открыло
+ * (`window.event` — то самое касание, пока идёт его обработчик). Только метка
+ * места, без данных: «+», баланс, обучение, пустой экран, плитка, платёж; иначе other.
+ */
+export function addOrigin(): string {
+  if (document.body.hasAttribute('data-touring')) return 'tour'
+  const t = (window as Window & { event?: Event }).event?.target
+  const el = t instanceof Element ? t : null
+  const from = el?.closest('[data-add-from]')?.getAttribute('data-add-from')
+  if (from && /^(empty|tile|due)$/.test(from)) return from
+  if (el?.closest('[data-tour="plus"]')) return 'plus'
+  if (el?.closest('[data-tour="balance"]')) return 'balance'
+  if (el?.closest('[data-advent-calendar]')) return 'tile'
+  return 'other'
+}
+
 /** Событие в записи — фильтр «Smart events» в Clarity. Без Clarity ничего не делает. */
 export function clarityEvent(name: string) {
   call('event', name)

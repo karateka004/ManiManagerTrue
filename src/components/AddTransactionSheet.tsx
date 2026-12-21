@@ -39,6 +39,8 @@ interface Props {
   onClose: () => void
   /** Если задано — форма работает в режиме правки этой операции (а не создания новой). */
   editing?: Transaction | null
+  /** Откуда открыли новую запись (addOrigin): метка события Clarity add_open:<from>. */
+  from?: string
 }
 
 /** Стабильная пустышка: у правки повтора частых операций нет. */
@@ -94,8 +96,29 @@ function evalExpr(expr: string): number {
   return Number.isFinite(acc) ? Math.max(0, Math.round(acc * 100) / 100) : 0
 }
 
-export function AddTransactionSheet({ open, kind: kindProp, onClose, editing }: Props) {
+export function AddTransactionSheet({ open, kind: kindProp, onClose, editing, from }: Props) {
   const tr = useT()
+  // Шторка НОВОЙ записи (2.16): открыли — add_open, закрыли, ничего не записав, —
+  // add_drop (счётчики в events → карточка админки; Clarity — без сумм). Правка
+  // не в счёт. Счётчик — после выезда листа: запись в стор будит подписчиков.
+  const saved = useRef(false)
+  const fresh = useRef(false)
+  useEffect(() => {
+    const bump = (ev: string) => setTimeout(() => useStore.getState().track(ev), 500)
+    if (open) {
+      fresh.current = !editing
+      if (editing) return
+      saved.current = false
+      clarityEvent('add_open:' + (from || 'other'))
+      bump('add_open')
+    } else if (fresh.current) {
+      fresh.current = false
+      if (saved.current) return
+      clarityEvent('add_drop')
+      bump('add_drop')
+    }
+    // Только смена open: editing и from заданы вместе с ним.
+  }, [open])
   // Каждое открытие — свежая форма (key): начальные значения берутся при
   // монтировании, без эффекта-сброса и второй перерисовки до первого кадра.
   // Свежая и тогда, когда шторку открыли снова, пока прежняя ещё уезжала
@@ -140,6 +163,7 @@ export function AddTransactionSheet({ open, kind: kindProp, onClose, editing }: 
           key={session}
           kindProp={kindProp}
           editing={editing ?? null}
+          saved={saved}
           onClose={onClose}
           openEditor={openEditor}
           openPicker={openPicker}
@@ -230,12 +254,15 @@ function armDoubleTap(x: number, y: number, close: () => void): () => void {
 function AddForm({
   kindProp,
   editing,
+  saved,
   onClose,
   openEditor,
   openPicker,
 }: {
   kindProp: CategoryKind
   editing: Transaction | null
+  /** Отметка «записали» для события add_drop шторки (см. AddTransactionSheet). */
+  saved: { current: boolean }
   onClose: () => void
   openEditor: (kind: CategoryKind) => void
   /** main — выбор основной валюты (новичок без записей), иначе — валюты операции. */
@@ -473,6 +500,7 @@ function AddForm({
       return
     }
     done.current = true
+    saved.current = true
     hapticNotify('success')
     // Дата: если день не меняли — сохраняем исходное время операции (не сдвигаем).
     // Иначе сегодня → текущее время, прошлый день → полдень выбранной даты.

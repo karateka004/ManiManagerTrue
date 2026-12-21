@@ -14,7 +14,7 @@
  */
 import { createServer } from 'node:http'
 import { ADMIN_HTML } from '../src/admin.ts'
-import { assemble, computeDashboard, activityStrip, sectionsOf, dayReport, digestText } from '../src/analytics.ts'
+import { assemble, computeDashboard, activityStrip, sectionsOf, dayReport, digestText, writeStrip, writeDaysIn, localToday } from '../src/analytics.ts'
 import { markDay, mskDay, mskDayStart, mskDateStr } from '../src/days.ts'
 import { EXPORT_URL, clarityAction, clarityBlock, clarityNightly, dayRow, putDay } from '../src/clarity.ts'
 import { aggregateQs } from '../src/quickstart.ts'
@@ -102,6 +102,19 @@ function build(now) {
       const lt = Math.floor((mskDayStart(lastDay) + 12 * 3600000) / 86400000)
       const ev = {}
       for (const code of EV) if (r() < 0.35) ev[code] = 1 + Math.floor(r() * 20)
+      // Шторка записи (2.16): открывали чаще, чем записывали.
+      if (r() < 0.8) {
+        ev.o = ops + 1 + Math.floor(r() * 10)
+        ev.d = Math.floor(ev.o * (0.1 + r() * 0.4)) || undefined
+        if (!ev.d) delete ev.d
+      }
+      // Дни записи (2.16): часть дней активности; у 15 % карточек — старый вид.
+      let wmask
+      const wdays = ops ? days.filter((d, i) => i === 0 || r() < 0.7) : []
+      for (const d of wdays) if (d > today - 64) wmask = markDay(wmask, d)
+      const wr = r() < 0.85
+        ? { wn: wdays.length, ...(wmask ? { wm: wmask.m, wd: wmask.d } : {}), ...(wdays.length ? { f1: firstSeen + Math.floor(Math.pow(r(), 3) * 3 * 86400000) } : {}) }
+        : {}
       data.push([
         uid,
         {
@@ -120,6 +133,7 @@ function build(now) {
             ...(r() < 0.1 ? { cat: 1 + Math.floor(r() * 3) } : {}),
             ...(Object.keys(ev).length ? { ev } : {}),
             v: r() < 0.9 ? 16 : 15,
+            ...wr,
           },
           ...(mask ? { vm: mask.m, vd: mask.d } : {}),
         },
@@ -314,6 +328,9 @@ createServer(async (req, res) => {
       sections: sectionsOf(p.card),
       game: { xp: p.xp, level: p.level, coins: p.coins, streakBest: p.streakBest, refs: p.refs },
       strip: activityStrip(p, c.trackFrom, today, 35),
+      wstrip: writeStrip(p, today, 35),
+      writes30: writeDaysIn(p, localToday(p, now) - 29, localToday(p, now)),
+      firstWrite: p.firstWrite === null ? null : Number.isFinite(p.firstWrite) ? p.firstWrite : undefined,
       stripFrom: mskDayStart(today - 34),
       trackFrom: c.trackFrom === null ? null : mskDayStart(c.trackFrom),
     })

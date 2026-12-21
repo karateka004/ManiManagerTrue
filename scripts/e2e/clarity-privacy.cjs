@@ -99,9 +99,14 @@ const SECRET_NAME = 'Тайноимя'
   // Сумма — своей клавиатурой приложения.
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '7', exact: true }).first().click()
   await page.locator('[aria-modal="true"]').last().getByRole('button', { name: /^Еда/ }).first().click({ force: true })
-  await page.locator('input[placeholder^="Заметка"]').first().fill(SECRET_NOTE)
+  await page.locator('input[placeholder^="Заметка"], input[placeholder="Добавить заметку"]').first().fill(SECRET_NOTE)
   await page.getByRole('button', { name: /^Записать/ }).first().click({ timeout: 3000 })
   await page.waitForTimeout(900)
+  // Шторку открыли и закрыли, ничего не записав (2.16: add_open:<откуда> и add_drop, без сумм).
+  await page.locator('button[aria-label="Добавить операцию"]').first().click()
+  await page.waitForTimeout(600)
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(800)
   for (const name of [/Аналитика/, /Прогресс/, /Профиль/, /Главная/]) {
     await page.getByRole('button', { name }).first().click().catch(() => {})
     await page.waitForTimeout(500)
@@ -111,6 +116,8 @@ const SECRET_NAME = 'Тайноимя'
   const state = await page.evaluate(() => ({ real: typeof window.clarity === 'function' && !!window.clarity.v, q: (window.clarity && window.clarity.q || []).length }))
   await page.evaluate(() => { Object.defineProperty(document, 'visibilityState', { value: 'hidden', configurable: true }); document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('pagehide')) })
   await page.waitForTimeout(1500)
+  // Счётчики шторки в сторе (уходят в карточку админки): поля вида пишутся при сворачивании.
+  const sheetEv = await page.evaluate(() => { const s = JSON.parse(localStorage.getItem('finance-mini-app:v1') || '{}').state || {}; return s.events || {} })
 
   const texts = uploads.map((b) => {
     try { return zlib.gunzipSync(b).toString('utf8') } catch { return b.toString('utf8') }
@@ -122,8 +129,9 @@ const SECRET_NAME = 'Тайноимя'
   ok(state.real, 'настоящий Clarity запущен (window.clarity.v)')
   ok(uploadHosts.size > 0 && [...uploadHosts].every((h) => h.endsWith('.clarity.ms')), 'отправка — на *.clarity.ms: ' + [...uploadHosts].join(','))
   ok(uploads.length > 0, 'записи уходят: ' + uploads.length + ' пачек, ' + Math.round(all.length / 1024) + ' КБ после распаковки')
-  for (const ev of ['onboarding_offer', 'onboarding_exit', 'record_added', 'tab_analytics'])
+  for (const ev of ['onboarding_offer', 'onboarding_exit', 'record_added', 'tab_analytics', 'add_open:plus', 'add_drop'])
     ok(has(ev), 'событие ' + ev)
+  ok(sheetEv.add_open === 2 && sheetEv.add_drop === 1, 'счётчики шторки: открыли 2, закрыли без записи 1 — ' + JSON.stringify({ o: sheetEv.add_open, d: sheetEv.add_drop }))
   for (const tag of ['platform', 'ios', 'source', 'ads_oct', 'ops', 'onboarding'])
     ok(has(tag), 'метка ' + tag)
   ok(masks > 0, 'на странице помеченных для скрытия элементов: ' + masks)

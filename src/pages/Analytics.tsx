@@ -74,6 +74,7 @@ export function AnalyticsPage({ onEditTx, onAdd, onAddIncome, onAsk }: Props) {
           {!hasAny && (
             <button
               type="button"
+              data-add-from="empty"
               onClick={() => {
                 hapticTap()
                 onAdd()
