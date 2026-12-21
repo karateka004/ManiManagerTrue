@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Gift, HelpCircle, Sparkles } from 'lucide-react'
 import { useStore } from '../../../store/transactions'
 import { daysWord } from '../../../lib/i18n'
@@ -74,7 +74,12 @@ export default function AdventCalendar({ onAdd, onAsk }: { onAdd?: () => void; o
     [],
   )
 
-  const states: DoorState[] = Array.from({ length: ADVENT_DAYS }, (_, i) => doorState(advent, s, i + 1))
+  // Состояния окошек — по ссылке те же, пока не открыли окошко и не сменился
+  // день: доска (memo) тогда не перерисовывается.
+  const states: DoorState[] = useMemo(
+    () => Array.from({ length: ADVENT_DAYS }, (_, i) => doorState(advent, s, i + 1)),
+    [advent, s.phase, s.year, s.day],
+  )
   const today = s.phase === 'live' ? s.day : 0
   const dateOf = (day: number) => dayjs(new Date(year, 11, day)).format('D MMMM')
 
@@ -217,6 +222,15 @@ export default function AdventCalendar({ onAdd, onAsk }: { onAdd?: () => void; o
   const label = (day: number, state: DoorState) =>
     t(('door.sr_' + state) as 'door.sr_open', { date: dateOf(day), price: ADVENT_LATE_PRICE })
 
+  // Доска (31 окошко с подарками) — memo: календарь перерисовывается на показ и
+  // скрытие вкладки и на минутный тик, а её пропсы при этом те же. Обработчики —
+  // стабильные, через ref: доска зовёт свежие (язык она читает из стора сама и
+  // на его смену перерисовывается).
+  const board = useRef({ onDoor, label })
+  board.current = { onDoor, label }
+  const onBoardDoor = useCallback((day: number) => board.current.onDoor(day), [])
+  const boardLabel = useCallback((day: number, state: DoorState) => board.current.label(day, state), [])
+
   return (
     <section
       ref={rootRef}
@@ -269,8 +283,8 @@ export default function AdventCalendar({ onAdd, onAsk }: { onAdd?: () => void; o
         selected={reveal && 'day' in reveal ? reveal.day : null}
         opening={opening}
         doorRef={doorRef}
-        onDoor={onDoor}
-        label={label}
+        onDoor={onBoardDoor}
+        label={boardLabel}
       />
 
       <div ref={revealRef}>

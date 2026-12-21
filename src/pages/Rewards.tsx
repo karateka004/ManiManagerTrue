@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
 import { Coins } from 'lucide-react'
 import {
   useStore,
@@ -21,6 +21,7 @@ import {
 import { useLevel } from '../components/LevelBar'
 import { LEVELS } from '../lib/levels'
 import {
+  QUESTS,
   questBoard,
   questsLeft,
   limitedQuest,
@@ -58,8 +59,10 @@ import '../styles/advent.css'
 // Таблица лидеров — отдельным чанком, грузится по первому открытию.
 const LeaderboardSheet = lazy(() => import('../components/LeaderboardSheet').then((m) => ({ default: m.LeaderboardSheet })))
 // Адвент-календарь (2.12.1) — прямо на хабе между плитками и заданиями, своим
-// чанком: грузится только в новогодний сезон.
-const AdventCalendar = lazy(() => import('../components/advent/calendar/AdventCalendar'))
+// чанком: грузится только в новогодний сезон. memo: пропсы — стабильные колбэки
+// App, а за своими данными календарь ходит в стор сам; перерисовка страницы
+// (запись, монеты, задание) не должна перерисовывать 31 окошко.
+const AdventCalendar = memo(lazy(() => import('../components/advent/calendar/AdventCalendar')))
 
 /**
  * Вкладка «Прогресс» — хаб геймификации: уровень, серия, магазин, рейтинг,
@@ -76,7 +79,8 @@ export function RewardsPage({ onAdd, onAsk }: { onAdd?: () => void; onAsk?: (q: 
   // Новогодний сезон: праздничный вид, а в декабре окошко адвента вместо «Серии дня».
   const { s: sea, now: seaNow } = useSeason()
   const fest = festive(sea)
-  const transactions = useStore((s) => s.transactions)
+  // Число записей, а не сам список: правка записи заданиям и уровню не важна.
+  const txCount = useStore((s) => s.transactions.length)
   const coins = useStore((s) => s.coins)
   const claimedQuests = useStore((s) => s.claimedQuests)
   const claimQuest = useStore((s) => s.claimQuest)
@@ -84,7 +88,7 @@ export function RewardsPage({ onAdd, onAsk }: { onAdd?: () => void; onAsk?: (q: 
   const streak = useStore((s) => s.streak)
   const questClaims = useStore((s) => s.questClaims)
   // Метрики заданий: счётчики действий и «поведенческие» показатели.
-  const events = useStore((s) => s.events)
+  const events = useQuestEvents()
   const categoriesUsed = useStore(selectCategoriesUsed)
   const logDays = useStore(selectLogDayStreak)
   const goalsReached = useStore(selectGoalsReached)
@@ -95,7 +99,8 @@ export function RewardsPage({ onAdd, onAsk }: { onAdd?: () => void; onAsk?: (q: 
 
   // Вкладка может быть отрисована скрытой рядом с открытой (свайп, см. App):
   // тогда она не ходит в сеть «при открытии», не трогает прокрутку и «Назад».
-  const active = useTabActive()
+  // Всё, что зависит от этого, — в RewardsWhenShown ниже: страница сама
+  // useTabActive() не читает (см. там).
   const [referral, setReferral] = useState<{ count: number; friends: ReferralFriend[] } | null>(null)
   // Вложенный экран вкладки: Магазин или Титулы. `enter` — как он появился:
   // вглубь (справа), назад на хаб (слева, как в нативной навигации) или без
@@ -131,53 +136,18 @@ export function RewardsPage({ onAdd, onAsk }: { onAdd?: () => void; onAsk?: (q: 
   // перетрёт свежий, а сбой (null) оставит то, что уже знали.
   const [sub, setSub] = useState<SubStatus>(NO_SUB)
   const subSeq = useRef(0)
+  // Тот же ответ, что уже на экране, страницу не перерисовывает (React
+  // отбрасывает обновление, вернувшее прежнее значение).
   const recheckSub = (fan?: 'click') => {
     const seq = ++subSeq.current
     const shown = openLimited(useStore.getState().claimedQuests)
     checkSubscription(shown ? (fan ?? 'saw') : undefined)
-      .then((r) => { if (r && seq === subSeq.current) setSub(r) })
+      .then((r) => { if (r && seq === subSeq.current) setSub((p) => (sameSub(p, r) ? p : r)) })
       .catch(() => {})
   }
-  useEffect(() => {
-    if (!active) return
-    recheckSub()
-    // Вернулись из канала во вкладку — перепроверяем подписку.
-    const onVis = () => { if (document.visibilityState === 'visible') recheckSub() }
-    document.addEventListener('visibilitychange', onVis)
-    return () => document.removeEventListener('visibilitychange', onVis)
-  }, [active])
-
-  useEffect(() => {
-    if (!active || !isBackendConfigured()) return
-    let alive = true
-    getReferralStats()
-      .then((r) => {
-        if (!alive || !r.ok) return
-        setReferral({ count: r.referrals, friends: r.friends ?? [] })
-        reconcileReferralRewards(r.referrals) // фикс-награда за каждого нового друга
-      })
-      .catch(() => {})
-    return () => { alive = false }
-  }, [active, reconcileReferralRewards])
-
-  // Закрепляем статистику участника в таблице лидеров (только геймификация, без сумм).
   const equipped = useStore((s) => s.equipped)
-  useEffect(() => {
-    if (!active || !isBackendConfigured() || !tg.isInTelegram) return
-    submitProfile({
-      xp: lvl.xp,
-      level: lvl.level,
-      ops: transactions.length,
-      coins,
-      streakBest: streak.best,
-      title: equipped.title,
-      frame: equipped.frame,
-      accent: equipped.accent,
-    }).catch(() => {})
-  }, [active, lvl.xp, lvl.level, transactions.length, coins, streak.best, equipped.title, equipped.frame, equipped.accent])
-
   const metrics = {
-    transactions: transactions.length,
+    transactions: txCount,
     referrals: referral?.count ?? 0,
     subscribed: sub.subscribed,
     subscribedUpdates: sub.updates,
@@ -190,9 +160,10 @@ export function RewardsPage({ onAdd, onAsk }: { onAdd?: () => void; onAsk?: (q: 
   }
   // Борд-конвейер: показываем только ближайшие невыполненные задания, забранные
   // уходят и уступают место следующим (см. questBoard).
-  // `now` тикает, только пока на борде есть перезаряжающийся слот — без этого
-  // таймер замер бы до следующей перерисовки страницы.
-  const now = useCountdownTick(questClaims, active)
+  // `now` подтягивает и тикает RewardsWhenShown — только на экране и только пока
+  // на борде есть перезаряжающийся слот (без тика таймер замер бы).
+  const [now, setNow] = useState(() => Date.now())
+  const cooling = boardCooling(questClaims, now)
   const mainSlots = questBoard(metrics, claimedQuests, questClaims, 'main', now)
   const specialSlots = questBoard(metrics, claimedQuests, questClaims, 'special', now)
   const mainLeft = questsLeft(claimedQuests, 'main')
@@ -286,18 +257,6 @@ export function RewardsPage({ onAdd, onAsk }: { onAdd?: () => void; onAsk?: (q: 
     requestAdventFocus()
   }
 
-  // Вложенный экран открывается с начала, хаб — там, где его оставили. Только
-  // при переходе внутри вкладки: при открытии самой вкладки прокрутку ставит
-  // App, и этот эффект (он срабатывает раньше App) её бы сбил.
-  const shownScreen = useRef(view.screen)
-  useLayoutEffect(() => {
-    if (shownScreen.current === view.screen) return
-    shownScreen.current = view.screen
-    if (active) window.scrollTo(0, view.screen === 'hub' ? rewardsNav.hubScroll : 0)
-  }, [view.screen, active])
-
-  // Системная «Назад» Telegram возвращает из Магазина и Титулов на хаб.
-  useBackButton(active && view.screen !== 'hub', () => goTo('hub'))
   const openLeaderboard = () => { track('open_leaderboard'); setLeaderboardOpen(true) }
 
   // Титулы уровня: сколько получено и сколько можно забрать прямо сейчас. Условий
@@ -312,23 +271,55 @@ export function RewardsPage({ onAdd, onAsk }: { onAdd?: () => void; onAsk?: (q: 
   // Магазин и Титулы уровня — полноэкранные под-виды этой же вкладки (TabBar
   // остаётся снизу). Въезжают «вглубь», хаб при возврате — слева.
   const deep = view.enter === 'deep' ? 'tab-in-deep' : ''
+  const whenShown = (
+    <RewardsWhenShown
+      screen={view.screen}
+      onBack={() => goTo('hub')}
+      recheckSub={recheckSub}
+      setReferral={setReferral}
+      reconcileReferralRewards={reconcileReferralRewards}
+      profile={{
+        xp: lvl.xp,
+        level: lvl.level,
+        ops: txCount,
+        coins,
+        streakBest: streak.best,
+        title: equipped.title,
+        frame: equipped.frame,
+        accent: equipped.accent,
+      }}
+      cooling={cooling}
+      questClaims={questClaims}
+      setNow={setNow}
+    />
+  )
+  // whenShown — всегда первым в одном и том же фрагменте: смена под-экрана его не
+  // перемонтирует (shownScreen помнит прежний экран).
   if (shopOpen)
     return (
-      <div className={deep}>
-        <ShopScreen onBack={() => goTo('hub')} />
-      </div>
+      <>
+        {whenShown}
+        <div className={deep}>
+          <ShopScreen onBack={() => goTo('hub')} />
+        </div>
+      </>
     )
   if (levelRewardsOpen)
     return (
-      <div className={deep}>
-        <LevelRewardsScreen onBack={() => goTo('hub')} />
-      </div>
+      <>
+        {whenShown}
+        <div className={deep}>
+          <LevelRewardsScreen onBack={() => goTo('hub')} />
+        </div>
+      </>
     )
 
   // Отсчёт до Нового года — до 31 декабря; в январе шапка просто поздравляет.
   const nyDays = sea.phase === 'teaser' || sea.phase === 'live' ? daysToNewYear(seaNow) : 0
 
   return (
+    <>
+    {whenShown}
     <div className={`relative isolate pb-28 ${view.enter === 'back' ? 'tab-in-back' : ''}`}>
       {fest && <FestiveSky />}
       <div className="flex items-end justify-between gap-3 px-5 pb-1 pt-6">
@@ -513,6 +504,7 @@ export function RewardsPage({ onAdd, onAsk }: { onAdd?: () => void; onAsk?: (q: 
         {seenLeaderboard.current && <LeaderboardSheet open={leaderboardOpen} onClose={() => setLeaderboardOpen(false)} />}
       </Suspense>
     </div>
+    </>
   )
 }
 
@@ -542,25 +534,129 @@ function useMyRank() {
   return rank
 }
 
+type ProfileStats = Parameters<typeof submitProfile>[0]
+
 /**
- * Тик раз в полминуты, пока на борде есть перезаряжающийся слот. Без него таймер
- * замер бы до следующей перерисовки страницы. Когда перезарядок нет, интервал не
- * заводится — лишних перерисовок вкладки не будет.
+ * То, что «Прогресс» делает, только пока он на экране: проверка подписок, друзья,
+ * профиль в рейтинге, тик перезарядки заданий, «Назад» и прокрутка под-экрана.
+ *
+ * Отдельным компонентом, а не в RewardsPage: вкладку прячут и показывают при
+ * каждом переходе, и useTabActive() в самой странице перерисовывал её целиком
+ * (~160 компонентов, плитки со сценами, задания) на вход и на уход, а ответы
+ * сети — ещё раз. Здесь на смену видимости перерисовывается только этот пустой
+ * компонент; страницу трогают лишь новые данные.
  */
-function useCountdownTick(questClaims: Record<string, number>, active: boolean): number {
-  const [now, setNow] = useState(() => Date.now())
-  const cooling = boardCooling(questClaims, now)
+function RewardsWhenShown({
+  screen,
+  onBack,
+  recheckSub,
+  setReferral,
+  reconcileReferralRewards,
+  profile,
+  cooling,
+  questClaims,
+  setNow,
+}: {
+  screen: RewardsScreen
+  onBack: () => void
+  recheckSub: () => void
+  setReferral: Dispatch<SetStateAction<{ count: number; friends: ReferralFriend[] } | null>>
+  reconcileReferralRewards: (count: number) => void
+  profile: ProfileStats
+  cooling: boolean
+  questClaims: Record<string, number>
+  setNow: Dispatch<SetStateAction<number>>
+}) {
+  const active = useTabActive()
+  // Последняя recheckSub страницы: эффект ниже живёт от показа до скрытия.
+  const recheck = useRef(recheckSub)
+  recheck.current = recheckSub
 
   useEffect(() => {
-    // Сразу подтягиваем время: страница могла провисеть открытой несколько часов.
-    setNow(Date.now())
-    // Скрытая вкладка не тикает: перезарядка идёт 8 ч, и всё это время вся
-    // страница перерисовывалась бы раз в полминуты впустую. Вернулись — время
-    // подтянется строкой выше.
+    if (!active) return
+    recheck.current()
+    // Вернулись из канала во вкладку — перепроверяем подписку.
+    const onVis = () => { if (document.visibilityState === 'visible') recheck.current() }
+    document.addEventListener('visibilitychange', onVis)
+    return () => document.removeEventListener('visibilitychange', onVis)
+  }, [active])
+
+  useEffect(() => {
+    if (!active || !isBackendConfigured()) return
+    let alive = true
+    getReferralStats()
+      .then((r) => {
+        if (!alive || !r.ok) return
+        const next = { count: r.referrals, friends: r.friends ?? [] }
+        setReferral((p) => (p && sameReferral(p, next) ? p : next))
+        reconcileReferralRewards(r.referrals) // фикс-награда за каждого нового друга
+      })
+      .catch(() => {})
+    return () => { alive = false }
+  }, [active, setReferral, reconcileReferralRewards])
+
+  // Закрепляем статистику участника в таблице лидеров (только геймификация, без сумм).
+  const { xp, level, ops, coins, streakBest, title, frame, accent } = profile
+  useEffect(() => {
+    if (!active || !isBackendConfigured() || !tg.isInTelegram) return
+    submitProfile({ xp, level, ops, coins, streakBest, title, frame, accent }).catch(() => {})
+  }, [active, xp, level, ops, coins, streakBest, title, frame, accent])
+
+  // Тик раз в полминуты, пока на борде есть перезаряжающийся слот: без него
+  // таймер замер бы до следующей перерисовки страницы. При показе время сразу
+  // подтягивается — страница могла провисеть скрытой несколько часов. Скрытая
+  // вкладка не тикает (перезарядка — 8 ч), а без перезарядок время борду не
+  // нужно вовсе: остывших слотов со временем только меньше, перерисовывать
+  // страницу ради нового «сейчас» незачем.
+  useEffect(() => {
     if (!cooling || !active) return
+    setNow(Date.now())
     const id = setInterval(() => setNow(Date.now()), 30_000)
     return () => clearInterval(id)
-  }, [cooling, questClaims, active])
+  }, [cooling, questClaims, active, setNow])
 
-  return now
+  // Вложенный экран открывается с начала, хаб — там, где его оставили. Только
+  // при переходе внутри вкладки: при открытии самой вкладки прокрутку ставит
+  // App, и этот эффект (он срабатывает раньше App) её бы сбил.
+  const shownScreen = useRef(screen)
+  useLayoutEffect(() => {
+    if (shownScreen.current === screen) return
+    shownScreen.current = screen
+    if (active) window.scrollTo(0, screen === 'hub' ? rewardsNav.hubScroll : 0)
+  }, [screen, active])
+
+  // Системная «Назад» Telegram возвращает из Магазина и Титулов на хаб.
+  useBackButton(active && screen !== 'hub', onBack)
+  return null
+}
+
+const sameSub = (a: SubStatus, b: SubStatus) => a.subscribed === b.subscribed && a.updates === b.updates && a.link === b.link
+
+function sameReferral(a: { count: number; friends: ReferralFriend[] }, b: { count: number; friends: ReferralFriend[] }): boolean {
+  if (a.count !== b.count || a.friends.length !== b.friends.length) return false
+  return a.friends.every((f, i) => {
+    const g = b.friends[i]
+    return f.id === g.id && f.name === g.name && f.username === g.username && f.at === g.at && f.pending === g.pending
+  })
+}
+
+/**
+ * Счётчики действий для заданий (`s.events`) — только то, что видно на борде:
+ * значение до цели задания. Борд показывает min(счётчик, цель) и «выполнено»,
+ * поэтому счётчик сверх цели ничего не меняет. Подписка на весь `s.events`
+ * перерисовывала скрытый «Прогресс» целиком на каждое событие — «+» (add_open),
+ * заход в Аналитику, смену периода, — хотя задания давно выполнены.
+ */
+const QUEST_EVENT_GOALS: [string, number][] = (() => {
+  const goal = new Map<string, number>()
+  for (const q of QUESTS) if (q.metric === 'event' && q.event) goal.set(q.event, Math.max(goal.get(q.event) ?? 0, q.goal))
+  return [...goal]
+})()
+
+function useQuestEvents(): Record<string, number> {
+  const key = useStore((s) => QUEST_EVENT_GOALS.map(([k, goal]) => Math.min(s.events[k] ?? 0, goal)).join(','))
+  return useMemo(() => {
+    const v = key.split(',')
+    return Object.fromEntries(QUEST_EVENT_GOALS.map(([k], i) => [k, Number(v[i])]))
+  }, [key])
 }
