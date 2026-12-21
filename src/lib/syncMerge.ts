@@ -60,7 +60,7 @@ const same = (a: unknown, b: unknown) => canonical(a) === canonical(b)
 /* ---------- Основа ---------- */
 
 /** Списки записей с id: сливаются поштучно. Остальное — значениями целиком. */
-export const LIST_KEYS = ['transactions', 'customCategories', 'goals', 'investments', 'debts'] as const
+export const LIST_KEYS = ['transactions', 'customCategories', 'goals', 'investments', 'debts', 'recurringManual'] as const
 
 export interface SyncBase {
   /** Версия облака (выдаёт сервер), которой соответствует основа. */

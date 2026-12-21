@@ -23,6 +23,7 @@ import type { Lang } from '../lib/i18n'
 import { tg } from '../lib/telegram'
 import { DAY_MS, localDayKey, parseDay } from '../lib/day'
 import { buildRecurring, type Recurring } from '../lib/recurring'
+import { cleanManual, type ManualRecur } from '../../shared/recurring'
 import { buildMonthlySummary, previousMonthBounds, type MonthlySummary } from '../lib/monthly'
 import { dedupeKey } from '../../shared/dedupe'
 import { setFormatLocale } from '../lib/format'
@@ -197,6 +198,8 @@ export interface State {
   investments: Investment[]
   /** Долги: кто кому сколько (на баланс не влияют). */
   debts: Debt[]
+  /** Регулярные платежи, отмеченные вручную («Повторяется каждый месяц»). */
+  recurringManual: ManualRecur[]
   /**
    * Валюты быстрого выбора в форме операции (до 3).
    * Пустой массив = подобрать автоматически по данным (`selectQuickCurrencies`).
@@ -349,6 +352,11 @@ interface Actions {
   removeDebt: (id: string) => void
   /** Вернуть удалённый долг (тост «Отменить»). */
   restoreDebt: (d: Debt) => void
+  /** Отметить операцию регулярным платежом (каждый месяц в тот же день). */
+  addManualRecurring: (r: Omit<ManualRecur, 'id' | 'createdAt'>) => ManualRecur
+  /** Убрать ручной платёж (вернуть — `restoreManualRecurring`). */
+  removeManualRecurring: (id: string) => void
+  restoreManualRecurring: (r: ManualRecur) => void
   /** Внести взнос в цель (delta может быть отрицательным). */
   contributeGoal: (id: string, delta: number) => void
   /** Задать содержимое шапки «Главной». */
@@ -554,7 +562,7 @@ function sanitizePersisted(raw: unknown): Record<string, unknown> {
   }
 
   // Контейнеры: если тип не тот, приложение упадёт на первом же .map/.filter.
-  for (const key of ['customCategories', 'goals', 'investments', 'debts', 'owned', 'quickCurrencies', 'claimedQuests', 'advent', 'categoryOrder']) {
+  for (const key of ['customCategories', 'goals', 'investments', 'debts', 'recurringManual', 'owned', 'quickCurrencies', 'claimedQuests', 'advent', 'categoryOrder']) {
     if (s[key] !== undefined && !Array.isArray(s[key])) s[key] = []
   }
   // Окошки адвента — только строки: число или объект в списке ломали бы подсчёт.
@@ -602,6 +610,10 @@ function sanitizePersisted(raw: unknown): Record<string, unknown> {
     }
   }
   // Элементы списков без id (или не объекты) роняют ключи и поиск по id.
+  // Ручные регулярные — только целые записи: без суммы или дня расчёт споткнулся бы.
+  if (Array.isArray(s.recurringManual)) {
+    s.recurringManual = (s.recurringManual as unknown[]).map(cleanManual).filter((x): x is ManualRecur => !!x)
+  }
   for (const key of ['goals', 'investments', 'debts', 'customCategories']) {
     if (Array.isArray(s[key])) {
       s[key] = (s[key] as unknown[]).filter(
@@ -852,6 +864,7 @@ export const useStore = create<State & Actions>()(
       goals: [],
       investments: [],
       debts: [],
+      recurringManual: [],
       quickCurrencies: [],
       categoryOrder: [],
       homeHeaderMode: 'date',
@@ -1264,6 +1277,22 @@ export const useStore = create<State & Actions>()(
         })),
       removeDebt: (id) => set((s) => ({ debts: s.debts.filter((d) => d.id !== id) })),
       restoreDebt: (d) => set((s) => (s.debts.some((x) => x.id === d.id) ? s : { debts: [d, ...s.debts] })),
+      addManualRecurring: (r) => {
+        const day = Math.min(31, Math.max(1, Math.round(r.day)))
+        const item: ManualRecur = { ...r, day, amount: Math.abs(r.amount), id: cuid(), createdAt: Date.now() }
+        // Тот же платёж (категория и сумма) второй раз не заводим — заменяем.
+        set((s) => ({
+          recurringManual: [
+            ...s.recurringManual.filter((x) => !(x.categoryId === item.categoryId && x.amount === item.amount)),
+            item,
+          ],
+        }))
+        return item
+      },
+      removeManualRecurring: (id) =>
+        set((s) => (s.recurringManual.some((x) => x.id === id) ? { recurringManual: s.recurringManual.filter((x) => x.id !== id) } : s)),
+      restoreManualRecurring: (r) =>
+        set((s) => (s.recurringManual.some((x) => x.id === r.id) ? s : { recurringManual: [...s.recurringManual, r] })),
       contributeGoal: (id, delta) =>
         set((s) => ({
           goals: s.goals.map((g) =>
@@ -1380,7 +1409,7 @@ export const useStore = create<State & Actions>()(
     }),
     {
       name: 'finance-mini-app:v1',
-      version: 21,
+      version: 22,
       storage: throttledStorage as PersistStorage<State & Actions>,
       // Нормализуем снимок ПОСЛЕ миграций и перед тем, как он станет состоянием.
       merge: (persisted, current) => ({ ...current, ...sanitizePersisted(persisted) }),
@@ -1488,6 +1517,10 @@ export const useStore = create<State & Actions>()(
         // v21 (2.15): долги — отдельный список, на операции не влияет.
         if (persisted && version < 21) {
           if (!Array.isArray(persisted.debts)) persisted.debts = []
+        }
+        // v22 (2.16): регулярные платежи, отмеченные вручную.
+        if (persisted && version < 22) {
+          if (!Array.isArray(persisted.recurringManual)) persisted.recurringManual = []
         }
         return persisted
       },
@@ -2203,10 +2236,12 @@ export const selectRecurring: (s: State) => Recurring[] = memo1(
       if (Number.isFinite(x) && x >= since) history.push(t)
     }
     const byId = new Map(selectAllCategories(s).map((c) => [c.id, c]))
-    return buildRecurring(history, Date.now(), byId, selectAnalyticsCurrency(s))
+    // Ручные — только у своих данных: в демо их нет.
+    const manual = s.demoMode ? [] : s.recurringManual
+    return buildRecurring(history, Date.now(), byId, selectAnalyticsCurrency(s), manual)
   },
   // «Пора записать» меняется со сменой дня, а не только данных.
-  (s) => [activeTransactions(s), s.account, s.currency, s.customCategories, localDayKey(Date.now())],
+  (s) => [activeTransactions(s), s.account, s.currency, s.customCategories, s.recurringManual, s.demoMode, localDayKey(Date.now())],
 )
 
 /**

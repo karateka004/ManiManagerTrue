@@ -1,10 +1,11 @@
 import { memo, useDeferredValue, useMemo } from 'react'
-import { ArrowUpRight, MessageCircle } from 'lucide-react'
+import { ArrowUpRight, MessageCircle, X } from 'lucide-react'
 import { useStore, selectAllCategories, selectAnalyticsCurrency, selectRecurring, type Transaction } from '../../store/transactions'
 import { selectOverview } from '../../store/analytics'
 import { dayjs, formatMoney } from '../../lib/format'
-import { useCatName, weekdaysFull, weekdaysShort } from '../../lib/i18n'
-import { hapticTap } from '../../lib/telegram'
+import { useCatName, useT, weekdaysFull, weekdaysShort } from '../../lib/i18n'
+import { showToast } from '../../lib/toast'
+import { hapticSelect, hapticTap } from '../../lib/telegram'
 import { MASK } from '../../lib/clarity'
 import { CategoryIcon } from '../icons/CategoryIcon'
 import { Widget } from './Glass'
@@ -67,7 +68,17 @@ export const RecurringWidget = memo(function RecurringWidget() {
   const lang = useStore((s) => s.lang)
   const t = useAnT()
   const catName = useCatName()
+  const tr = useT()
+  const demo = useStore((s) => s.demoMode)
   if (all.length === 0) return null
+  const removeManual = (id: string) => {
+    const st = useStore.getState()
+    const was = st.recurringManual.find((m) => m.id === id)
+    if (!was) return
+    hapticSelect()
+    st.removeManualRecurring(id)
+    showToast({ icon: 'undo', text: tr('add.repeat_gone'), duration: 5000, action: { label: tr('toast.restore'), run: () => useStore.getState().restoreManualRecurring(was) } })
+  }
   // Строк — не больше шести, а итог за месяц и год — по всем платежам.
   const rows = all.slice(0, MAX_RECURRING_ROWS)
   const monthly = all.reduce((a, r) => a + r.amount, 0)
@@ -85,11 +96,23 @@ export const RecurringWidget = memo(function RecurringWidget() {
             </div>
             <div className={`text-[12px] ${r.due ? 'font-semibold text-expense-deep dark:text-expense' : 'text-ink-subtle'}`}>
               {r.due ? t('w.rec_due') : t('w.rec_next', { date: dayjs(r.nextDay).format(lang === 'en' ? 'MMMM D' : 'D MMMM') })}
+              {r.manual && <span className="font-normal text-ink-subtle"> · {t('w.rec_manual')}</span>}
             </div>
           </div>
           <span className="shrink-0 text-[14px] font-extrabold tabular text-ink" {...MASK}>
             {formatMoney(r.amount, r.currency)}
           </span>
+          {r.manualId && (
+            <button
+              type="button"
+              onClick={() => removeManual(r.manualId!)}
+              aria-label={t('w.rec_remove')}
+              data-rec-remove
+              className="press-icon -mr-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-ink-subtle"
+            >
+              <X size={13} strokeWidth={2.4} />
+            </button>
+          )}
         </div>
       ))}
       <div className="grid grid-cols-2 border-t border-hairline py-3">
@@ -106,6 +129,7 @@ export const RecurringWidget = memo(function RecurringWidget() {
           </div>
         </div>
       </div>
+      {!demo && !all.some((r) => r.manual) && <p className="border-t border-hairline py-3 text-[12px] leading-snug text-ink-subtle">{t('w.rec_hint')}</p>}
     </Widget>
   )
 })

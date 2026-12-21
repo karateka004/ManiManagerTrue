@@ -69,6 +69,18 @@ export const RELEASES: ReleaseNote[] = [
       },
       {
         text: {
+          ru: 'Время напоминаний на выбор: Настройки → Уведомления → «Время напоминаний» — с 7 утра до 23 часов или, как раньше, вечером. Итог недели приходит в тот же час.',
+          en: 'Pick your reminder time: Settings → Notifications → “Reminder time” — from 7 am to 11 pm, or in the evening as before. The weekly summary arrives at the same hour.',
+        },
+      },
+      {
+        text: {
+          ru: 'Регулярный платёж вручную: открой трату и нажми ⟳ — она будет в «Постоянных тратах» каждый месяц в тот же день, а бот напомнит её записать. Не нужен больше — «×» в Аналитике.',
+          en: 'Mark a monthly payment yourself: open an expense and tap ⟳ — it shows in “Recurring” every month on the same day, and the bot reminds you to log it. Remove it with “×” in Analytics.',
+        },
+      },
+      {
+        text: {
           ru: 'Мелочи: при правке записи первая цифра заменяет сумму, поиск не различает «е» и «ё», подписи периода без лишних заглавных букв.',
           en: 'Small things: when editing an entry the first digit replaces the amount, search treats “е” and “ё” alike, period labels lost their stray capitals.',
         },

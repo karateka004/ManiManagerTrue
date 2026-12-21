@@ -85,6 +85,58 @@ export interface Recurring {
   nextDay: number
   /** Срок подошёл, а записи нет. */
   due: boolean
+  /** Отмечен человеком «каждый месяц» (2.16), а не найден по истории. */
+  manual?: boolean
+  /** id ручного платежа в сторе (`recurringManual`). */
+  manualId?: string
+}
+
+/**
+ * Регулярный платёж, отмеченный вручную (2.16): «аренда 5-го», даже если она
+ * записана один раз. Ждём его каждый месяц в число `day` (в коротком месяце — в
+ * последний день); оплаченным в этом месяце считаем трату той же категории в
+ * пределах четверти от суммы, записанную не раньше чем за 10 дней до срока.
+ */
+export interface ManualRecur {
+  id: string
+  categoryId: string
+  amount: number
+  currency?: string
+  title?: string
+  /** Число месяца 1–31. */
+  day: number
+  /** Когда отметили (мс): срок, прошедший до этого, не «просрочка». */
+  createdAt: number
+}
+
+/** Насколько раньше срока запись платежа ещё считается этим платежом, дней. */
+const MANUAL_EARLY_DAYS = 10
+
+/** Местная полночь числа `day` в месяце со сдвигом `shift` от месяца `key`. */
+function occurrence(key: number, day: number, shift: number): number {
+  const d = new Date(key)
+  const y = d.getFullYear()
+  const m = d.getMonth() + shift
+  const last = new Date(y, m + 1, 0).getDate()
+  return new Date(y, m, Math.min(Math.max(1, Math.round(day)), last)).getTime()
+}
+
+/** Ручной платёж из недоверенного блоба (облако, воркер); null — мусор. */
+export function cleanManual(x: unknown): ManualRecur | null {
+  if (!x || typeof x !== 'object') return null
+  const r = x as Record<string, unknown>
+  const amount = Number(r.amount)
+  const day = Number(r.day)
+  if (typeof r.id !== 'string' || typeof r.categoryId !== 'string' || !(amount > 0) || !Number.isInteger(day) || day < 1 || day > 31) return null
+  return {
+    id: r.id,
+    categoryId: r.categoryId,
+    amount,
+    day,
+    createdAt: typeof r.createdAt === 'number' && Number.isFinite(r.createdAt) ? r.createdAt : 0,
+    ...(typeof r.currency === 'string' ? { currency: r.currency } : {}),
+    ...(typeof r.title === 'string' && r.title.trim() ? { title: r.title.trim() } : {}),
+  }
 }
 
 /** Ключ регулярного платежа: категория и сумма в копейках. */
@@ -127,6 +179,7 @@ export function buildRecurring(
   now: number,
   byId: Map<string, Category>,
   fallbackCurrency: Currency,
+  manual: readonly ManualRecur[] = [],
 ): Recurring[] {
   const since = now - RECUR_WINDOW_DAYS * DAY_MS
   const groups = new Map<string, { days: number[]; notes: Map<string, number>; spelled: Map<string, string>; currency: Currency }>()
@@ -163,6 +216,7 @@ export function buildRecurring(
   const todayKey = localDayKey(now)
   const months = first === Infinity ? 1 : Math.max(1, daysBetween(first, todayKey) / 30.4)
   const out: Recurring[] = []
+  const manualOut: Recurring[] = []
 
   for (const [key, group] of groups) {
     const rawDays = group.days
@@ -258,7 +312,41 @@ export function buildRecurring(
     })
   }
 
+  // Ручные (2.16): срок — число месяца; найденный по истории тот же платёж
+  // (та же категория, сумма в пределах четверти) уступает ручному.
+  const taken = new Set<string>()
+  for (const m of manual) {
+    if (m.currency && fallbackCurrency && m.currency !== fallbackCurrency) continue
+    const near = (amount: number) => Math.abs(amount - m.amount) <= m.amount * RECUR_REPRICE_SHARE
+    const paid = (byCategory.get(m.categoryId) ?? []).filter((x) => near(x.amount))
+    const keys = [...new Set([recurringKey(m.categoryId, m.amount), ...paid.map((x) => recurringKey(m.categoryId, x.amount))])]
+    for (const r of out) if (r.categoryId === m.categoryId && near(r.amount)) taken.add(r.id)
+    const thisOcc = occurrence(todayKey, m.day, 0)
+    const created = localDayKey(m.createdAt)
+    let next: number
+    if (paid.some((x) => x.at >= thisOcc - MANUAL_EARLY_DAYS * DAY_MS)) next = occurrence(todayKey, m.day, 1)
+    else if (thisOcc <= todayKey && created > thisOcc) next = occurrence(todayKey, m.day, 1)
+    else next = thisOcc
+    const c = byId.get(m.categoryId)
+    manualOut.push({
+      id: 'm:' + m.id,
+      manualId: m.id,
+      manual: true,
+      categoryId: m.categoryId,
+      title: m.title ? capitalize(m.title) : '',
+      name: c?.name ?? m.categoryId,
+      color: c?.color ?? '#8A968F',
+      icon: c?.icon ?? 'other',
+      amount: m.amount,
+      keys,
+      currency: m.currency ?? fallbackCurrency,
+      times: paid.length,
+      nextDay: next,
+      due: next <= todayKey,
+    })
+  }
+
   // Все: панели сами решают, сколько строк показать, а расчётам (прогноз,
   // «разовые покупки») нужен каждый платёж, а не первые шесть.
-  return out.sort((a, b) => b.amount - a.amount)
+  return [...out.filter((r) => !taken.has(r.id)), ...manualOut].sort((a, b) => b.amount - a.amount)
 }

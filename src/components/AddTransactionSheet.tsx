@@ -1,6 +1,6 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useState, useMemo, useRef } from 'react'
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, RefObject } from 'react'
-import { Calendar, Plus, Delete, Check, X, Trash2, Hash, Keyboard, Shapes, RotateCcw } from 'lucide-react'
+import { Calendar, Plus, Delete, Check, X, Trash2, Hash, Keyboard, Shapes, RotateCcw, Repeat } from 'lucide-react'
 import {
   useStore,
   selectCategoriesByKind,
@@ -606,6 +606,42 @@ function AddForm({
     })
   }
 
+  // Регулярный платёж вручную (2.16): трата, которую расчёт не узнал (первый
+  // месяц, сумма гуляет), — каждый месяц в тот же день. Тот же платёж — та же
+  // категория и сумма ±25 %, как у подорожавшего (RECUR_REPRICE_SHARE).
+  const manualMatch = useStore((s) =>
+    editing && editing.type === 'expense' && !s.demoMode
+      ? s.recurringManual.find((m) => m.categoryId === editing.categoryId && Math.abs(m.amount - editing.amount) <= m.amount * 0.25) ?? null
+      : null,
+  )
+  const toggleRepeat = () => {
+    if (!editing) return
+    hapticSelect()
+    const st = useStore.getState()
+    if (manualMatch) {
+      const was = manualMatch
+      st.removeManualRecurring(was.id)
+      showToast({ icon: 'undo', text: tr('add.repeat_gone'), duration: 5000, action: { label: tr('toast.restore'), run: () => useStore.getState().restoreManualRecurring(was) } })
+      return
+    }
+    const d = dayjs(editing.date).date()
+    const made = st.addManualRecurring({
+      categoryId: editing.categoryId,
+      amount: editing.amount,
+      day: d,
+      ...(editing.currency ? { currency: editing.currency } : {}),
+      ...(editing.note?.trim() ? { title: editing.note.trim().slice(0, 40) } : {}),
+    })
+    clarityEvent('recurring_manual')
+    showToast({
+      icon: 'check',
+      text: tr('add.repeat_done'),
+      sub: tr('add.repeat_day', { d }),
+      duration: 5000,
+      action: { label: tr('toast.undo'), run: () => useStore.getState().removeManualRecurring(made.id) },
+    })
+  }
+
   const todayKey = todayISO
   const yesterdayKey = dayjs().subtract(1, 'day').format('YYYY-MM-DD')
   const dateLabel = date === todayKey ? tr('add.today') : date === yesterdayKey ? tr('add.yesterday') : dayjs(date).format('D MMM')
@@ -659,6 +695,20 @@ function AddForm({
           ))}
         </div>
         <div className="flex items-center gap-2">
+          {editing && editing.type === 'expense' && !editing.adjust && !useStore.getState().demoMode && (
+            <button
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={toggleRepeat}
+              aria-label={tr(manualMatch ? 'add.repeat_off' : 'add.repeat_on')}
+              aria-pressed={!!manualMatch}
+              data-repeat
+              className={`press-icon flex h-8 w-8 items-center justify-center rounded-full ${
+                manualMatch ? 'bg-brand-500 text-white' : 'bg-surface-sunken text-ink-muted'
+              }`}
+            >
+              <Repeat size={15} strokeWidth={2.2} />
+            </button>
+          )}
           {editing && (
             <button
               onPointerDown={(e) => e.stopPropagation()}

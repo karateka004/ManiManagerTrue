@@ -23,7 +23,7 @@ import { formatMoney } from './money'
 import { extrasAllowed, REM_SLOTS, localHour, markUnreachable, readChoices, reminderClock, slotForId } from './reminders'
 import { escapeHtml, sendMessage } from './tg'
 import { DEFAULT_CATEGORIES, type Category } from '../../shared/categories'
-import { buildRecurring, type RecurTx, type Recurring } from '../../shared/recurring'
+import { buildRecurring, cleanManual, type ManualRecur, type RecurTx, type Recurring } from '../../shared/recurring'
 
 export const RECUR_PREFIX = 'recur:'
 /** Срок прошёл больше стольких дней назад — уже не предлагаем. */
@@ -99,7 +99,10 @@ export function duePayments(
   }
   const localNow = nowMs + tz * 60_000
   const today = Math.floor(localNow / DAY_MS)
-  const all = buildRecurring(history, localNow, byId, currency ?? '')
+  const manual = (Array.isArray(state.recurringManual) ? state.recurringManual : [])
+    .map(cleanManual)
+    .filter((x): x is ManualRecur => !!x)
+  const all = buildRecurring(history, localNow, byId, currency ?? '', manual)
   const items = all
     .filter((r) => r.due && today - Math.floor(r.nextDay / DAY_MS) <= RECUR_FRESH_DAYS)
     .slice(0, MAX_ITEMS)

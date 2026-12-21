@@ -48,6 +48,24 @@ async function putUser(kv, id, st, { seen = now - 3_600_000, tz = 180 } = {}) {
   check('срок прошёл давно — молчим', old.items.length === 0, old.items)
 }
 
+// Ручные регулярные (2.16): отмеченная трата — каждый месяц в тот же день.
+{
+  const created = Date.UTC(2026, 10, 7, 9)
+  const gym = { id: 'g1', categoryId: 'health', amount: 2500, day: 7, title: 'Зал', createdAt: created }
+  const once = [{ id: 'g0', type: 'expense', amount: 2500, categoryId: 'health', date: iso(2026, 10, 7) }]
+  const d = duePayments(state([...once, ...noise], { recurringManual: [gym] }), [], now, 180)
+  check('ручной: срок 7-го подошёл — предлагаем записать', d.items.length === 1 && d.items[0].title === 'Зал' && d.items[0].amount === 2500, d.items)
+  check('ручной: в общем списке помечен и с id', d.all.some((r) => r.manual && r.manualId === 'g1' && r.id === 'm:g1'), d.all)
+  const paid = duePayments(state([...once, { id: 'g2', type: 'expense', amount: 2600, categoryId: 'health', date: iso(2026, 11, 6) }, ...noise], { recurringManual: [gym] }), [], now, 180)
+  check('ручной: записали (сумма ±25 %) — следующий в январе', paid.items.length === 0 && paid.all.find((r) => r.manual)?.nextDay > now, paid.all)
+  const fresh = duePayments(state([...noise], { recurringManual: [{ ...gym, createdAt: Date.UTC(2026, 11, 8, 9) }] }), [], now, 180)
+  check('ручной: отметили после срока — не просрочка, ждём январь', fresh.items.length === 0, fresh.all)
+  const auto = duePayments(state([...rent, ...noise], { recurringManual: [{ ...gym, id: 'h1', categoryId: 'home', amount: 38000, day: 5, title: 'Квартира' }] }), [], now, 180)
+  check('ручной поверх найденного — одна строка, не две', auto.all.filter((r) => r.categoryId === 'home').length === 1 && auto.items.length === 1 && auto.items[0].title === 'Квартира', auto.all)
+  const bad = duePayments(state([...noise], { recurringManual: [{ id: 'z', categoryId: 'x', amount: -5, day: 40 }, 'мусор', null] }), [], now, 180)
+  check('ручной: мусор в списке не роняет', bad.all.length === 0, bad.all)
+}
+
 {
   const kv = new FakeKV()
   const [both, off, stale, few, demo] = ids(5)
