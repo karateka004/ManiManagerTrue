@@ -4,7 +4,9 @@
  * При заметном релизе:
  *   1. подними APP_VERSION (semver) — он в lib/introKeys.ts: его читает и
  *      стартовый чанк, а этот файл с историей обновлений там не нужен;
- *   2. добавь запись в начало RELEASES (двуязычно — ru/en).
+ *   2. добавь запись в начало RELEASES (двуязычно — ru/en);
+ *   3. её номер — в начало RELEASE_VERSIONS (lib/releaseVersions.ts): по нему
+ *      Профиль считает непросмотренные, не загружая этот файл (сверяет lint).
  *
  * Логика показа (см. useIntro в components/Intro.tsx):
  *   - первый запуск  → онбординг, changelog НЕ показываем (всё и так новое);
@@ -2199,19 +2201,3 @@ export const RELEASES: ReleaseNote[] = [
     ],
   },
 ]
-
-/** Сравнение версий semver: -1 / 0 / 1. */
-export function cmpVersion(a: string, b: string): number {
-  const pa = a.split('.').map(Number)
-  const pb = b.split('.').map(Number)
-  for (let i = 0; i < 3; i++) {
-    const d = (pa[i] ?? 0) - (pb[i] ?? 0)
-    if (d) return d > 0 ? 1 : -1
-  }
-  return 0
-}
-
-/** Релизы новее, чем сохранённая версия. */
-export function newReleasesSince(lastVersion: string): ReleaseNote[] {
-  return RELEASES.filter((r) => cmpVersion(r.version, lastVersion) > 0)
-}

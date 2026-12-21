@@ -36,6 +36,7 @@ import type { CategoryKind } from './store/categories'
 import { addOrigin, clarityEvent } from './lib/clarity'
 import { introNeeded, markOnboarded, markTourAsked, tourAgainDue, tourForced } from './lib/introGate'
 import { QS_KEY, TOUR_EVENT } from './lib/introKeys'
+import { festive, season } from './lib/season'
 
 /**
  * Порядок вкладок в панели — по нему выбирается направление перехода: вкладка
@@ -82,6 +83,24 @@ const importSettings = () => import('./pages/Settings')
 // Шторка операции — теперь главное действие приложения («+» есть на каждой вкладке),
 // поэтому её чанк греем вместе со вкладками: первое открытие иначе стоит заметную паузу.
 const importAddSheet = () => import('./components/AddTransactionSheet')
+// «Планирование» (бюджет, лимиты, цели) открывают с Главной, Аналитики и Профиля одним
+// касанием: без прогрева первое открытие на медленной сети ждало чанк (~0,25 с на slow 4G).
+// Греем только тем, кто им пользуется, — решение по стору на момент очереди (облако к
+// тому времени обычно уже слито). Новичку и тем, кто ничего не ставил, ~13 КБ ни к чему.
+const importPlanningIfUsed = () => {
+  const s = useStore.getState()
+  const uses =
+    s.monthlyBudget > 0 ||
+    Object.values(s.budgets).some((v) => v > 0) ||
+    s.goals.length > 0 ||
+    s.investments.length > 0
+  return uses ? import('./components/PlanningSheet') : Promise.resolve()
+}
+// Календарь адвента — шкатулка прямо на «Прогрессе» (24 ноября — 14 января). Его чанк
+// грузился только при монтаже вкладки, и первый переход на неё на медленной сети ждал
+// его (slow 4G: вкладка через ~0,45 с вместо ~0,2). Вне сезона — ничего не качаем.
+const importAdventIfSeason = () =>
+  festive(season()) ? import('./components/advent/calendar/AdventCalendar') : Promise.resolve()
 
 // memo: страницы живут скрытыми рядом с открытой (свайп), и смена открытой
 // вкладки не должна перерисовывать их целиком — пропсы у них не меняются.
@@ -105,12 +124,20 @@ const AssistantSheet = lazy(() => import('./components/AssistantSheet').then((m)
  */
 function usePrefetchTabs() {
   useEffect(() => {
-    // По одному чанку в каждую паузу, а не все пять разом: разбор и выполнение
+    // По одному чанку в каждую паузу, а не все разом: разбор и выполнение
     // модулей шли одной задачей (~60 мс под CPU ×4), и касание в первые
     // секунды после запуска ждало её. Шторка записи — первой: «+» нажимают
     // раньше, чем листают вкладки.
     // fire-and-forget; сбой префетча неважен — реальная загрузка идёт через lazyRetry
-    const queue = [importAddSheet, importAnalytics, importRewards, importProfile, importSettings]
+    const queue = [
+      importAddSheet,
+      importAnalytics,
+      importRewards,
+      importAdventIfSeason,
+      importProfile,
+      importSettings,
+      importPlanningIfUsed,
+    ]
     let alive = true
     let cancel = () => {}
     const next = () => {

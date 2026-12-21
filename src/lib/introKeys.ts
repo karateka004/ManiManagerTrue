@@ -5,7 +5,7 @@
  * в ленивых чанках — нужен только в Профиле.
  */
 
-/** Версия (semver). Поднимай при заметном релизе вместе с записью в RELEASES (lib/whatsnew.ts). */
+/** Версия (semver). Поднимай при заметном релизе вместе с записью в RELEASES (lib/whatsnew.ts) и номером в RELEASE_VERSIONS (lib/releaseVersions.ts). */
 export const APP_VERSION = '2.18.0'
 
 export const ONBOARDED_KEY = 'koshel:onboarded'
