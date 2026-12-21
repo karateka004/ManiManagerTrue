@@ -15,10 +15,10 @@
  */
 import type { Env } from './env'
 import { APP_URL, BTN_OPEN } from './app'
-import { mskDay, mskDayOfIso, type UserContext } from './context'
+import { dayOfDate, todayOf, type UserContext } from './context'
 import { CATEGORY_EN, plural, roundMoney } from './facts'
 import { formatMoney } from './money'
-import { extrasAllowed, markUnreachable } from './reminders'
+import { extrasAllowed, localDay, markUnreachable, reminderClock } from './reminders'
 import { escapeHtml, sendMessage } from './tg'
 import { DEFAULT_CATEGORIES } from '../../shared/categories'
 
@@ -40,9 +40,25 @@ const monthKeyOf = (day: number) => {
   return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`
 }
 
-/** Лимиты и траты месяца по снимку приложения (основная валюта, без корректировок). */
-export function limitStates(state: Record<string, unknown>, nowMs: number): { rows: LimitState[]; currency?: string; lang: 'ru' | 'en'; daysLeft: number } {
-  const today = mskDay(nowMs)
+/**
+ * Пояс, в котором считаем месяц лимитов, — как у напоминаний и выжимки бота:
+ * присланный приложением, без него — по основной валюте, иначе МСК. Иначе у
+ * живущих западнее вечер последнего числа уже считался новым месяцем, а
+ * восточнее первые часы нового — ещё старым.
+ */
+const zoneFor = (state: Record<string, unknown>, tz: unknown): number => reminderClock(tz, state.currency).tz
+
+/**
+ * Лимиты и траты месяца по снимку приложения (основная валюта, без корректировок).
+ * `tz` — пояс из приложения (минуты от UTC); нет — по валюте, иначе МСК.
+ */
+export function limitStates(
+  state: Record<string, unknown>,
+  nowMs: number,
+  tz?: unknown,
+): { rows: LimitState[]; currency?: string; lang: 'ru' | 'en'; daysLeft: number } {
+  const zone = zoneFor(state, tz)
+  const today = localDay(nowMs, zone)
   const month = monthKeyOf(today)
   const currency = typeof state.currency === 'string' ? state.currency : undefined
   const lang = state.lang === 'en' ? 'en' : 'ru'
@@ -60,7 +76,7 @@ export function limitStates(state: Record<string, unknown>, nowMs: number): { ro
     const amount = Number(t.amount)
     const id = typeof t.categoryId === 'string' ? t.categoryId : ''
     if (!id || !(amount > 0) || typeof t.date !== 'string') continue
-    const day = mskDayOfIso(t.date)
+    const day = dayOfDate(t.date, zone)
     if (!Number.isFinite(day) || monthKeyOf(day) !== month || day > today) continue
     spent.set(id, (spent.get(id) ?? 0) + amount)
   }
@@ -108,8 +124,11 @@ export function limitAlertText(r: LimitState, currency: string | undefined, lang
     : `⚠️ <b>Лимит «${name}»: уже ${pct}%</b>\nОсталось ${money(r.limit - r.spent)} на ${plural(daysLeft, ['день', 'дня', 'дней'])}.`
 }
 
-/** После синхронизации приложения: написать о лимитах, уровень которых вырос. */
-export async function checkLimitAlerts(env: Env, id: string | number, blob: string, nowMs: number): Promise<number> {
+/**
+ * После синхронизации приложения: написать о лимитах, уровень которых вырос.
+ * `tz` — пояс человека из той же синхронизации (минуты от UTC); месяц — по нему.
+ */
+export async function checkLimitAlerts(env: Env, id: string | number, blob: string, nowMs: number, tz?: unknown): Promise<number> {
   let state: Record<string, unknown> | undefined
   try {
     // Дёшево отсеять тех, у кого лимитов нет вовсе, — не разбирая весь снимок.
@@ -119,9 +138,9 @@ export async function checkLimitAlerts(env: Env, id: string | number, blob: stri
     return 0
   }
   if (!state || typeof state !== 'object' || state.demoMode === true) return 0
-  const { rows, currency, lang, daysLeft } = limitStates(state, nowMs)
+  const { rows, currency, lang, daysLeft } = limitStates(state, nowMs, tz)
   if (!rows.length) return 0
-  const month = monthKeyOf(mskDay(nowMs))
+  const month = monthKeyOf(localDay(nowMs, zoneFor(state, tz)))
   const now = marksOf(rows)
   const mark = await readMark(env, id)
   const key = `${LIMIT_ALERT_PREFIX}${id}`
@@ -153,7 +172,8 @@ export async function checkLimitAlerts(env: Env, id: string | number, blob: stri
 /** Запись через бота: лимит уже назван в ответе — молча двигаем метку. */
 export async function noteLimitLevels(env: Env, id: string | number, ctx: UserContext, nowMs: number): Promise<void> {
   if (!ctx.limits.length) return
-  const month = monthKeyOf(mskDay(nowMs))
+  // Месяц — местный, в поясе выжимки: тот же, за который в ней посчитаны траты.
+  const month = monthKeyOf(todayOf(ctx, nowMs))
   const rows = ctx.limits.map((l) => ({ id: l.id, level: levelOf(ctx.byCategory.find((c) => c.id === l.id)?.sum ?? l.spent, l.limit) }))
   const mark = await readMark(env, id)
   const before = mark && mark.m === month ? mark.s : {}

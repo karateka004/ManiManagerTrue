@@ -18,7 +18,7 @@
  */
 import type { Env } from './env'
 import type { UserContext } from './context'
-import { mskDay, todayHint } from './context'
+import { todayHint, todayOf, zoneOf } from './context'
 import { isKnownCurrency } from './money'
 
 /**
@@ -118,7 +118,8 @@ const RESPONSE_SCHEMA = {
 }
 
 function buildSystem(ctx: UserContext, nowMs: number): string {
-  const { date, weekday } = todayHint(nowMs)
+  // День человека, а не московский: «вчера» в 23:30 по Варшаве — это его вчера.
+  const { date, weekday } = todayHint(nowMs, zoneOf(ctx))
   const cats = ctx.categories
     .map((c) => `${c.id} — ${c.name} — ${c.kind === 'income' ? 'доход' : 'расход'}`)
     .join('\n')
@@ -393,7 +394,7 @@ const MAX_BACKDATE_DAYS = 370
 
 function sanitize(rawEntries: unknown[], ctx: UserContext, nowMs: number, max = MAX_OPS): ParsedOp[] {
   const byId = new Map(ctx.categories.map((c) => [c.id, c]))
-  const today = mskDay(nowMs)
+  const today = todayOf(ctx, nowMs)
   const out: ParsedOp[] = []
 
   for (const item of rawEntries.slice(0, max)) {

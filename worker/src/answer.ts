@@ -27,7 +27,7 @@
  */
 import type { Env } from './env'
 import type { UserContext } from './context'
-import { allowance, mskDay } from './context'
+import { allowance, todayOf } from './context'
 import { buildFacts, CATEGORY_EN, type Facts, type Lang } from './facts'
 import { DEFAULT_MODEL, generateJson } from './gemini'
 import { CURRENCY_META, formatMoney } from './money'
@@ -664,7 +664,8 @@ export function rulesCard(question: string, ctx: UserContext, nowMs: number, lan
   const m = (n: number) => formatMoney(Math.round(n), cur)
   const names = new Map(ctx.categories.map((c) => [c.id, c.name]))
   const cat = (id: string) => (lang === 'en' && CATEGORY_EN[id]) || names.get(id) || id
-  const monthIdx = new Date(mskDay(nowMs) * 86_400_000).getUTCMonth()
+  // Месяц — по местным суткам человека: тот же, за который посчитаны итоги выжимки.
+  const monthIdx = new Date(todayOf(ctx, nowMs) * 86_400_000).getUTCMonth()
   const monthName = MONTHS[lang][monthIdx]
   const Month = monthName[0].toUpperCase() + monthName.slice(1)
   const prevIdx = (monthIdx + 11) % 12

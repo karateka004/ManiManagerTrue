@@ -25,7 +25,7 @@ import type { Env } from './env'
 import { DATA_PREFIX, type DataMeta } from './analytics'
 import { INBOX_PREFIX, type InboxMeta } from './inbox'
 import { APP_URL, BTN_OPEN } from './app'
-import { loadContext, mondayOf, mskDay, type UserContext } from './context'
+import { loadContext, mondayOf, type UserContext } from './context'
 import { DAY_MS } from './days'
 import { CATEGORY_EN, plural, roundMoney } from './facts'
 import { formatMoney } from './money'
@@ -224,13 +224,12 @@ async function sendOne(
   if (choice === 'b' || choice === 'n') return false
   if (!weeklyAllowed(choice, c.rm, await env.REFERRALS.get(weeklyKey(c.id)))) return false
 
-  // Выжимка считает сутки по МСК. Западнее Москвы местный воскресный вечер —
-  // уже понедельник по МСК: откатываемся на конец воскресенья, иначе «эта
-  // неделя» оказалась бы пустой новой.
-  let at = nowMs
-  if (mondayOf(mskDay(at)) === mskDay(at)) at = mskDay(at) * DAY_MS - 3 * 3_600_000 - 60_000
-  const ctx = await loadContext(env, c.id, at)
-  const text = weeklyText(ctx, mskDay(at))
+  // Неделя — с местного понедельника по местное воскресенье, в том же поясе, по
+  // которому выбран воскресный час. Западнее Москвы этот вечер — уже понедельник
+  // по МСК, восточнее ночь на понедельник — ещё воскресенье: считай выжимка
+  // сутки по МСК, неделя съезжала бы на часы у полуночи.
+  const ctx = await loadContext(env, c.id, nowMs, { tz: c.tz })
+  const text = weeklyText(ctx, localDay(nowMs, c.tz))
   if (!text) return false
 
   let r = await sendMessage(env, c.id, text, weeklyKeyboard())

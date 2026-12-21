@@ -11,44 +11,60 @@
 import type { Env } from './env'
 import { CATEGORY_RULES } from './entry'
 import { readInbox, type InboxEntry } from './inbox'
+import { DEFAULT_TZ, localDay, reminderClock } from './reminders'
 
 /* ------------------------------------------------------------------ */
 /* Сутки                                                               */
 /* ------------------------------------------------------------------ */
 /*
- * «Сегодня» у бота — по МСК. Часовой пояс человека Telegram не отдаёт, а весь
- * остальной воркер (рассылка напоминаний, ночные снимки метрик) уже живёт по
- * МСК — заводить рядом вторую трактовку суток значило бы получить два разных
- * «сегодня» в одном продукте.
+ * «Сегодня» у бота — местные сутки человека, в том же поясе, по которому ему
+ * приходят напоминания (reminderClock): присланный приложением `tz` из
+ * метаданных `data:<id>`, без него — пояс по валюте, иначе МСК. Так «сегодня»
+ * в ответе на запись, в /today, у ассистента, в недельном отчёте и в лимитах
+ * совпадает с днём, в который эту трату положит приложение.
  *
- * Сама операция при этом записывается точным моментом, поэтому в приложении она
- * ляжет в настоящий локальный день человека. Разойтись эти две трактовки могут
- * только у полуночи и только на подписи в ответе бота.
+ * Раньше сутки считались по МСК, и у живущих западнее вечерняя трата (в Европе
+ * после 22–23 ч) уходила в «завтра»: бот отвечал «сегодня потрачено 450» без
+ * дневных трат и заново считал дневной остаток. Восточнее — наоборот, траты
+ * после полуночи ложились во «вчера».
+ *
+ * Номер суток — целое число календарных дней от эпохи в поясе человека; вся
+ * календарная арифметика ниже (месяц, неделя, «вчера») работает с ним как с
+ * датой UTC, поэтому от пояса зависит только перевод момента в номер.
  */
-const MSK_OFFSET_MS = 3 * 60 * 60 * 1000
 const DAY_MS = 86_400_000
 
-/** Номер суток по МСК (целое число дней от эпохи). */
-export function mskDay(ms: number): number {
-  return Math.floor((ms + MSK_OFFSET_MS) / DAY_MS)
+/**
+ * Пояс выжимки, минуты от UTC. Выжимку, собранную не loadContext (руками в
+ * тестах, из старого кода), считаем по МСК — как было до местных суток.
+ */
+export function zoneOf(ctx: { tz?: number }): number {
+  return typeof ctx.tz === 'number' && Number.isFinite(ctx.tz) ? ctx.tz : DEFAULT_TZ
+}
+
+/** Сегодняшние местные сутки человека (номер). */
+export function todayOf(ctx: { tz?: number }, nowMs: number): number {
+  return localDay(nowMs, zoneOf(ctx))
 }
 
 /**
- * Номер суток для даты операции.
+ * Номер местных суток для даты операции.
  *
- * Дата без времени («2026-09-11») — это уже календарный день, и часовой пояс к
- * ней не применяется: `Date.parse` дал бы полночь UTC, то есть предыдущие сутки
- * по МСК, и запись «задним числом» уехала бы на день назад.
+ * Момент времени (`…T…Z` — так пишут приложение и бот) переводим в пояс
+ * человека. Дата без времени («2026-09-11» — запись задним числом, день назвала
+ * модель, строка CSV) — это уже календарный день, и пояс к ней не применяется:
+ * `Date.parse` дал бы полночь UTC, и западнее Гринвича запись уехала бы на день
+ * назад. Приложение (shared/day.ts → parseDay) читает её так же.
  */
-export function mskDayOfIso(iso: string): number {
-  if (/^\d{4}-\d{2}-\d{2}$/.test(iso)) {
-    return Math.floor(Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, +iso.slice(8, 10)) / DAY_MS)
+export function dayOfDate(date: string, tz: number): number {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return Math.floor(Date.UTC(+date.slice(0, 4), +date.slice(5, 7) - 1, +date.slice(8, 10)) / DAY_MS)
   }
-  const ms = Date.parse(iso)
-  return Number.isFinite(ms) ? mskDay(ms) : NaN
+  const ms = Date.parse(date)
+  return Number.isFinite(ms) ? localDay(ms, tz) : NaN
 }
 
-/** Год и месяц (0-11) по МСК для номера суток. */
+/** Год и месяц (0-11) для номера суток. */
 function yearMonth(day: number): { y: number; m: number } {
   const d = new Date(day * DAY_MS)
   return { y: d.getUTCFullYear(), m: d.getUTCMonth() }
@@ -82,19 +98,22 @@ export function monthName(day: number): string {
  * тогда, когда день не сегодняшний, — подписывать «сегодня» под каждой тратой
  * значит повторять очевидное.
  */
-export function dayLabel(iso: string, nowMs: number): string | null {
-  const day = mskDayOfIso(iso)
+export function dayLabel(iso: string, nowMs: number, tz: number): string | null {
+  const day = dayOfDate(iso, tz)
   if (!Number.isFinite(day)) return null
-  const today = mskDay(nowMs)
+  const today = localDay(nowMs, tz)
   if (day === today) return null
   if (day === today - 1) return 'вчера'
   const d = new Date(day * DAY_MS)
   return `${d.getUTCDate()} ${MONTHS_GEN[d.getUTCMonth()]}`
 }
 
-/** Сегодняшняя дата и день недели — уходят в подсказку модели, чтобы «вчера» и «в пятницу» разложились. */
-export function todayHint(nowMs: number): { date: string; weekday: string } {
-  const d = new Date(mskDay(nowMs) * DAY_MS)
+/**
+ * Сегодняшняя дата человека и день недели — уходят в подсказку модели, чтобы
+ * «вчера» и «в пятницу» разложились от его дня, а не от московского.
+ */
+export function todayHint(nowMs: number, tz: number): { date: string; weekday: string } {
+  const d = new Date(localDay(nowMs, tz) * DAY_MS)
   const iso = d.toISOString().slice(0, 10)
   return { date: iso, weekday: WEEKDAYS[d.getUTCDay()] }
 }
@@ -112,6 +131,11 @@ export interface UserCategory {
 export interface UserContext {
   /** Приложение хоть раз синхронизировалось: иначе валюты и бюджета мы не знаем. */
   hasBlob: boolean
+  /**
+   * Пояс человека, минуты от UTC: по нему посчитаны «сегодня», неделя и месяц
+   * всех итогов ниже (см. «Сутки»). Нет — МСК (`zoneOf`).
+   */
+  tz?: number
   /**
    * Основная валюта человека. Именно основная, а не выбранный на Главной
    * «счёт»: тот — фильтр просмотра и остаётся тем, что нажали последним, а
@@ -219,7 +243,7 @@ export interface UserContext {
   goals: { title: string; target: number; saved: number; currency?: string }[]
   /** Этот месяц в других валютах: человек ведёт несколько «счетов». */
   otherCurrencies: { code: string; spent: number; income: number }[]
-  /** День первой записи (номер суток МСК) — с какого момента вообще есть данные. */
+  /** День первой записи (номер местных суток) — с какого момента вообще есть данные. */
   firstDay: number | null
 }
 
@@ -231,7 +255,7 @@ export const DEFAULT_CATEGORIES: UserCategory[] = CATEGORY_RULES.map((r) => ({
   kind: r.kind,
 }))
 
-/** Понедельник недели, в которую попадает день (номер суток МСК). */
+/** Понедельник недели, в которую попадает день (номер суток). */
 export function mondayOf(day: number): number {
   // 1 января 1970 года — четверг: (day + 3) % 7 даёт 0 для понедельника.
   return day - (((day + 3) % 7) + 7) % 7
@@ -260,6 +284,8 @@ interface Countable {
 
 /** Промежуточные суммы одного прохода по операциям. */
 interface Acc {
+  /** Пояс человека — в нём даты операций становятся номерами суток. */
+  tz: number
   today: number
   y: number
   m: number
@@ -283,9 +309,10 @@ interface Acc {
   firstDay: number | null
 }
 
-function newAcc(today: number): Acc {
+function newAcc(today: number, tz: number): Acc {
   const { y, m } = yearMonth(today)
   return {
+    tz,
     today,
     y,
     m,
@@ -318,7 +345,7 @@ const bump = (map: Map<string, number>, key: string, by: number) => map.set(key,
 function accumulate(ctx: UserContext, acc: Acc, t: Countable): void {
   const amount = Number(t?.amount)
   if (!Number.isFinite(amount) || amount <= 0) return
-  const day = typeof t?.date === 'string' ? mskDayOfIso(t.date) : NaN
+  const day = typeof t?.date === 'string' ? dayOfDate(t.date, acc.tz) : NaN
   if (!Number.isFinite(day)) return
   ctx.opsAny++
   const income = t?.type === 'income'
@@ -529,15 +556,34 @@ function finalize(ctx: UserContext, acc: Acc, state: Record<string, unknown> | n
     })
 }
 
+/** Что из метаданных `data:<id>` нужно выжимке: пояс и основная валюта карточки (см. analytics.ts → DataMeta). */
+interface ZoneMeta {
+  tz?: unknown
+  c?: { cur?: unknown }
+}
+
 /**
  * Собрать выжимку. Блоб может быть большим (до 2 МБ), поэтому проходим по
  * операциям ровно один раз и ничего из них не сохраняем — только считаем.
+ *
+ * `opts.tz` — пояс, уже выбранный вызывающим (недельный отчёт считает неделю в
+ * том же поясе, по которому выбрал воскресный час). Без него — пояс человека из
+ * метаданных, как у напоминаний.
  */
-export async function loadContext(env: Env, userId: string | number, nowMs: number): Promise<UserContext> {
-  const today = mskDay(nowMs)
+export async function loadContext(
+  env: Env,
+  userId: string | number,
+  nowMs: number,
+  opts: { tz?: number } = {},
+): Promise<UserContext> {
+  // Блоб и пояс — одним чтением KV: пояс лежит в метаданных того же ключа.
+  const { value: raw, metadata: meta } = await env.REFERRALS.getWithMetadata<ZoneMeta>(`data:${userId}`)
+  const tz = reminderClock(opts.tz ?? meta?.tz, meta?.c?.cur).tz
+  const today = localDay(nowMs, tz)
 
   const ctx: UserContext = {
     hasBlob: false,
+    tz,
     monthlyBudget: 0,
     categories: DEFAULT_CATEGORIES,
     spentToday: 0,
@@ -583,7 +629,6 @@ export async function loadContext(env: Env, userId: string | number, nowMs: numb
     firstDay: null,
   }
 
-  const raw = await env.REFERRALS.get(`data:${userId}`)
   let txs: Countable[] = []
   let state: Record<string, unknown> | null = null
   if (raw) {
@@ -613,7 +658,7 @@ export async function loadContext(env: Env, userId: string | number, nowMs: numb
     }
   }
 
-  const acc = newAcc(today)
+  const acc = newAcc(today, tz)
   for (const t of txs) accumulate(ctx, acc, t)
 
   // Входящие — это уже записанные операции, которых приложение ещё не видело.
@@ -632,7 +677,7 @@ export async function loadContext(env: Env, userId: string | number, nowMs: numb
  * как человек потратил 300, иначе число выглядит враньём.
  */
 export function applyEntries(ctx: UserContext, entries: InboxEntry[], nowMs: number): void {
-  const today = mskDay(nowMs)
+  const today = todayOf(ctx, nowMs)
   const { y, m } = yearMonth(today)
   for (const e of entries) addEntryToContext(ctx, e, today, y, m)
   ctx.pending += entries.length
@@ -647,7 +692,7 @@ function addEntryToContext(
   month: number,
 ): void {
   if (typeof e.currency === 'string' && e.currency !== ctx.currency) return
-  const day = mskDayOfIso(e.date)
+  const day = dayOfDate(e.date, zoneOf(ctx))
   if (!Number.isFinite(day)) return
   const ym = yearMonth(day)
   const thisMonth = ym.y === year && ym.m === month

@@ -17,8 +17,12 @@
  * говорить то же самое.
  */
 import type { UserContext } from './context'
-import { allowance, mskDay, todayHint } from './context'
+import { allowance, todayHint, todayOf, zoneOf } from './context'
 import { formatMoney } from './money'
+import { plural } from './plural'
+
+// Склонение живёт в plural.ts (см. там почему); отсюда его по-прежнему берут бот и отчёты.
+export { plural }
 
 export type Lang = 'ru' | 'en'
 
@@ -61,13 +65,6 @@ export function roundMoney(n: number): number {
   return Math.abs(n) < 100 ? Math.round(n * 100) / 100 : Math.round(n)
 }
 
-/** «1 день», «3 дня», «5 дней». */
-export function plural(n: number, forms: [string, string, string]): string {
-  const a = Math.abs(n) % 100
-  const b = a % 10
-  const form = a > 10 && a < 20 ? forms[2] : b === 1 ? forms[0] : b >= 2 && b <= 4 ? forms[1] : forms[2]
-  return `${n} ${form}`
-}
 const DAYS: [string, string, string] = ['день', 'дня', 'дней']
 
 export function buildFacts(ctx: UserContext, nowMs: number, lang: Lang = 'ru'): Facts {
@@ -98,8 +95,9 @@ export function buildFacts(ctx: UserContext, nowMs: number, lang: Lang = 'ru'): 
     }
   }
 
-  const today = mskDay(nowMs)
-  const { date, weekday } = todayHint(nowMs)
+  // «Сегодня» — местные сутки человека: тот же день, от которого посчитаны итоги выжимки.
+  const today = todayOf(ctx, nowMs)
+  const { date, weekday } = todayHint(nowMs, zoneOf(ctx))
   const monthIdx = dateOf(today).getUTCMonth()
   const month = MONTHS_RU[monthIdx]
   const prevMonth = MONTHS_RU[(monthIdx + 11) % 12]

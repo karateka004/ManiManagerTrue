@@ -1075,7 +1075,7 @@ async function handleDataPut(req: Request, env: Env, origin: string | null, ctx?
   await env.REFERRALS.put(key, JSON.stringify({ blob, updatedAt: version, ...(writer ? { pid: writer } : {}) }), { metadata: meta })
   // Лимиты категорий: дошли до 80 % или превышены — бот напишет (после ответа приложению).
   if (!identical) {
-    const job = checkLimitAlerts(env, user.id, blob, Date.now()).catch((e) => console.error('[limits] уведомление', e))
+    const job = checkLimitAlerts(env, user.id, blob, Date.now(), tz).catch((e) => console.error('[limits] уведомление', e))
     if (ctx) ctx.waitUntil(job)
     else await job
   }

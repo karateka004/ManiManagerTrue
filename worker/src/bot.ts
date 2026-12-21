@@ -45,10 +45,11 @@ import {
   allowance,
   applyEntries,
   dayLabel,
+  dayOfDate,
   loadContext,
-  mskDay,
-  mskDayOfIso,
   monthName,
+  todayOf,
+  zoneOf,
   type UserContext,
 } from './context'
 import {
@@ -853,9 +854,10 @@ function opTitle(op: ParsedOp, ctx: UserContext): string {
  * текстом: рядом с жирным заголовком он читается как подпись, и иерархия
  * возникает сама, без единого значка.
  */
-function opDetail(op: ParsedOp, now: number): string {
+function opDetail(op: ParsedOp, now: number, tz: number): string {
   const bits: string[] = []
-  const when = op.date ? dayLabel(op.date, now) : null
+  // «Вчера» — от местного дня человека: в 23:30 по Варшаве МСК уже завтра.
+  const when = op.date ? dayLabel(op.date, now, tz) : null
   if (when) bits.push(when)
   if (op.note) bits.push(escapeHtml(op.note))
   if (op.guessed) bits.push('категорию не разобрал')
@@ -877,7 +879,7 @@ function recordReply(ops: ParsedOp[], ctx: UserContext, now: number): string {
   const lines: string[] = []
   for (const op of ops) {
     lines.push(opTitle(op, ctx))
-    const detail = opDetail(op, now)
+    const detail = opDetail(op, now, zoneOf(ctx))
     if (detail) lines.push(detail)
   }
   const tail = [summaryLine(ops, ctx, now), ...limitLines(ops, ctx, now)].filter(Boolean)
@@ -891,7 +893,7 @@ function recordReply(ops: ParsedOp[], ctx: UserContext, now: number): string {
  * 5 000» сразу после кофе полезнее любого «записано». Не больше двух строк.
  */
 function limitLines(ops: ParsedOp[], ctx: UserContext, now: number): string[] {
-  const today = mskDay(now)
+  const today = todayOf(ctx, now)
   const seen = new Set<string>()
   const out: string[] = []
   for (const op of ops) {
@@ -900,7 +902,7 @@ function limitLines(ops: ParsedOp[], ctx: UserContext, now: number): string[] {
     if ((op.currency ?? ctx.currency) !== ctx.currency) continue
     // Запись в прошлый месяц текущий лимит не трогает.
     if (op.date) {
-      const d = new Date(mskDayOfIso(op.date) * 86_400_000)
+      const d = new Date(dayOfDate(op.date, zoneOf(ctx)) * 86_400_000)
       const t = new Date(today * 86_400_000)
       if (d.getUTCFullYear() !== t.getUTCFullYear() || d.getUTCMonth() !== t.getUTCMonth()) continue
     }
@@ -1148,17 +1150,19 @@ function todayReply(ctx: UserContext): string {
  */
 function summaryLine(ops: ParsedOp[], ctx: UserContext, now: number): string | null {
   const cur = ctx.currency
+  // День и месяц — местные: те же, от которых посчитаны итоги выжимки.
+  const day = todayOf(ctx, now)
   const onlyIncome = ops.every((o) => o.type === 'income')
   if (onlyIncome) {
-    return `Доходы за ${monthName(mskDay(now))} — ${formatMoney(ctx.incomeMonth, cur)}`
+    return `Доходы за ${monthName(day)} — ${formatMoney(ctx.incomeMonth, cur)}`
   }
 
   // Запись задним числом сегодняшнего остатка не меняет, и «Сегодня потрачено
   // 0 ₴» под вчерашней тратой читается так, будто бот её не принял. Для таких
   // записей уместен итог месяца — он как раз изменился.
-  const allBackdated = ops.every((o) => o.date && mskDayOfIso(o.date) !== mskDay(now))
+  const allBackdated = ops.every((o) => o.date && dayOfDate(o.date, zoneOf(ctx)) !== day)
   if (allBackdated) {
-    return `Расходы за ${monthName(mskDay(now))} — ${formatMoney(ctx.spentMonth, cur)}`
+    return `Расходы за ${monthName(day)} — ${formatMoney(ctx.spentMonth, cur)}`
   }
 
   const left = allowance(ctx)

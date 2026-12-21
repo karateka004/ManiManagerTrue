@@ -49,7 +49,7 @@ import { DATA_PREFIX, type DataMeta } from './analytics'
 import { INBOX_PREFIX, type InboxMeta } from './inbox'
 import { APP_URL, BTN_OPEN } from './app'
 import { DAY_MS, mskDateStr, mskHour } from './days'
-import { plural } from './facts'
+import { plural } from './plural'
 import { sendMessage } from './tg'
 
 export const REMIND_PREFIX = 'remind:'
