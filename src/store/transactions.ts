@@ -730,20 +730,48 @@ type IdleWindow = Window & {
 /**
  * JSON полей стора по ссылке на значение. Снимки неизменяемы: не изменилось
  * поле — та же ссылка, и его JSON собирать заново незачем. Главное — список
- * операций: при смене периода или темы он прежний, а это ~300 КБ строки на
- * 2–3 тысячах записей (под CPU ×4 ~50 мс на каждую запись стора). WeakMap
- * отпускает строку вместе со старым массивом.
+ * операций, ~300 КБ строки на 2–3 тысячах записей (под CPU ×4 ~50 мс на каждую
+ * запись стора): его JSON склеивается из JSON операций (stringifyList), и
+ * новой записи или смене темы достаётся сериализовать только новое. WeakMap
+ * отпускает строку вместе с объектом.
  */
 const fieldJson = new WeakMap<object, string>()
 
 function stringifyField(v: unknown): string | undefined {
   if (v === null || typeof v !== 'object') return JSON.stringify(v)
+  if (Array.isArray(v)) return stringifyList(v)
   let json = fieldJson.get(v)
   if (json === undefined) {
     json = JSON.stringify(v)
     fieldJson.set(v, json)
   }
   return json
+}
+
+/**
+ * Массив — из JSON элементов, тоже по ссылке. Запись операции даёт НОВЫЙ список
+ * операций, но объекты в нём, кроме новой, прежние: склеить их готовый JSON
+ * дешевле, чем собрать весь список заново (запись на диск после записи
+ * операции, Node без замедления: 2 400 операций 1,3 → 0,5 мс, 10 000 — 8 → 3 мс).
+ * Сам список не кэшируем: строки элементов уже в памяти, вторая копия ни к чему.
+ * Байт в байт как JSON.stringify: элемент, которого JSON не пишет (undefined,
+ * функция, дырка), в массиве — null.
+ */
+function stringifyList(list: readonly unknown[]): string {
+  let s = '['
+  for (let i = 0; i < list.length; i++) {
+    const x = list[i]
+    let json: string | undefined
+    if (x !== null && typeof x === 'object') {
+      json = fieldJson.get(x)
+      if (json === undefined) {
+        json = JSON.stringify(x)
+        fieldJson.set(x, json)
+      }
+    } else json = JSON.stringify(x)
+    s += (i ? ',' : '') + (json ?? 'null')
+  }
+  return s + ']'
 }
 
 /** То же, что JSON.stringify(value), но с JSON полей стора из кэша. */
