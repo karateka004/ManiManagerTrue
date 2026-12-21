@@ -33,6 +33,49 @@ export interface ReleaseNote {
 /** Новые записи — сверху. */
 export const RELEASES: ReleaseNote[] = [
   {
+    version: '2.16.0',
+    date: '2026-12-21',
+    title: { ru: 'Серия записей и итог недели', en: 'Logging streak and weekly summary' },
+    items: [
+      {
+        text: {
+          ru: 'Серия записей: день засчитывает первая запись за сутки\u00A0— в приложении или сообщением боту. После записи видно, какой это день подряд, а плитка на «Прогрессе» зовёт записать, пока сегодня пусто.',
+          en: 'Logging streak: a day counts when you log your first entry of the day\u00A0— in the app or by messaging the bot. After saving you see which day in a row it is, and the Progress tile nudges you while today is empty.',
+        },
+      },
+      {
+        text: {
+          ru: 'Итог недели теперь отдельно от напоминаний: Настройки → Уведомления → «Итог недели». Сводка по воскресеньям приходит и без вечерних напоминаний.',
+          en: 'The weekly summary is now separate from reminders: Settings → Notifications → “Weekly summary”. The Sunday recap comes even with evening reminders off.',
+        },
+      },
+      {
+        text: {
+          ru: 'Бюджет без недомолвок: превысил\u00A0— Главная, Планирование и Аналитика прямо говорят, на сколько, и советуют, что делать, вместо «можно в день 0». Прогноз в Планировании совпадает с Аналитикой.',
+          en: 'Honest budget: once it’s exceeded, Home, Planning and Analytics say by how much and suggest what to do instead of “0 per day”. The forecast in Planning now matches Analytics.',
+        },
+      },
+      {
+        text: {
+          ru: 'Бот считает «сегодня», неделю и месяц по твоему часовому поясу: вечерняя трата больше не уходит в «завтра».',
+          en: 'The bot counts “today”, the week and the month in your time zone: an evening expense no longer slips into “tomorrow”.',
+        },
+      },
+      {
+        text: {
+          ru: 'Новичкам: пустая Главная сразу предлагает записать первую трату или написать боту, а своя запись в демо-режиме выключает демо\u00A0— она больше не прячется за примером.',
+          en: 'For newcomers: an empty Home invites you to log your first expense or message the bot, and your own entry in demo mode turns the demo off\u00A0— it no longer hides behind the example.',
+        },
+      },
+      {
+        text: {
+          ru: 'Мелочи: при правке записи первая цифра заменяет сумму, поиск не различает «е» и «ё», подписи периода без лишних заглавных букв.',
+          en: 'Small things: when editing an entry the first digit replaces the amount, search treats “е” and “ё” alike, period labels lost their stray capitals.',
+        },
+      },
+    ],
+  },
+  {
     version: '2.15.1',
     date: '2026-12-10',
     title: { ru: 'Исправления и автообновление', en: 'Fixes and auto-update' },

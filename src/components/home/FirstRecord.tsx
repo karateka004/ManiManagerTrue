@@ -64,6 +64,7 @@ export default function FirstRecord({ onAdd }: { onAdd: () => void }) {
         <button
           type="button"
           onClick={add}
+          data-add-from="empty"
           className="press-soft mt-3.5 flex w-full items-center justify-center gap-2 rounded-full bg-brand-500 px-4 py-3 text-[15px] font-bold text-white"
         >
           <Plus size={18} strokeWidth={2.8} aria-hidden />

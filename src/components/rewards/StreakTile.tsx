@@ -68,6 +68,7 @@ export function StreakTile({ festive, onAdd }: { festive?: boolean; onAdd?: () =
       type="button"
       onClick={onClick}
       data-streak-tile={done ? 'done' : 'wait'}
+      data-add-from="tile"
       style={{ '--tile-a': done ? TILE_RGB.orange : '255 255 255' } as CSSProperties}
       className="press-soft relative flex min-h-[154px] w-full flex-col overflow-hidden rounded-4xl bg-surface-raised text-left shadow-soft"
     >

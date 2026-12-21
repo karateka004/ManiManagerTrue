@@ -1,9 +1,9 @@
 // Серия записей 2.16 (vite preview :4180) — часы страницы подменены:
 //   20 января 2027 — без серии: плитка «Серия записей» с «Записать» открывает
-//                    шторку; первая запись — тост «Записано · серия началась» с
+//                    шторку; первая запись — тост «Серия началась» с
 //                    пламенем, +5/+2 к монетам и опыту; плитка с галочкой;
 //                    «Отменить» снимает день; запись снова — день засчитан;
-//   21 января      — вчерашняя запись: «Записано · 2-й день подряд»;
+//   21 января      — вчерашняя запись: «2-й день подряд»;
 //   21 января      — запись бота за вчера (подменённый /inbox с at) двигает
 //                    серию без монет задним числом, запись в приложении — 3-й день;
 //   20 января      — «Пора записать» на Главной: тот же тост с «Отменить»;
@@ -131,7 +131,7 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
     ok(await sheet(page).getByRole('button', { name: 'Записать расход' }).count() === 1, 'тап по плитке открывает шторку записи')
     await spend(page)
     const tt = await toastText(page)
-    ok(/Записано · серия началась/.test(tt) && /Отменить/.test(tt), 'тост «Записано · серия началась» с «Отменить»', tt)
+    ok(/^Серия началась/m.test(tt) && /Отменить/.test(tt), 'тост «Серия началась» с «Отменить»', tt)
     ok(/\+7 монет/.test(tt), 'в тосте монеты: 2 за запись + 5 за день серии', tt)
     ok(await toast(page).locator('svg.text-orange-400').count() === 1, 'в тосте — пламя')
     let st = await store(page)
@@ -148,7 +148,7 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
     await tile(page).click()
     await page.waitForTimeout(800)
     await spend(page, ['1', '5', '0'], 'Кафе')
-    ok(/серия началась/.test(await toastText(page)), 'запись после отмены — день засчитан снова')
+    ok(/Серия началась/.test(await toastText(page)), 'запись после отмены — день засчитан снова')
     await page.locator('[data-tour="plus"]').click()
     await page.waitForTimeout(800)
     await spend(page, ['5', '0'], 'Еда')
@@ -173,7 +173,7 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
     await page.locator('[data-tour="plus"]').click()
     await page.waitForTimeout(800)
     await spend(page)
-    ok(/Записано · 2-й день подряд/.test(await toastText(page)), 'тост «Записано · 2-й день подряд»', await toastText(page))
+    ok(/^2-й день подряд/m.test(await toastText(page)), 'тост «2-й день подряд»', await toastText(page))
     ok(/2 дня подряд/.test(await tile(page).innerText()) && (await tile(page).getAttribute('data-streak-tile')) === 'done', 'плитка: галочка и «2 дня подряд»', await tile(page).innerText())
     ok(page.errs.length === 0, 'ошибок нет', page.errs)
     await ctx.close()
@@ -199,7 +199,7 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
     await page.locator('[data-tour="plus"]').click()
     await page.waitForTimeout(800)
     await spend(page)
-    ok(/Записано · 3-й день подряд/.test(await toastText(page)), 'запись в приложении — «3-й день подряд»', await toastText(page))
+    ok(/^3-й день подряд/m.test(await toastText(page)), 'запись в приложении — «3-й день подряд»', await toastText(page))
     st = await store(page)
     ok(st.streak.count === 3 && st.coins === 102 + 15, 'серия 3 — рубеж: +15 монет', { s: st.streak, c: st.coins })
     ok(page.errs.length === 0, 'ошибок нет', page.errs)
@@ -219,7 +219,7 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
     await due.getByRole('button', { name: 'Записать' }).first().click()
     await page.waitForTimeout(900)
     const tt = await toastText(page)
-    ok(/Записано · серия началась/.test(tt) && /Связь/.test(tt) && /Отменить/.test(tt), '«Пора записать» — тост записи с серией и «Отменить»', tt)
+    ok(/^Серия началась/m.test(tt) && /Связь/.test(tt) && /Отменить/.test(tt), '«Пора записать» — тост записи с серией и «Отменить»', tt)
     let st = await store(page)
     const n = st.transactions.length
     ok(st.streak.count === 1, '«Пора записать» засчитала день', st.streak)
@@ -245,7 +245,7 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
     await page.locator('[data-tour="plus"]').click()
     await page.waitForTimeout(800)
     await spend(page)
-    ok(/Записано · 3-й день подряд/.test(await toastText(page)), 'адвент: запись засчитала 3-й день', await toastText(page))
+    ok(/^3-й день подряд/m.test(await toastText(page)), 'адвент: запись засчитала 3-й день', await toastText(page))
     let st = await store(page)
     const coins = st.coins
     await page.locator(`${ACTIVE} [data-advent-calendar] .adv-door[data-day="21"]`).click()
@@ -269,7 +269,13 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
     await spend(page)
     const tb = await toast(page).boundingBox()
     ok(tb && tb.x >= 0 && tb.x + tb.width <= 320, '320 px: тост в экране', tb)
-    ok(/серия началась/.test(await toastText(page)), '320 px: тост серии', await toastText(page))
+    ok(/Серия началась/.test(await toastText(page)), '320 px: тост серии', await toastText(page))
+    // Заголовок тоста влезает целиком (раньше «Записано · …» обрезалось многоточием).
+    const fits = await toast(page).evaluate((el) => {
+      const line = el.querySelector('.truncate')
+      return line ? { sw: line.scrollWidth, cw: line.clientWidth } : null
+    })
+    ok(fits && fits.sw <= fits.cw, '320 px: заголовок тоста без многоточия', fits)
     await page.screenshot({ path: path.join(OUT, 'streak-320-light-done.png') })
     const sw = await page.evaluate(() => document.documentElement.scrollWidth)
     ok(sw <= 320, 'нет прокрутки вбок', sw)

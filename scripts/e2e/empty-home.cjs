@@ -167,7 +167,7 @@ const updatesRow = async (page) => {
     const st = await store(page)
     ok(st?.state.demoMode === false && st.state.transactions.length === 1, 'своя запись в демо — демо выключено, запись в сторе', { demo: st?.state.demoMode, n: st?.state.transactions?.length })
     ok(!(await page.getByText('Демо-режим: показаны примерные данные').count()), 'плашки демо больше нет')
-    ok(/Записано/.test(toast) && /Демо выключено/.test(toast) && /Отменить/.test(toast), 'тост записи — с «Отменить» и подстрокой «Демо выключено»', toast)
+    ok(/Записано|Серия началась/.test(toast) && /Демо выключено/.test(toast) && /Отменить/.test(toast), 'тост записи — с «Отменить» и подстрокой «Демо выключено»', toast)
     ok(await panel(page).getByText('Кафе', { exact: true }).first().isVisible(), 'своя запись видна на Главной: «Кафе»')
     const h = await hero(page)
     ok(/−\s?120/.test(h) && /Доходы\+\s?0/.test(h), 'баланс — по своей записи (−120, доходов 0), не демо-данные', h)

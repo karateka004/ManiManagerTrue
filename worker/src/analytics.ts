@@ -31,6 +31,7 @@ import {
   type DayMask,
 } from './days'
 import { INBOX_PREFIX, type InboxMeta } from './inbox'
+import { IMPORT_ID_PREFIX, createdAtOf } from '../../shared/stamp'
 import { SRC_PREFIX, type SourceMeta } from './sources'
 
 /* ------------------------------------------------------------------ */
@@ -139,11 +140,7 @@ const EPOCH_DAY = 86_400_000
 /** Пояс без данных — МСК, как у напоминаний (DEFAULT_TZ в reminders.ts). */
 export const WRITE_TZ_DEFAULT = 180
 /** id операций, пришедших импортом (CSV в Настройках и файлом в бот): днём записи не считаются. */
-export const IMPORT_ID_PREFIX = 'imp_'
-/** Хвост cuid — Date.now() в base36, восемь знаков до 2059 года. */
-const STAMP_LEN = 8
-/** Раньше этого момента наших id не было — значит, хвост не метка времени. */
-const STAMP_MIN = Date.UTC(2020, 0, 1)
+export { IMPORT_ID_PREFIX }
 
 /**
  * Пояс из метаданных: минуты от UTC, кратные 15, от −12 до +14 часов (та же
@@ -160,16 +157,13 @@ export function writeLocalDay(ms: number, tz: number): number {
 }
 
 /**
- * Когда создана операция с таким id — копия createdAtOf из src/lib/syncMerge.ts.
- * null — хвост не наш (id чужого формата, испорченный, из будущего): такая
- * операция днём записи не считается, а не попадает в выдуманный день.
+ * Когда создана операция с таким id — createdAtOf из shared/stamp.ts (тот же
+ * разбор, что у серии записей в приложении). null — хвост не наш (id чужого
+ * формата, испорченный, из будущего): такая операция днём записи не считается,
+ * а не попадает в выдуманный день.
  */
 export function createdAtOfId(id: unknown, now = Date.now()): number | null {
-  if (typeof id !== 'string' || id.length < STAMP_LEN + 1) return null
-  const tail = id.slice(-STAMP_LEN)
-  if (!/^[0-9a-z]+$/.test(tail)) return null
-  const t = parseInt(tail, 36)
-  return t >= STAMP_MIN && t <= now + DAY_MS ? t : null
+  return typeof id === 'string' ? createdAtOf(id, now) : null
 }
 
 /** Собрать карточку из persist-блоба. null — блоб не разобрать. */

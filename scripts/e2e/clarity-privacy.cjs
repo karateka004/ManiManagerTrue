@@ -100,7 +100,8 @@ const SECRET_NAME = 'Тайноимя'
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '7', exact: true }).first().click()
   await page.locator('[aria-modal="true"]').last().getByRole('button', { name: /^Еда/ }).first().click({ force: true })
   await page.locator('input[placeholder^="Заметка"], input[placeholder="Добавить заметку"]').first().fill(SECRET_NOTE)
-  await page.getByRole('button', { name: /^Записать/ }).first().click({ timeout: 3000 })
+  // «Записать» — в самой шторке: на пустой Главной под ней есть и «Записать первую трату».
+  await page.locator('[aria-modal="true"]').last().getByRole('button', { name: /^Записать/ }).first().click({ timeout: 3000 })
   await page.waitForTimeout(900)
   // Шторку открыли и закрыли, ничего не записав (2.16: add_open:<откуда> и add_drop, без сумм).
   await page.locator('button[aria-label="Добавить операцию"]').first().click()
