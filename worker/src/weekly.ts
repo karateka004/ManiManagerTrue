@@ -6,9 +6,14 @@
  * кто и так ведёт учёт: человек видит пользу от своих записей.
  *
  * КОМУ. Тем, у кого за календарную неделю записи есть хотя бы в двух днях —
- * отчёт из одной траты выглядит насмешкой. Не шлём, если человек выключил
- * напоминания ('0'), заблокировал бота ('b'/'n') или отказался от отчётов
- * (`weekly:<id>` = '0', кнопка под отчётом).
+ * отчёт из одной траты выглядит насмешкой. Выбор человека — `weekly:<id>`
+ * (2.16: итог недели отдельно от напоминаний):
+ *   '1' — просил итог сам (Настройки, итог обучения, карточка на Главной,
+ *         «Присылать снова» под отчётом): шлём, даже если напоминания выключены;
+ *   '0' — отказался (кнопка под отчётом, Настройки): не шлём;
+ *   нет ключа — как напоминания (приложение до 2.16 о ключе не знает): выключил
+ *         их ('0' или тумблер в карточке) — отчёта нет.
+ * Бот заблокирован или человек не нажимал Start ('b'/'n') — не шлём никогда.
  *
  * КОГДА. Воскресенье по местным суткам, в тот же час-слот, что и напоминания
  * (18–21 местного; без пояса — 15–18 МСК). Кому ушёл отчёт, тому в этот вечер
@@ -46,9 +51,37 @@ export function isLocalSunday(nowMs: number, tz: number): boolean {
   return (((localDay(nowMs, tz) + 4) % 7) + 7) % 7 === 0
 }
 
+/**
+ * Записать выбор человека. «Присылать» — явное '1', а не «нет ключа»: без ключа
+ * отчёт идёт за напоминаниями, и включённый кнопкой или в приложении итог молча
+ * пропадал бы у того, кто напоминания выключил. Значение — и в метаданных: как у
+ * `remind:`, выборы можно собрать одним `list`.
+ */
 export async function setWeeklyChoice(env: Env, id: string | number, on: boolean): Promise<void> {
-  if (on) await env.REFERRALS.delete(weeklyKey(id))
-  else await env.REFERRALS.put(weeklyKey(id), '0')
+  const v = on ? '1' : '0'
+  await env.REFERRALS.put(weeklyKey(id), v, { metadata: { v } })
+}
+
+/** Явный выбор: true/false, null — не выбирал (отчёт идёт за напоминаниями). */
+export async function readWeeklyChoice(env: Env, id: string | number): Promise<boolean | null> {
+  const v = await env.REFERRALS.get(weeklyKey(id))
+  return v === '1' ? true : v === '0' ? false : null
+}
+
+/**
+ * Слать ли отчёт. `remind` — значение `remind:<id>` (null — ключа нет), `rm` —
+ * тумблер напоминаний из карточки блоба, `weekly` — значение `weekly:<id>`.
+ * Чистая функция — проверяется тестом.
+ */
+export function weeklyAllowed(remind: string | null, rm: number | undefined, weekly: string | null): boolean {
+  // Писать нельзя: бот заблокирован или человек не нажимал Start.
+  if (remind === 'b' || remind === 'n') return false
+  if (weekly === '0') return false
+  // Просил итог сам — он не зависит от напоминаний.
+  if (weekly === '1') return true
+  // Выбора нет — как раньше: за напоминаниями.
+  if (remind === '0') return false
+  return remind === '1' || rm !== 0
 }
 
 export function weeklyKeyboard() {
@@ -188,9 +221,8 @@ async function sendOne(
 ): Promise<boolean> {
   const listed = choices.get(c.id)
   const choice = listed === undefined ? null : listed ?? (await env.REFERRALS.get(`remind:${c.id}`))
-  if (choice === '0' || choice === 'b' || choice === 'n') return false
-  if (choice !== '1' && c.rm === 0) return false
-  if ((await env.REFERRALS.get(weeklyKey(c.id))) === '0') return false
+  if (choice === 'b' || choice === 'n') return false
+  if (!weeklyAllowed(choice, c.rm, await env.REFERRALS.get(weeklyKey(c.id)))) return false
 
   // Выжимка считает сутки по МСК. Западнее Москвы местный воскресный вечер —
   // уже понедельник по МСК: откатываемся на конец воскресенья, иначе «эта

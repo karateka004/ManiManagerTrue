@@ -1295,7 +1295,11 @@ async function recordRecurring(q: TgCallbackQuery, env: Env, userId: number, res
   )
 }
 
-/** Кнопка под недельным отчётом: «Не присылать отчёты» ↔ «Присылать снова». */
+/**
+ * Кнопка под недельным отчётом: «Не присылать отчёты» ↔ «Присылать снова».
+ * Тот же ключ `weekly:<id>`, что у тумблера «Итог недели» в приложении: '0' —
+ * отказ, «Присылать снова» — явное '1' (итог идёт и при выключенных напоминаниях).
+ */
 async function toggleWeekly(q: TgCallbackQuery, env: Env, userId: number, rest: string): Promise<void> {
   const on = rest === '1'
   await setWeeklyChoice(env, userId, on)

@@ -3,13 +3,18 @@
  * Проверяется: кому и когда (воскресенье, свой час, активен за неделю, ≥ 2 дней
  * с записями), текст (сумма, сравнение только при полной прошлой неделе,
  * категории, бюджет), отказ кнопкой, выключенные напоминания, и что в тот же
- * час напоминание не дублирует отчёт.
+ * час напоминание не дублирует отчёт. 2.16: итог недели отдельно от напоминаний —
+ * `weekly:<id>` = '1' шлёт и при выключенных напоминаниях, но не при 'b'/'n';
+ * без ключа — как раньше; `/reminders` пишет и читает `weekly`, а запрос
+ * приложения 2.15 (только `enabled`) отвечает ровно как раньше.
  *
  * Запуск: `node --import ./scripts/ts-resolve.mjs scripts/test-weekly.mjs`
  */
+import { createHmac } from 'node:crypto'
 import { REM_LOCAL_START, REM_SLOTS, runDailyReminders, slotForId } from '../src/reminders.ts'
-import { isLocalSunday, runWeeklyDigest, setWeeklyChoice, weeklyText, WEEKLY_OFF_BUTTON } from '../src/weekly.ts'
+import { isLocalSunday, readWeeklyChoice, runWeeklyDigest, setWeeklyChoice, weeklyAllowed, weeklyText, WEEKLY_OFF_BUTTON } from '../src/weekly.ts'
 import { handleTgUpdate } from '../src/bot.ts'
+import worker from '../src/index.ts'
 
 let failed = 0
 let passed = 0
@@ -116,7 +121,13 @@ check('западнее: воскресный вечер, хотя по МСК �
   await runWeeklyDigest(env(kv), sunday)
   check('после отказа отчёт не приходит', !sent().some((c) => String(c.body.chat_id) === good))
   await handleTgUpdate({ callback_query: { id: 'q', from: { id: Number(good) }, data: 'w:1', message: { message_id: 5, chat: { id: Number(good) } } } }, env(kv))
-  check('«Присылать снова» снимает отказ', (await kv.get(`weekly:${good}`)) === null)
+  check('«Присылать снова» — явное согласие (тот же ключ, что у тумблера в приложении)', (await kv.get(`weekly:${good}`)) === '1' && kv.m.get(`weekly:${good}`).metadata?.v === '1')
+  // Выключил напоминания уже после «Присылать снова» — итог всё равно идёт.
+  await kv.put(`remind:${good}`, '0', { metadata: { v: '0' } })
+  calls = []
+  await runWeeklyDigest(env(kv), sunday)
+  check('после «Присылать снова» итог идёт и при выключенных напоминаниях', sent().some((c) => String(c.body.chat_id) === good))
+  await kv.delete(`remind:${good}`)
 
   // Режим «только владельцу» и «выключено».
   calls = []
@@ -127,6 +138,101 @@ check('западнее: воскресный вечер, хотя по МСК �
   await runWeeklyDigest({ ...env(kv), BOT_EXTRAS: 'owner' }, sunday)
   await runWeeklyDigest({ ...env(kv), BOT_EXTRAS: 'off' }, sunday)
   check('BOT_EXTRAS owner/off — людям ничего', sent().length === 0)
+}
+
+// 2.16: итог недели отдельно от напоминаний — чистое правило.
+{
+  const cases = [
+    // remind, rm, weekly → шлём?
+    [null, undefined, null, true, 'нет выбора нигде — как напоминания (включены по умолчанию)'],
+    ['1', 0, null, true, 'нет выбора: «1» на сервере важнее тумблера в карточке'],
+    ['0', undefined, null, false, 'нет выбора, напоминания выключены — как раньше, не шлём'],
+    [null, 0, null, false, 'нет выбора, тумблер в карточке выключен — как раньше, не шлём'],
+    ['0', undefined, '1', true, 'напоминания выключены + итог «1» — шлём'],
+    [null, 0, '1', true, 'тумблер в карточке выключен + итог «1» — шлём'],
+    ['1', undefined, '0', false, 'напоминания включены + итог «0» — не шлём'],
+    ['b', undefined, '1', false, 'итог «1», но бот заблокирован — не шлём'],
+    ['n', undefined, '1', false, 'итог «1», но Start не нажимал — не шлём'],
+    ['b', undefined, null, false, 'бот заблокирован, выбора нет — не шлём'],
+  ]
+  for (const [remind, rm, weekly, want, name] of cases) check('правило: ' + name, weeklyAllowed(remind, rm, weekly) === want)
+}
+
+// 2.16: рассылка — напоминания выключены, а итог недели просил сам.
+{
+  const kv = new FakeKV()
+  const [offYes, rmYes, blockedYes, noAccessYes, onNo, offNone] = ids(6)
+  const week = [tx(5, 1000), tx(6, 500, 'cafe'), tx(8, 2500, 'transport')]
+  for (const id of [offYes, rmYes, blockedYes, noAccessYes, onNo, offNone]) await putUser(kv, id, week, id === rmYes ? { rm: 0 } : {})
+  const remind = (id, v) => kv.put(`remind:${id}`, v, { metadata: { v } })
+  await remind(offYes, '0'); await setWeeklyChoice(env(kv), offYes, true)
+  await setWeeklyChoice(env(kv), rmYes, true)
+  await remind(blockedYes, 'b'); await setWeeklyChoice(env(kv), blockedYes, true)
+  await remind(noAccessYes, 'n'); await setWeeklyChoice(env(kv), noAccessYes, true)
+  await remind(onNo, '1'); await setWeeklyChoice(env(kv), onNo, false)
+  await remind(offNone, '0')
+  calls = []
+  const got = await runWeeklyDigest(env(kv), sunday)
+  const to = new Set(sent().map((c) => String(c.body.chat_id)))
+  check('напоминания выключены («0») + итог «1» — отчёт ушёл', to.has(offYes) && got.has(offYes), [...to])
+  check('тумблер в карточке выключен + итог «1» — отчёт ушёл', to.has(rmYes))
+  check('итог «1» + бот заблокирован — не шлём', !to.has(blockedYes))
+  check('итог «1» + Start не нажимал — не шлём', !to.has(noAccessYes))
+  check('итог «0» при включённых напоминаниях — не шлём', !to.has(onNo))
+  check('без ключа итога и с выключенными напоминаниями — как раньше, не шлём', !to.has(offNone))
+  check('явный выбор читается', (await readWeeklyChoice(env(kv), offYes)) === true && (await readWeeklyChoice(env(kv), onNo)) === false && (await readWeeklyChoice(env(kv), offNone)) === null)
+  // Кому ушёл итог, тому в этот час напоминание не идёт — и здесь напоминаний нет вовсе.
+  calls = []
+  await runDailyReminders(env(kv), sunday, got)
+  check('вечернее напоминание выключившим не уходит', !sent().some((c) => [offYes, rmYes].includes(String(c.body.chat_id))), sent().map((c) => c.body.chat_id))
+}
+
+// 2.16: /reminders и /reminders/get — поле weekly.
+{
+  const kv = new FakeKV()
+  const e = { ...env(kv), ALLOWED_ORIGINS: '*' }
+  const ctx = { waitUntil() {}, passThroughOnException() {} }
+  const initData = (userId) => {
+    const params = { auth_date: String(Math.floor(Date.now() / 1000)), user: JSON.stringify({ id: userId, first_name: 'Т' }) }
+    const line = Object.keys(params).sort().map((k) => `${k}=${params[k]}`).join('\n')
+    const secret = createHmac('sha256', 'WebAppData').update(e.BOT_TOKEN).digest()
+    return new URLSearchParams({ ...params, hash: createHmac('sha256', secret).update(line).digest('hex') }).toString()
+  }
+  const call = async (path, id, body) => (await worker.fetch(new Request('https://w' + path, { method: 'POST', body: JSON.stringify({ initData: initData(id), ...body }) }), e, ctx)).json()
+
+  // Приложение 2.15: только enabled — ответ и ключи ровно как раньше.
+  let r = await call('/reminders', 801, { enabled: false })
+  check('2.15: { enabled } — ответ как раньше, без weekly', JSON.stringify(r) === '{"ok":true,"enabled":false}', r)
+  check('2.15: ключ итога не тронут', (await kv.get('weekly:801')) === null && (await kv.get('remind:801')) === '0')
+  r = await call('/reminders/get', 801, {})
+  check('чтение: выбора итога нет — weekly null', r.ok && r.enabled === false && r.weekly === null, r)
+
+  // Новое приложение: итог отдельно.
+  r = await call('/reminders', 801, { weekly: true })
+  check('{ weekly: true } — «1», напоминания не тронуты', r.ok && r.weekly === true && !('enabled' in r) && (await kv.get('weekly:801')) === '1' && (await kv.get('remind:801')) === '0', r)
+  r = await call('/reminders/get', 801, {})
+  check('чтение: weekly true, напоминания по-прежнему выключены', r.enabled === false && r.weekly === true, r)
+  r = await call('/reminders', 801, { weekly: false })
+  check('{ weekly: false } — «0»', r.weekly === false && (await kv.get('weekly:801')) === '0', r)
+  r = await call('/reminders/get', 801, { weekly: true })
+  check('/reminders/get ничего не пишет', r.weekly === false && (await kv.get('weekly:801')) === '0', r)
+  r = await call('/reminders', 801, { weekly: 'да' })
+  check('мусор в weekly — не запись, а чтение', r.weekly === false && 'enabled' in r && (await kv.get('weekly:801')) === '0', r)
+
+  // Итог обучения «Только итог недели»: одним запросом.
+  r = await call('/reminders', 802, { enabled: false, weekly: true })
+  check('{ enabled: false, weekly: true } — напоминания «0», итог «1»', r.ok && r.enabled === false && r.weekly === true && (await kv.get('remind:802')) === '0' && (await kv.get('weekly:802')) === '1', r)
+
+  // Разрешил боту писать и просит итог — прошлый отказ Telegram ('n'/'b') снят.
+  await kv.put('remind:803', 'n', { metadata: { v: 'n' } })
+  await kv.put('remind:804', 'b', { metadata: { v: 'b' } }); await kv.put('blocked:804', '1')
+  await kv.put('remind:805', '0', { metadata: { v: '0' } })
+  await call('/reminders', 803, { weekly: true })
+  await call('/reminders', 804, { weekly: true })
+  await call('/reminders', 805, { weekly: true })
+  check('просит итог — «не нажимал Start» снято', (await kv.get('remind:803')) === null && (await kv.get('weekly:803')) === '1')
+  check('просит итог — «заблокировал» снято', (await kv.get('remind:804')) === null && (await kv.get('blocked:804')) === null)
+  check('просит итог — свой «0» у напоминаний остаётся', (await kv.get('remind:805')) === '0' && (await kv.get('weekly:805')) === '1')
 }
 
 // Западный пояс: воскресенье 18:00 в UTC−5 = понедельник 02:00 МСК — неделя не «новая пустая».
@@ -150,5 +256,5 @@ check('западнее: воскресный вечер, хотя по МСК �
   check('нет трат — null', weeklyText({ ...base, spentThisWeek: 0 }, 20737) === null)
 }
 
-console.log(failed ? `test-weekly: упало ${failed}` : `test-weekly: ${passed} проверок — кому, когда, текст, отказ, без дубля с напоминанием`)
+console.log(failed ? `test-weekly: упало ${failed}` : `test-weekly: ${passed} проверок — кому, когда, текст, отказ, без дубля с напоминанием, итог отдельно от напоминаний`)
 process.exit(failed ? 1 : 0)

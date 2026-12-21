@@ -27,7 +27,7 @@ import type { Env } from './env'
 import { ADMIN_URL, answerQuestion, APP_URL, BOT_COMMANDS, ensureBotProfile, handleTgUpdate } from './bot'
 import { dropFromInbox, readInbox, MAX_INBOX_IMPORT } from './inbox'
 import { sendPromoOnce } from './promo'
-import { runWeeklyDigest } from './weekly'
+import { readWeeklyChoice, runWeeklyDigest, setWeeklyChoice } from './weekly'
 import { checkLimitAlerts } from './limitAlerts'
 import { putStory, serveStory } from './story'
 import { getRates } from './rates'
@@ -39,6 +39,7 @@ import { clarityAction, clarityBlock, clarityNightly, clarityTick } from './clar
 import { quickStartStats, trackQuickStart } from './quickstart'
 import {
   cleanTz,
+  forgetBlock,
   pickReminderText,
   readReminderStats,
   reminderKeyboard,
@@ -1271,22 +1272,38 @@ async function handleExport(req: Request, env: Env, origin: string | null): Prom
  * бы напоминания. На старом воркере новый путь даёт 404, и приложение просто
  * не трогает тумблер. Чтение через `/reminders` без `enabled` оставлено для
  * приложений 2.2.
+ *
+ * `weekly` (2.16) — итог недели отдельно от напоминаний (`weekly:<id>`, см.
+ * weekly.ts): необязательное поле записи; чтение отдаёт явный выбор или null.
+ * Приложение 2.15 поля не шлёт — запись `enabled` отвечает ровно как раньше.
  */
 async function handleReminders(req: Request, env: Env, origin: string | null, readOnly = false): Promise<Response> {
-  const body = (await readBody(req)) as { initData?: string; enabled?: unknown }
+  const body = (await readBody(req)) as { initData?: string; enabled?: unknown; weekly?: unknown }
   const user = await verifyInitData(body.initData ?? '', env.BOT_TOKEN)
   if (!user) return json({ ok: false, error: 'bad_init_data' }, { status: 401 }, env, origin)
   if (await isRateLimited(env, 'rem', user.id, 10, 60)) return tooMany(env, origin)
 
-  if (!readOnly && typeof body.enabled === 'boolean') {
-    await setReminderChoice(env, user.id, body.enabled)
+  const enabled = !readOnly && typeof body.enabled === 'boolean' ? body.enabled : undefined
+  const weekly = !readOnly && typeof body.weekly === 'boolean' ? body.weekly : undefined
+  // Просит итог из приложения — значит, только что разрешил боту писать (или
+  // уже мог): метка «писать нельзя» ('b'/'n') от прошлого отказа Telegram больше
+  // не правда. Иначе отчёт так и не ушёл бы. Бот всё ещё закрыт — первая же
+  // отправка поставит её заново.
+  if (weekly !== undefined) {
+    if (weekly) await forgetBlock(env, user.id)
+    await setWeeklyChoice(env, user.id, weekly)
+  }
+  if (enabled !== undefined) {
+    await setReminderChoice(env, user.id, enabled)
     // Включил в приложении — например, только что разрешил боту писать. Метка
     // «заблокировал» от прошлого отказа Telegram (403) больше не правда; если
     // бот всё ещё закрыт, следующее напоминание поставит её заново.
-    if (body.enabled) await env.REFERRALS.delete(`blocked:${user.id}`)
-    return json({ ok: true, enabled: body.enabled }, { status: 200 }, env, origin)
+    if (enabled) await env.REFERRALS.delete(`blocked:${user.id}`)
   }
-  return json({ ok: true, enabled: await reminderPreference(env, user.id) }, { status: 200 }, env, origin)
+  if (weekly !== undefined) return json({ ok: true, weekly, ...(enabled !== undefined ? { enabled } : {}) }, { status: 200 }, env, origin)
+  if (enabled !== undefined) return json({ ok: true, enabled }, { status: 200 }, env, origin)
+  const [pref, week] = await Promise.all([reminderPreference(env, user.id), readWeeklyChoice(env, user.id)])
+  return json({ ok: true, enabled: pref, weekly: week }, { status: 200 }, env, origin)
 }
 
 /**

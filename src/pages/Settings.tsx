@@ -21,9 +21,11 @@ import {
   requestBotWrite,
   tg,
 } from '../lib/telegram'
-import { setReminders, fetchReminders, exportTransactions, BOT_USERNAME } from '../lib/api'
+import { setReminders, exportTransactions, BOT_USERNAME } from '../lib/api'
+import { setWeekly, setWeeklyMark, fetchReminders } from '../lib/remindersApi'
 import { showToast } from '../lib/toast'
 import { markHomeNudgeDone } from '../lib/homeNudge'
+import { weeklyMark } from '../lib/notifyNudge'
 import { buildCsv } from '../lib/csv'
 import { parseTransactionsCsv, type ParsedRow } from '../lib/csvImport'
 import { CategoryIcon } from '../components/icons/CategoryIcon'
@@ -113,11 +115,21 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
   // пришедший ПОСЛЕ нажатия на тумблер, уже устарел: иначе на экране «вкл», а
   // на сервере осталось бы прежнее.
   const remindersTouched = useRef(false)
+  // Итог недели (2.16) — свой выбор на сервере, отдельно от напоминаний; null —
+  // выбора нет, итог идёт вместе с ними. До ответа — последний известный здесь.
+  const [weekly, setWeeklyOn] = useState<boolean | null>(() => {
+    const m = weeklyMark()
+    return m === '1' ? true : m === '0' ? false : null
+  })
+  const weeklyTouched = useRef(false)
   useEffect(() => {
     let alive = true
-    fetchReminders().then((on) => {
-      if (!alive || remindersTouched.current || on === null) return
-      if (on !== useStore.getState().remindersEnabled) setRemindersEnabled(on)
+    fetchReminders().then((r) => {
+      if (!alive || r === null) return
+      if (!remindersTouched.current && r.enabled !== useStore.getState().remindersEnabled) setRemindersEnabled(r.enabled)
+      if (weeklyTouched.current) return
+      setWeeklyOn(r.weekly)
+      if (r.weekly !== null) setWeeklyMark(r.weekly ? '1' : '0')
     })
     return () => {
       alive = false
@@ -155,6 +167,39 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
     if (!ok) {
       // Сервер не узнал — рассылка шла бы по-старому. Возвращаем тумблер.
       setRemindersEnabled(!next)
+      hapticNotify('error')
+      showToast({ text: t('settings.save_failed'), sub: t('settings.save_failed_sub') })
+    }
+  }
+
+  // Тумблер итога недели — как у напоминаний: включён, а бот писать не может —
+  // нажатие значит «почини»; сервер не принял — возвращаем как было.
+  const weeklyShown = weekly ?? remindersEnabled
+  const [weeklyBusy, setWeeklyBusy] = useState(false)
+  const toggleWeekly = async () => {
+    if (weeklyBusy) return
+    weeklyTouched.current = true
+    hapticSelect()
+    const prev = weekly
+    const next = weeklyShown && askWrite ? true : !weeklyShown
+    setWeeklyOn(next)
+    setWeeklyBusy(true)
+    if (next && askWrite) {
+      const granted = await requestBotWrite()
+      setBotWrites(granted)
+      if (!granted) {
+        setWeeklyBusy(false)
+        setWeeklyOn(false)
+        hapticNotify('error')
+        showToast({ text: lang === 'en' ? 'Weekly summary is off' : 'Итог недели не включён', sub: t('remind.denied_settings_sub') })
+        return
+      }
+    }
+    const ok = await setWeekly(next)
+    setWeeklyBusy(false)
+    if (ok) setWeeklyMark(next ? '1' : '0')
+    else {
+      setWeeklyOn(prev)
       hapticNotify('error')
       showToast({ text: t('settings.save_failed'), sub: t('settings.save_failed_sub') })
     }
@@ -411,6 +456,24 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
           checked={remindersEnabled}
           onClick={toggleReminders}
         />
+        {/* Итог недели (2.16) — и при выключенных напоминаниях. Пишет бот, поэтому
+            только в Telegram. Тексты — здесь: общий словарь целиком в стартовом чанке. */}
+        {tg.isInTelegram && (
+          <Row
+            title={lang === 'en' ? 'Weekly summary' : 'Итог недели'}
+            subtitle={
+              weeklyShown && askWrite
+                ? t('settings.reminders_no_access')
+                : lang === 'en'
+                  ? 'Sunday evenings: how much you logged and where most of it went'
+                  : 'По воскресеньям вечером: сколько записал и на что ушло больше всего'
+            }
+            wrap
+            trailing={<Toggle on={weeklyShown} />}
+            checked={weeklyShown}
+            onClick={toggleWeekly}
+          />
+        )}
         <HomeIconRow en={lang === 'en'} />
       </Group>
 

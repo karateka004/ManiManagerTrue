@@ -25,6 +25,7 @@ import { ONBOARDED_KEY } from '../lib/introKeys'
 import { todayDoorWaiting } from '../lib/season'
 import { channelNudgeDue } from '../lib/channelNudge'
 import { HOME_NUDGE_MIN_RECORDS, homeNudgeDue } from '../lib/homeNudge'
+import { useNotifyFirst } from '../lib/notifyNudge'
 import { MASK } from '../lib/clarity'
 
 // Планирование — та же ленивая шторка, что в Профиле (общий чанк).
@@ -38,6 +39,7 @@ const RemindNudge = lazy(() => import('../components/home/RemindNudge'))
 const AdventNudge = lazy(() => import('../components/home/AdventNudge'))
 const ChannelNudge = lazy(() => import('../components/home/ChannelNudge'))
 const HomeScreenNudge = lazy(() => import('../components/home/HomeScreenNudge'))
+const NotifyNudge = lazy(() => import('../components/home/NotifyNudge'))
 const ReconcileSheet = lazy(() => import('../components/home/ReconcileSheet'))
 
 interface Props {
@@ -93,6 +95,7 @@ export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd,
           сдвигать только что обновившийся баланс. */}
       <RemindNudgeGate />
       <AdventNudgeGate onOpen={onOpenAdvent} />
+      <NotifyNudgeGate />
       <HomeScreenNudgeGate />
       <ChannelNudgeGate />
       <MonthlyRecap />
@@ -155,15 +158,17 @@ function AdventNudgeGate({ onOpen }: { onOpen?: () => void }) {
 
 /**
  * «Канал обновлений» — тем, кто уже пишет (3+ записи), в Telegram и не в демо.
- * Одна карточка за раз: пока ждёт окошко адвента, вопрос о валюте или о
- * напоминаниях, канал молчит. Проверка подписки — в самой карточке (ленивая).
+ * Одна карточка за раз: пока ждёт окошко адвента, вопрос о валюте, о
+ * напоминаниях или об итоге недели, канал молчит. Проверка подписки — в самой
+ * карточке (ленивая).
  */
 function ChannelNudgeGate() {
   const eligible = useStore((s) => !s.demoMode && s.transactions.length >= 3 && !todayDoorWaiting(s.advent))
   const currencyFirst = useStore((s) => s.currency === 'USD' && !s.demoMode) && !currencyAsked()
   const remindFirst = useStore((s) => s.remindersEnabled) && !botCanWrite() && !remindAsked()
   const homeFirst = useStore((s) => s.transactions.length >= HOME_NUDGE_MIN_RECORDS) && homeNudgeDue()
-  if (!eligible || currencyFirst || remindFirst || homeFirst || !tg.isInTelegram || !onboarded() || !channelNudgeDue()) return null
+  const notifyFirst = useNotifyFirst()
+  if (!eligible || currencyFirst || remindFirst || homeFirst || notifyFirst || !tg.isInTelegram || !onboarded() || !channelNudgeDue()) return null
   return (
     <Suspense fallback={null}>
       <ChannelNudge />
@@ -180,10 +185,29 @@ function HomeScreenNudgeGate() {
   const eligible = useStore((s) => !s.demoMode && s.transactions.length >= HOME_NUDGE_MIN_RECORDS && !todayDoorWaiting(s.advent))
   const currencyFirst = useStore((s) => s.currency === 'USD' && !s.demoMode) && !currencyAsked()
   const remindFirst = useStore((s) => s.remindersEnabled) && !botCanWrite() && !remindAsked()
-  if (!eligible || currencyFirst || remindFirst || !tg.isInTelegram || !onboarded() || !homeNudgeDue()) return null
+  const notifyFirst = useNotifyFirst()
+  if (!eligible || currencyFirst || remindFirst || notifyFirst || !tg.isInTelegram || !onboarded() || !homeNudgeDue()) return null
   return (
     <Suspense fallback={null}>
       <HomeScreenNudge />
+    </Suspense>
+  )
+}
+
+/**
+ * «Присылать итог недели?» (2.16) — тем, у кого напоминания выключены (уже при
+ * запуске: сразу после «Не нужно» второй вопрос навязчив), а записи есть в двух
+ * разных днях. Итог по воскресеньям теперь идёт и без напоминаний. Раньше иконки
+ * и канала; есть ли выбор на сервере, спрашивает сама карточка (ленивая).
+ */
+function NotifyNudgeGate() {
+  const due = useNotifyFirst()
+  const doorFirst = useStore((s) => todayDoorWaiting(s.advent))
+  const currencyFirst = useStore((s) => s.currency === 'USD' && !s.demoMode) && !currencyAsked()
+  if (!due || doorFirst || currencyFirst || !tg.isInTelegram || !onboarded()) return null
+  return (
+    <Suspense fallback={null}>
+      <NotifyNudge />
     </Suspense>
   )
 }

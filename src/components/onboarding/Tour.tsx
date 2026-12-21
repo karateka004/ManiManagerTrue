@@ -1,14 +1,15 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
-import { ArrowDown, Bell, Check, GraduationCap, MessageCircle, Pencil, Send, Wallet, type LucideProps } from 'lucide-react'
+import { ArrowDown, Bell, Check, ChevronRight, GraduationCap, MessageCircle, Pencil, Send, Wallet, type LucideProps } from 'lucide-react'
 import { useStore } from '../../store/transactions'
 import { detectCurrency } from '../../lib/currencyDetect'
 import { setShownCurrency } from '../../lib/shownCurrency'
 import type { Currency } from '../../lib/currencies'
-import { reportQuickStart, setReminders } from '../../lib/api'
+import { BOT_USERNAME, reportQuickStart, setReminders } from '../../lib/api'
+import { setWeekly, setWeeklyMark } from '../../lib/remindersApi'
 import { TOUR_DONE_KEY } from '../../lib/introKeys'
 import type { TourReason } from '../Intro'
 import { CURRENCY_ASKED_KEY } from '../../lib/currencyAsked'
-import { botCanWrite, canRequestBotWrite, confirmClosing, hapticNotify, hapticTap, requestBotWrite, syncTelegramChrome, tg } from '../../lib/telegram'
+import { botCanWrite, canRequestBotWrite, confirmClosing, hapticNotify, hapticTap, openTelegramLink, requestBotWrite, syncTelegramChrome, tg } from '../../lib/telegram'
 import { useBackButton } from '../../lib/useBackButton'
 import { showToast } from '../../lib/toast'
 import { UNMASK, clarityEvent, clarityKeep, clarityTag } from '../../lib/clarity'
@@ -69,7 +70,10 @@ import { found, find, isCurrent, TABS, rectOf, MAX_HOLES, DUR, CARD_TAU, SETTLE,
 /* ------------------------------------------------------------------ */
 
 const NOOP = () => {}
-type Tip = [ComponentType<LucideProps>, string, readonly [string, string]]
+/** Совет итога: иконка, цвет квадрата, заголовок с подписью; с действием — кнопка. */
+type Tip = [ComponentType<LucideProps>, string, readonly [string, string], (() => void)?]
+/** Ответ на вопрос итога: напоминания (с ними и итог недели), только итог недели, ничего. */
+type Notify = 'remind' | 'weekly' | 'off'
 
 export function Tour({ onDone, reason = 'new' }: { onDone: () => void; reason?: TourReason }) {
   // Воронка в админке — только про новичков.
@@ -316,21 +320,30 @@ export function Tour({ onDone, reason = 'new' }: { onDone: () => void; reason?: 
   const reminders = useStore((s) => s.remindersEnabled)
   const [askRemind] = useState(() => tg.isInTelegram && !botCanWrite() && canRequestBotWrite())
   const busy = useRef(false)
-  const [waiting, setWaiting] = useState(false)
-  /** remind: null — ушли «Назад»: напоминания не трогаем (это не «Не нужно»). */
-  const finish = async (remind: boolean | null) => {
+  const [waiting, setWaiting] = useState<Notify | null>(null)
+  /**
+   * answer: null — ушли «Назад» или по совету (бот, ассистент): напоминания не
+   * трогаем (это не «Не нужно»). 'weekly' (2.16) — только итог недели: вечерних
+   * напоминаний нет, а итог по воскресеньям — явным выбором на сервере.
+   */
+  const finish = async (answer: Notify | null) => {
     if (busy.current || leavingRef.current) return
     busy.current = true
-    if (askRemind && remind !== null) {
-      if (remind) {
+    if (askRemind && answer !== null) {
+      clarityEvent('onboarding_notify_' + answer)
+      if (answer !== 'off') {
         // Окно Telegram «разрешить боту писать»: пока ждём — кнопка занята;
         // не ответил за 8 с (окно не пришло) — идём дальше без напоминаний.
-        setWaiting(true)
+        setWaiting(answer)
         const granted = await Promise.race([requestBotWrite(), new Promise<boolean>((r) => setTimeout(() => r(false), 8_000))])
-        setWaiting(false)
+        setWaiting(null)
         clarityEvent(granted ? 'bot_write_yes' : 'bot_write_no')
-        if (granted) void setReminders(true)
+        if (granted && answer === 'remind') void setReminders(true)
         else useStore.getState().setRemindersEnabled(false)
+        if (granted && answer === 'weekly') {
+          setWeeklyMark('1')
+          void setWeekly(true, false)
+        }
       } else {
         useStore.getState().setRemindersEnabled(false)
       }
@@ -824,11 +837,21 @@ export function Tour({ onDone, reason = 'new' }: { onDone: () => void; reason?: 
     analytics: [tx.analyticsTitle, tx.analyticsText, tx.toRewards],
     rewards: [tx.rewardsTitle, tx.rewardsText, tx.toHome],
   }
+  // Советы «Напиши боту» и «Спроси ассистента» — настоящие кнопки (2.16): строка
+  // звала, а не нажималась. Нажал — обучение закончено (напоминаний не трогаем,
+  // как «Назад») и сразу туда: чат с ботом или ассистент (кнопка в шапке Главной).
+  const tipGo = (to: 'bot' | 'ask') => {
+    if (busy.current || leavingRef.current) return
+    clarityEvent(to === 'bot' ? 'onboarding_tip_bot' : 'onboarding_tip_ask')
+    void finish(null)
+    if (to === 'bot') openTelegramLink(`https://t.me/${BOT_USERNAME}`)
+    else press('assistant')
+  }
   // Не больше двух советов: итог и так последний экран перед работой.
   const tips: Tip[] = tg.isInTelegram
     ? [
-        [Send, TG_BLUE, tx.tipBot],
-        [MessageCircle, CHAPTER_COLOR[3], tx.tipAsk],
+        [Send, TG_BLUE, tx.tipBot, () => tipGo('bot')],
+        [MessageCircle, CHAPTER_COLOR[3], tx.tipAsk, () => tipGo('ask')],
       ]
     : [[Pencil, CHAPTER_COLOR[2], tx.tipEdit]]
   if (askRemind && reminders) tips.push([Bell, BELL_RED, tx.remindText])
@@ -994,44 +1017,76 @@ export function Tour({ onDone, reason = 'new' }: { onDone: () => void; reason?: 
                     {tx.doneTitle}
                   </div>
                   <p className="tour-sheet-text mx-auto mt-1.5 max-w-[320px] text-center text-[15px] leading-snug text-ink-muted">{tx.doneText}</p>
-                  {/* Советы — строками настроек Telegram: заголовок и подпись. */}
+                  {/* Советы — строками настроек Telegram: заголовок и подпись; бот и
+                      ассистент — нажимаются (шеврон и подсветка строки, как в Telegram). */}
                   <ul className="tour-list stagger mt-5">
-                    {tips.map(([Icon, color, [head, sub]]) => (
-                      <li key={head} className="flex items-center gap-3 pl-3.5">
-                        <span className="tour-ico" style={{ background: color }} aria-hidden>
-                          <Icon size={18} strokeWidth={2.3} />
-                        </span>
-                        <span className="tour-row min-w-0 flex-1 pr-3.5">
-                          <span className="block text-[15px] font-semibold leading-snug text-ink">{head}</span>
-                          <span className="block text-[13px] leading-snug text-ink-subtle">{sub}</span>
-                        </span>
-                      </li>
-                    ))}
+                    {tips.map(([Icon, color, [head, sub], go]) => {
+                      const row = (
+                        <>
+                          <span className="tour-ico" style={{ background: color }} aria-hidden>
+                            <Icon size={18} strokeWidth={2.3} />
+                          </span>
+                          <span className="tour-row flex min-w-0 flex-1 items-center gap-2 pr-3">
+                            <span className="min-w-0 flex-1">
+                              <span className="block text-[15px] font-semibold leading-snug text-ink">{head}</span>
+                              <span className="block text-[13px] leading-snug text-ink-subtle">{sub}</span>
+                            </span>
+                            {go && <ChevronRight size={18} strokeWidth={2.4} className="shrink-0 text-ink-subtle" aria-hidden />}
+                          </span>
+                        </>
+                      )
+                      return (
+                        <li key={head}>
+                          {go ? (
+                            <button
+                              type="button"
+                              onClick={go}
+                              disabled={!!waiting}
+                              className="flex w-full items-center gap-3 pl-3.5 text-left transition-colors active:bg-ink/[.06]"
+                            >
+                              {row}
+                            </button>
+                          ) : (
+                            <div className="flex items-center gap-3 pl-3.5">{row}</div>
+                          )}
+                        </li>
+                      )
+                    })}
                   </ul>
                   <div className="tour-actions">
                     {askRemind && reminders ? (
                       <>
                         <button
                           type="button"
-                          onClick={() => void finish(true)}
-                          disabled={waiting}
-                          aria-busy={waiting || undefined}
+                          onClick={() => void finish('remind')}
+                          disabled={!!waiting}
+                          aria-busy={waiting === 'remind' || undefined}
                           className="tour-main press-soft disabled:opacity-80"
                         >
-                          {waiting && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden />}
+                          {waiting === 'remind' && <span className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" aria-hidden />}
                           {tx.remindOn}
                         </button>
                         <button
                           type="button"
-                          onClick={() => void finish(false)}
-                          disabled={waiting}
-                          className="tour-second press-soft"
+                          onClick={() => void finish('weekly')}
+                          disabled={!!waiting}
+                          aria-busy={waiting === 'weekly' || undefined}
+                          className="tour-second press-soft flex items-center justify-center gap-2"
+                        >
+                          {waiting === 'weekly' && <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden />}
+                          {tx.weeklyOnly}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => void finish('off')}
+                          disabled={!!waiting}
+                          className="tour-second tour-second-muted press-soft"
                         >
                           {tx.remindOff}
                         </button>
                       </>
                     ) : (
-                      <button type="button" onClick={() => void finish(false)} className="tour-main press-soft">
+                      <button type="button" onClick={() => void finish('off')} className="tour-main press-soft">
                         {tx.finish}
                       </button>
                     )}

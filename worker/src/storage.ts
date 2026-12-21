@@ -31,7 +31,7 @@ export const FAMILIES: Family[] = [
   { prefix: 'lb:', label: 'рейтинг' },
   { prefix: 'remind:', label: 'напоминания' },
   { prefix: 'blocked:', label: 'напоминания' },
-  { prefix: 'weekly:', label: 'отказ от недельных отчётов' },
+  { prefix: 'weekly:', label: 'выбор недельного отчёта' },
   { prefix: 'limal:', label: 'уведомления о лимитах' },
   { prefix: 'story:', label: 'картинки для историй', ttl: true },
   { prefix: 'rates', label: 'курсы валют', exact: true },

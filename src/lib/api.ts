@@ -55,7 +55,7 @@ export function parseRefParam(param: string | null): string | null {
  */
 const REQUEST_TIMEOUT_MS = 15000
 
-async function post(path: string, body: unknown, timeoutMs = REQUEST_TIMEOUT_MS): Promise<any> {
+export async function post(path: string, body: unknown, timeoutMs = REQUEST_TIMEOUT_MS): Promise<any> {
   if (!isBackendConfigured()) throw new Error('backend_not_configured')
   const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null
   const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : undefined
@@ -407,24 +407,6 @@ export function reportQuickStart(p: { s: number; e: number; i: boolean; d?: bool
   post('/qs', { initData: tg.initData, ...p }).catch(() => {})
 }
 
-/**
- * Включены ли напоминания на сервере. Их можно выключить и в боте (/reminders,
- * кнопка под напоминанием), поэтому тумблер в Настройках сверяется с сервером, а
- * не верит устройству. null — узнать не получилось (вне Telegram, нет сети).
- */
-export async function fetchReminders(): Promise<boolean | null> {
-  if (!isBackendConfigured() || !tg.initData) return null
-  try {
-    // Чтение — отдельным путём. Воркер до 2.2 понимал «/reminders без enabled»
-    // как «выключить»: при откате воркера каждое открытие Настроек молча
-    // выключало бы напоминания. Старый воркер на этот путь ответит 404 — и
-    // тумблер просто останется как есть.
-    const res = await post('/reminders/get', { initData: tg.initData })
-    return res?.ok === true && typeof res.enabled === 'boolean' ? res.enabled : null
-  } catch {
-    return null
-  }
-}
 
 /* ---------- Подписки на каналы (задания subscribe_channel и fan_channel) ---------- */
 
