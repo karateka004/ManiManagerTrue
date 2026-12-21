@@ -170,7 +170,7 @@ const CategoryRow = memo(function CategoryRow({
 
   const limitTone =
     budget?.level === 'over'
-      ? 'font-semibold text-expense-deep dark:text-expense-soft'
+      ? 'font-semibold text-expense-deep dark:text-expense'
       : budget?.level === 'warn'
         ? 'font-semibold text-amber-700 dark:text-amber-400'
         : 'text-ink-subtle'

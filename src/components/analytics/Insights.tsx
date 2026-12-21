@@ -139,12 +139,32 @@ function Row({
   const toLimit = () => actions.push({ label: t('a.limit'), run: () => onPlan('limits') })
 
   switch (i.kind) {
-    case 'budget':
+    case 'budget': {
       color = i.over ? BAD : GOOD
-      title = t(i.over ? 'i.budget_over.t' : 'i.budget_ok.t')
-      text = t(i.over ? 'i.budget_over.x' : 'i.budget_ok.x', { projected: money(i.projected), rest: money(i.rest), perDay: money(i.perDayLeft) })
+      const v = {
+        projected: money(i.projected),
+        rest: money(i.rest),
+        perDay: money(i.perDayLeft),
+        committed: money(i.committed),
+        over: money(i.exceeded),
+        suggest: money(i.suggest),
+      }
+      // Ждущие платежи — вслух: без них «в день» совпадает с Главной, с ними
+      // оно меньше, и человек должен видеть почему.
+      const wait = Math.round(i.committed) > 0
+      if (i.exceeded > 0) {
+        title = t('i.budget_exceeded.t')
+        text = t(i.projected > 0 ? 'i.budget_exceeded.x' : 'i.budget_exceeded.x0', v)
+      } else if (i.over) {
+        title = t('i.budget_over.t')
+        text = t(Math.round(i.perDayLeft) < 1 ? 'i.budget_over.x_none' : wait ? 'i.budget_over.x_wait' : 'i.budget_over.x', v)
+      } else {
+        title = t('i.budget_ok.t')
+        text = t(wait ? 'i.budget_ok.x_wait' : 'i.budget_ok.x', v)
+      }
       if (i.over) actions.push({ label: t('a.plan'), run: () => onPlan('budget'), strong: true })
       break
+    }
     case 'overspend':
       color = BAD
       title = t('i.overspend.t')

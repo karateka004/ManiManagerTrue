@@ -144,61 +144,97 @@ function previousWindows(p: Period, n: number): { start: number; end: number }[]
  * счёта или лимита тело не выполняется вовсе.
  */
 export const selectOverview: (s: State) => Overview = memo1(
-  (s) => {
-    const { start, end } = periodBounds(s.period)
-    const recurring = selectRecurring(s)
-    // Одна валюта, как и везде: текущий период уже отфильтрован
-    // selectAccountTransactions, и прошлые окна должны считаться так же —
-    // иначе сравнение «стало/было» складывало бы разные валюты.
-    const cur = s.account ?? s.currency
-    // Корректировки «Сверить баланс» — не траты: в обзор, подсказки и прогноз не идут.
-    const inAccount = (t: Transaction) => !t.adjust && txCurrency(t, s) === cur
-    const all = activeTransactions(s)
-
-    const windows = previousWindows(s.period, OVERVIEW_LOOKBACK)
-    const previous: Transaction[][] = windows.map(() => [])
-
-    // Один проход по истории на все окна сразу: операций может быть тысячи.
-    // Заодно — первый день учёта (дни до него — не «без трат»).
-    let firstDay = Infinity
-    for (const t of all) {
-      if (!inAccount(t)) continue
-      const x = parseDay(t.date)
-      if (!Number.isFinite(x)) continue
-      if (x < firstDay) firstDay = x
-      for (let i = 0; i < windows.length; i++) {
-        if (x >= windows[i].start && x < windows[i].end) {
-          previous[i].push(t)
-          break
-        }
-      }
-    }
-
-    return buildOverview({
-      current: selectAccountTransactions(s).filter((t) => !t.adjust),
-      previous,
-      previousBounds: windows.map((w) => ({ start: localDayKey(w.start), end: localDayKey(w.end) })),
-      categories: selectAllCategories(s),
-      currency: selectAnalyticsCurrency(s),
-      startKey: localDayKey(+start),
-      endKey: localDayKey(+end),
-      now: Date.now(),
-      budget: s.monthlyBudget,
-      // Лимит месячный — на неделе или годе полоса врала бы.
-      budgetApplies: s.period.mode === 'month',
-      // «За всё время» — окно 1970…2100, реальных границ у него нет.
-      openEnded: s.period.mode === 'all',
-      // Аренда и подписки — не «разовые покупки» и не «мелочь».
-      // Подорожавший платёж узнаётся и по новой цене (Recurring.keys).
-      recurringKeys: new Set(recurring.flatMap((r) => r.keys)),
-      upcoming: recurring.map((r) => ({ amount: r.amount, day: r.nextDay })),
-      firstDay: firstDay === Infinity ? undefined : firstDay,
-    })
-  },
+  (s) => overviewFor(s, s.period, selectAccountTransactions(s)),
   // Сегодняшний день — тоже зависимость: открытое через полночь приложение
   // иначе показывало бы «сегодня» вчерашним.
   (s) => [activeTransactions(s), s.period, s.account, s.currency, s.monthlyBudget, s.customCategories, localDayKey(Date.now())],
 )
+
+const localDayKeyIso = () => dayjs().format('YYYY-MM-DD')
+
+/**
+ * Обзор ТЕКУЩЕГО календарного месяца, какой бы период ни был выбран: прогноз и
+ * «в день можно» вкладки «Бюджет» в Планировании. Тот же расчёт, что в
+ * Аналитике, — раньше Планирование тянуло средний день на весь месяц
+ * (175 563,85 ₽ против ≈148 999 ₽ на тех же данных: аренду первого числа
+ * линейный прогноз «платил» каждый день). Выбран этот же месяц — тот же объект.
+ */
+export const selectMonthOverview = (s: State): Overview => {
+  const month: Period = { mode: 'month', anchor: localDayKeyIso() }
+  return s.period.mode === 'month' && +periodBounds(s.period).start === +periodBounds(month).start
+    ? selectOverview(s)
+    : selectThisMonth(s)
+}
+
+const selectThisMonth: (s: State) => Overview = memo1(
+  (s) => {
+    const p: Period = { mode: 'month', anchor: localDayKeyIso() }
+    const { start, end } = periodBounds(p)
+    const cur = s.account ?? s.currency
+    const lo = +start
+    const hi = +end
+    const current = activeTransactions(s).filter((t) => {
+      if (txCurrency(t, s) !== cur) return false
+      const x = parseDay(t.date)
+      return x >= lo && x < hi
+    })
+    return overviewFor(s, p, current)
+  },
+  (s) => [activeTransactions(s), s.account, s.currency, s.monthlyBudget, s.customCategories, localDayKey(Date.now())],
+)
+
+/** Обзор периода `period`; `inPeriod` — его операции в валюте счёта (с корректировками). */
+function overviewFor(s: State, period: Period, inPeriod: Transaction[]): Overview {
+  const { start, end } = periodBounds(period)
+  const recurring = selectRecurring(s)
+  // Одна валюта, как и везде: текущий период уже отфильтрован
+  // selectAccountTransactions, и прошлые окна должны считаться так же —
+  // иначе сравнение «стало/было» складывало бы разные валюты.
+  const cur = s.account ?? s.currency
+  // Корректировки «Сверить баланс» — не траты: в обзор, подсказки и прогноз не идут.
+  const inAccount = (t: Transaction) => !t.adjust && txCurrency(t, s) === cur
+  const all = activeTransactions(s)
+
+  const windows = previousWindows(period, OVERVIEW_LOOKBACK)
+  const previous: Transaction[][] = windows.map(() => [])
+
+  // Один проход по истории на все окна сразу: операций может быть тысячи.
+  // Заодно — первый день учёта (дни до него — не «без трат»).
+  let firstDay = Infinity
+  for (const t of all) {
+    if (!inAccount(t)) continue
+    const x = parseDay(t.date)
+    if (!Number.isFinite(x)) continue
+    if (x < firstDay) firstDay = x
+    for (let i = 0; i < windows.length; i++) {
+      if (x >= windows[i].start && x < windows[i].end) {
+        previous[i].push(t)
+        break
+      }
+    }
+  }
+
+  return buildOverview({
+    current: inPeriod.filter((t) => !t.adjust),
+    previous,
+    previousBounds: windows.map((w) => ({ start: localDayKey(w.start), end: localDayKey(w.end) })),
+    categories: selectAllCategories(s),
+    currency: selectAnalyticsCurrency(s),
+    startKey: localDayKey(+start),
+    endKey: localDayKey(+end),
+    now: Date.now(),
+    budget: s.monthlyBudget,
+    // Бюджет месячный — на неделе или годе полоса врала бы.
+    budgetApplies: period.mode === 'month',
+    // «За всё время» — окно 1970…2100, реальных границ у него нет.
+    openEnded: period.mode === 'all',
+    // Аренда и подписки — не «разовые покупки» и не «мелочь».
+    // Подорожавший платёж узнаётся и по новой цене (Recurring.keys).
+    recurringKeys: new Set(recurring.flatMap((r) => r.keys)),
+    upcoming: recurring.map((r) => ({ amount: r.amount, day: r.nextDay })),
+    firstDay: firstDay === Infinity ? undefined : firstDay,
+  })
+}
 
 /* ---------- Календарь Аналитики ---------- */
 

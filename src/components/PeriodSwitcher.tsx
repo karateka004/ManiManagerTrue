@@ -135,7 +135,7 @@ export function PeriodSwitcher() {
               framer initial:opacity — подпись не может остаться невидимой. */}
           <div
             key={label}
-            className={`truncate text-center text-base font-bold capitalize tracking-tight text-ink ${
+            className={`truncate text-center text-base font-bold tracking-tight text-ink ${
               shiftDir > 0 ? 'tab-in-r' : shiftDir < 0 ? 'tab-in-l' : 'tab-enter'
             }`}
           >

@@ -73,16 +73,21 @@ export function BudgetBlock({ onOpen }: { onOpen: (tab: PlanTab) => void }) {
   return (
     <div className="px-4 pb-3">
       <div className="card overflow-hidden">
-        <div className="px-4 pb-4 pt-3.5">
+        {/* Вся карточка — вход в «Планирование → Бюджет»: там прогноз и, при
+            перерасходе, что делать дальше. Раньше тело не нажималось (мёртвый клик). */}
+        <button type="button" onClick={() => open('budget')} className="press-soft block w-full px-4 pb-4 pt-3.5 text-left">
           <div className="flex items-baseline justify-between gap-3">
             <span className="caption text-ink-subtle">
               {exhausted ? t('home.today_kicker') : overToday ? t('home.today_over_label') : t('home.today_left_label')}
             </span>
-            <span className="caption-sm shrink-0 whitespace-nowrap text-ink-subtle">{t('home.today_days', { days: daysLeft })}</span>
+            <span className="caption-sm flex shrink-0 items-center gap-0.5 whitespace-nowrap text-ink-subtle">
+              {t('home.today_days', { days: daysLeft })}
+              <ChevronRight size={14} strokeWidth={2.2} className="-mr-1 self-center" aria-hidden />
+            </span>
           </div>
 
           {exhausted ? (
-            <div className="mt-1 text-[22px] font-bold leading-tight text-expense-deep dark:text-expense-soft">
+            <div className="mt-1 text-[22px] font-bold leading-tight text-expense-deep dark:text-expense">
               {t('home.today_exhausted')}
             </div>
           ) : (
@@ -90,7 +95,7 @@ export function BudgetBlock({ onOpen }: { onOpen: (tab: PlanTab) => void }) {
               value={Math.round(overToday ? -leftToday : leftToday)}
               currency={currency}
               className={`mt-0.5 block text-[34px] font-bold leading-none tracking-tight transition-colors duration-300 ${
-                overToday ? 'text-expense-deep dark:text-expense-soft' : 'text-ink'
+                overToday ? 'text-expense-deep dark:text-expense' : 'text-ink'
               }`}
             />
           )}
@@ -113,7 +118,7 @@ export function BudgetBlock({ onOpen }: { onOpen: (tab: PlanTab) => void }) {
           <div className="caption-sm mt-1.5 tabular-nums text-ink-subtle">
             {t('home.month_line', { spent: money(spentMonth), budget: money(budget) })}
           </div>
-        </div>
+        </button>
 
         <div className="grouped border-t border-hairline">
           <OverLimits />
@@ -138,7 +143,7 @@ function OverLimits() {
   return (
     <div className="row">
       <div className="row-main flex-col items-stretch gap-0.5">
-        <span className={`caption ${over ? 'text-expense-deep dark:text-expense-soft' : 'text-ink-muted'}`}>
+        <span className={`caption ${over ? 'text-expense-deep dark:text-expense' : 'text-ink-muted'}`}>
           {over ? t('budget.exceeded') : t('budget.near')}
         </span>
         <span className="text-[13px] leading-relaxed text-ink">

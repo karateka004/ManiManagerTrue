@@ -19,6 +19,9 @@ interface Props {
 /** Сколько результатов показываем: длиннее список всё равно не просматривают. */
 const MAX_RESULTS = 100
 
+/** Строчные и «ё» как «е»: «пятерочка» находит «Пятёрочку» и наоборот. */
+const fold = (v: string) => v.toLowerCase().replace(/ё/g, 'е')
+
 /**
  * Поиск по всем операциям.
  *
@@ -74,12 +77,13 @@ function SearchBody({ open, onClose, onEditTx }: Props) {
         const cat = byId.get(tx.categoryId)
         const name = cat ? categoryName(lang, cat.id, cat.name) : ''
         const parts = [tx.note ?? '', (tx.tags ?? []).join(' '), name, String(tx.amount)]
-        return { tx, cat, hay: parts.join(' ').toLowerCase() }
+        return { tx, cat, hay: fold(parts.join(' ')) }
       })
       .sort((a, b) => (a.tx.date < b.tx.date ? 1 : -1))
   }, [open, transactions, byId, lang])
 
-  const q = query.trim().toLowerCase()
+  // «3 130», как сумма написана на экране, — это 3130 в индексе.
+  const q = fold(query.trim()).replace(/(\d)[\s\u00A0\u202F]+(?=\d)/g, '$1')
   const deferredQ = useDeferredValue(q)
 
   // Задание «найди операцию» засчитываем за настоящий поиск, а не за открытие

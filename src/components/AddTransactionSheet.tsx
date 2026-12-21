@@ -284,6 +284,7 @@ function AddForm({
   const todayISO = dayjs().format('YYYY-MM-DD')
   // Начальные значения — один раз при открытии (форма монтируется заново).
   const [expr, setExpr] = useState(() => (editing ? String(editing.amount).replace('.', ',') : '0'))
+  const replaceRef = useRef(!!editing)
   const [categoryId, setCategoryId] = useState<string>(editing?.categoryId ?? '')
   const [note, setNote] = useState(editing?.note ?? '')
   const [tags, setTags] = useState<string[]>(editing?.tags ?? [])
@@ -434,7 +435,14 @@ function AddForm({
   // на каждую цифру (memo).
   const press = useCallback((key: string) => {
     hapticSelect()
+    // Правка записи: первая цифра заменяет старую сумму, как выделенный текст
+    // (3 130 → 2 500 — четыре касания, а не четыре ⌫ и четыре цифры).
+    // ⌫ и знаки первым касанием — как обычно, дальше — тоже.
+    const replace = replaceRef.current
+    replaceRef.current = false
     setExpr((cur) => {
+      if (replace && /^\d$/.test(key)) return key
+      if (replace && key === ',') return '0,'
       if (key === '⌫') {
         if (cur.length <= 1) return '0'
         return cur.slice(0, -1)

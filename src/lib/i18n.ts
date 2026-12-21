@@ -79,7 +79,7 @@ const DICT: Dict = {
 
   /* Поиск по операциям */
   'search.open': { ru: 'Поиск по операциям', en: 'Search transactions' },
-  'search.placeholder': { ru: 'Заметка, категория, тег или сумма', en: 'Note, category, tag or amount' },
+  'search.placeholder': { ru: 'Кофе, Еда, #отпуск, 500', en: 'Coffee, Food, #trip, 500' },
   'search.hint': { ru: 'Ищем по всей истории — не только за выбранный период', en: 'Searches your whole history, not just the selected period' },
   'search.empty': { ru: 'Ничего не найдено', en: 'Nothing found' },
   'search.found': { ru: 'Найдено: {n}', en: 'Found: {n}' },
@@ -513,8 +513,8 @@ const DICT: Dict = {
   'balance.custom': { ru: 'Баланс за период', en: 'Period balance' },
 
   /* Бюджет-плашка */
-  'budget.exceeded': { ru: 'Бюджет превышен', en: 'Budget exceeded' },
-  'budget.near': { ru: 'Бюджет на пределе', en: 'Budget near limit' },
+  'budget.exceeded': { ru: 'Лимит превышен', en: 'Limit exceeded' },
+  'budget.near': { ru: 'Лимит на пределе', en: 'Near the limit' },
   'budget.and_more': { ru: 'и ещё {n}', en: 'and {n} more' },
 
   /* Переключатель периода */
@@ -709,7 +709,7 @@ const DICT: Dict = {
   'quest.use_repeat.title': { ru: 'Повтори трату', en: 'Repeat a spend' },
   'quest.use_repeat.desc': { ru: 'В форме операции нажми подсказку «Повторить»', en: 'Tap a Repeat suggestion in the transaction form' },
   'quest.set_budget.title': { ru: 'Задай бюджет', en: 'Set a budget' },
-  'quest.set_budget.desc': { ru: 'Задай месячный бюджет — на Главной появится лимит на день', en: 'Set a monthly budget — a daily limit appears on Home' },
+  'quest.set_budget.desc': { ru: 'Задай месячный бюджет\u00A0— на Главной появится сумма на день', en: 'Set a monthly budget\u00A0— Home shows what you can spend a day' },
   'quest.set_goal.title': { ru: 'Поставь цель', en: 'Set a goal' },
   'quest.set_goal.desc': { ru: 'Создай накопительную цель', en: 'Create a savings goal' },
   'quest.see_leaderboard.title': { ru: 'Сравни с другими', en: 'Compare with others' },
@@ -821,7 +821,7 @@ const DICT: Dict = {
   'home.budget_set': { ru: 'Задать бюджет месяца', en: 'Set a monthly budget' },
   'home.today_spent': { ru: 'Потрачено {spent} из {perDay}', en: 'Spent {spent} of {perDay}' },
   'home.today_exhausted': { ru: 'Бюджет месяца исчерпан', en: 'Monthly budget used up' },
-  'home.today_month_over': { ru: 'Сверх бюджета месяца: {over}', en: 'Over the monthly budget by {over}' },
+  'home.today_month_over': { ru: 'Сверх бюджета на {over}\u00A0— до конца месяца только необходимое', en: 'Over budget by {over}\u00A0— stick to essentials till month-end' },
   'home.today_spent_only': { ru: 'Сегодня потрачено {spent}', en: 'Spent today: {spent}' },
   'home.today_days': { ru: 'ещё {days} дн.', en: '{days} d left' },
 

@@ -12,8 +12,11 @@ import {
   selectAvgMonthlyExpenseByCategory,
   selectNetBalanceByCurrency,
   selectAnalyticsCurrency,
+  selectDailyAllowance,
   type Goal,
 } from '../store/transactions'
+import { selectMonthOverview } from '../store/analytics'
+import { roundUp2 } from '../lib/overview'
 import { getCurrency, type Currency } from '../lib/currencies'
 import { formatMoney, dayjs } from '../lib/format'
 import { CategoryIcon } from '../components/icons/CategoryIcon'
@@ -98,19 +101,51 @@ function daysLeftInMonth(): number {
   return Math.max(1, now.daysInMonth() - now.date() + 1)
 }
 
-/** Сколько дней месяца уже прошло, включая сегодня (минимум 1) — для прогноза темпа. */
-function daysPassedInMonth(): number {
-  return Math.max(1, dayjs().date())
+/*
+ * Тексты честного бюджета и сводки лимитов — здесь, а не в общем словаре:
+ * тот целиком едет в стартовом чанке, а шторка ленивая.
+ */
+const PT = {
+  ru: {
+    over_label: 'Сверх бюджета',
+    over_hint: 'до конца месяца\u00A0— только необходимое',
+    raise: 'Поднять бюджет до {sum}',
+    no_forecast: 'появится после трёх дней учёта',
+    limits_over: 'Превышен: {names}',
+    limits_over_n: 'Превышено: {n} из {total}',
+  },
+  en: {
+    over_label: 'Over budget',
+    over_hint: 'stick to essentials until the month ends',
+    raise: 'Raise the budget to {sum}',
+    no_forecast: 'shows up after three days of tracking',
+    limits_over: 'Over: {names}',
+    limits_over_n: 'Over: {n} of {total}',
+  },
+}
+type PtKey = keyof typeof PT.ru
+
+function usePt() {
+  const lang = useStore((s) => s.lang)
+  const dict: Record<PtKey, string> = lang === 'en' ? PT.en : PT.ru
+  return (key: PtKey, vars?: Record<string, string | number>) =>
+    dict[key].replace(/\{(\w+)\}/g, (_, k: string) => String(vars?.[k] ?? ''))
 }
 
 /* ---------- Бюджет ---------- */
 
 function BudgetTab({ t }: { t: TFunc }) {
+  const pt = usePt()
   const currency = useStore(selectAnalyticsCurrency)
   const budget = useStore((s) => s.monthlyBudget)
   const setBudget = useStore((s) => s.setMonthlyBudget)
   const spent = useStore(selectCurrentMonthExpense)
   const budgets = useStore((s) => s.budgets)
+  const allowance = useStore(selectDailyAllowance)
+  // Прогноз — тот же расчёт, что в Аналитике (темп по дням недели, регулярные
+  // платежи в свой день), а не «средний день × дней в месяце»: тот «платил»
+  // аренду первого числа каждый день, и Планирование с Аналитикой расходились.
+  const month = useStore(selectMonthOverview)
   const [draft, setDraft] = useState(budget > 0 ? String(budget) : '')
 
   // Сумма всех заданных лимитов — показываем, сколько бюджета уже расписано.
@@ -126,17 +161,27 @@ function BudgetTab({ t }: { t: TFunc }) {
     setDraft(safe > 0 ? String(safe) : '')
   }
 
+  const money = (v: number) => formatMoney(Math.round(v), currency)
   const ratio = budget > 0 ? spent / budget : 0
   const over = budget > 0 && spent > budget
   const left = Math.max(0, budget - spent)
   const sym = getCurrency(currency).symbol
   const barColor = over ? 'bg-expense' : ratio >= 0.8 ? 'bg-amber-400' : 'bg-income'
 
-  // Темп трат: сколько можно тратить в день до конца месяца и куда придём при
-  // текущем среднедневном расходе. Это главный «навигационный» сигнал бюджета.
-  const perDay = left / daysLeftInMonth()
-  const forecast = (spent / daysPassedInMonth()) * dayjs().daysInMonth()
-  const forecastOver = budget > 0 && forecast > budget
+  // «Можно в день» — ровно число Главной («Можно потратить сегодня» до трат):
+  // остаток без сегодняшних трат на дни вместе с сегодняшним.
+  const perDay = allowance?.perDay ?? 0
+  const daysLeft = allowance?.daysLeft ?? daysLeftInMonth()
+  const projected = month.forecast.length > 0 ? Math.round(month.projected) : 0
+  const forecastOver = budget > 0 && projected > budget
+  // Перерасход: «трать до 0 в день» — не совет. Говорим, на сколько вышли, и
+  // предлагаем бюджет, в который месяц на самом деле влезает.
+  const suggest = roundUp2(Math.max(projected, spent))
+  const raise = () => {
+    hapticNotify('success')
+    setBudget(suggest)
+    setDraft(String(suggest))
+  }
 
   return (
     <div>
@@ -169,15 +214,15 @@ function BudgetTab({ t }: { t: TFunc }) {
             <div className="mt-2 flex items-center justify-between text-[12px]">
               <span className="text-ink-subtle">
                 {t('plan.budget_spent')}:{' '}
-                <span className="font-semibold text-ink">{formatMoney(spent, currency)}</span>
+                <span className="font-semibold text-ink">{money(spent)}</span>
               </span>
               {over ? (
-                <span className="font-semibold text-expense-deep dark:text-expense-soft">
-                  {t('plan.budget_over')}: {formatMoney(spent - budget, currency)}
+                <span className="font-semibold text-expense-deep dark:text-expense">
+                  {t('plan.budget_over')}: {money(spent - budget)}
                 </span>
               ) : (
                 <span className="font-semibold text-income-deep dark:text-income-light">
-                  {t('plan.budget_left')}: {formatMoney(left, currency)}
+                  {t('plan.budget_left')}: {money(left)}
                 </span>
               )}
             </div>
@@ -191,19 +236,32 @@ function BudgetTab({ t }: { t: TFunc }) {
         <>
           {/* Темп трат: сколько в день и куда придём к концу месяца */}
           <div className="mt-2 grid grid-cols-2 gap-2">
-            <InfoBox
-              label={t('plan.per_day')}
-              value={formatMoney(perDay, currency)}
-              hint={t('plan.days_left', { n: daysLeftInMonth() })}
-              tone={over ? 'bad' : 'good'}
-            />
+            {over ? (
+              <InfoBox label={pt('over_label')} value={money(spent - budget)} hint={pt('over_hint')} tone="bad" />
+            ) : (
+              <InfoBox
+                label={t('plan.per_day')}
+                value={money(perDay)}
+                hint={t('plan.days_left', { n: daysLeft })}
+                tone="good"
+              />
+            )}
             <InfoBox
               label={t('plan.forecast')}
-              value={formatMoney(forecast, currency)}
-              hint={forecastOver ? t('plan.forecast_over') : t('plan.forecast_ok')}
+              value={projected > 0 ? money(projected) : '—'}
+              hint={projected > 0 ? (forecastOver ? t('plan.forecast_over') : t('plan.forecast_ok')) : pt('no_forecast')}
               tone={forecastOver ? 'bad' : 'good'}
             />
           </div>
+          {(over || forecastOver) && suggest > budget && (
+            <button
+              type="button"
+              onClick={raise}
+              className="press mt-2 w-full rounded-full bg-surface-sunken px-4 py-2.5 text-[14px] font-semibold text-ink"
+            >
+              {pt('raise', { sum: money(suggest) })}
+            </button>
+          )}
 
           {/* Связь с лимитами: сколько бюджета уже расписано по категориям */}
           <div className="mt-2 rounded-3xl bg-surface-sunken/60 p-3">
@@ -246,7 +304,7 @@ function InfoBox({
   return (
     <div className="card p-3">
       <div className="caption-sm text-ink-subtle">{label}</div>
-      <div className={`tabular text-base font-bold ${tone === 'bad' ? 'text-expense-deep dark:text-expense-soft' : 'text-ink'}`}>{value}</div>
+      <div className={`tabular text-base font-bold ${tone === 'bad' ? 'text-expense-deep dark:text-expense' : 'text-ink'}`}>{value}</div>
       <div className="mt-0.5 text-[10px] leading-snug text-ink-subtle">{hint}</div>
     </div>
   )
@@ -255,6 +313,7 @@ function InfoBox({
 /* ---------- Лимиты по категориям ---------- */
 
 function LimitsTab({ t }: { t: TFunc }) {
+  const pt = usePt()
   const currency = useStore(selectAnalyticsCurrency)
   const budgets = useStore((s) => s.budgets)
   const setBudget = useStore((s) => s.setBudget)
@@ -290,6 +349,10 @@ function LimitsTab({ t }: { t: TFunc }) {
     [budgets, spentByCat],
   )
   const withLimitCount = Object.values(budgets).filter((v) => v > 0).length
+  // Названия категорий, вышедших за лимит, — самые «горячие» первыми (как в списке ниже).
+  const overLimits = ordered
+    .filter((c) => (budgets[c.id] ?? 0) > 0 && (spentByCat[c.id] ?? 0) > budgets[c.id])
+    .map((c) => catName(c.id, c.name))
 
   // Категории, которым можно поставить лимит автоматически (есть история трат).
   const autoCandidates = useMemo(
@@ -318,21 +381,30 @@ function LimitsTab({ t }: { t: TFunc }) {
         </div>
       )}
 
-      {/* Сводка: сколько категорий под контролем и как расходуются лимиты */}
+      {/* Сводка: статус — по худшему лимиту. Сумма по всем лимитам прятала
+          перерасход: 0 % «Развлечений» и 128 % «Кафе» давали зелёное «Под контролем». */}
       {withLimitCount > 0 && (
         <div className="mb-2 rounded-3xl bg-surface-sunken/60 p-3">
-          <div className="flex items-baseline justify-between">
-            <span className="text-[12px] font-semibold text-ink">
-              {t('plan.limits_covered', { n: withLimitCount })}
+          <div className="flex items-baseline justify-between gap-3">
+            <span
+              className={`min-w-0 truncate text-[12px] font-semibold ${
+                overLimits.length > 0 ? 'text-expense-deep dark:text-expense' : 'text-ink'
+              }`}
+            >
+              {overLimits.length === 0
+                ? t('plan.limits_covered', { n: withLimitCount })
+                : overLimits.length <= 2
+                  ? pt('limits_over', { names: overLimits.join(', ') })
+                  : pt('limits_over_n', { n: overLimits.length, total: withLimitCount })}
             </span>
-            <span className="tabular text-[12px] font-bold text-ink">
+            <span className="tabular shrink-0 text-[12px] font-bold text-ink">
               {formatMoney(spentUnderLimits, currency)} / {formatMoney(limitsTotal, currency)}
             </span>
           </div>
           <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken">
             <div
               className={`grow-x h-full rounded-full ${
-                spentUnderLimits > limitsTotal ? 'bg-expense' : 'bg-income'
+                overLimits.length > 0 || spentUnderLimits > limitsTotal ? 'bg-expense' : 'bg-income'
               }`}
               style={{ width: `${Math.min(100, limitsTotal > 0 ? (spentUnderLimits / limitsTotal) * 100 : 0)}%` }}
             />
@@ -465,7 +537,7 @@ function LimitRow({
               {formatMoney(spent, currency)} {t('plan.goal_of')} {formatMoney(value, currency)}
             </span>
             {over ? (
-              <span className="font-semibold text-expense-deep dark:text-expense-soft">
+              <span className="font-semibold text-expense-deep dark:text-expense">
                 {t('plan.limit_over', { sum: formatMoney(spent - value, currency) })}
               </span>
             ) : (

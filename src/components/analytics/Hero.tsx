@@ -107,8 +107,9 @@ export const HeroWidget = memo(function HeroWidget() {
             <span className="min-w-0 truncate text-[13px] font-semibold text-ink-muted" {...MASK}>
               {t('hero.forecast', { date: lastDay, amount: money(o.projected) })}
             </span>
+            {/* Дни — вместе с сегодняшним, как «ещё 12 дн.» на Главной и в Планировании. */}
             <span className="shrink-0 text-[12px] text-ink-subtle">
-              {t('hero.days_left', { n: o.daysTotal - o.daysPassed, days: daysWord(lang, o.daysTotal - o.daysPassed) })}
+              {t('hero.days_left', { n: o.daysTotal - o.daysPassed + 1, days: daysWord(lang, o.daysTotal - o.daysPassed + 1) })}
             </span>
           </div>
           <ForecastBar />

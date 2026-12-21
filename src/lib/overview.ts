@@ -81,8 +81,26 @@ interface CatRef {
 
 export type Insight = InsightBase &
   (
-    /** Прогноз против месячного лимита; perDayLeft — сколько можно в день, чтобы уложиться. */
-    | { kind: 'budget'; over: boolean; projected: number; budget: number; rest: number; perDayLeft: number; daysLeft: number }
+    /**
+     * Бюджет месяца против прогноза. exceeded — на сколько бюджет уже превышен
+     * (0 — нет); projected — 0, если прогноза нет (мало дней учёта). perDayLeft —
+     * сколько можно в день, чтобы уложиться: дни — вместе с сегодняшним, как
+     * «Можно сегодня» на Главной, и за вычетом committed (записанное наперёд и
+     * ждущие регулярные платежи). Без них это ровно число Главной.
+     */
+    | {
+        kind: 'budget'
+        over: boolean
+        exceeded: number
+        projected: number
+        budget: number
+        rest: number
+        perDayLeft: number
+        daysLeft: number
+        committed: number
+        /** Бюджет, в который прогноз укладывается: ≈projected вверх до круглого (0 — прогноза нет). */
+        suggest: number
+      }
     /** Расходы обогнали доходы периода. */
     | { kind: 'overspend'; diff: number }
     /** К концу периода выйдет заметно больше (меньше), чем в прошлый раз. */
@@ -495,6 +513,7 @@ export function buildOverview(input: OverviewInput): Overview {
     daysPassed,
     daysTotal,
     complete,
+    live: todayKey >= startKey && todayKey < endKey,
     windows,
     spent,
     spentToDate,
@@ -681,6 +700,13 @@ function shiftDay(key: number, n: number): number {
   return +d
 }
 
+/** Вверх до двух значащих цифр: 148 999 → 150 000, 9 870 → 9 900. */
+export function roundUp2(v: number): number {
+  if (!(v > 0)) return 0
+  const step = Math.pow(10, Math.max(0, Math.floor(Math.log10(v)) - 1))
+  return Math.ceil(v / step) * step
+}
+
 /** Круглая граница «мелочи»: 1, 2, 5 × 10ⁿ — «до 500 ₽», а не «до 437 ₽». */
 function niceLimit(v: number): number {
   if (v <= 0) return 0
@@ -703,6 +729,8 @@ interface InsightInput {
   daysPassed: number
   daysTotal: number
   complete: boolean
+  /** Период идёт сейчас (сегодня внутри него) — последний день месяца тоже. */
+  live: boolean
   windows: Window[]
   spent: number
   spentToDate: number
@@ -737,21 +765,31 @@ function buildInsights(x: InsightInput): Insight[] {
   const usualOf = (categoryId: string) =>
     median(filled.map((w) => (x.complete ? w.cats : w.catsToDate).get(categoryId) ?? 0))
 
-  /* 1. Куда придём к концу периода: к лимиту, если он задан. И сколько тогда
-        можно в день, чтобы уложиться, — это и есть совет, а не упрёк. */
-  const daysLeft = x.daysTotal - x.daysPassed
-  if (x.budget > 0 && x.forecast.length > 0) {
-    const over = x.projected > x.budget
+  /* 1. Куда придём к концу периода: к бюджету, если он задан. И сколько тогда
+        можно в день, чтобы уложиться, — это и есть совет, а не упрёк. Бюджет
+        уже превышен — так и говорим, на сколько (а не «трать до 0 ₽ в день»). */
+  const exceeded = x.budget > 0 && x.live ? Math.max(0, x.spent - x.budget) : 0
+  if (x.budget > 0 && (x.forecast.length > 0 || exceeded > 0)) {
+    const over = exceeded > 0 || x.projected > x.budget
+    // Дни — вместе с сегодняшним, а сегодняшние траты — часть сегодняшней
+    // суммы: так же считает «Можно сегодня» на Главной (и бот). Раньше здесь
+    // было «без сегодня»: Главная, Планирование и Аналитика давали три числа.
+    const daysLeft = Math.max(1, x.daysTotal - x.daysPassed + 1)
+    const today = x.daysPassed > 0 ? x.daily[x.daysPassed - 1] ?? 0 : 0
+    const projected = x.forecast.length > 0 ? x.projected : 0
     out.push({
       id: 'budget',
       kind: 'budget',
       score: over ? 96 : 30,
       over,
-      projected: x.projected,
+      exceeded,
+      projected,
       budget: x.budget,
-      rest: Math.abs(x.budget - x.projected),
-      perDayLeft: Math.max(0, x.budget - x.spentToDate - x.committed) / Math.max(1, daysLeft),
+      rest: projected > 0 ? Math.abs(x.budget - projected) : 0,
+      perDayLeft: Math.max(0, x.budget - (x.spentToDate - today) - x.committed) / daysLeft,
       daysLeft,
+      committed: x.committed,
+      suggest: roundUp2(projected),
     })
   } else if (x.forecast.length > 0 && x.prevSpentFull && x.prevSpentFull > 0) {
     const diff = x.projected - x.prevSpentFull

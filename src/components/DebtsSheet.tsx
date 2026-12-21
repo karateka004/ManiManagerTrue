@@ -31,6 +31,7 @@ const TEXT = {
     cancel: 'Отмена',
     left: 'осталось',
     of: 'из',
+    repaidSum: 'возвращено {sum}',
     until: 'до',
     overdue: 'просрочено',
     today: 'срок сегодня',
@@ -67,6 +68,7 @@ const TEXT = {
     cancel: 'Cancel',
     left: 'left',
     of: 'of',
+    repaidSum: '{sum} repaid',
     until: 'due',
     overdue: 'overdue',
     today: 'due today',
@@ -240,15 +242,22 @@ function DebtCard({ d, t }: { d: Debt; t: T }) {
         <span className="shrink-0 text-right">
           <span className="tabular block text-[15px] font-extrabold text-ink" {...MASK}>{formatMoney(isClosed ? d.amount : left, d.currency)}</span>
           {!isClosed && d.repaid > 0 && (
-            <span className="tabular block text-[11px] text-ink-subtle" {...MASK}>{t.of} {formatMoney(d.amount, d.currency)}</span>
+            <span className="tabular block text-[11px] text-ink-subtle" {...MASK}>{t.left} {t.of} {formatMoney(d.amount, d.currency)}</span>
           )}
         </span>
       </button>
 
       {!isClosed && d.repaid > 0 && (
-        <span className="mt-2.5 block h-1 w-full overflow-hidden rounded-full bg-surface-sunken">
-          <span className="block h-full rounded-full bg-brand-500" style={{ width: `${pct}%` }} />
-        </span>
+        <>
+          {/* Крупно — остаток, полоса — возвращённая доля: подпись под ней,
+              иначе «3 000 из 5 000» и полоса на 40 % читались наоборот. */}
+          <span className="mt-2.5 block h-1 w-full overflow-hidden rounded-full bg-surface-sunken">
+            <span className="block h-full rounded-full bg-brand-500" style={{ width: `${pct}%` }} />
+          </span>
+          <span className="tabular mt-1 block text-[11px] text-ink-subtle" {...MASK}>
+            {t.repaidSum.replace('{sum}', formatMoney(d.repaid, d.currency))}
+          </span>
+        </>
       )}
 
       {openActions && (

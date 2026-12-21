@@ -139,8 +139,26 @@ const find = (o, kind) => o.insights.find((i) => i.kind === kind)
   for (let d = 1; d <= 19; d++) list.push(tx(`2026-11-${String(d).padStart(2, '0')}`, 'expense', 3000, 'food'))
   const o = overview(list, { budget: 70000 })
   const b = find(o, 'budget')
-  check('лимит: прогноз выше лимита — подсказка сверху', b && b.over && o.insights[0].kind === 'budget', kinds(o))
-  check('лимит: в день можно (70 000 − 57 000) / 11', b && Math.round(b.perDayLeft) === Math.round(13000 / 11) && b.daysLeft === 11, b)
+  check('бюджет: прогноз выше бюджета — подсказка сверху', b && b.over && !b.exceeded && o.insights[0].kind === 'budget', kinds(o))
+  // Как «Можно сегодня» на Главной: остаток без сегодняшних трат — на дни вместе с сегодняшним.
+  check('бюджет: в день можно (70 000 − 54 000) / 12, дни — с сегодняшним', b && Math.round(b.perDayLeft) === Math.round(16000 / 12) && b.daysLeft === 12, b)
+  // Бюджет уже превышен: на сколько, прогноз и круглый бюджет, в который он влезает.
+  const o2 = overview(list, { budget: 50000 })
+  const b2 = find(o2, 'budget')
+  check('бюджет превышен: на 7 000, прогноз 90 000 — «подними до 90 000»', b2 && b2.over && b2.exceeded === 7000 && Math.round(b2.projected) === 90000 && b2.suggest === 90000 && b2.perDayLeft === 0, b2)
+  check('бюджет превышен — подсказка сверху', o2.insights[0]?.kind === 'budget', kinds(o2))
+  // Прогноза ещё нет (два дня учёта), а бюджет уже превышен — всё равно говорим.
+  const two = [tx('2026-11-18', 'expense', 3000, 'food'), tx('2026-11-19', 'expense', 3000, 'food')]
+  const b3 = find(overview(two, { budget: 5000 }), 'budget')
+  check('бюджет превышен и без прогноза: на 1 000, прогноза нет', b3 && b3.exceeded === 1000 && b3.projected === 0 && b3.suggest === 0, b3)
+  check('без прогноза и без превышения — подсказки о бюджете нет', !find(overview(two, { budget: 9000 }), 'budget'))
+  // Последний день месяца: прогноза нет, но месяц ещё идёт — превышение видно, дней — один.
+  const last = find(overview(list, { budget: 50000, now: +new Date(2026, 10, 30, 12) }), 'budget')
+  check('последний день месяца: превышение есть, дней — 1', last && last.exceeded === 7000 && last.daysLeft === 1, last)
+  // Прошлый месяц не «превышен сейчас»: совета «подними бюджет» нет.
+  // Ноябрь открыт 5 декабря: окна — ноябрьские, часы — декабрьские.
+  const past = buildOverview({ ...months(list), categories: DEFAULT_CATEGORIES, currency: 'RUB', now: +new Date(2026, 11, 5, 12), budget: 50000, budgetApplies: true, firstDay: firstDayOf(list) })
+  check('прошедший месяц — без подсказки о бюджете', past.complete && !find(past, 'budget'), kinds(past))
 }
 
 /* ---------- 5. Всплеск и падение категорий к тому же дню ---------- */
@@ -302,6 +320,11 @@ const find = (o, kind) => o.insights.find((i) => i.kind === kind)
   const list = ['2026-08-18', '2026-09-18', '2026-10-18'].map((d) => tx(d, 'expense', 299, 'fun', 'Яндекс Плюс'))
   const rec = buildRecurring(list, NOW, byId, 'RUB')
   check('название платежа сохраняет написание («Яндекс Плюс»)', rec.length === 1 && rec[0].title === 'Яндекс Плюс', rec.map((r) => r.title))
+  // Заглавная в середине — имя собственное, первую букву не трогаем: не «ICloud».
+  const cloud = buildRecurring(['2026-08-14', '2026-09-14', '2026-10-14'].map((d) => tx(d, 'expense', 149, 'fun', 'iCloud')), NOW, byId, 'RUB')
+  check('название платежа: «iCloud», а не «ICloud»', cloud[0]?.title === 'iCloud', cloud.map((r) => r.title))
+  const low = buildRecurring(['2026-08-12', '2026-09-12', '2026-10-12'].map((d) => tx(d, 'expense', 650, 'fun', 'связь')), NOW, byId, 'RUB')
+  check('название платежа: строчное — с заглавной («Связь»)', low[0]?.title === 'Связь', low.map((r) => r.title))
 }
 
 /* ---------- 11в. Учёт начался посреди месяца ---------- */
@@ -395,11 +418,14 @@ const find = (o, kind) => o.insights.find((i) => i.kind === kind)
   for (let d = 1; d <= 19; d++) list.push(tx(`2026-11-${String(d).padStart(2, '0')}`, 'expense', 1000, 'food'))
   const o = overview(list, { budget: 62000, upcoming: [{ amount: 30000, day: key(2026, 11, 25) }] })
   const b = find(o, 'budget')
-  check('лимит: в день можно (62 000 − 19 000 − 30 000) / 11', b && Math.round(b.perDayLeft) === Math.round(13000 / 11), b)
+  check('бюджет: в день можно (62 000 − 18 000 − 30 000) / 12', b && Math.round(b.perDayLeft) === Math.round(14000 / 12) && b.committed === 30000, b)
   // То же, если аренда уже записана наперёд 25-м.
   const o2 = overview([...list, tx('2026-11-25', 'expense', 30000, 'home', 'Аренда')], { budget: 62000 })
   const b2 = find(o2, 'budget')
-  check('лимит: записанное наперёд тоже вычитается', b2 && Math.round(b2.perDayLeft) === Math.round(13000 / 11), b2)
+  check('бюджет: записанное наперёд тоже вычитается', b2 && Math.round(b2.perDayLeft) === Math.round(14000 / 12) && b2.committed === 30000, b2)
+  // Записанное наперёд — уже трата бюджета: 19 000 + 30 000 больше 45 000 — превышен.
+  const b3 = find(overview([...list, tx('2026-11-25', 'expense', 30000, 'home', 'Аренда')], { budget: 45000 }), 'budget')
+  check('бюджет: аренда наперёд перевалила за бюджет — превышен на 4 000', b3 && b3.exceeded === 4000, b3)
 }
 
 /* ---------- 16. Записано наперёд: сравнения — по сегодня ---------- */

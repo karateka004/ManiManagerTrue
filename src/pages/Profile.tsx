@@ -70,7 +70,9 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
   const equippedTitleId = useStore((s) => s.equipped.title)
   const user = tg.user
   const lvl = useLevel()
-  const eqTitleReward = getReward(equippedTitleId)
+  // Титул по умолчанию «Новенький» — правда только на первом уровне: у 8-го он
+  // спорил с «Магистр финансов · Уровень 8» строкой ниже (в рейтинге его тоже прячут).
+  const eqTitleReward = equippedTitleId === 'title_newbie' && lvl.level > 1 ? undefined : getReward(equippedTitleId)
   const equippedTitle = eqTitleReward ? t('reward.' + eqTitleReward.id + '.name') : undefined
 
   const [planningOpen, setPlanningOpen] = useState(false)
@@ -324,12 +326,16 @@ function PlusCard({ onOpen }: { onOpen?: () => void }) {
             <span className="plus-gold">+</span>
           </span>
         </span>
-        <span className="ml-auto rounded-full bg-white/10 px-2.5 py-1 text-[12px] font-semibold text-white/80">
+        {/* «Скоро» — словом, без плашки: плашка и чипы выглядели кнопками, а
+            закрытый раздел не нажимается (мёртвые клики). */}
+        <span
+          className={`ml-auto text-[12px] font-semibold ${onOpen ? 'rounded-full bg-white/10 px-2.5 py-1 text-white/80' : 'text-white/60'}`}
+        >
           {onOpen ? t('beta') : t('soon')}
         </span>
       </span>
       <span className="plus-dim caption mt-1.5 block text-white/70">{t('tagline')}</span>
-      <span className="plus-dim mt-3 flex flex-wrap gap-1.5">
+      {onOpen && <span className="mt-3 flex flex-wrap gap-1.5">
         {PLUS_PILLS.map(({ icon: Icon, key }) => (
           <span
             key={key}
@@ -339,7 +345,7 @@ function PlusCard({ onOpen }: { onOpen?: () => void }) {
             {t(key)}
           </span>
         ))}
-      </span>
+      </span>}
     </>
   )
   const cls = 'hero-surface plus-surface mx-4 mt-6 block rounded-3xl p-4 text-left'

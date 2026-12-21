@@ -90,7 +90,8 @@ export interface Recurring {
 /** Ключ регулярного платежа: категория и сумма в копейках. */
 export const recurringKey = (categoryId: string, amount: number) => categoryId + '|' + Math.round(amount * 100)
 
-const capitalize = (v: string) => v.charAt(0).toUpperCase() + v.slice(1)
+/** Первая буква — заглавная; «iCloud», «eBay» — имена собственные, их не трогаем. */
+const capitalize = (v: string) => (/^\p{Ll}\p{Lu}/u.test(v) ? v : v.charAt(0).toUpperCase() + v.slice(1))
 
 /** То же число в следующем месяце; в коротком месяце — его последний день. */
 function sameDayNextMonth(key: number): Date {

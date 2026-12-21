@@ -122,7 +122,7 @@ export function PeriodBar() {
         >
           <div
             key={label}
-            className={`truncate text-[27px] font-extrabold capitalize leading-tight tracking-tight text-ink max-[359px]:text-[23px] ${
+            className={`truncate text-[27px] font-extrabold leading-tight tracking-tight text-ink max-[359px]:text-[23px] ${
               dir > 0 ? 'tab-in-r' : dir < 0 ? 'tab-in-l' : ''
             }`}
           >

@@ -1516,14 +1516,28 @@ export function periodBounds(p: Period): { start: Dayjs; end: Dayjs } {
   return { start, end: start.add(1, unit) }
 }
 
+/**
+ * Подпись периода. Заглавная — только первая буква строки («Декабрь 2026»,
+ * «20 декабря»): CSS capitalize поднимал каждое слово — «За Всё Время», «20 Декабря».
+ */
 export function periodLabel(p: Period): string {
+  const v = periodLabelRaw(p)
+  return v.charAt(0).toUpperCase() + v.slice(1)
+}
+
+function periodLabelRaw(p: Period): string {
   if (p.mode === 'all') return 'За всё время'
   const { start, end } = periodBounds(p)
   switch (p.mode) {
     case 'day':
       return start.format('D MMMM')
-    case 'week':
-      return `${start.format('D MMM')} – ${end.subtract(1, 'day').format('D MMM')}`
+    case 'week': {
+      const last = end.subtract(1, 'day')
+      // Неделя внутри месяца — «14–20 дек.», а не «14 дек. – 20 дек.».
+      return start.month() === last.month()
+        ? `${start.format('D')}–${last.format('D MMM')}`
+        : `${start.format('D MMM')} – ${last.format('D MMM')}`
+    }
     case 'month':
       return start.format('MMMM YYYY')
     case 'year':
