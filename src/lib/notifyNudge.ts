@@ -52,5 +52,13 @@ export function remindersOffAtStart(): boolean {
   return (offAtStart ??= !useStore.getState().remindersEnabled)
 }
 
-/** Карточка итога недели ждёт своей очереди: остальные карточки Главной молчат. */
-export const useNotifyFirst = () => useStore(notifyEligible) && remindersOffAtStart() && !weeklyMark()
+/**
+ * Карточка итога недели ждёт своей очереди: остальные карточки Главной молчат.
+ * remindersOffAtStart — ДО остальных условий: с `&&` впереди он впервые
+ * вызывался только после «Не нужно» на карточке напоминаний и запоминал уже
+ * выключенные — второй вопрос всплывал сразу следом.
+ */
+export function useNotifyFirst(): boolean {
+  const offAtLaunch = remindersOffAtStart()
+  return useStore(notifyEligible) && offAtLaunch && !weeklyMark()
+}

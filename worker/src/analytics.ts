@@ -31,7 +31,7 @@ import {
   type DayMask,
 } from './days'
 import { INBOX_PREFIX, type InboxMeta } from './inbox'
-import { IMPORT_ID_PREFIX, createdAtOf } from '../../shared/stamp'
+import { BOT_ID_PREFIX, IMPORT_ID_PREFIX, createdAtOf } from '../../shared/stamp'
 import { SRC_PREFIX, type SourceMeta } from './sources'
 
 /* ------------------------------------------------------------------ */
@@ -206,8 +206,17 @@ export function buildUserCard(
     }
     if (typeof t?.currency === 'string' && currencies.size < 12) currencies.add(t.currency)
     // День записи — местные сутки момента создания. Импорт и корректировка
-    // баланса — не запись руками, их пропускаем.
-    if (t && t.adjust !== true && typeof t.id === 'string' && !t.id.startsWith(IMPORT_ID_PREFIX)) {
+    // баланса — не запись руками, их пропускаем. Записи бота (bot_, приложение
+    // 2.16+) — тоже: их дни даёт маска очереди бота, иначе одна запись боту вечером
+    // и слив на следующее утро — два дня. У блобов до 2.16 записи бота без
+    // приставки и с хвостом момента слива — там такой двойной день возможен.
+    if (
+      t &&
+      t.adjust !== true &&
+      typeof t.id === 'string' &&
+      !t.id.startsWith(IMPORT_ID_PREFIX) &&
+      !t.id.startsWith(BOT_ID_PREFIX)
+    ) {
       const made = createdAtOfId(t.id, now)
       if (made !== null) {
         if (made < firstMade) firstMade = made

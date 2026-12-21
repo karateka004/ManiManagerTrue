@@ -345,6 +345,12 @@ if (failed) {
   eq('дни записи: f1 — самый ранний момент создания, импорт и adjust не в счёт', msk.f1, early)
   eq('дни записи: чужой пояс — как МСК', buildUserCard(blob(txs), { tz: 7, now: T }).wd, msk.wd)
   eq('дни записи: только импорт и adjust — 0 дней, маски нет', (() => { const c = buildUserCard(blob(txs.slice(3, 5)), { now: T }); return [c.wn, c.wm, c.f1] })(), [0, undefined, undefined])
+  // Запись бота (приставка bot_, приложение 2.16+): её день даёт маска очереди бота — карточка
+  // её не считает, иначе запись боту вечером и слив утром давали бы два дня.
+  const botAt = Date.parse('2026-12-14T10:00:00Z')
+  const withBot = buildUserCard(blob([...txs, { ...tx(botAt), id: 'bot_' + idAt(botAt) }]), { now: T })
+  eq('дни записи: запись бота — ни дня записи, ни f1 в карточке', [withBot.wn, withBot.wd, withBot.f1], [msk.wn, msk.wd, msk.f1])
+  eq('дни записи: только записи бота — 0 дней', buildUserCard(blob([{ ...tx(botAt), id: 'bot_' + idAt(botAt) }]), { now: T }).wn, 0)
   check('createdAtOfId: хвост вне 2020…завтра — null', createdAtOfId('c' + 'zzzzzzzz', T) === null && createdAtOfId('c00000001', T) === null && createdAtOfId('cabc' + T.toString(36), T) === T)
   // День записи ≠ дата операции: трата задним числом — день, когда внесли.
   const back = buildUserCard(blob([{ id: idAt(T), date: '2026-11-01T10:00:00Z' }]), { now: T })

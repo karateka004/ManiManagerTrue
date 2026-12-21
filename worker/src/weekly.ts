@@ -238,7 +238,10 @@ async function sendOne(
     r = await sendMessage(env, c.id, text, weeklyKeyboard())
   }
   if (r.status === 403) {
-    await markUnreachable(env, c.id, r.description)
+    // Напоминания человек выключил сам ('0'), а итог оставил: метка 'b' затёрла бы
+    // его «Не напоминать», а forgetBlock после возвращения стёр бы ключ совсем —
+    // и напоминания пошли бы снова. Выбор не трогаем: следующая попытка — через неделю.
+    if (choice !== '0') await markUnreachable(env, c.id, r.description)
     return false
   }
   return r.ok

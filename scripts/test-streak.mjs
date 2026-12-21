@@ -7,8 +7,10 @@
  * +5 монет и +2 опыта, вторая — ничего; корректировка, импорт и правка (старый
  * id) — ничего; вчера+сегодня — +1, пропуск — заново, пропуск под заморозкой
  * адвента — серия жива; рубежи и подарок; вчерашняя запись бота, слитая ПОСЛЕ
- * сегодняшней записи, продлевает серию; refreshStreak идемпотентен и поднимает
- * серию давно пишущим без монет задним числом; отмена; граница суток — местная.
+ * сегодняшней записи, продлевает серию; запись бота после пропуска сшивает серию
+ * неистраченной заморозкой; если сегодня засчитано коротким счётом до слива —
+ * доплата за рубеж; refreshStreak идемпотентен и поднимает серию давно пишущим без
+ * монет задним числом; отмена; граница суток — местная.
  *
  * Все «сейчас» — явные (часы фикстуры), тест не зависит от настоящей даты.
  * Запуск: `node --import ./worker/scripts/ts-resolve.mjs scripts/test-streak.mjs`
@@ -179,6 +181,54 @@ const rnd = () => 0
   const now = d('2026-12-21', 20)
   const s = slice({ transactions: [rec(d('2026-12-20')), rec(d('2026-12-19'))], streak: { count: 3, best: 3, lastClaim: '2026-12-21' }, advent: ['2026-12-21'] })
   check('окошко сегодня + записи — серия по истории не ломает засчитанное', refreshStreakPatch(s, now, rnd) === null)
+}
+
+// --- Бот после пропуска: заморозка адвента сшивает серию (как запись в приложении) ---
+{
+  // Записи 8–17 декабря, окошки 1–17 открыты в свой день (заморозка за 7-е не потрачена).
+  const base = []
+  for (let i = 8; i <= 17; i++) base.push(rec(new Date(2026, 11, i, 20)))
+  const doors = Array.from({ length: 17 }, (_, i) => `2026-12-${String(i + 1).padStart(2, '0')}`)
+  const st = { count: 17, best: 17, lastClaim: '2026-12-17' }
+  // 18-го пропуск, 19-го — запись только боту; приложение открыто 20-го утром.
+  const s = slice({ transactions: [rec(d('2026-12-19', 21)), ...base], streak: st, advent: doors })
+  const r = refreshStreakPatch(s, d('2026-12-20', 9), rnd)
+  check('бот после пропуска: заморозка закрыла 18-е, серия 18 по 19-е', r?.patch.streak?.count === 18 && r.patch.streak.lastClaim === '2026-12-19', r?.patch.streak)
+  check('бот после пропуска: заморозка потрачена ключом за 18-е', r?.patch.advent?.includes('2026-frz-2026-12-18'), r?.patch.advent)
+  check('бот после пропуска: без наград задним числом', r && r.patch.coins === undefined && r.credit === null)
+  const s2 = { ...s, ...r.patch }
+  check('сшивка идемпотентна', refreshStreakPatch(s2, d('2026-12-20', 9, 5), rnd) === null)
+  const c = creditToday({ ...s2, transactions: [rec(d('2026-12-20', 10)), ...s2.transactions] }, d('2026-12-20', 10), rnd)
+  check('после сшивки запись сегодня — 19-й день', c?.credit.count === 19, c?.credit)
+
+  // То же, но и сегодня писал только боту: засчитать сегодня сразу сшитой серией, с наградой.
+  const sT = slice({ transactions: [rec(d('2026-12-20', 8)), rec(d('2026-12-19', 21)), ...base], streak: st, advent: doors, coins: 100 })
+  const rT = refreshStreakPatch(sT, d('2026-12-20', 9), rnd)
+  check('бот вчера и сегодня: сегодня — 19-й день с наградой', rT?.credit?.count === 19 && rT.patch.streak.lastClaim === '2026-12-20' && rT.patch.coins === 105, rT && { streak: rT.patch.streak, coins: rT.patch.coins })
+  check('бот вчера и сегодня: заморозка за 18-е потрачена', rT?.patch.advent?.includes('2026-frz-2026-12-18') && rT.credit.frozenKeys.includes('2026-frz-2026-12-18'), rT?.patch.advent)
+
+  // Без заморозки (окошко 7-го не открыто) — серия по истории начинается заново.
+  const sN = slice({ transactions: s.transactions, streak: st, advent: doors.filter((k) => k !== '2026-12-07') })
+  const rN = refreshStreakPatch(sN, d('2026-12-20', 9), rnd)
+  check('без заморозки пропуск рвёт серию', rN?.patch.streak?.count === 1 && !rN.patch.advent, rN?.patch)
+}
+
+// --- Запись в приложении раньше, чем пришла вчерашняя запись бота: награда за сегодня по настоящей длине ---
+{
+  const tx = []
+  for (let i = 14; i <= 18; i++) tx.push(rec(new Date(2027, 0, i, 20)))
+  let s = slice({ transactions: tx, streak: { count: 5, best: 5, lastClaim: '2027-01-18' }, coins: 100, bonusXp: 10 })
+  // 19-го — только бот (ещё не слит); 20-го запись в приложении: серия с 1.
+  s = { ...s, transactions: [rec(d('2027-01-20', 9)), ...s.transactions] }
+  const c = creditToday(s, d('2027-01-20', 9), rnd)
+  check('до слива бота — «серия началась» (+5/+2)', c?.credit.count === 1 && c.patch.coins === 105, c?.credit)
+  s = { ...s, ...c.patch }
+  s = { ...s, transactions: [rec(d('2027-01-19', 21)), ...s.transactions] }
+  const r = refreshStreakPatch(s, d('2027-01-20', 9, 2), rnd)
+  check('слив: сегодня — 7-й день', r?.patch.streak?.count === 7 && r.patch.streak.lastClaim === '2027-01-20', r?.patch.streak)
+  check('слив: доплата за рубеж 7 (30−5 монет, 22−2 опыта)', r?.patch.coins === 130 && r.patch.bonusXp === 32, r?.patch)
+  check('слив: подарок за 7 дней', r?.patch.owned?.length === 1, r?.patch.owned)
+  check('после доплаты refreshStreak — без изменений', refreshStreakPatch({ ...s, ...r.patch }, d('2027-01-20', 9, 3), rnd) === null)
 }
 
 // --- Отмена ---

@@ -187,6 +187,31 @@ check('западнее: воскресный вечер, хотя по МСК �
   check('вечернее напоминание выключившим не уходит', !sent().some((c) => [offYes, rmYes].includes(String(c.body.chat_id))), sent().map((c) => c.body.chat_id))
 }
 
+// 2.16: бот заблокировали — у того, кто сам выключил напоминания («0»), выбор не затираем:
+// 'b' + blocked: превратились бы после возвращения (forgetBlock) в «напоминания снова идут».
+{
+  const kv = new FakeKV()
+  const [offYes, onYes] = ids(2)
+  const week = [tx(5, 1000), tx(6, 500, 'cafe'), tx(8, 2500, 'transport')]
+  for (const id of [offYes, onYes]) await putUser(kv, id, week)
+  await kv.put(`remind:${offYes}`, '0', { metadata: { v: '0' } }); await setWeeklyChoice(env(kv), offYes, true)
+  await kv.put(`remind:${onYes}`, '1', { metadata: { v: '1' } }); await setWeeklyChoice(env(kv), onYes, true)
+  const ok = globalThis.fetch
+  globalThis.fetch = async (url, init) => {
+    const method = String(url).split('/').pop()
+    const body = init?.body ? JSON.parse(init.body) : {}
+    calls.push({ method, body })
+    if (method === 'sendMessage') return new Response(JSON.stringify({ ok: false, error_code: 403, description: 'Forbidden: bot was blocked by the user' }), { status: 403 })
+    return new Response(JSON.stringify({ ok: true, result: {} }), { status: 200 })
+  }
+  calls = []
+  const got = await runWeeklyDigest(env(kv), sunday)
+  globalThis.fetch = ok
+  check('403 на итоге: попытка была, в «ушло» не попал', sent().length === 2 && !got.has(offYes) && !got.has(onYes), sent().length)
+  check('403 на итоге: свой «0» у напоминаний остался, blocked: не ставим', (await kv.get(`remind:${offYes}`)) === '0' && (await kv.get(`blocked:${offYes}`)) === null)
+  check('403 на итоге: у включённых напоминаний — «заблокировал», как раньше', (await kv.get(`remind:${onYes}`)) === 'b' && (await kv.get(`blocked:${onYes}`)) === '1')
+}
+
 // 2.16: /reminders и /reminders/get — поле weekly.
 {
   const kv = new FakeKV()

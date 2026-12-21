@@ -48,7 +48,9 @@ export function Toaster() {
         )}
         <div className="min-w-0 flex-1 py-0.5">
           <div className="truncate text-[14px] font-semibold leading-snug">{toast.text}</div>
-          {toast.sub && <div className="truncate text-[12px] leading-snug opacity-70">{toast.sub}</div>}
+          {/* Вторая строка переносится (до двух строк), а не режется многоточием: на
+              рубеже серии там название подарка, а на 320–390 px оно пропадало. */}
+          {toast.sub && <div className="line-clamp-2 text-[12px] leading-snug opacity-70">{toast.sub}</div>}
         </div>
         {toast.action && (
           <button

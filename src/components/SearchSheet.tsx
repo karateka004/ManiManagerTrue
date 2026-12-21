@@ -76,7 +76,9 @@ function SearchBody({ open, onClose, onEditTx }: Props) {
       .map((tx) => {
         const cat = byId.get(tx.categoryId)
         const name = cat ? categoryName(lang, cat.id, cat.name) : ''
-        const parts = [tx.note ?? '', (tx.tags ?? []).join(' '), name, String(tx.amount)]
+        // Теги — с решёткой, как их пишут в поиске («#отпуск» из подсказки поля);
+        // «отпуск» без неё находит их всё равно — это подстрока.
+        const parts = [tx.note ?? '', (tx.tags ?? []).map((g) => '#' + g).join(' '), name, String(tx.amount)]
         return { tx, cat, hay: fold(parts.join(' ')) }
       })
       .sort((a, b) => (a.tx.date < b.tx.date ? 1 : -1))

@@ -7,7 +7,7 @@ import type { Currency } from '../lib/currencies'
 import { type StreakState, effectiveStreak } from '../lib/streak'
 import { freezesLeft } from '../lib/season'
 import { type StreakCredit, type StreakPatch, type StreakSlice, creditToday } from '../lib/streakCredit'
-import { IMPORT_ID_PREFIX } from '../../shared/stamp'
+import { BOT_ID_PREFIX, IMPORT_ID_PREFIX } from '../../shared/stamp'
 import { XP_PER_REFERRAL } from '../../shared/xp'
 import {
   DEFAULT_EQUIPPED,
@@ -258,6 +258,8 @@ interface Actions {
       streak?: boolean
       /** Момент создания (запись бота — момент сообщения): из него хвост id. */
       createdAt?: number
+      /** Запись от бота: id с приставкой bot_ (shared/stamp, BOT_ID_PREFIX). */
+      bot?: boolean
     },
   ) => string
   removeTransaction: (id: string) => void
@@ -921,7 +923,9 @@ export const useStore = create<State & Actions>()(
         // id новой операции нужен снаружи: «Отменить» в тосте после записи.
         // Хвост id — момент создания: по нему считаются дни серии записей.
         const at = opts?.createdAt
-        const id = editingId ?? cuid(at !== undefined && Number.isFinite(at) ? Math.min(at, Date.now()) : Date.now())
+        const id =
+          editingId ??
+          (opts?.bot ? BOT_ID_PREFIX : '') + cuid(at !== undefined && Number.isFinite(at) ? Math.min(at, Date.now()) : Date.now())
         lastCredit = null
         set((s) => {
           const patch: Partial<State> = {}
@@ -2036,6 +2040,10 @@ export const selectDailyAllowance: (s: State) => DailyAllowance | null = memo1(
     const monthStart = +now.startOf('month')
     const monthEnd = +now.startOf('month').add(1, 'month')
     const dayStart = +now.startOf('day')
+    // Верхняя граница «сегодня»: записанное наперёд (аренда на 25-е) — трата месяца,
+    // а не сегодняшняя. Без неё оно возвращалось в остаток (perDay прибавляет
+    // spentToday) и «можно в день» выходило больше, а «сегодня» — сверх нормы.
+    const dayEnd = +now.startOf('day').add(1, 'day')
 
     let spentMonth = 0
     let spentToday = 0
@@ -2048,7 +2056,7 @@ export const selectDailyAllowance: (s: State) => DailyAllowance | null = memo1(
       const at = parseDay(t.date)
       if (at < monthStart || at >= monthEnd) continue
       spentMonth += t.amount
-      if (at >= dayStart) spentToday += t.amount
+      if (at >= dayStart && at < dayEnd) spentToday += t.amount
     }
 
     // Сегодняшний день тоже считается оставшимся — иначе в последний день месяца

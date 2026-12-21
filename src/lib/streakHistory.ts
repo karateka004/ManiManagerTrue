@@ -11,9 +11,10 @@
 
 import dayjs from 'dayjs'
 import { createdAtOf, isImportedId } from '../../shared/stamp'
-import { effectiveStreak, type StreakState } from './streak'
+import { effectiveStreak, streakReward, type StreakState } from './streak'
 import { creditToday, type StreakCredit, type StreakPatch, type StreakSlice } from './streakCredit'
-import { freezesLeft } from './season'
+import { freezeKey, freezesLeft, season } from './season'
+import { STREAK_GIFTS, pickGift } from './rewards'
 
 const dayKey = (d: dayjs.Dayjs) => d.format('YYYY-MM-DD')
 
@@ -54,17 +55,8 @@ export function recordDays(transactions: readonly RecordLike[], now = Date.now()
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/
 const FROZEN_RE = /^\d{4}-frz-(\d{4}-\d{2}-\d{2})$/
 
-/**
- * Серия по истории: дни записи + дни окошек адвента, открытых в свой день
- * (ключ 'YYYY-MM-DD' без ':late'); день, спасённый заморозкой (ключ
- * '2026-frz-…'), мостит пропуск, но в счёт не идёт — как в nextStreak.
- * null — отрезок не кончается ни сегодня, ни вчера (серии по истории нет).
- */
-export function derivedStreak(
-  records: ReadonlySet<string>,
-  advent: readonly string[] = [],
-  now = dayjs(),
-): { count: number; last: string } | null {
+/** Дни серии по истории (записи + окошки в свой день) и дни, спасённые заморозкой. */
+function historyDays(records: ReadonlySet<string>, advent: readonly string[]) {
   const days = new Set(records)
   const bridges = new Set<string>()
   for (const k of advent) {
@@ -74,15 +66,64 @@ export function derivedStreak(
       if (m) bridges.add(m[1])
     }
   }
+  return { days, bridges }
+}
+
+/**
+ * Серия по истории: дни записи + дни окошек адвента, открытых в свой день
+ * (ключ 'YYYY-MM-DD' без ':late'); день, спасённый заморозкой (ключ
+ * '2026-frz-…'), мостит пропуск, но в счёт не идёт — как в nextStreak.
+ * `first` — самый ранний день отрезка. null — отрезок не кончается ни сегодня,
+ * ни вчера (серии по истории нет).
+ */
+export function derivedStreak(
+  records: ReadonlySet<string>,
+  advent: readonly string[] = [],
+  now = dayjs(),
+): { count: number; last: string; first: string } | null {
+  const { days, bridges } = historyDays(records, advent)
   const today = dayKey(now)
   const last = days.has(today) ? today : days.has(dayKey(now.subtract(1, 'day'))) ? dayKey(now.subtract(1, 'day')) : null
   if (!last) return null
   let count = 0
+  let first = last
   for (let k = last; ; k = shiftDay(k, -1)) {
     if (days.has(k)) count++
     else if (!bridges.has(k)) break
+    first = k
   }
-  return { count, last }
+  return { count, last, first }
+}
+
+/**
+ * Сшить текущую серию (кончается `st.lastClaim`) с отрезком по истории, если
+ * между ними пропуск, который закрывают неистраченные заморозки адвента, — как
+ * nextStreak при записи в приложении. Без этого запись бота, слитая позже
+ * (пропустил день, на следующий записал только боту), рвала серию, которую та
+ * же запись в приложении сохранила бы. Дни между ними с записью идут в счёт,
+ * спасённые раньше — мостят. null — сшивать нечего или заморозок не хватает.
+ */
+function stitch(
+  st: StreakState,
+  derived: { count: number; last: string; first: string },
+  records: ReadonlySet<string>,
+  advent: readonly string[],
+  now: Date,
+): { count: number; lastClaim: string; frozenKeys: string[] } | null {
+  if (!st.lastClaim || st.count <= 0 || !DAY_RE.test(st.lastClaim) || derived.first <= st.lastClaim) return null
+  const { days, bridges } = historyDays(records, advent)
+  const freezes = freezesLeft(advent, now)
+  const missing: string[] = []
+  let covered = 0
+  for (let k = shiftDay(st.lastClaim, 1); k < derived.first; k = shiftDay(k, 1)) {
+    if (days.has(k)) covered++
+    else if (!bridges.has(k)) {
+      missing.push(k)
+      if (missing.length > freezes) return null
+    }
+  }
+  const year = season(now).year
+  return { count: st.count + covered + derived.count, lastClaim: derived.last, frozenKeys: missing.map((d) => freezeKey(year, d)) }
 }
 
 /** Самый длинный отрезок дней подряд (для рекорда серии). */
@@ -123,12 +164,28 @@ export function refreshStreakPatch(
   const at = dayjs(now)
   const records = recordDays(s.transactions, +now)
   const today = at.format('YYYY-MM-DD')
+  const yesterday = at.subtract(1, 'day').format('YYYY-MM-DD')
   const derived = derivedStreak(records, s.advent, at)
+  const joined = derived ? stitch(s.streak, derived, records, s.advent, now) : null
   const history = longestRun(streakHistoryDays(records, s.advent))
   if (records.has(today) && s.streak.lastClaim !== today) {
-    // История до сегодня длиннее продолжения (вчерашняя и сегодняшняя записи
-    // бота пришли разом) — день засчитывается её длиной.
-    const c = creditToday(s, now, rnd, derived?.last === today ? derived.count : 0)
+    let c: { patch: StreakPatch; credit: StreakCredit } | null
+    if (joined && joined.lastClaim === today) {
+      // Серия сшита через пропуск заморозками: сегодня — её продолжение. Засчитываем
+      // от «вчера» сшитой серии, заморозки — в тот же patch (и в отмену).
+      const base = { ...s, streak: { count: joined.count - 1, best: s.streak.best, lastClaim: yesterday }, advent: [...s.advent, ...joined.frozenKeys] }
+      c = creditToday(base, now, rnd)
+      if (c) {
+        c.credit.prev = s.streak
+        c.credit.frozenKeys = [...joined.frozenKeys, ...c.credit.frozenKeys]
+        c.credit.frozen += joined.frozenKeys.length
+        if (!c.patch.advent && joined.frozenKeys.length) c.patch.advent = base.advent
+      }
+    } else {
+      // История до сегодня длиннее продолжения (вчерашняя и сегодняшняя записи
+      // бота пришли разом) — день засчитывается её длиной.
+      c = creditToday(s, now, rnd, derived?.last === today ? derived.count : 0)
+    }
     if (c) {
       const st = c.patch.streak as StreakState
       c.patch.streak = { ...st, best: Math.max(st.best, history) }
@@ -138,21 +195,40 @@ export function refreshStreakPatch(
   const st = s.streak
   let count = st.count
   let lastClaim = st.lastClaim
+  let frozenKeys: string[] = []
   if (derived) {
-    const yesterday = at.subtract(1, 'day').format('YYYY-MM-DD')
     // Сегодня засчитано без записи (окошком или плиткой до 2.16), история —
     // по вчера: сегодняшний день сверху.
-    const target = derived.last === yesterday && st.lastClaim === today ? derived.count + 1 : derived.count
-    const targetLast = derived.last === yesterday && st.lastClaim === today ? today : derived.last
+    const target = joined ? joined.count : derived.last === yesterday && st.lastClaim === today ? derived.count + 1 : derived.count
+    const targetLast = joined ? joined.lastClaim : derived.last === yesterday && st.lastClaim === today ? today : derived.last
     const alive = effectiveStreak(st, at, freezesLeft(s.advent, now))
     if (target > alive && (!st.lastClaim || targetLast >= st.lastClaim)) {
       count = target
       lastClaim = targetLast
+      if (joined) frozenKeys = joined.frozenKeys
     }
   }
   const best = Math.max(st.best, count, history)
   if (count === st.count && lastClaim === st.lastClaim && best === st.best) return null
-  return { patch: { streak: { count, best, lastClaim } }, credit: null }
+  const patch: StreakPatch = { streak: { count, best, lastClaim } }
+  if (frozenKeys.length) patch.advent = [...s.advent, ...frozenKeys]
+  // Сегодня уже засчитано, но коротким счётом (запись в приложении успела раньше,
+  // чем пришла вчерашняя запись бота): награда за сегодня — по настоящей длине.
+  // Доплачиваем разницу и подарок за рубеж; за прошлые дни — по-прежнему ничего.
+  if (st.lastClaim === today && lastClaim === today && count > st.count) {
+    const was = streakReward(st.count)
+    const now2 = streakReward(count)
+    const coins = Math.max(0, now2.coins - was.coins)
+    const xp = Math.max(0, now2.xp - was.xp)
+    if (coins) patch.coins = s.coins + coins
+    if (xp) patch.bonusXp = s.bonusXp + xp
+    const rarity = STREAK_GIFTS[now2.milestone]
+    if (rarity && !STREAK_GIFTS[was.milestone]) {
+      const gift = pickGift(s.owned, rarity, rnd)
+      if (gift) patch.owned = [...s.owned, gift]
+    }
+  }
+  return { patch, credit: null }
 }
 
 /**

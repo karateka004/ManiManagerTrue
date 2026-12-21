@@ -552,7 +552,7 @@ function applyInbox(items: Awaited<ReturnType<typeof pullInbox>>): void {
       // Период на экране не сдвигаем: человек открыл приложение, а не
       // записывал задним числом. День серии — не по моменту слива, а по
       // моменту сообщения: засчитает refreshStreak ниже, одним разом.
-      { focus: false, streak: false, createdAt: inboxMoment(e, now) },
+      { focus: false, streak: false, createdAt: inboxMoment(e, now), bot: true },
     )
   }
   if (fresh.length) void useStore.getState().refreshStreak().catch(() => {})

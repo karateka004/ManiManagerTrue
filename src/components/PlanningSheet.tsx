@@ -111,6 +111,7 @@ const PT = {
     over_hint: 'до конца месяца\u00A0— только необходимое',
     raise: 'Поднять бюджет до {sum}',
     no_forecast: 'появится после трёх дней учёта',
+    no_forecast_early: 'появится с\u00A03-го числа',
     limits_over: 'Превышен: {names}',
     limits_over_n: 'Превышено: {n} из {total}',
   },
@@ -119,6 +120,7 @@ const PT = {
     over_hint: 'stick to essentials until the month ends',
     raise: 'Raise the budget to {sum}',
     no_forecast: 'shows up after three days of tracking',
+    no_forecast_early: 'shows up from the 3rd',
     limits_over: 'Over: {names}',
     limits_over_n: 'Over: {n} of {total}',
   },
@@ -172,8 +174,14 @@ function BudgetTab({ t }: { t: TFunc }) {
   // остаток без сегодняшних трат на дни вместе с сегодняшним.
   const perDay = allowance?.perDay ?? 0
   const daysLeft = allowance?.daysLeft ?? daysLeftInMonth()
-  const projected = month.forecast.length > 0 ? Math.round(month.projected) : 0
+  // В последний день месяца прогнозировать нечего: итог месяца — уже потраченное
+  // (overview прогноз не строит, а здесь «—» читалось как «мало данных»).
+  const lastDay = month.daysPassed >= month.daysTotal
+  const projected = month.forecast.length > 0 ? Math.round(month.projected) : lastDay ? Math.round(spent) : 0
   const forecastOver = budget > 0 && projected > budget
+  // Прогноза нет: учёт начат в этом месяце меньше трёх дней назад — «после трёх
+  // дней учёта»; учёт давний, но идёт 1–2 число — «с 3-го числа».
+  const noForecast = month.daysTracked < month.daysPassed ? pt('no_forecast') : pt('no_forecast_early')
   // Перерасход: «трать до 0 в день» — не совет. Говорим, на сколько вышли, и
   // предлагаем бюджет, в который месяц на самом деле влезает.
   const suggest = roundUp2(Math.max(projected, spent))
@@ -249,7 +257,7 @@ function BudgetTab({ t }: { t: TFunc }) {
             <InfoBox
               label={t('plan.forecast')}
               value={projected > 0 ? money(projected) : '—'}
-              hint={projected > 0 ? (forecastOver ? t('plan.forecast_over') : t('plan.forecast_ok')) : pt('no_forecast')}
+              hint={projected > 0 ? (forecastOver ? t('plan.forecast_over') : t('plan.forecast_ok')) : noForecast}
               tone={forecastOver ? 'bad' : 'good'}
             />
           </div>

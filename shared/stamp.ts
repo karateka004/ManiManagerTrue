@@ -29,3 +29,11 @@ export function createdAtOf(id: string, now = Date.now()): number | null {
 export const IMPORT_ID_PREFIX = 'imp_'
 
 export const isImportedId = (id: string): boolean => typeof id === 'string' && id.startsWith(IMPORT_ID_PREFIX)
+
+/**
+ * Приставка id записей, пришедших от бота (2.16): хвост — момент сообщения, и
+ * серия в приложении считает их день как обычно, а воркер в днях записи карточки
+ * их пропускает — дни бота у него уже есть в маске очереди (иначе одна запись
+ * боту вечером и слив утром давали бы два «дня записи»).
+ */
+export const BOT_ID_PREFIX = 'bot_'

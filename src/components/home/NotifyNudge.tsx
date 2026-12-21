@@ -70,10 +70,10 @@ export default function NotifyNudge() {
     clarityEvent('notify_nudge_yes')
     if (!botCanWrite() && !canRequestBotWrite()) {
       // Старый Telegram сам спросить не умеет: разрешение даёт Start в чате.
-      // Итог включаем сразу — пойдёт, как только бот сможет писать.
-      setWeeklyMark('1')
+      // Итог включаем сразу — пойдёт, как только бот сможет писать. Метка — по
+      // ответу сервера: не сохранилось — карточка спросит снова в другой раз.
       setState('gone')
-      void setWeekly(true)
+      void setWeekly(true).then((ok) => ok && setWeeklyMark('1'))
       showToast({ text: t('remind.open_chat') })
       openTelegramLink(`https://t.me/${BOT_USERNAME}`)
       return

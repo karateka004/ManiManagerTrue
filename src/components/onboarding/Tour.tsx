@@ -340,10 +340,9 @@ export function Tour({ onDone, reason = 'new' }: { onDone: () => void; reason?: 
         clarityEvent(granted ? 'bot_write_yes' : 'bot_write_no')
         if (granted && answer === 'remind') void setReminders(true)
         else useStore.getState().setRemindersEnabled(false)
-        if (granted && answer === 'weekly') {
-          setWeeklyMark('1')
-          void setWeekly(true, false)
-        }
+        // Метка «выбрал итог» — только по ответу сервера: иначе сбой сети молча
+        // терял выбор, а карточка на Главной больше не переспрашивала.
+        if (granted && answer === 'weekly') void setWeekly(true, false).then((ok) => ok && setWeeklyMark('1'))
       } else {
         useStore.getState().setRemindersEnabled(false)
       }
