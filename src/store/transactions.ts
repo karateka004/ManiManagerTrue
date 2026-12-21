@@ -4,8 +4,10 @@ import dayjs, { type Dayjs } from 'dayjs'
 import type { CategoryKind, Category } from './categories'
 import { DEFAULT_CATEGORIES, getCategory } from './categories'
 import type { Currency } from '../lib/currencies'
-import { type StreakState, nextStreak } from '../lib/streak'
-import { freezeKey, freezesLeft, season } from '../lib/season'
+import { type StreakState, effectiveStreak } from '../lib/streak'
+import { freezesLeft } from '../lib/season'
+import { type StreakCredit, type StreakPatch, type StreakSlice, creditToday } from '../lib/streakCredit'
+import { IMPORT_ID_PREFIX } from '../../shared/stamp'
 import { XP_PER_REFERRAL } from '../../shared/xp'
 import {
   DEFAULT_EQUIPPED,
@@ -13,15 +15,13 @@ import {
   getReward,
   rewardPrice,
   discountedPrice,
-  pickGift,
-  STREAK_GIFTS,
   type RewardKind,
 } from '../lib/rewards'
 import { computeXp, levelFor } from '../lib/levels'
 import { demoTransactions } from '../lib/demo'
 import type { Lang } from '../lib/i18n'
 import { tg } from '../lib/telegram'
-import { DAY_MS, localDayKey, parseDay, prevDayKey } from '../lib/day'
+import { DAY_MS, localDayKey, parseDay } from '../lib/day'
 import { buildRecurring, type Recurring } from '../lib/recurring'
 import { buildMonthlySummary, previousMonthBounds, type MonthlySummary } from '../lib/monthly'
 import { dedupeKey } from '../../shared/dedupe'
@@ -251,6 +251,13 @@ interface Actions {
     opts?: {
       /** Сдвинуть период на дату операции, если она вне видимого (по умолчанию да). */
       focus?: boolean
+      /**
+       * Засчитать день серии записей (по умолчанию да). Слив бота — false: его
+       * записи засчитывает refreshStreak по моменту сообщения.
+       */
+      streak?: boolean
+      /** Момент создания (запись бота — момент сообщения): из него хвост id. */
+      createdAt?: number
     },
   ) => string
   removeTransaction: (id: string) => void
@@ -265,7 +272,15 @@ interface Actions {
    * иначе запись-отмена-запись приносила бы монеты, а следующая настоящая
    * запись за день оставалась без них.
    */
-  undoCommit: (id: string, refund: { coins: number; coinDay: string | null } | null) => void
+  undoCommit: (
+    id: string,
+    refund: {
+      coins: number
+      coinDay: string | null
+      /** Снять день серии, засчитанный этой записью (lib/streakHistory: undoCreditPatch). */
+      streak?: (s: Omit<StreakSlice, 'transactions' | 'owned'>) => StreakPatch | null
+    } | null,
+  ) => void
   /**
    * Добавить операции из файла. Только ДОБАВЛЯЕТ и никогда не заменяет: файл
    * может оказаться чужим, подменять им историю было бы разрушительно.
@@ -359,10 +374,11 @@ interface Actions {
   /** `reward` — вещь, которая выдаётся вместе с XP (титул особого задания). */
   claimQuest: (id: string, xp: number, coins: number, reward?: string) => void
   /**
-   * Забрать ежедневную награду серии (идемпотентно за день).
-   * Возвращает начисленную награду или null, если сегодня уже забирали.
+   * Привести серию записей к истории (lib/streakHistory: refreshStreakPatch) —
+   * после загрузки, облака и записей бота. Идемпотентна. Возвращает засчитанный
+   * сегодня день (с наградой), если он засчитан сейчас.
    */
-  claimDailyStreak: () => { coins: number; xp: number; milestone: number; gift: string | null; frozen: number } | null
+  refreshStreak: () => Promise<StreakCredit | null>
   /**
    * Задать валюту быстрого выбора в слот 0..2. Первый вызов фиксирует текущий
    * автоподбор, дальше правится только выбранный слот.
@@ -392,7 +408,19 @@ interface Actions {
 // Хвост id — момент создания (Date.now() в base36): по нему облачный синк
 // узнаёт записи, сделанные после последней синхронизации (lib/syncMerge.ts).
 // Формат не менять без правки там.
-const cuid = () => Math.random().toString(36).slice(2) + Date.now().toString(36)
+const cuid = (at = Date.now()) => Math.random().toString(36).slice(2) + at.toString(36)
+
+/**
+ * Засчитанный последней записью день серии — для тоста записи (lib/recordToast).
+ * Не поле стора: это итог одного действия, его не сохраняют и не синхронизируют.
+ */
+let lastCredit: StreakCredit | null = null
+/** Забрать итог засчёта последней commitTransaction (один раз). */
+export function takeStreakCredit(): StreakCredit | null {
+  const c = lastCredit
+  lastCredit = null
+  return c
+}
 
 /** Что перенёс relabelCurrency: id затронутых записей — для «Вернуть». */
 export interface RelabelResult {
@@ -859,7 +887,9 @@ export const useStore = create<State & Actions>()(
           }
           // Сумму подрезаем здесь же: нормализация при загрузке сработает только
           // в следующий запуск, а мусорное число сломает арифметику сразу.
-          fresh.push({ ...r, amount: clampNumber(r.amount, 0, MAX_MONEY, 0), id: cuid() })
+          // 'imp_': момент создания у них — момент загрузки файла, а не день
+          // записи, — серия записей и дни записи их не считают.
+          fresh.push({ ...r, amount: clampNumber(r.amount, 0, MAX_MONEY, 0), id: IMPORT_ID_PREFIX + cuid() })
         }
         if (fresh.length) set((s) => ({ transactions: [...fresh, ...s.transactions] }))
         return { added: fresh.length, duplicates }
@@ -875,16 +905,24 @@ export const useStore = create<State & Actions>()(
         set((s) => {
           if (!s.transactions.some((t) => t.id === id)) return s
           const patch: Partial<State> = { transactions: s.transactions.filter((t) => t.id !== id) }
+          let coins = s.coins
           if (refund && refund.coins > 0) {
-            patch.coins = Math.max(0, s.coins - refund.coins)
+            coins = Math.max(0, coins - refund.coins)
+            patch.coins = coins
             patch.coinDay = refund.coinDay
           }
+          // День серии, засчитанный этой записью, — снимаем (если не выпал подарок).
+          const back = refund?.streak ? refund.streak({ ...s, coins }) : null
+          if (back) Object.assign(patch, back)
           return patch
         }),
 
       commitTransaction: (t, editingId, opts) => {
         // id новой операции нужен снаружи: «Отменить» в тосте после записи.
-        const id = editingId ?? cuid()
+        // Хвост id — момент создания: по нему считаются дни серии записей.
+        const at = opts?.createdAt
+        const id = editingId ?? cuid(at !== undefined && Number.isFinite(at) ? Math.min(at, Date.now()) : Date.now())
+        lastCredit = null
         set((s) => {
           const patch: Partial<State> = {}
           if (editingId) {
@@ -897,6 +935,14 @@ export const useStore = create<State & Actions>()(
             if (s.coinDay !== today) {
               patch.coinDay = today
               patch.coins = Math.max(0, s.coins + RECORD_COINS)
+            }
+            // Первая за сутки новая запись засчитывает день серии записей.
+            if (!t.adjust && opts?.streak !== false) {
+              const c = creditToday({ ...s, transactions: patch.transactions, coins: patch.coins ?? s.coins })
+              if (c) {
+                Object.assign(patch, c.patch)
+                lastCredit = c.credit
+              }
             }
           }
           // Операция «задним числом» может выпасть за текущий период просмотра —
@@ -1244,23 +1290,17 @@ export const useStore = create<State & Actions>()(
               },
         ),
 
-      claimDailyStreak: () => {
-        const s = get()
-        // Заморозки серии из адвента (до 14 января) закрывают пропущенные дни.
-        const result = nextStreak(s.streak, undefined, freezesLeft(s.advent))
-        if (!result) return null // сегодня уже забирали
-        // Рубеж серии (7/14/30 дней) — ещё и вещь из магазина в подарок.
-        const giftRarity = STREAK_GIFTS[result.reward.milestone]
-        const gift = giftRarity ? pickGift(s.owned, giftRarity) : null
-        const year = season().year
-        set({
-          streak: result.state,
-          coins: Math.max(0, s.coins + result.reward.coins),
-          bonusXp: Math.max(0, s.bonusXp + result.reward.xp),
-          ...(gift ? { owned: [...s.owned, gift] } : {}),
-          ...(result.frozen.length ? { advent: [...s.advent, ...result.frozen.map((d) => freezeKey(year, d))] } : {}),
+      refreshStreak: async () => {
+        // Серия по истории — ленивый чанк: стартовому коду она не нужна.
+        const { refreshStreakPatch } = await import('../lib/streakHistory')
+        let credit: StreakCredit | null = null
+        set((s) => {
+          const r = refreshStreakPatch(s)
+          if (!r) return s
+          credit = r.credit
+          return r.patch
         })
-        return { ...result.reward, gift, frozen: result.frozen.length }
+        return credit
       },
 
       equipReward: (kind, id) =>
@@ -1291,7 +1331,7 @@ export const useStore = create<State & Actions>()(
         // адвента — только из окошка (lib/advent).
         if (!r || !r.source || r.source === 'quest' || r.source === 'advent') return false
         // Титул за уровень — только если выполнены оба условия: уровень и рекорд
-        // ежедневной серии (streak.best) — та же «Серия дня», что на хабе наград.
+        // серии записей (streak.best) — та же «Серия записей», что на хабе наград.
         if (r.source === 'level') {
           const lvl = levelFor(computeXp(s.transactions.length, s.bonusXp)).level
           if (lvl < r.unlockLevel) return false
@@ -2059,31 +2099,13 @@ export const selectCategoriesUsed: (s: State) => number = memo1(
 
 
 /**
- * Текущая серия дней подряд с хотя бы одной операцией. Считаем назад от сегодня;
- * если за сегодня записей ещё нет — стартуем со вчера (день не «закрыт»).
- * Для задания «веди учёт N дней подряд».
+ * Текущая серия записей (2.16) — та же, что на плитке «Серия записей»: дни, в
+ * которые что-то записывали (по моменту записи, а не по дате операции), с
+ * заморозками адвента. Для задания «веди учёт N дней подряд».
  */
 export const selectLogDayStreak: (s: State) => number = memo1(
-  (s) => {
-    const days = new Set<number>()
-    for (const t of s.transactions) {
-      const at = parseDay(t.date)
-      if (Number.isFinite(at)) days.add(at)
-    }
-    if (days.size === 0) return 0
-
-    // Серия считается от сегодня; если сегодня записи нет — от вчера, иначе
-    // вечерний заход до первой траты обнулял бы честную серию.
-    let cursor = localDayKey(Date.now())
-    if (!days.has(cursor)) cursor = prevDayKey(cursor)
-    let streak = 0
-    while (days.has(cursor)) {
-      streak += 1
-      cursor = prevDayKey(cursor)
-    }
-    return streak
-  },
-  (s) => [s.transactions],
+  (s) => effectiveStreak(s.streak, undefined, freezesLeft(s.advent)),
+  (s) => [s.streak, s.advent],
 )
 
 /** Сколько накопительных целей полностью достигнуто (для задания «достигни цели»). */

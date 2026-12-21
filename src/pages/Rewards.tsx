@@ -441,7 +441,7 @@ export function RewardsPage({ onAdd, onAsk }: { onAdd?: () => void; onAsk?: (q: 
           onClick={openLeaderboard}
         />
         {/* В декабре — окошко адвента: оно засчитывает и день серии. */}
-        {sea.phase === 'live' ? <AdventTile onOpen={openAdvent} /> : <StreakTile festive={fest} />}
+        {sea.phase === 'live' ? <AdventTile onOpen={openAdvent} /> : <StreakTile festive={fest} onAdd={onAdd} />}
         <Tile
           scene="crown"
           festive={fest}

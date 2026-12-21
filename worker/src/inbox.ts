@@ -39,6 +39,12 @@ export interface InboxEntry {
    * уже записанных, — а не по одной: выписку присылают повторно и внахлёст.
    */
   imp?: 1
+  /**
+   * Момент сообщения боту (мс). По нему приложение 2.16+ засчитывает день серии
+   * записей — запись, слитая на следующий день, засчитывает свой день, а не день
+   * слива. Приложение до 2.16 поле не читает.
+   */
+  at?: number
 }
 
 export interface Inbox {
@@ -173,7 +179,11 @@ export async function appendInbox(
   if (inbox.items.length + entries.length > (opts.import ? MAX_INBOX_IMPORT : MAX_INBOX)) {
     return { ok: false, full: true, items: inbox.items }
   }
-  const items = [...inbox.items, ...entries]
+  // Момент записи — сейчас (Telegram отдаёт сообщения сразу); файлу — нет:
+  // импорт день записи не засчитывает.
+  const now = Date.now()
+  const stamped = opts.import ? entries : entries.map((e) => (e.at ? e : { ...e, at: now }))
+  const items = [...inbox.items, ...stamped]
   await writeInbox(env, userId, items, opts.import ? inbox.meta : countRecords(inbox.meta, entries.length, Date.now()))
   return { ok: true, full: false, items }
 }

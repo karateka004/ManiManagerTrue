@@ -221,7 +221,7 @@ const days = (n, skip = []) => {
     // Точка и карточка Главной уходят, плитка показывает серию.
     ok(await page.locator('[data-advent-dot]').count() === 0, '5 дек: точка на вкладке погасла')
     const tile = await page.locator('[data-advent-tile]').innerText().catch(() => '')
-    ok(tile.includes('Серия дня') && tile.includes('4 дня подряд'), '5 дек: плитка — «4 дня подряд»', tile)
+    ok(tile.includes('Серия записей') && tile.includes('4 дня подряд'), '5 дек: плитка — «4 дня подряд»', tile)
     await page.locator('[data-tour="tab-home"]').click()
     await page.waitForTimeout(900)
     ok(await page.locator('[data-advent-nudge]').count() === 0, '5 дек: карточки на Главной больше нет')

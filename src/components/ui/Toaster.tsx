@@ -41,9 +41,9 @@ export function Toaster() {
         }`}
         onClick={() => hideToast(toast.id)}
       >
-        {Icon && (
+        {(Icon || toast.glyph) && (
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-surface-raised/15 dark:bg-ink/10">
-            <Icon size={15} strokeWidth={2.6} />
+            {toast.glyph ?? (Icon && <Icon size={15} strokeWidth={2.6} />)}
           </span>
         )}
         <div className="min-w-0 flex-1 py-0.5">

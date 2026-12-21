@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { useSyncExternalStore, type ReactNode } from 'react'
 
 /**
  * Короткие уведомления внизу экрана: «Записано · Еда −300 € · Отменить»,
@@ -21,6 +21,8 @@ export interface Toast {
   sub?: string
   action?: ToastAction
   icon?: 'check' | 'coins' | 'link' | 'undo' | 'gift'
+  /** Своя иконка вместо `icon` (ленивые модули: пламя серии — lib/recordToast). */
+  glyph?: ReactNode
   /** Сколько висит, мс. С действием — дольше: человеку нужно успеть нажать. */
   duration: number
   /** Уходит: проигрывается анимация исчезновения. */

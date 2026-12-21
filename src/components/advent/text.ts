@@ -37,7 +37,7 @@ const RU = {
   'hero.progress': 'Открыто {n} из {total}',
   'hero.need': 'главный подарок\u00A0— от {need}',
   'hero.streak': 'Окошко дня засчитывает серию: {n} {word} подряд',
-  'hero.streak_none': 'Окошко дня засчитывает и день серии',
+  'hero.streak_none': 'Окошко дня, как и запись, засчитывает день серии',
 
   'door.today': 'сегодня',
   'door.sr_open': '{date}: открыто',
@@ -54,7 +54,7 @@ const RU = {
   'final.open': 'Открыть подарок',
   'final.got': 'Получено: «Новогодняя ночь» и «Новогодний дух»',
 
-  'rules': 'Окошко дня открывается бесплатно и засчитывается в серию. Пропущенное\u00A0— позже, за {price} монет, до 14 января. Главный подарок 1 января\u00A0— за {need} {word} из {total}.',
+  'rules': 'Окошко дня открывается бесплатно и, как и запись, засчитывается в серию. Пропущенное\u00A0— позже, за {price} монет, до 14 января. Главный подарок 1 января\u00A0— за {need} {word} из {total}.',
 
   'coll.title': 'Новогодняя коллекция',
   'coll.day': 'Окошко {day}',
@@ -98,7 +98,7 @@ const RU = {
   'cal.st_short': 'До главного подарка\u00A0— {left} {word}',
   'cal.st_done': 'Адвент собран. С Новым годом!',
   'cal.rules': 'Как это работает',
-  'cal.rule1': 'Каждый день декабря открывается окошко\u00A0— бесплатно. Оно засчитывает и день серии.',
+  'cal.rule1': 'Каждый день декабря открывается окошко\u00A0— бесплатно. Оно, как и запись, засчитывает день серии записей.',
   'cal.rule2': 'Пропустил\u00A0— открой позже за {price} монет, до 14 января. Подарок внутри, день серии\u00A0— нет.',
   'cal.rule3': 'В каждом окошке\u00A0— монеты и опыт, в половине\u00A0— вещи новогодней коллекции: титулы, рамки для аватара в рейтинге, цвета. А ещё две заморозки серии (7 и 21), сундучки с вещью из Магазина (13 и 27) и итоги года 31-го.',
   'cal.rule4': '1 января\u00A0— главный подарок, если открыто {need} {word} из {total}.',
@@ -147,9 +147,11 @@ const RU = {
   'recap.best': 'рекорд серии',
   'recap.top': 'чаще всего',
   'recap.month': 'самый активный месяц',
-  'tile.streak_wait': 'Продли окошком дня',
+  'tile.streak_wait': 'Продли записью или окошком дня',
   'tile.streak_frozen': 'Серия заморожена',
-  'tile.streak_none': 'Начни окошком дня',
+  'tile.streak_none': 'Начни записью или окошком дня',
+  // Задание «Три дня подряд», пока идёт декабрь.
+  'quest.streak3': 'Записывай траты три дня подряд\u00A0— или открывай окошко адвента',
 } as const
 
 type Key = keyof typeof RU
@@ -186,7 +188,7 @@ const EN: Record<Key, string> = {
   'hero.progress': '{n} of {total} opened',
   'hero.need': 'grand prize from {need}',
   'hero.streak': 'Today’s window counts toward your streak: {n} {word} in a row',
-  'hero.streak_none': 'Today’s window also counts as a streak day',
+  'hero.streak_none': 'Today’s window, like an entry, counts as a streak day',
 
   'door.today': 'today',
   'door.sr_open': '{date}: opened',
@@ -203,7 +205,7 @@ const EN: Record<Key, string> = {
   'final.open': 'Open the gift',
   'final.got': 'Received: “New Year night” and “Holiday spirit”',
 
-  'rules': 'Today’s window opens for free and counts as a streak day. A missed one can be opened later for {price} coins, until January 14. The grand prize opens on January 1 for {need} of {total} {word}.',
+  'rules': 'Today’s window opens for free and, like an entry, counts as a streak day. A missed one can be opened later for {price} coins, until January 14. The grand prize opens on January 1 for {need} of {total} {word}.',
 
   'coll.title': 'New Year collection',
   'coll.day': 'Window {day}',
@@ -247,7 +249,7 @@ const EN: Record<Key, string> = {
   'cal.st_short': '{left} more {word} to the grand prize',
   'cal.st_done': 'Advent complete. Happy New Year!',
   'cal.rules': 'How it works',
-  'cal.rule1': 'A window opens every day of December\u00A0— for free. It also counts as a streak day.',
+  'cal.rule1': 'A window opens every day of December\u00A0— for free. Like an entry, it counts as a logging streak day.',
   'cal.rule2': 'Missed one? Open it later for {price} coins, until January 14. The gift is inside, the streak day isn’t.',
   'cal.rule3': 'Every window holds coins and XP, half of them\u00A0— New Year collection items: titles, avatar frames for the leaderboard, colours. Plus two streak freezes (7 and 21), chests with a Shop item (13 and 27) and your year in review on the 31st.',
   'cal.rule4': 'On January 1\u00A0— the grand prize, if {need} of {total} {word} are open.',
@@ -296,9 +298,10 @@ const EN: Record<Key, string> = {
   'recap.best': 'best streak',
   'recap.top': 'most frequent',
   'recap.month': 'busiest month',
-  'tile.streak_wait': 'Keep it with today’s window',
+  'tile.streak_wait': 'Keep it going with an entry or today’s window',
   'tile.streak_frozen': 'Streak on ice',
-  'tile.streak_none': 'Start with today’s window',
+  'tile.streak_none': 'Start with an entry or today’s window',
+  'quest.streak3': 'Log expenses three days in a row\u00A0— or open the advent window',
 }
 
 export type AdventT = (key: Key, vars?: Record<string, string | number>) => string

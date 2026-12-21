@@ -64,6 +64,7 @@ await handleTgUpdate(doc('statement.csv'), env)
 const inbox = JSON.parse((await kv.get('inbox:77')) ?? '{"items":[]}').items
 const sent = calls.filter((c) => c.method === 'sendMessage').at(-1)?.body
 check('бот: 4 записи в очереди с пометкой импорта', inbox.length === 4 && inbox.every((e) => e.imp === 1), inbox)
+check('импорт без момента записи (at): день серии не засчитывает', inbox.every((e) => e.at === undefined), inbox)
 check('бот: ответ с числом и кнопкой «Отменить»', sent?.text.includes('Файл принят: 4 операции') && sent.text.includes('Не разобрал строк: 2') && JSON.stringify(sent.reply_markup).includes('"u:'), sent)
 const undo = sent.reply_markup.inline_keyboard[1][0].callback_data
 await handleTgUpdate({ callback_query: { id: 'cb', from: { id: 77 }, data: undo, message: { message_id: 9, chat: { id: 77 } } } }, env)

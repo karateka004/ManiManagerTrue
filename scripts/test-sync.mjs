@@ -193,6 +193,12 @@ check('чужой формат id — неизвестно', createdAtOf('t1', N
   const d = doubledRewards(L2, C2, B3, R)
   check('серия и друзья: вычесть один день и одного друга', d.xp === 2 + 25 && d.coins === 8 + 10, d)
   const m2 = mergeStates(L2, C2, base3, undefined, R).merged
+  // 2.16: день серии засчитан первой записью на обоих, но серии разной длины.
+  const L4 = { ...B3, streak: { count: 5, best: 5, lastClaim: 'd3' } }
+  const C4 = { ...B3, streak: { count: 3, best: 3, lastClaim: 'd3' } }
+  const d4 = doubledRewards(L4, C4, B3, R)
+  check('день серии записью на двух телефонах (длина разная) — вычесть награду короткой', d4.coins === 8 && d4.xp === 2, d4)
+  check('день серии только на одном — не вычитаем', doubledRewards(L4, B3, B3, R).coins === 0)
   check('серия и друзья: итог как с одного устройства', m2.bonusXp === 100 + 2 + 50 && m2.coins === 50 + 8 + 20, { xp: m2.bonusXp, coins: m2.coins })
 }
 

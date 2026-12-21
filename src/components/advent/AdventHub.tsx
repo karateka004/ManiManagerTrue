@@ -32,7 +32,9 @@ export function AdventTile({ onOpen }: { onOpen: () => void }) {
   const frozen = active > 0 && missedDays(streak, at) > 0
   const week = useMemo(() => streakWeek(streak, dayjs(now), freezes), [streak, now, freezes])
 
-  const subtitle = waiting
+  // День уже засчитан записью — окошко ждёт подарком, а не продлением серии.
+  const credited = streak.lastClaim === at.format('YYYY-MM-DD')
+  const subtitle = waiting && !credited
     ? active > 0
       ? frozen
         ? t('tile.streak_frozen')

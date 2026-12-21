@@ -24,6 +24,8 @@
  * основы ещё нет (`localAdditions`), и то один раз.
  */
 
+import { createdAtOf } from '../../shared/stamp.ts'
+
 /* ---------- Отпечатки ---------- */
 
 /** JSON с ключами по алфавиту: один и тот же объект — одна строка, в каком бы порядке ни шли поля. */
@@ -303,7 +305,12 @@ export function doubledRewards(local: Data, cloud: Data, base: Data, r: OnceRewa
   const cs = cloud.streak as StreakLike | undefined
   const bs = base.streak as StreakLike | undefined
   if (isPlainObject(bs) && isPlainObject(ls) && isPlainObject(cs) && typeof ls.lastClaim === 'string' && num(ls.count)) {
-    if (ls.lastClaim === cs.lastClaim && ls.lastClaim !== bs.lastClaim && ls.count === cs.count) add(r.streak(ls.count))
+    // Один и тот же день серии засчитан на обоих (2.16: первой записью дня). Длина
+    // серии у них может разойтись (на одном уже слиты вчерашние записи бота):
+    // слияние оставит длинную, лишняя — награда короткой.
+    if (ls.lastClaim === cs.lastClaim && ls.lastClaim !== bs.lastClaim && num(cs.count)) {
+      add(r.streak(Math.min(ls.count as number, cs.count as number)))
+    }
   }
   const [lr, cr, br] = [local.rewardedReferrals, cloud.rewardedReferrals, base.rewardedReferrals]
   if (num(lr) && num(cr) && num(br) && Math.min(lr, cr) > br) add(r.referral, Math.min(lr, cr) - br)
@@ -377,19 +384,10 @@ export function mergeStates(
 
 /* ---------- Приложение до 2.6: основы нет ---------- */
 
-/** Хвост cuid — Date.now() в base36: восемь знаков до 2059 года. */
-const STAMP_LEN = 8
-/** Раньше этого момента наших id не было — значит, хвост не метка времени. */
-const EPOCH_MIN = Date.UTC(2020, 0, 1)
-
-/** Когда создан объект с таким id. null — id не нашего формата (не судим по нему). */
-export function createdAtOf(id: string, now = Date.now()): number | null {
-  if (typeof id !== 'string' || id.length < STAMP_LEN + 1) return null
-  const tail = id.slice(-STAMP_LEN)
-  if (!/^[0-9a-z]+$/.test(tail)) return null
-  const t = parseInt(tail, 36)
-  return t >= EPOCH_MIN && t <= now + 86_400_000 ? t : null
-}
+// Момент создания по id — общий со стором (серия записей) и воркером. Здесь —
+// реэкспорт: синк и его тест берут его отсюда. Расширение в пути — чтобы тест
+// (`node scripts/test-sync.mjs`) шёл без резолвера.
+export { createdAtOf }
 
 /**
  * Без основы (первый запуск 2.6 на устройстве со старыми данными): что создано

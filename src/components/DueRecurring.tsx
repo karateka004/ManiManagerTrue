@@ -1,5 +1,5 @@
 import { Repeat } from 'lucide-react'
-import { useStore, selectRecurring } from '../store/transactions'
+import { useStore, selectRecurring, takeStreakCredit } from '../store/transactions'
 import { localDayKey, daysBetween } from '../lib/day'
 import { formatMoney, dayjs } from '../lib/format'
 import { useCatName, useT } from '../lib/i18n'
@@ -35,7 +35,8 @@ export function DueRecurring() {
 
   const record = (r: (typeof rows)[number]) => {
     hapticNotify('success')
-    commitTransaction(
+    const { coins, coinDay } = useStore.getState()
+    const id = commitTransaction(
       {
         type: 'expense',
         amount: r.amount,
@@ -46,6 +47,12 @@ export function DueRecurring() {
       },
       null,
     )
+    // Тот же тост, что у шторки: день серии, монеты и «Отменить» — раньше
+    // запись одним касанием шла молча, и случайное касание было не вернуть.
+    // Итог засчёта забираем сразу, тост — ленивым модулем.
+    const credit = takeStreakCredit()
+    const sub = `${r.title || catName(r.categoryId, r.name)} · −${formatMoney(r.amount, r.currency).replace('−', '')}`
+    void import('../lib/recordToast').then((m) => m.showRecordToast(id, { coins, coinDay }, sub, credit)).catch(() => {})
   }
 
   return (

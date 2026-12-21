@@ -3,6 +3,8 @@ import { useStore } from '../../store/transactions'
 import type { QuestProgress, QuestSlot } from '../../lib/quests'
 import { coinsWord, type TFunc } from '../../lib/i18n'
 import { Row } from '../ui/Group'
+import { season } from '../../lib/season'
+import { useAdventT } from '../advent/text'
 import { QuestIcon } from './QuestIcon'
 
 /**
@@ -97,6 +99,7 @@ function QuestRow({
   quiet?: boolean
 }) {
   const lang = useStore((s) => s.lang)
+  const at = useAdventT()
   const { def, current, claimable, done } = q
   // Подписка на канал: пока не подтверждена, нужна кнопка, ведущая в канал.
   const showAction = !!def.actionUrl && !done && !!onAction
@@ -106,7 +109,8 @@ function QuestRow({
       className="tab-enter"
       icon={<QuestIcon id={def.id} size={18} />}
       title={t('quest.' + def.id + '.title')}
-      subtitle={t('quest.' + def.id + '.desc')}
+      // «Три дня подряд» в декабре: день серии засчитывает и окошко адвента.
+      subtitle={def.id === 'streak_3' && season().phase === 'live' ? at('quest.streak3') : t('quest.' + def.id + '.desc')}
       value={
         claimable || showAction ? undefined : (
           <span className="text-ink-muted">

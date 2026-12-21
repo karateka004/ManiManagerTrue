@@ -17,7 +17,7 @@ import { burst, RARITY_FX } from '../lib/fx'
 export function LevelRewardsScreen({ onBack }: { onBack: () => void }) {
   const t = useT()
   const lvl = useLevel()
-  // Второе условие — рекорд ежедневной серии («Серия дня» на хабе наград).
+  // Второе условие — рекорд серии записей (плитка «Серия записей» на хабе наград).
   const days = useStore((s) => s.streak.best)
   const streakNow = useStore((s) => s.streak.count)
   const owned = useStore((s) => s.owned)

@@ -334,6 +334,8 @@ export interface InboxEntry {
   date: string
   /** Из CSV, присланного боту файлом: кладётся импортом, с отсевом записанного. */
   imp?: 1
+  /** Момент сообщения боту (мс, воркер 2.16+): по нему запись засчитывает день серии. */
+  at?: number
 }
 
 const CURRENCY_CODES = new Set<string>(CURRENCIES.map((c) => c.code))

@@ -48,17 +48,17 @@ const DICT: Dict = {
     en: 'Plays on your first entry of the day and on income. Tap to replay',
   },
   'shop.earn': {
-    ru: 'Монеты дают за серию дня, задания и приглашения, а ещё +{n} {word} за первую запись каждого дня.',
-    en: 'Coins come from the daily streak, tasks and invites — plus {n} {word} for your first entry each day.',
+    ru: 'Монеты дают за серию записей, задания и приглашения, а ещё +{n} {word} за первую запись каждого дня.',
+    en: 'Coins come from the logging streak, tasks and invites\u00A0— plus {n} {word} for your first entry each day.',
   },
-  'streak.title': { ru: 'Серия дня', en: 'Daily streak' },
+  'streak.title': { ru: 'Серия записей', en: 'Logging streak' },
   'lvlrew.kicker': { ru: 'Награды', en: 'Rewards' },
 
   'lvlrew.title': { ru: 'Титулы уровня', en: 'Level titles' },
   'lvlrew.special': { ru: 'Особые', en: 'Special' },
   'lvlrew.hint': {
-    ru: 'Титул открывается за уровень И за рекорд ежедневной серии — заходи каждый день и забирай награду серии. Надень титул в профиль, и его увидят все в таблице лидеров.',
-    en: 'A title unlocks for your level AND your best daily streak — come back every day and claim the streak reward. Equip a title and everyone will see it on the leaderboard.',
+    ru: 'Титул открывается за уровень И за рекорд серии записей\u00A0— записывай хотя бы одну трату в день. Надень титул в профиль, и его увидят все в таблице лидеров.',
+    en: 'A title unlocks for your level AND your best logging streak\u00A0— log at least one expense a day. Equip a title and everyone will see it on the leaderboard.',
   },
   'lvlrew.claim': { ru: 'Забрать', en: 'Claim' },
   'lvlrew.locked': { ru: 'с {n} ур.', en: 'lvl {n}+' },
@@ -305,8 +305,7 @@ const DICT: Dict = {
   'progress.rank_only': { ru: '{rank}-е место', en: '#{rank}' },
   'progress.of': { ru: '{n} из {total}', en: '{n} of {total}' },
   'streak.in_row': { ru: '{n} {word} подряд', en: '{n} {word} in a row' },
-  'streak.none': { ru: 'Серия ещё не начата', en: 'No streak yet' },
-  'streak.gift': { ru: 'Подарок за {n} дней подряд', en: 'A gift for a {n}-day streak' },
+  'streak.none': { ru: 'Запиши трату\u00A0— начнётся серия', en: 'Log an expense to start a streak' },
   'streak.gift_hint': { ru: '{n} из {of} до подарка', en: '{n} of {of} to a gift' },
 
   /* Планирование (бюджет/лимиты/цели) */
@@ -718,7 +717,7 @@ const DICT: Dict = {
   'quest.tx_10.title': { ru: 'Входим в ритм', en: 'Getting in rhythm' },
   'quest.tx_10.desc': { ru: 'Доведи число операций до 10', en: 'Reach 10 operations' },
   'quest.streak_3.title': { ru: 'Три дня подряд', en: 'Three days in a row' },
-  'quest.streak_3.desc': { ru: 'Забери ежедневную серию три дня кряду (в декабре — открой окошко адвента)', en: 'Claim the daily streak three days straight (in December — open the advent window)' },
+  'quest.streak_3.desc': { ru: 'Записывай траты три дня подряд', en: 'Log expenses three days in a row' },
   'quest.diversify_5.title': { ru: 'Пять категорий', en: 'Five categories' },
   'quest.diversify_5.desc': { ru: 'Используй 5 разных категорий', en: 'Use 5 different categories' },
   'quest.log_7.title': { ru: 'Неделя учёта', en: 'A week of tracking' },

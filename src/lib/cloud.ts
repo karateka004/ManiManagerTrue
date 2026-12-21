@@ -391,7 +391,11 @@ function mergeCloud(
         : mode === 'replace'
           ? { merged: cloud, differs: false }
           : legacyMerge(local, cloud, legacyLocalAt())
-      if (differs) useStore.setState(merged)
+      if (differs) {
+        useStore.setState(merged)
+        // Записи с другого телефона могли продлить серию записей.
+        void useStore.getState().refreshStreak().catch(() => {})
+      }
       const next = makeBase(cloud, snap.updatedAt)
       writeBase(next)
       const cloudList = cloud.transactions
@@ -500,6 +504,19 @@ async function mergeInbox(): Promise<void> {
   }
 }
 
+/**
+ * Когда человек написал боту: `at` воркера 2.16+; у записей из очереди старого
+ * воркера — момент из даты, если в ней есть время; иначе — сейчас.
+ */
+function inboxMoment(e: { at?: number; date: string }, now: number): number {
+  if (typeof e.at === 'number' && Number.isFinite(e.at) && e.at > 0) return Math.min(e.at, now)
+  if (e.date.includes('T')) {
+    const t = Date.parse(e.date)
+    if (Number.isFinite(t) && t > 0) return Math.min(t, now)
+  }
+  return now
+}
+
 function applyInbox(items: Awaited<ReturnType<typeof pullInbox>>): void {
   const done = readDone()
   const fresh = items.filter((e) => !done.has(e.id))
@@ -520,6 +537,7 @@ function applyInbox(items: Awaited<ReturnType<typeof pullInbox>>): void {
     )
   }
   const commit = useStore.getState().commitTransaction
+  const now = Date.now()
   for (const e of fresh.filter((x) => !x.imp)) {
     commit(
       {
@@ -532,10 +550,12 @@ function applyInbox(items: Awaited<ReturnType<typeof pullInbox>>): void {
       },
       null,
       // Период на экране не сдвигаем: человек открыл приложение, а не
-      // записывал задним числом.
-      { focus: false },
+      // записывал задним числом. День серии — не по моменту слива, а по
+      // моменту сообщения: засчитает refreshStreak ниже, одним разом.
+      { focus: false, streak: false, createdAt: inboxMoment(e, now) },
     )
   }
+  if (fresh.length) void useStore.getState().refreshStreak().catch(() => {})
 
   writeDone([...done, ...fresh.map((e) => e.id)])
 }

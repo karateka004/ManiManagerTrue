@@ -1,9 +1,15 @@
 /**
- * Ежедневная серия («стрик») — движок ретеншена: заходи каждый день,
- * забирай награду, не пропускай — иначе серия сгорает.
+ * Серия записей (2.16; до неё — «серия дня» за касание плитки): сколько дней
+ * подряд человек что-то записывал. День засчитывает первая за местные сутки
+ * НОВАЯ запись — из шторки, «Повторить», «Пора записать», в обучении и в боте
+ * (по моменту сообщения). Правка, «Сверить баланс», импорт файла и заход в
+ * приложение день не засчитывают. Окошко адвента засчитывает день, пока идёт
+ * сезон (lib/advent: openDoor).
  *
  * Хранится в сторе: streak { count, best, lastClaim }.
- * lastClaim — дата последнего забора в формате YYYY-MM-DD.
+ * lastClaim — последний засчитанный день, YYYY-MM-DD.
+ *
+ * Дни записи по истории операций — lib/streakHistory (ленивый чанк).
  */
 
 import dayjs from 'dayjs'
@@ -44,11 +50,6 @@ export function streakReward(count: number): StreakReward {
     xp: base.xp + (m?.xp ?? 0),
     milestone: m ? count : 0,
   }
-}
-
-/** Можно ли забрать сегодня (ещё не забирали). */
-export function canClaim(s: StreakState, now = dayjs()): boolean {
-  return s.lastClaim !== dayKey(now)
 }
 
 /**
@@ -129,3 +130,4 @@ export function streakWeek(s: StreakState, now = dayjs(), freezes = 0): boolean[
   }
   return out
 }
+

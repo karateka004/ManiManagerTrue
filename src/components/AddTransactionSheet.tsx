@@ -12,7 +12,7 @@ import {
 } from '../store/transactions'
 import type { Category, CategoryKind } from '../store/categories'
 import { formatMoney, dayjs } from '../lib/format'
-import { coinsWord, useCatName, useT } from '../lib/i18n'
+import { useCatName, useT } from '../lib/i18n'
 import { hapticTap, hapticSelect, hapticNotify } from '../lib/telegram'
 import { CategoryIcon } from './icons/CategoryIcon'
 import { getCurrency, type Currency } from '../lib/currencies'
@@ -22,6 +22,7 @@ import { BottomSheet, SheetDragZone } from './ui/BottomSheet'
 import { cardPaint, categoryUsage, orderCategories } from '../lib/categoryOrder'
 import { centerOf, replay } from '../lib/fx'
 import { showToast } from '../lib/toast'
+import { showRecordToast } from '../lib/recordToast'
 import { markTouched } from '../lib/touched'
 import { playSaveEffect } from '../lib/saveEffect'
 import { clarityEvent, clarityKeep } from '../lib/clarity'
@@ -247,13 +248,11 @@ function AddForm({
   const track = useStore((s) => s.track)
   const removeTransaction = useStore((s) => s.removeTransaction)
   const restoreTransaction = useStore((s) => s.restoreTransaction)
-  const undoCommit = useStore((s) => s.undoCommit)
   const categories = useStore((s) => selectCategoriesByKind(s, kind))
   // Быстрые валюты: настроенные в Settings либо подобранные по данным человека.
   const quickCurrencies = useStore(selectQuickCurrencies)
   const tr = useT()
   const catName = useCatName()
-  const lang = useStore((s) => s.lang)
 
   const todayISO = dayjs().format('YYYY-MM-DD')
   // Начальные значения — один раз при открытии (форма монтируется заново).
@@ -499,7 +498,7 @@ function AddForm({
     afterSheetStarts(() => {
       // Одно изменение стора на всё сохранение: добавление/правка, запоминание
       // валюты и сдвиг периода для операции «задним числом» (см. commitTransaction).
-      const { coins: coinsBefore, coinDay: coinDayBefore, transactions: txBefore } = useStore.getState()
+      const { coins, coinDay, transactions: txBefore } = useStore.getState()
       const id = commitTransaction(payload, before?.id ?? null)
       if (!before) {
         clarityEvent('record_added')
@@ -508,35 +507,34 @@ function AddForm({
           clarityKeep('first_record')
         }
       }
-      // Первая запись за день приносит монеты (RECORD_COINS) — скажем об этом.
-      const gained = useStore.getState().coins - coinsBefore
       markTouched(payload.categoryId)
-      // Эффект из магазина — праздник привычки, а не трат: первая запись дня
-      // (за неё и монеты) и доход. Каждый расход с конфетти и правка с
-      // фейерверком — странный сигнал для приложения про экономию.
-      if (!before && (payload.type === 'income' || gained > 0)) playSaveEffect(fxAt)
 
       // Тост с отменой: случайно записанное убирается одним нажатием, а не
       // поиском строки и крестиком. Правку «отменить» — вернуть прежние поля.
       const cat = categories.find((c) => c.id === payload.categoryId)
       const signed = (payload.type === 'expense' ? '−' : '+') + formatMoney(payload.amount, payload.currency).replace('−', '')
+      const sub = `${cat ? catName(cat.id, cat.name) + ' · ' : ''}${signed}`
+      if (!before) {
+        // Новая запись — общий тост (lib/recordToast): день серии, монеты,
+        // подарок за рубеж и «Отменить». Первая запись дня приносит монеты.
+        const gained = showRecordToast(id, { coins, coinDay }, sub)
+        // Эффект из магазина — праздник привычки, а не трат: первая запись дня
+        // (за неё и монеты) и доход. Каждый расход с конфетти — странный сигнал
+        // для приложения про экономию.
+        if (payload.type === 'income' || gained > 0) playSaveEffect(fxAt)
+        return
+      }
       showToast({
-        icon: gained > 0 ? 'coins' : 'check',
-        text: before ? tr('toast.saved_edit') : tr('toast.saved'),
-        // «+2 монеты» — во второй строке: в первой на 320 px оно обрезалось.
-        sub: `${cat ? catName(cat.id, cat.name) + ' · ' : ''}${signed}${gained > 0 ? ` · +${gained} ${coinsWord(lang, gained)}` : ''}`,
+        icon: 'check',
+        text: tr('toast.saved_edit'),
+        sub,
         action: {
           label: tr('toast.undo'),
           run: () => {
-            if (before) {
-              // Поля, которых в прежней версии не было (дописали заметку), тоже
-              // откатываем: правка сливается с операцией, а не заменяет её.
-              const { id: _id, ...prev } = before
-              commitTransaction({ note: undefined, tags: undefined, currency: undefined, ...prev }, before.id)
-            } else {
-              // Монеты за первую запись дня уходят вместе с ней.
-              undoCommit(id, gained > 0 ? { coins: gained, coinDay: coinDayBefore } : null)
-            }
+            // Поля, которых в прежней версии не было (дописали заметку), тоже
+            // откатываем: правка сливается с операцией, а не заменяет её.
+            const { id: _id, ...prev } = before
+            commitTransaction({ note: undefined, tags: undefined, currency: undefined, ...prev }, before.id)
           },
         },
       })

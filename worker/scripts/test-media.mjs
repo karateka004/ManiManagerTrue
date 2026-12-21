@@ -87,6 +87,7 @@ const b64 = Buffer.from(FILE).toString('base64')
   const items = await inbox(who)
   const part = lastGem()?.body.contents[0].parts[0].inline_data
   check('голосовое → запись 300 в «Кафе»', items.length === 1 && items[0].amount === 300 && items[0].categoryId === 'cafe', items)
+  check('у записи — момент сообщения (at): по нему приложение засчитает день серии', typeof items[0]?.at === 'number' && Math.abs(items[0].at - Date.now()) < 60_000, items[0]?.at)
   check('в модель ушёл звук целиком, audio/ogg', part?.mime_type === 'audio/ogg' && part.data === b64, part?.mime_type)
   check('разбирает модель ответов, думает немного', lastGem()?.model === DEFAULT_ANSWER_MODEL && lastGem()?.body.generationConfig.thinkingConfig?.thinkingLevel === 'LOW', lastGem()?.model)
   check('под записью — «Отменить»', JSON.stringify(tg.filter((c) => c.method === 'sendMessage').at(-1)?.body.reply_markup).includes('"u:'))

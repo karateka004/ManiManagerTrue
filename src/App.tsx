@@ -196,7 +196,18 @@ function useGrantPersonalGifts() {
  */
 function useCloudSync() {
   useEffect(() => {
-    void initCloudSync()
+    // Серия записей — по истории (lib/streakCredit): после облака и записей
+    // бота, в простое. Вне Telegram облака нет — сразу. Засев давно пишущим и
+    // записи с другого телефона: счёт без наград за прошлые дни.
+    void initCloudSync().finally(() =>
+      whenIdle(() => {
+        void useStore
+          .getState()
+          .refreshStreak()
+          .then((c) => c && clarityEvent('streak_day'))
+          .catch(() => {})
+      }),
+    )
   }, [])
 }
 
