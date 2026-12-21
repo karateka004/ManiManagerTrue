@@ -36,6 +36,7 @@ import type { CategoryKind } from './store/categories'
 import { addOrigin, clarityEvent } from './lib/clarity'
 import { introNeeded, markOnboarded, markTourAsked, tourAgainDue, tourForced } from './lib/introGate'
 import { QS_KEY, TOUR_EVENT } from './lib/introKeys'
+import { festive, season } from './lib/season'
 
 /**
  * Порядок вкладок в панели — по нему выбирается направление перехода: вкладка
@@ -95,6 +96,11 @@ const importPlanningIfUsed = () => {
     s.investments.length > 0
   return uses ? import('./components/PlanningSheet') : Promise.resolve()
 }
+// Календарь адвента — шкатулка прямо на «Прогрессе» (24 ноября — 14 января). Его чанк
+// грузился только при монтаже вкладки, и первый переход на неё на медленной сети ждал
+// его (slow 4G: вкладка через ~0,45 с вместо ~0,2). Вне сезона — ничего не качаем.
+const importAdventIfSeason = () =>
+  festive(season()) ? import('./components/advent/calendar/AdventCalendar') : Promise.resolve()
 
 // memo: страницы живут скрытыми рядом с открытой (свайп), и смена открытой
 // вкладки не должна перерисовывать их целиком — пропсы у них не меняются.
@@ -123,7 +129,15 @@ function usePrefetchTabs() {
     // секунды после запуска ждало её. Шторка записи — первой: «+» нажимают
     // раньше, чем листают вкладки.
     // fire-and-forget; сбой префетча неважен — реальная загрузка идёт через lazyRetry
-    const queue = [importAddSheet, importAnalytics, importRewards, importProfile, importSettings, importPlanningIfUsed]
+    const queue = [
+      importAddSheet,
+      importAnalytics,
+      importRewards,
+      importAdventIfSeason,
+      importProfile,
+      importSettings,
+      importPlanningIfUsed,
+    ]
     let alive = true
     let cancel = () => {}
     const next = () => {
