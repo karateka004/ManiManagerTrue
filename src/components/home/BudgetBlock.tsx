@@ -6,11 +6,18 @@ import {
   selectCurrentMonthExpense,
   selectDailyAllowance,
   selectExceededBudgets,
+  selectTypicalMonthSpend,
 } from '../../store/transactions'
 import { AnimatedMoney } from '../ui/Odometer'
 import { formatMoney } from '../../lib/format'
 import { useCatName, useT } from '../../lib/i18n'
 import { hapticNotify, hapticSelect } from '../../lib/telegram'
+
+/** Круглая цифра для подсказки бюджета: 52 340 → 53 000, 1 870 → 1 900. */
+export function roundNice(v: number): number {
+  const step = v >= 10_000 ? 1000 : v >= 1000 ? 100 : 10
+  return Math.ceil(v / step) * step
+}
 
 export type PlanTab = 'limits' | 'budget' | 'goals' | 'invest'
 
@@ -36,6 +43,7 @@ export function BudgetBlock({ onOpen }: { onOpen: (tab: PlanTab) => void }) {
   const currency = useStore(selectAnalyticsCurrency)
   const budget = useStore((s) => s.monthlyBudget)
   const spentMonth = useStore(selectCurrentMonthExpense)
+  const typical = useStore(selectTypicalMonthSpend)
 
   useBudgetWarning(exceeded.length)
 
@@ -50,7 +58,15 @@ export function BudgetBlock({ onOpen }: { onOpen: (tab: PlanTab) => void }) {
         <div className="card grouped overflow-hidden">
           <button type="button" onClick={() => open('budget')} className="row">
             <span className="row-main">
-              <span className="min-w-0 flex-1 text-[15px] font-semibold text-ink">{t('home.budget_set')}</span>
+              <span className="min-w-0 flex-1">
+                <span className="block text-[15px] font-semibold text-ink">{t('home.budget_set')}</span>
+                {/* Какую цифру вписать — главный барьер: подсказываем свой обычный месяц. */}
+                {!budget && typical > 0 && (
+                  <span className="caption mt-0.5 block tabular-nums text-ink-subtle" data-budget-typical>
+                    {t('home.budget_typical', { sum: formatMoney(roundNice(typical), currency) })}
+                  </span>
+                )}
+              </span>
               <ChevronRight size={18} strokeWidth={2.2} className="-mr-1 shrink-0 text-ink-subtle" />
             </span>
           </button>

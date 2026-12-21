@@ -2156,6 +2156,30 @@ export const selectAvgMonthlyExpenseByCategory: (s: State) => Record<string, num
   return out
 })
 
+/**
+ * Обычный расход за месяц (2.16) — подсказка, какой бюджет поставить: среднее
+ * последних (до трёх) ПОЛНЫХ месяцев, в которые учёт уже шёл с начала месяца
+ * (допуск 3 дня). Неполный первый месяц занизил бы цифру. Нет такого месяца — 0.
+ */
+export const selectTypicalMonthSpend: (s: State) => number = memo1((s) => {
+  const cur = s.account ?? s.currency
+  const thisMonth = dayjs().startOf('month')
+  const from = +thisMonth.subtract(AVG_MONTHS, 'month')
+  let first = Infinity
+  const sums = new Map<number, number>()
+  for (const t of activeTransactions(s)) {
+    const x = parseDay(t.date)
+    if (!Number.isFinite(x)) continue
+    if (x < first) first = x
+    if (t.type !== 'expense' || t.adjust || txCurrency(t, s) !== cur || x < from || x >= +thisMonth) continue
+    const m = +dayjs(x).startOf('month')
+    sums.set(m, (sums.get(m) ?? 0) + t.amount)
+  }
+  const full = [...sums].filter(([m, v]) => v > 0 && first <= m + 3 * DAY_MS)
+  if (full.length === 0) return 0
+  return Math.round(full.reduce((a, [, v]) => a + v, 0) / full.length)
+})
+
 /* ---------- Метрики для финансовых заданий ---------- */
 /*
  * Считаются по РЕАЛЬНЫМ операциям (`s.transactions`), а не `activeTransactions`:

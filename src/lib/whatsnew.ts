@@ -51,8 +51,8 @@ export const RELEASES: ReleaseNote[] = [
       },
       {
         text: {
-          ru: 'Бюджет без недомолвок: превысил\u00A0— Главная, Планирование и Аналитика прямо говорят, на сколько, и советуют, что делать, вместо «можно в день 0». Прогноз в Планировании совпадает с Аналитикой.',
-          en: 'Honest budget: once it’s exceeded, Home, Planning and Analytics say by how much and suggest what to do instead of “0 per day”. The forecast in Planning now matches Analytics.',
+          ru: 'Бюджет без недомолвок: превысил\u00A0— Главная, Планирование и Аналитика прямо говорят, на сколько, и советуют, что делать, вместо «можно в день 0». Прогноз в Планировании совпадает с Аналитикой. Бюджета нет — подскажем цифру по твоему обычному месяцу.',
+          en: 'Honest budget: once it’s exceeded, Home, Planning and Analytics say by how much and suggest what to do instead of “0 per day”. The forecast in Planning now matches Analytics. No budget yet — we suggest one from your typical month.',
         },
       },
       {

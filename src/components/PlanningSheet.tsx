@@ -14,9 +14,11 @@ import {
   selectAnalyticsCurrency,
   selectDailyAllowance,
   type Goal,
+  selectTypicalMonthSpend,
 } from '../store/transactions'
 import { selectMonthOverview } from '../store/analytics'
 import { roundUp2 } from '../lib/overview'
+import { roundNice } from './home/BudgetBlock'
 import { getCurrency, type Currency } from '../lib/currencies'
 import { formatMoney, dayjs } from '../lib/format'
 import { CategoryIcon } from '../components/icons/CategoryIcon'
@@ -148,6 +150,7 @@ function BudgetTab({ t }: { t: TFunc }) {
   // платежи в свой день), а не «средний день × дней в месяце»: тот «платил»
   // аренду первого числа каждый день, и Планирование с Аналитикой расходились.
   const month = useStore(selectMonthOverview)
+  const typical = roundNice(useStore(selectTypicalMonthSpend))
   const [draft, setDraft] = useState(budget > 0 ? String(budget) : '')
 
   // Сумма всех заданных лимитов — показываем, сколько бюджета уже расписано.
@@ -236,7 +239,23 @@ function BudgetTab({ t }: { t: TFunc }) {
             </div>
           </div>
         ) : (
-          <p className="mt-2 px-1 text-[11px] leading-relaxed text-ink-subtle">{t('plan.budget_hint')}</p>
+          <>
+            {typical > 0 && (
+              <button
+                type="button"
+                data-budget-typical
+                onClick={() => {
+                  hapticNotify('success')
+                  setBudget(typical)
+                  setDraft(String(typical))
+                }}
+                className="press mt-2 w-full rounded-xl bg-brand-500/[.12] px-3 py-2.5 text-left text-[13px] font-semibold text-brand-600 dark:text-brand-300"
+              >
+                {t('plan.budget_typical', { sum: money(typical) })}
+              </button>
+            )}
+            <p className="mt-2 px-1 text-[11px] leading-relaxed text-ink-subtle">{t('plan.budget_hint')}</p>
+          </>
         )}
       </div>
 

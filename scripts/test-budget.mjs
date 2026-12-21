@@ -44,7 +44,7 @@ registerHooks({
   },
 })
 
-const { useStore, selectDailyAllowance } = await import('../src/store/transactions.ts')
+const { useStore, selectDailyAllowance, selectTypicalMonthSpend } = await import('../src/store/transactions.ts')
 
 let n = 0
 let failed = 0
@@ -95,5 +95,15 @@ const daily = Array.from({ length: 21 }, (_, i) => spend('d' + i, i + 1, 1000))
   check('перерасход: в день 0, не минус', a.perDay === 0 && a.monthLeft === -11000, a)
 }
 
-console.log(`test-budget: ${n} проверок — «можно в день», запись наперёд, следующий месяц, корректировка`)
+{
+  // Обычный месяц для подсказки бюджета: только полные месяцы учёта.
+  const on = (m, d, amount, id) => ({ id, type: 'expense', amount, categoryId: 'food', date: new Date(2026, m, d, 12).toISOString(), currency: 'RUB' })
+  const typical = (tx) => { useStore.setState({ transactions: tx, currency: 'RUB', account: null, demoMode: false }); return selectTypicalMonthSpend(useStore.getState()) }
+  check('нет полного месяца — 0', typical([on(11, 2, 500, 'a'), on(10, 20, 900, 'b')]) === 0)
+  check('учёт с 2 октября: октябрь и ноябрь, неполный — нет', typical([on(9, 2, 40000, 'a'), on(10, 5, 60000, 'b'), on(11, 3, 9999, 'c')]) === 50000)
+  check('сентябрь начат 20-го — не в счёт', typical([on(8, 20, 1000, 'a'), on(9, 10, 30000, 'b'), on(10, 10, 50000, 'c')]) === 40000)
+  check('корректировка — не расход', typical([on(9, 1, 30000, 'a'), on(10, 1, 30000, 'b'), on(10, 2, 99999, 'c') && { ...on(10, 2, 99999, 'c'), adjust: true }]) === 30000)
+}
+
+console.log(`test-budget: ${n} проверок — «можно в день», запись наперёд, следующий месяц, корректировка, обычный месяц`)
 if (failed) process.exit(1)

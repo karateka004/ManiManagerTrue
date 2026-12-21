@@ -825,6 +825,8 @@ const DICT: Dict = {
   'home.today_over_label': { ru: 'Перерасход сегодня', en: 'Over today' },
   'home.month_line': { ru: 'Месяц: {spent} из {budget}', en: 'Month: {spent} of {budget}' },
   'home.budget_set': { ru: 'Задать бюджет месяца', en: 'Set a monthly budget' },
+  'home.budget_typical': { ru: 'Обычно за месяц уходит около {sum}', en: 'You usually spend about {sum} a month' },
+  'plan.budget_typical': { ru: 'Поставить {sum} — как обычный месяц', en: 'Set {sum} — a typical month' },
   'home.today_spent': { ru: 'Потрачено {spent} из {perDay}', en: 'Spent {spent} of {perDay}' },
   'home.today_exhausted': { ru: 'Бюджет месяца исчерпан', en: 'Monthly budget used up' },
   'home.today_month_over': { ru: 'Сверх бюджета на {over}\u00A0— до конца месяца только необходимое', en: 'Over budget by {over}\u00A0— stick to essentials till month-end' },
