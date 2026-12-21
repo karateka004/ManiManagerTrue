@@ -162,6 +162,25 @@ const domDrift = (a: number, b: number) => {
   return Math.min(d, 31 - d)
 }
 
+/** Группа трат «категория + сумма» (кандидат в регулярный платёж). */
+interface Group {
+  categoryId: string
+  /** Сумма в копейках — как в recurringKey. */
+  cents: number
+  days: number[]
+  /** Заметки трат группы как записаны (непустые). */
+  notes: string[]
+  currency: Currency
+}
+/** Трата категории: момент (местная полночь), сумма и заметка как записана. */
+interface CatTx {
+  at: number
+  amount: number
+  raw?: string
+}
+/** Заметка без пробелов по краям и в нижнем регистре. */
+const lowerNote = (x: CatTx) => x.raw?.trim().toLowerCase() ?? ''
+
 /**
  * Все регулярные платежи: одна и та же сумма в одной категории, три и больше
  * раз, примерно раз в месяц и примерно одним числом, последний раз — недавно.
@@ -182,10 +201,15 @@ export function buildRecurring(
   manual: readonly ManualRecur[] = [],
 ): Recurring[] {
   const since = now - RECUR_WINDOW_DAYS * DAY_MS
-  const groups = new Map<string, { days: number[]; notes: Map<string, number>; spelled: Map<string, string>; currency: Currency }>()
-  const perCategory = new Map<string, number>()
-  // Траты по категориям — искать новую цену платежа (RECUR_REPRICE_*).
-  const byCategory = new Map<string, { at: number; amount: number; note: string }[]>()
+  // Группы — категория и сумма в копейках (тот же recurringKey), но без строки
+  // ключа на каждую трату: строка и разбор заметок нужны только группам, которые
+  // прошли проверку ритма, — их единицы, а трат за 400 дней — тысячи (расчёт
+  // идёт на каждую запись операции). Порядок групп — порядок первой траты.
+  const groups: Group[] = []
+  const byCents = new Map<string, Map<number, Group>>()
+  // Траты по категориям — искать новую цену платежа (RECUR_REPRICE_*) и
+  // ручные платежи. Заметка — как записана: в нижний регистр — только если нужна.
+  const byCategory = new Map<string, CatTx[]>()
   let first = Infinity
 
   for (const t of history) {
@@ -193,24 +217,20 @@ export function buildRecurring(
     const at = parseDay(t.date)
     if (!Number.isFinite(at) || at < since) continue
     if (at < first) first = at
-    perCategory.set(t.categoryId, (perCategory.get(t.categoryId) ?? 0) + 1)
     let list = byCategory.get(t.categoryId)
     if (!list) byCategory.set(t.categoryId, (list = []))
-    list.push({ at, amount: t.amount, note: t.note?.trim().toLowerCase() ?? '' })
-    const key = recurringKey(t.categoryId, t.amount)
-    let g = groups.get(key)
+    list.push({ at, amount: t.amount, raw: t.note })
+    const cents = Math.round(t.amount * 100)
+    let inCat = byCents.get(t.categoryId)
+    if (!inCat) byCents.set(t.categoryId, (inCat = new Map()))
+    let g = inCat.get(cents)
     if (!g) {
-      g = { days: [], notes: new Map(), spelled: new Map(), currency: t.currency ?? fallbackCurrency }
-      groups.set(key, g)
+      g = { categoryId: t.categoryId, cents, days: [], notes: [], currency: t.currency ?? fallbackCurrency }
+      inCat.set(cents, g)
+      groups.push(g)
     }
     g.days.push(at)
-    const spelled = t.note?.trim()
-    const note = spelled?.toLowerCase()
-    if (spelled && note) {
-      g.notes.set(note, (g.notes.get(note) ?? 0) + 1)
-      // Как человек это пишет — «Яндекс Плюс», а не «Яндекс плюс».
-      if (!g.spelled.has(note)) g.spelled.set(note, spelled)
-    }
+    if (t.note) g.notes.push(t.note)
   }
 
   const todayKey = localDayKey(now)
@@ -218,7 +238,7 @@ export function buildRecurring(
   const out: Recurring[] = []
   const manualOut: Recurring[] = []
 
-  for (const [key, group] of groups) {
+  for (const group of groups) {
     const rawDays = group.days
     if (rawDays.length < RECUR_MIN_TIMES) continue
     const days = [...new Set(rawDays)].sort((a, b) => a - b)
@@ -248,19 +268,34 @@ export function buildRecurring(
     const gap = Math.round(total / inRange)
     if (daysBetween(last, todayKey) > gap + RECUR_GRACE_DAYS) continue
 
+    const categoryId = group.categoryId
+    // То же, что recurringKey(categoryId, amount) первой траты группы.
+    const key = categoryId + '|' + group.cents
     const sep = key.lastIndexOf('|')
-    const categoryId = key.slice(0, sep)
+    const catTx = byCategory.get(categoryId) ?? []
 
+    // Заметки группы: сколько раз какая (без регистра) и как её пишет человек.
+    const notes = new Map<string, number>()
+    const spelledAs = new Map<string, string>()
+    for (const raw of group.notes) {
+      const spelled = raw.trim()
+      const note = spelled.toLowerCase()
+      if (spelled && note) {
+        notes.set(note, (notes.get(note) ?? 0) + 1)
+        // Как человек это пишет — «Яндекс Плюс», а не «Яндекс плюс».
+        if (!spelledAs.has(note)) spelledAs.set(note, spelled)
+      }
+    }
     // Самая частая заметка группы; при равенстве — первая встреченная.
     let title = ''
     let best = 0
-    for (const [note, count] of group.notes) {
+    for (const [note, count] of notes) {
       if (count > best) {
         best = count
         title = note
       }
     }
-    const busy = (perCategory.get(categoryId) ?? 0) / months >= RECUR_BUSY_PER_MONTH
+    const busy = catTx.length / months >= RECUR_BUSY_PER_MONTH
     if (busy && best / rawDays.length < RECUR_NOTE_SHARE) continue
 
     // Платёж одним числом (аренда — пятого) ждём в то же число следующего
@@ -284,10 +319,10 @@ export function buildRecurring(
     // покупкой. В частой категории — только с той же заметкой.
     const from = +next - RECUR_REPRICE_EARLY_DAYS * DAY_MS
     let repriced: { at: number; amount: number } | null = null
-    for (const x of byCategory.get(categoryId) ?? []) {
+    for (const x of catTx) {
       if (x.at <= last || x.at < from || x.amount === amount) continue
       if (Math.abs(x.amount - amount) > amount * RECUR_REPRICE_SHARE) continue
-      if (busy && x.note !== title) continue
+      if (busy && lowerNote(x) !== title) continue
       if (!repriced || x.at > repriced.at) repriced = x
     }
     if (repriced) {
@@ -299,7 +334,7 @@ export function buildRecurring(
     out.push({
       id: key,
       categoryId,
-      title: title ? capitalize(group.spelled.get(title) ?? title) : '',
+      title: title ? capitalize(spelledAs.get(title) ?? title) : '',
       name: c?.name ?? categoryId,
       color: c?.color ?? '#8A968F',
       icon: c?.icon ?? 'other',
