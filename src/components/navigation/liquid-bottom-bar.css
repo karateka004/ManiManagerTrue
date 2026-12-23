@@ -124,6 +124,18 @@
   pointer-events: none;
 }
 
+/* Под пальцем капсула не только чуть растёт, но и светлеет — стекло собирает свет. */
+.bottom-tabbar-glass-shine::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(180deg, rgb(255 255 255 / 0.13), rgb(255 255 255 / 0.03) 60%, rgb(255 255 255 / 0.09));
+  opacity: 0;
+  transition: opacity 0.36s ease;
+}
+.bottom-tabbar.pressed .bottom-tabbar-glass-shine::after { opacity: 1; }
+
 .bottom-tabbar-content {
   position: relative;
   display: flex;
@@ -309,7 +321,7 @@ html.perf-low .bottom-tabbar-glass-tint {
   .bottom-tab-fab-circle svg {
     transition-property: opacity, color;
   }
-  .liquid-bar .pressed,
+  .liquid-bar .pressed.pressed,
   .bottom-tab-fab-circle.pressed svg { transform: none; }
   .bottom-tab.active .bottom-tab-icon { animation: none; }
 }
