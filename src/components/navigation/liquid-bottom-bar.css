@@ -149,7 +149,6 @@
   position: absolute;
   inset: 0 auto 0 0;
   width: 25%;
-  padding-inline: 1px;
   transition: transform 0.68s var(--lg-glide);
   will-change: transform;
   pointer-events: none;
@@ -235,17 +234,32 @@
   30% { transform: scale(0.8) translateY(1px); }
   65% { transform: scale(1.14) translateY(-1px); }
 }
-/* Точка «окошко ждёт»: белое кольцо держит её и на тёмном стекле, и на розовом. */
+/* Точка «окошко ждёт»: прорезь цветом стекла отделяет её от контура ракеты (белое кольцо
+   читалось частью значка). На розовой капле — белое ядро, прорезь цветом капли. */
 .bottom-tab-dot {
   position: absolute;
   top: -3px;
   right: -5px;
-  width: 11px;
-  height: 11px;
-  border: 2px solid #fff;
+  width: 13px;
+  height: 13px;
+  border: 2px solid rgb(28 23 34);
   border-radius: 999px;
   background: #ff2d55;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.45);
+  background-clip: padding-box;
+}
+.bottom-tab.active .bottom-tab-dot {
+  border-color: rgb(218 40 86);
+  background-color: #fff;
+}
+/* Фокус с клавиатуры (Telegram Desktop) — по форме кнопок, а не прямоугольником. */
+.bottom-tab:focus-visible {
+  border-radius: 999px;
+  outline: 2px solid #fff;
+  outline-offset: -3px;
+}
+.bottom-tab-fab-circle:focus-visible {
+  outline: 2px solid #ff2d55;
+  outline-offset: 2px;
 }
 
 /* ---------- «+» ---------- */
@@ -274,13 +288,15 @@
 .bottom-tab-fab-circle.pressed { transform: scale(0.94); }
 .bottom-tab-fab-circle.pressed svg { transform: rotate(90deg); }
 
-/* Узкий экран (320): подпись «Аналитика» почти во всю вкладку — капле меньше
-   скругление, иначе края слова вылезают за розовое. */
+/* Узкие экраны: «Аналитика» почти во всю вкладку — капле меньше скругление, иначе
+   крайние буквы ложатся на её кант. */
+@media (max-width: 374px) {
+  .bottom-tab-indicator-glass { border-radius: 21px; }
+}
 @media (max-width: 350px) {
   .liquid-bar { padding-inline: 8px; }
   .bottom-tabbar-row { gap: 8px; }
   .bottom-tab { font-size: 9.5px; }
-  .bottom-tab-indicator-glass { border-radius: 20px; }
 }
 
 /* ---------- Без размытия ----------
@@ -310,6 +326,30 @@ html.perf-low .bottom-tabbar-glass-tint {
     inset: 0;
     filter: none;
   }
+}
+
+/* «Уменьшить прозрачность» в системе — тот же плотный вид. */
+@media (prefers-reduced-transparency: reduce) {
+  .liquid-bar,
+  .dark .liquid-bar {
+    --lg-tint-top: rgb(48 44 53 / 0.985);
+    --lg-tint-bottom: rgb(26 23 29 / 0.99);
+  }
+  .liquid-bar .bottom-tabbar-glass-effect,
+  .liquid-bar .bottom-tab-indicator-glass {
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .bottom-tabbar-glass-tint {
+    inset: 0;
+    filter: none;
+  }
+}
+/* Контрастная тема системы гасит фоны и тени: границу и выбранную вкладку — её цветами. */
+@media (forced-colors: active) {
+  .bottom-tabbar,
+  .bottom-tab-fab-circle { border: 1px solid ButtonText; }
+  .bottom-tab.active { color: Highlight; }
 }
 
 @media (prefers-reduced-motion: reduce) {

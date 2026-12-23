@@ -53,26 +53,44 @@ export function LiquidBottomBar({ value, onChange, onAdd }: Props) {
   // Что сейчас под пальцем: id вкладки или 'plus'.
   const [pressed, setPressed] = useState<string | null>(null)
   const glassRef = useRef<HTMLDivElement>(null)
+  const stretching = useRef<Animation | null>(null)
 
   const onPointerDown = (e: PointerEvent) =>
     setPressed((e.target as HTMLElement).closest<HTMLElement>('[data-tab-key]')?.dataset.tabKey ?? null)
   const clearPressed = () => setPressed(null)
 
-  // Переезд по нажатию: капля вытягивается по ходу и собирается обратно. Одна
-  // анимация transform на внутреннем стекле — место индикатора она не трогает.
-  // При листании пальцем её нет: там капля уже едет под пальцем.
-  const stretch = (steps: number) => {
-    if (!steps || matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    const k = 0.1 + 0.06 * steps
-    glassRef.current?.animate?.(
+  // Переезд по нажатию: хвост капли отстаёт и догоняет. Тянется только назад — передний
+  // край стоит на месте обёртки и за капсулу не выходит. Начинаем с того, что на экране
+  // (цель могли сменить на полпути), и тянем по остатку пути. Места индикатора анимация
+  // не трогает; при листании пальцем её нет: там капля уже едет под пальцем.
+  const stretch = (to: number) => {
+    const glass = glassRef.current
+    if (!glass?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const box = glass.parentElement!
+    const way = to - new DOMMatrix(getComputedStyle(box).transform).m41 / box.offsetWidth
+    if (Math.abs(way) < 0.1) return
+    const from = getComputedStyle(glass).transform
+    stretching.current?.cancel()
+    const k = 0.1 + 0.06 * Math.abs(way)
+    const run = glass.animate(
       [
-        { transform: 'scale(1)', easing: 'cubic-bezier(0.3, 0, 0.4, 1)' },
-        { transform: `scale(${1 + k}, ${1 - k * 0.45})`, offset: 0.26, easing: 'cubic-bezier(0.4, 0, 0.3, 1)' },
-        { transform: `scale(${1 - k * 0.22}, ${1 + k * 0.16})`, offset: 0.62, easing: 'ease-in-out' },
-        { transform: 'scale(1)' },
+        { transform: from === 'none' ? 'translateX(0%) scale(1)' : from, easing: 'cubic-bezier(0.3, 0, 0.4, 1)' },
+        {
+          transform: `translateX(${-Math.sign(way) * k * 50}%) scale(${1 + k}, ${1 - k * 0.45})`,
+          offset: 0.26,
+          easing: 'cubic-bezier(0.4, 0, 0.3, 1)',
+        },
+        { transform: `translateX(0%) scale(${1 - k * 0.22}, ${1 + k * 0.16})`, offset: 0.62, easing: 'ease-in-out' },
+        { transform: 'translateX(0%) scale(1)' },
       ],
       { duration: 620 },
     )
+    stretching.current = run
+    // Доигравшую снимаем: пока она числится за элементом, переход нажатия идёт главным потоком.
+    run.onfinish = () => {
+      run.cancel()
+      if (stretching.current === run) stretching.current = null
+    }
   }
 
   const cls = (base: string, key: string) =>
@@ -134,7 +152,7 @@ export function LiquidBottomBar({ value, onChange, onAdd }: Props) {
                   data-tab-key={item.id}
                   onClick={() => {
                     hapticSelect()
-                    stretch(Math.abs(i - activeIndex))
+                    stretch(i)
                     onChange(item.id)
                   }}
                   aria-current={active ? 'page' : undefined}
