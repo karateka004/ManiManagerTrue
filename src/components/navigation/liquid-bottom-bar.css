@@ -25,9 +25,9 @@
 .liquid-bar {
   padding-inline: 12px;
   /* Цвета — здесь, а не на :root: смена не пересчитывает стили документа. */
-  --lg-tint-top: rgb(38 32 42 / 0.8);
-  --lg-tint-bottom: rgb(14 11 17 / 0.88);
-  --lg-ink: rgb(255 255 255 / 0.86);
+  --lg-tint-top: rgb(36 28 44 / 0.7);
+  --lg-tint-bottom: rgb(14 9 20 / 0.8);
+  --lg-ink: rgb(255 255 255 / 0.92);
   --lg-shadow: 0 0 0 0.5px rgb(20 10 16 / 0.2), 0 1px 3px rgb(20 10 16 / 0.22), 0 14px 32px -8px rgb(20 10 16 / 0.45);
   /* Пружина переезда: проскакивает на полтора процента (через всю капсулу — 3 px, край
      не задевает) и садится; упругость видна по самой капле (stretch в компоненте).
@@ -36,9 +36,9 @@
 }
 /* На тёмной странице стекло светлее и прозрачнее — иначе капсула в ней тонет. */
 .dark .liquid-bar {
-  --lg-tint-top: rgb(56 51 62 / 0.7);
-  --lg-tint-bottom: rgb(24 21 28 / 0.76);
-  --lg-ink: rgb(255 255 255 / 0.82);
+  --lg-tint-top: rgb(48 43 54 / 0.62);
+  --lg-tint-bottom: rgb(22 19 26 / 0.72);
+  --lg-ink: rgb(255 255 255 / 0.9);
   --lg-shadow: 0 1px 3px rgb(0 0 0 / 0.5), 0 16px 34px -8px rgb(0 0 0 / 0.75);
 }
 .bottom-tabbar-row {
@@ -88,12 +88,12 @@
    почти чистым, и цвет страницы собирается в светлый ободок — как у толстой линзы. */
 .bottom-tabbar-glass-tint {
   inset: 1px;
-  background: linear-gradient(180deg, var(--lg-tint-top), var(--lg-tint-bottom));
+  background: linear-gradient(180deg, var(--lg-tint-top) 20%, var(--lg-tint-bottom) 72%);
   filter: blur(1.25px);
 }
 .bottom-tabbar-glass-shine {
   background:
-    radial-gradient(46px 20px at 34px 4px, rgb(255 255 255 / 0.17), transparent),
+    radial-gradient(44px 18px at 28px 3px, rgb(255 255 255 / 0.15), transparent),
     radial-gradient(60px 20px at calc(100% - 38px) calc(100% - 3px), rgb(255 255 255 / 0.13), transparent),
     linear-gradient(180deg, rgb(255 255 255 / 0.1), transparent 46%);
   box-shadow:
@@ -152,20 +152,6 @@
   box-shadow: 0 3px 12px -1px rgb(255 45 90 / 0.42);
   transition: transform 0.5s var(--ease-spring);
 }
-/* Только Chromium (Android). iOS отсекаем явно: -webkit-touch-callout есть лишь там.
-   1. SVG-преломление — внутри самого backdrop-filter: отдельное свойство filter на
-      том же элементе в Safari молча выключает размытие.
-   2. У краёв размытой области Chromium примешивает исходную резкую картинку — под
-      подписями проступал текст страницы. Размываем с запасом за край и обрезаем. */
-@supports (backdrop-filter: url("#bottom-tab-liquid-lens")) and (not (-webkit-touch-callout: none)) {
-  .bottom-tab-indicator-glass {
-    backdrop-filter: url("#bottom-tab-liquid-lens") blur(2px) saturate(150%);
-  }
-  .bottom-tabbar-glass-effect {
-    inset: -40px;
-    clip-path: inset(40px round 999px);
-  }
-}
 /* Цвет — двумя слоями: под пальцем верхний тает, стекло становится прозрачнее, и сквозь
    каплю видно, как она гнёт кромку капсулы и страницу. Блик, контрсвет и кант при этом
    разгораются: линза поднимается к глазу. */
@@ -193,6 +179,17 @@
 .bottom-tab-indicator-glass.pressed { transform: scale(1.18, 1.32); }
 .bottom-tab-indicator-glass.pressed::before { opacity: 0.4; }
 .bottom-tab-indicator-glass.pressed::after { opacity: 1; }
+/* SVG-преломление — только под пальцем: в покое капля лежит на уже размытом фоне, гнуть
+   нечего, а фильтр считался бы каждый кадр прокрутки. Стоит внутри самого backdrop-filter:
+   отдельное свойство filter на том же элементе в Safari молча выключает размытие.
+   Только Chromium: WebKit (iOS, Telegram для macOS) url() здесь понимает, но не рисует —
+   пропало бы всё размытие капли; его и Firefox отсекаем явно. */
+@supports (backdrop-filter: url("#bottom-tab-liquid-lens")) and (not (-webkit-touch-callout: none)) and
+  (not (font: -apple-system-body)) and (not (-moz-appearance: none)) {
+  .bottom-tab-indicator-glass.pressed {
+    backdrop-filter: url("#bottom-tab-liquid-lens") blur(1.5px) saturate(150%);
+  }
+}
 
 /* ---------- Вкладки ---------- */
 .bottom-tab {
