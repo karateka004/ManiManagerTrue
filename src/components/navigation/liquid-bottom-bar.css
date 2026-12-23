@@ -61,9 +61,7 @@
   position: relative;
   padding: 4px;
   border-radius: 999px;
-  transition: transform 0.36s var(--ease-spring);
 }
-.bottom-tabbar.pressed { transform: scale(1.015); }
 
 .bottom-tabbar-liquid-defs {
   position: absolute;
@@ -124,7 +122,8 @@
   pointer-events: none;
 }
 
-/* Под пальцем капсула не только чуть растёт, но и светлеет — стекло собирает свет. */
+/* Под пальцем капсула светлеет, а не растёт (в оригинале — scale 1.015): у стекла под
+   масштабом Chromium подмешивает по краям неразмытую страницу — мелькали резкие контуры. */
 .bottom-tabbar-glass-shine::after {
   content: '';
   position: absolute;
@@ -353,7 +352,6 @@ html.perf-low .bottom-tabbar-glass-tint {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .bottom-tabbar,
   .bottom-tab-indicator,
   .bottom-tab-indicator-glass,
   .bottom-tab,
