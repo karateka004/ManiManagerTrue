@@ -272,8 +272,8 @@ export function RewardsPage({ onAdd, onAsk }: { onAdd?: () => void; onAsk?: (q: 
     (r) => !owned.includes(r.id) && lvl.level >= r.unlockLevel && streak.best >= (r.unlockDays ?? 0),
   ).length
 
-  // Магазин и Титулы уровня — полноэкранные под-виды этой же вкладки (TabBar
-  // остаётся снизу). Въезжают «вглубь», хаб при возврате — слева.
+  // Магазин и Титулы уровня — полноэкранные под-виды этой же вкладки (нижняя
+  // панель остаётся). Въезжают «вглубь», хаб при возврате — слева.
   const deep = view.enter === 'deep' ? 'tab-in-deep' : ''
   const whenShown = (
     <RewardsWhenShown

@@ -113,19 +113,6 @@ button.row:active,
   }
 }
 
-/* ---------- Нижняя панель ----------
-   Иконка выбранной вкладки вжимается и пружинит; капсула под ней ездит с
-   лёгким перелётом (TabBar). «+» при нажатии поворачивается на четверть. */
-@keyframes tab-icon-pop {
-  0% { transform: scale(1); }
-  30% { transform: scale(0.8) translateY(1px); }
-  65% { transform: scale(1.14) translateY(-1px); }
-  100% { transform: scale(1); }
-}
-.tab-icon-pop { display: inline-flex; animation: tab-icon-pop 460ms var(--ease-out); }
-.fab-plus svg { transition: transform 320ms var(--ease-spring); }
-.fab-plus:active svg { transform: rotate(90deg); transition-duration: 140ms; }
-
 /* ---------- Каскад строк ----------
    Дети появляются по очереди: шаг 24 мс, ступеней не больше шести — дальше
    все разом. Длинный список не должен «выезжать» секунду. */
@@ -299,15 +286,6 @@ button.row:active,
   display: block;
   height: 10%;
   text-align: center;
-}
-
-/* Размытие под панелью вкладок — самый дорогой эффект на слабом Android: его
-   пересчитывают на каждом кадре прокрутки, свайпа и смены вкладки. Там панель
-   просто почти непрозрачная. */
-html.perf-low .tabbar-glass {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-  background-color: rgb(var(--c-surface-raised) / 0.97);
 }
 
 /* ---------- Слой эффектов (lib/fx) ---------- */
@@ -489,7 +467,7 @@ html:not(.dark) .fx-p.fx-flake { filter: drop-shadow(0 0 1px rgb(59 130 246 / 0.
 @media (prefers-reduced-motion: reduce) {
   .tab-in-r, .tab-in-l, .tab-in-deep, .tab-in-back,
   .stagger > *, .rise-in-d, .grow-x, .grow-y-d, .grow-x-d,
-  .pop, .shake, .flash-row, .fade-up, .tab-icon-pop,
+  .pop, .shake, .flash-row, .fade-up,
   .overlay-in, .card-in, .lvlup-badge, .lvlup-glow, .badge-glint,
   .bubble-in-r, .bubble-in-l, .menu-in,
   .toast-in {
