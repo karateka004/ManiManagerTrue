@@ -34,6 +34,9 @@ const ACTIVE = '.tab-panel:not([data-off])'
 const tabSel = (id) => `[data-tour="tab-${id}"]`
 const UA_LOW =
   'Mozilla/5.0 (Linux; Android 11; SM-A022G) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/138.0.0.0 Mobile Safari/537.36 Telegram-Android/11.9.0 (Samsung SM-A022G; Android 11; SDK 30; LOW)'
+// THEME=dark — контраст только в одной теме: темы можно гнать рядом, двумя процессами.
+const THEMES = process.env.THEME ? [process.env.THEME] : ['dark', 'light']
+const UA_IOS = 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148'
 
 /** 60 операций за месяц до «сегодня» страницы: лента длиннее экрана, категории разного цвета. */
 async function open(browser, o = {}) {
@@ -724,7 +727,7 @@ const sections = {
     ok(rules.length > 0 && bad.length === 0, 'собранный CSS: рядом с backdrop-filter есть -webkit-backdrop-filter', bad.length ? bad : rules.length)
     ok(rules.some((r) => /-webkit-backdrop-filter:(?!\s*none)/.test(r.b)) && rules.every((r) => !/url\(/.test(r.b)), 'собранный CSS: у Safari — обычное размытие, без url()', rules.map((r) => r.s))
 
-    // Размытие правда размывает: чёрно-белая сетка в 6 px под капсулой сливается, а крупные пятна
+    // Размытие правда размывает: чёрно-белая сетка в 2 px под капсулой сливается, а крупные пятна
     // видны — это стекло, а не заливка. Смотрим середину капсулы без знаков, перепад по строке.
     const nbar = await pill(page)
     const mid = { x: Math.round(nbar.x + nbar.w * 0.3), y: Math.round(nbar.y + nbar.h * 0.35), width: Math.round(nbar.w * 0.6), height: Math.round(nbar.h * 0.3) }
@@ -742,11 +745,55 @@ const sections = {
       return max
     }
     await marks('hidden')
-    const fine = await spread('repeating-linear-gradient(90deg,#fff 0 6px,#000 6px 12px)')
+    const fine = await spread('repeating-linear-gradient(90deg,#fff 0 2px,#000 2px 4px)')
     const halves = await spread('linear-gradient(90deg,#fff 50%,#000 50%)')
     await marks('')
     await under(page, null)
     ok(halves > 12 && fine < halves * 0.35, 'размытие работает: мелкая сетка под капсулой сливается, крупные пятна видны', { сетка: fine, половины: halves })
+
+    // Прозрачное стекло: страницу под капсулой видно, но белое приглушено — подписи читаются.
+    const see = await opacity(page)
+    ok(see <= 0.65, 'стекло прозрачное: сквозь капсулу видно не меньше трети яркости страницы', { непрозрачность: see })
+
+    // Край капсулы гнёт страницу и в покое, середина — прямая (glassLens).
+    await marks('hidden')
+    await under(page, MOTLEY)
+    await page.waitForTimeout(150)
+    const edge = { x: Math.ceil(nbar.x + nbar.h / 2), y: Math.ceil(nbar.y), width: Math.floor(nbar.w - nbar.h), height: Math.floor(nbar.h) }
+    const bent = await pixels(page, edge, 'navbar-edge-lens.png')
+    const pull = await page.evaluate(() => {
+      const f = document.querySelector('#bottom-bar-lens feDisplacementMap')
+      const was = f?.getAttribute('scale')
+      f?.setAttribute('scale', '0')
+      return was
+    })
+    await page.waitForTimeout(200)
+    const flat = await pixels(page, edge)
+    await page.evaluate((v) => document.querySelector('#bottom-bar-lens feDisplacementMap')?.setAttribute('scale', v), pull)
+    await marks('')
+    await under(page, null)
+    const moved = (from, to) => {
+      let n = 0
+      let all = 0
+      for (let y = Math.round(from * bent.k); y < to * bent.k; y++)
+        for (let x = 0; x < bent.w; x++, all++) {
+          const i = (y * bent.w + x) * 4
+          if (Math.abs(bent.d[i] - flat.d[i]) + Math.abs(bent.d[i + 1] - flat.d[i + 1]) + Math.abs(bent.d[i + 2] - flat.d[i + 2]) > 24) n++
+        }
+      return Math.round((100 * n) / all)
+    }
+    const bend = { верх: moved(1, 9), середина: moved(nbar.h / 2 - 5, nbar.h / 2 + 5), низ: moved(nbar.h - 9, nbar.h - 1) }
+    ok(bend.верх >= 25 && bend.низ >= 25 && bend.середина <= 3, 'край капсулы гнёт страницу, середина — нет', bend)
+    // Не Chromium и слабые Android — без изгиба: iPhone фильтр не рисует, остальным он дорог.
+    for (const [who, ua] of [['iPhone', UA_IOS], ['средний Android', UA_LOW.replace('LOW)', 'AVERAGE)')], ['слабый Android', UA_LOW]]) {
+      const p = await open(browser, { ua })
+      const st = await p.evaluate(() => ({
+        lens: !!document.querySelector('.bottom-tabbar[data-lens], #bottom-bar-lens'),
+        bf: getComputedStyle(document.querySelector('.bottom-tabbar-glass-effect')).backdropFilter,
+      }))
+      ok(!st.lens && !/url/.test(st.bf) && (/blur/.test(st.bf) || ua === UA_LOW), `${who}: стекло без изгиба`, st)
+      await p.done(who)
+    }
 
     // Линза: SVG-фильтр внутри backdrop-filter индикатора — в покое или под пальцем — найден по
     // ссылке и правда гнёт картинку под собой (сравниваем с тем же фильтром без сдвига).
@@ -859,7 +906,7 @@ const sections = {
 
   /* 6. Контраст по пикселям: подписи ≥ 4,5, иконки ≥ 3. */
   async contrast(browser) {
-    for (const theme of ['dark', 'light']) {
+    for (const theme of THEMES) {
       const page = await open(browser, { theme, dpr: 3 })
       const worst = {}
       const check = async (where) => {

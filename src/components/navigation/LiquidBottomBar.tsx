@@ -3,13 +3,14 @@
  * Основа — liquid-glass-nav (react/LiquidGlassBottomNav.tsx) © 2026 Okazawa, лицензия MIT:
  * https://github.com/dev-okazawa/liquid-glass-nav · текст — public/licenses/liquid-glass-nav.txt
  */
-import { useRef, useState, type ComponentType, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type ComponentType, type CSSProperties, type PointerEvent } from 'react'
 import { ChartPie, House, Plus, Rocket, UserRound, type LucideProps } from 'lucide-react'
 import { hapticSelect, hapticTap } from '../../lib/telegram'
 import { useT } from '../../lib/i18n'
 import { UNMASK } from '../../lib/clarity'
 import { useStore } from '../../store/transactions'
 import { todayDoorWaiting } from '../../lib/season'
+import { whenIdle } from '../../lib/idle'
 import './liquid-bottom-bar.css'
 
 // 'settings' остаётся валидным значением вкладки (рендерится в App), но в нижней
@@ -34,6 +35,12 @@ const ITEMS: { id: Tab; labelKey: string; icon: ComponentType<LucideProps> }[] =
 ]
 
 /**
+ * Где стекло гнёт страницу у краёв (glassLens): Chromium, кроме слабых и средних Android — фильтр
+ * считается на каждом кадре прокрутки (класс устройства Telegram пишет в User-Agent).
+ */
+const LENS = /Chrome\/\d/.test(navigator.userAgent) && !/;\s*(LOW|AVERAGE)\)/i.test(navigator.userAgent)
+
+/**
  * Плавающая панель: стеклянная капсула с вкладками и отдельная круглая «+».
  *
  * Из оригинала — устройство стекла (слои effect → tint → shine, стеклянный
@@ -52,8 +59,24 @@ export function LiquidBottomBar({ value, onChange, onAdd }: Props) {
   const adventDot = useStore((s) => !s.demoMode && s.transactions.length > 0 && todayDoorWaiting(s.advent))
   // Что сейчас под пальцем: id вкладки или 'plus'.
   const [pressed, setPressed] = useState<string | null>(null)
+  const barRef = useRef<HTMLElement>(null)
   const glassRef = useRef<HTMLDivElement>(null)
   const stretching = useRef<Animation | null>(null)
+
+  useEffect(() => {
+    if (!LENS) return
+    let off: (() => void) | undefined
+    let gone = false
+    const cancel = whenIdle(() => {
+      // Не загрузился чанк — останется стекло без изгиба.
+      import('./glassLens').then((m) => !gone && barRef.current && (off = m.mountLens(barRef.current))).catch(() => {})
+    })
+    return () => {
+      gone = true
+      cancel()
+      off?.()
+    }
+  }, [])
 
   const onPointerDown = (e: PointerEvent) =>
     setPressed((e.target as HTMLElement).closest<HTMLElement>('[data-tab-key]')?.dataset.tabKey ?? null)
@@ -111,7 +134,7 @@ export function LiquidBottomBar({ value, onChange, onAdd }: Props) {
         onPointerCancel={clearPressed}
         onPointerLeave={clearPressed}
       >
-        <nav className={`bottom-tabbar pointer-events-auto min-w-0 flex-1 ${pressed && pressed !== 'plus' ? 'pressed' : ''}`}>
+        <nav ref={barRef} className={`bottom-tabbar pointer-events-auto min-w-0 flex-1 ${pressed && pressed !== 'plus' ? 'pressed' : ''}`}>
           <svg aria-hidden focusable="false" className="bottom-tabbar-liquid-defs">
             <filter id="bottom-tab-liquid-lens" colorInterpolationFilters="sRGB">
               <feTurbulence type="fractalNoise" baseFrequency="0.018 0.026" numOctaves="1" seed="11" result="lensNoise" />

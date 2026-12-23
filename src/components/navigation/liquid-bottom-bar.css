@@ -5,8 +5,9 @@
    (текст — public/licenses/liquid-glass-nav.txt). Имена классов — оригинальные.
 
    Из чего собрано стекло (снизу вверх):
-     effect — размытый и насыщенный фон страницы (backdrop-filter);
-     tint   — собственный цвет материала: тёмный, он же держит контраст подписей;
+     effect — страница сквозь стекло: чуть размыта и приглушена (backdrop-filter); приглушение —
+              множитель brightness — держит контраст подписей: даже белое под ними не светлее 0,46;
+     tint   — собственный цвет материала, лёгкий: стекло видно и на пустом фоне;
      shine  — свет: кромка, внутренние отражения, тень под капсулой;
      индикатор — вторая линза, розово-красная, поверх первых трёх.
 
@@ -25,8 +26,8 @@
 .liquid-bar {
   padding-inline: 12px;
   /* Цвета — здесь, а не на :root: смена не пересчитывает стили документа. */
-  --lg-tint-top: rgb(36 28 44 / 0.7);
-  --lg-tint-bottom: rgb(14 9 20 / 0.8);
+  --lg-tint-top: rgb(54 48 62 / 0.16);
+  --lg-tint-bottom: rgb(30 25 38 / 0.24);
   --lg-ink: rgb(255 255 255 / 0.92);
   --lg-shadow: 0 0 0 0.5px rgb(20 10 16 / 0.2), 0 1px 3px rgb(20 10 16 / 0.22), 0 14px 32px -8px rgb(20 10 16 / 0.45);
   /* Пружина переезда: проскакивает на полтора процента (через всю капсулу — 3 px, край
@@ -34,11 +35,11 @@
      Где linear() ещё нет — кривая с тем же перелётом. */
   --lg-glide: cubic-bezier(0.3, 1.2, 0.48, 1);
 }
-/* На тёмной странице стекло светлее и прозрачнее — иначе капсула в ней тонет. */
+/* На тёмной странице стекло само чуть светится — иначе капсула в ней тонет. */
 .dark .liquid-bar {
-  --lg-tint-top: rgb(48 43 54 / 0.62);
-  --lg-tint-bottom: rgb(22 19 26 / 0.72);
-  --lg-ink: rgb(255 255 255 / 0.9);
+  --lg-tint-top: rgb(80 76 88 / 0.26);
+  --lg-tint-bottom: rgb(58 54 66 / 0.31);
+  --lg-ink: rgb(255 255 255 / 0.93);
   --lg-shadow: 0 1px 3px rgb(0 0 0 / 0.5), 0 16px 34px -8px rgb(0 0 0 / 0.75);
 }
 .bottom-tabbar-row {
@@ -78,16 +79,13 @@
   border-radius: inherit;
   pointer-events: none;
 }
+/* Значения — числами, не переменными: -webkit-backdrop-filter в iOS до 18 с var() не работает. */
 .bottom-tabbar-glass-effect {
-  -webkit-backdrop-filter: blur(14px) saturate(190%);
-  backdrop-filter: blur(14px) saturate(190%);
+  -webkit-backdrop-filter: blur(1.75px) saturate(150%) brightness(0.48);
+  backdrop-filter: blur(1.75px) saturate(150%) brightness(0.48);
 }
-/* Тёмное ядро чуть меньше капсулы и с мягким краем: по кромке стекло остаётся
-   почти чистым, и цвет страницы собирается в светлый ободок — как у толстой линзы. */
 .bottom-tabbar-glass-tint {
-  inset: 1px;
   background: linear-gradient(180deg, var(--lg-tint-top) 20%, var(--lg-tint-bottom) 72%);
-  filter: blur(1.25px);
 }
 .bottom-tabbar-glass-shine {
   background:
@@ -120,6 +118,14 @@
   -webkit-mask-composite: xor;
   mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
   pointer-events: none;
+}
+
+/* Изгиб страницы у кромки: glassLens.ts ставит data-lens (только Chromium, не слабый Android).
+   :where — чтобы запасные виды ниже перебивали. Размытия меньше: отражение должно читаться. */
+@supports (backdrop-filter: url("#bottom-bar-lens")) {
+  .bottom-tabbar:where([data-lens]) .bottom-tabbar-glass-effect {
+    backdrop-filter: blur(1.25px) url("#bottom-bar-lens") saturate(150%) brightness(0.48);
+  }
 }
 
 /* Под пальцем капсула светлеет, а не растёт (в оригинале — scale 1.015): у стекла под
@@ -310,20 +316,11 @@ html.perf-low .bottom-tab-indicator-glass {
   -webkit-backdrop-filter: none;
   backdrop-filter: none;
 }
-/* Чистого ободка нет: без размытия в нём был бы резкий текст страницы. */
-html.perf-low .bottom-tabbar-glass-tint {
-  inset: 0;
-  filter: none;
-}
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
   .liquid-bar,
   .dark .liquid-bar {
     --lg-tint-top: rgb(48 44 53 / 0.985);
     --lg-tint-bottom: rgb(26 23 29 / 0.99);
-  }
-  .bottom-tabbar-glass-tint {
-    inset: 0;
-    filter: none;
   }
 }
 
@@ -338,10 +335,6 @@ html.perf-low .bottom-tabbar-glass-tint {
   .liquid-bar .bottom-tab-indicator-glass {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
-  }
-  .bottom-tabbar-glass-tint {
-    inset: 0;
-    filter: none;
   }
 }
 /* Контрастная тема системы гасит фоны и тени: границу и выбранную вкладку — её цветами. */
