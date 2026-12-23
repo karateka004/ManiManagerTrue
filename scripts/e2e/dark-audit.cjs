@@ -21,6 +21,7 @@ let bright = 0
     if (!sessionStorage.getItem('p')) {
       localStorage.setItem('finance-mini-app:v1', JSON.stringify({ state: { transactions: [], themeMode: theme, currency: 'UAH', demoMode: true }, version: 18 }))
       localStorage.setItem('koshel:onboarded', '1')
+      localStorage.setItem('koshel:tourDone', '1') // записей нет — иначе поверх встанет предложение обучения
       localStorage.setItem('koshel:lastVersion', '2.8.0')
       sessionStorage.setItem('p', '1')
     }
