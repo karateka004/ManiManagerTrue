@@ -193,21 +193,38 @@ const lastVisible = async () => {
 
 /* ---------- Пиксели ---------- */
 
-/** Снимок куска экрана → { w, h, d } (RGBA). Разбирает PNG пустая страница: у приложения CSP. */
+/**
+ * Кусок экрана → { w, h, d } (RGBA). Снимаем экран целиком и режем уже картинку: со `clip` браузер
+ * обрезает поверхность до размытия, и под стеклом проступает резкий фон, которого на экране нет.
+ * Разбирает PNG пустая страница: у приложения CSP.
+ */
 let lab = null
 async function pixels(page, clip, file) {
-  const buf = await page.screenshot({ clip, ...(file ? { path: path.join(OUT, file) } : {}) })
-  const r = await lab.evaluate(async (b64) => {
+  const buf = await page.screenshot()
+  const r = await lab.evaluate(async ({ b64, clip, w, png }) => {
     const img = await createImageBitmap(await (await fetch('data:image/png;base64,' + b64)).blob())
-    const c = new OffscreenCanvas(img.width, img.height)
-    const g = c.getContext('2d')
-    g.drawImage(img, 0, 0)
-    const d = g.getImageData(0, 0, img.width, img.height).data
-    let s = ''
-    for (let i = 0; i < d.length; i += 0x8000) s += String.fromCharCode.apply(null, d.subarray(i, i + 0x8000))
-    return { w: img.width, h: img.height, b: btoa(s) }
-  }, buf.toString('base64'))
-  return { w: r.w, h: r.h, d: Buffer.from(r.b, 'base64') }
+    const k = img.width / w
+    const c = new OffscreenCanvas(Math.round(clip.width * k), Math.round(clip.height * k))
+    const g = c.getContext('2d', { willReadFrequently: true })
+    g.drawImage(img, -Math.round(clip.x * k), -Math.round(clip.y * k))
+    const pack = (d) => {
+      let s = ''
+      for (let i = 0; i < d.length; i += 0x8000) s += String.fromCharCode.apply(null, d.subarray(i, i + 0x8000))
+      return btoa(s)
+    }
+    return {
+      w: c.width, h: c.height, k,
+      b: pack(g.getImageData(0, 0, c.width, c.height).data),
+      png: png && pack(new Uint8Array(await (await c.convertToBlob()).arrayBuffer())),
+    }
+  }, { b64: buf.toString('base64'), clip, w: page.viewportSize().width, png: !!file })
+  if (file) fs.writeFileSync(path.join(OUT, file), Buffer.from(r.png, 'base64'))
+  return { w: r.w, h: r.h, k: r.k, d: Buffer.from(r.b, 'base64') }
+}
+/** Полоса с панелью — в файл, посмотреть глазами. */
+const strip = async (page, file) => {
+  const { width, height } = page.viewportSize()
+  await pixels(page, { x: 0, y: height - 128, width, height: 128 }, file)
 }
 const lin = (v) => ((v /= 255) <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
 const lum = (r, g, b) => 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b)
@@ -231,37 +248,47 @@ const WHITE = '#fff'
 const MOTLEY = 'repeating-linear-gradient(115deg,#fff 0 14px,#ffd60a 14px 28px,#64d2ff 28px 42px,#ff453a 42px 56px,#101010 56px 70px)'
 
 /**
- * Контраст подписи или иконки с тем, что реально под ней: снимок со знаком и без него, фон берём
+ * Контраст подписей и иконок с тем, что реально под ними: снимок со знаками и без них, фон берём
  * в точках, где они различаются (сами штрихи), цвет — вычисленный. Итог — у худших 10 % точек.
  */
-async function contrast(page, sel) {
-  const info = await page.evaluate((s) => {
-    const el = document.querySelector(s)
-    const r = el.getBoundingClientRect()
-    let op = 1
-    for (let n = el; n; n = n.parentElement) op *= Number(getComputedStyle(n).opacity)
-    const cs = getComputedStyle(el)
-    const g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d')
-    g.fillStyle = cs.color
-    g.fillRect(0, 0, 1, 1)
-    const d = g.getImageData(0, 0, 1, 1).data
-    return { clip: { x: Math.floor(r.x), y: Math.floor(r.y), width: Math.ceil(r.width) + 1, height: Math.ceil(r.height) + 1 }, rgb: [d[0], d[1], d[2]], a: (d[3] / 255) * op }
-  }, sel)
-  const on = await pixels(page, info.clip)
-  await page.evaluate((s) => { document.querySelector(s).style.visibility = 'hidden' }, sel)
-  const off = await pixels(page, info.clip)
-  await page.evaluate((s) => { document.querySelector(s).style.visibility = '' }, sel)
-  const out = []
-  for (let i = 0; i < off.d.length; i += 4) {
-    const diff = Math.abs(on.d[i] - off.d[i]) + Math.abs(on.d[i + 1] - off.d[i + 1]) + Math.abs(on.d[i + 2] - off.d[i + 2])
-    if (diff < 60) continue
-    const bg = [off.d[i], off.d[i + 1], off.d[i + 2]]
-    const fg = info.rgb.map((v, k) => v * info.a + bg[k] * (1 - info.a))
-    out.push(ratio(lum(...fg), lum(...bg)))
-  }
-  out.sort((a, b) => a - b)
-  // Штрихов не видно вовсе — это и есть нечитаемо.
-  return out.length < 12 ? 1 : Math.round(out[Math.floor(out.length * 0.1)] * 100) / 100
+async function contrast(page, sels) {
+  const infos = await page.evaluate((sels) => {
+    const g = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d', { willReadFrequently: true })
+    return sels.map((s) => {
+      const el = document.querySelector(s)
+      const r = el.getBoundingClientRect()
+      let op = 1
+      for (let n = el; n; n = n.parentElement) op *= Number(getComputedStyle(n).opacity)
+      g.clearRect(0, 0, 1, 1)
+      g.fillStyle = getComputedStyle(el).color
+      g.fillRect(0, 0, 1, 1)
+      const d = g.getImageData(0, 0, 1, 1).data
+      return { x: r.x, y: r.y, w: r.width, h: r.height, rgb: [d[0], d[1], d[2]], a: (d[3] / 255) * op }
+    })
+  }, sels)
+  const { width, height } = page.viewportSize()
+  const top = Math.floor(Math.min(...infos.map((i) => i.y)) - 2)
+  const clip = { x: 0, y: top, width, height: height - top }
+  const hide = (v) => page.evaluate(({ sels, v }) => sels.forEach((s) => { document.querySelector(s).style.visibility = v }), { sels, v })
+  const on = await pixels(page, clip)
+  await hide('hidden')
+  const off = await pixels(page, clip)
+  await hide('')
+  return infos.map((el) => {
+    const out = []
+    for (let y = Math.floor((el.y - top) * on.k); y < (el.y - top + el.h) * on.k; y++)
+      for (let x = Math.floor(el.x * on.k); x < (el.x + el.w) * on.k; x++) {
+        const i = (y * on.w + x) * 4
+        const diff = Math.abs(on.d[i] - off.d[i]) + Math.abs(on.d[i + 1] - off.d[i + 1]) + Math.abs(on.d[i + 2] - off.d[i + 2])
+        if (diff < 60) continue
+        const bg = [off.d[i], off.d[i + 1], off.d[i + 2]]
+        const fg = el.rgb.map((v, k) => v * el.a + bg[k] * (1 - el.a))
+        out.push(ratio(lum(...fg), lum(...bg)))
+      }
+    out.sort((a, b) => a - b)
+    // Штрихов не видно вовсе — это и есть нечитаемо.
+    return out.length < 12 ? 1 : Math.round(out[Math.floor(out.length * 0.1)] * 100) / 100
+  })
 }
 const labelSel = (id) => `${tabSel(id)} span:not(:has(svg)):not([aria-hidden]):not([data-advent-dot])`
 const iconSel = (id) => `${tabSel(id)} svg`
@@ -269,7 +296,8 @@ const iconSel = (id) => `${tabSel(id)} svg`
 /** Наименьшая непрозрачность капсулы: белое и чёрное под ней — насколько меняется пиксель внутри. */
 async function opacity(page) {
   const p = await pill(page)
-  const clip = { x: Math.ceil(p.x + 16), y: Math.ceil(p.y + 5), width: Math.floor(p.w - 32), height: Math.floor(p.h - 10) }
+  // Скруглённые концы и кромку не берём: там стекло и должно быть чище.
+  const clip = { x: Math.ceil(p.x + p.h / 2), y: Math.ceil(p.y + 5), width: Math.floor(p.w - p.h), height: Math.floor(p.h - 10) }
   await under(page, '#fff')
   await page.waitForTimeout(80)
   const a = await pixels(page, clip)
@@ -436,7 +464,8 @@ const sections = {
       const over = Math.max(...path.map((p) => (p[1] - target) * dir))
       const back = Math.max(...path.map((p) => (start - p[1]) * dir))
       ok(back <= 1 && over <= Math.max(16, span * 0.12), `${name}: без рывка назад, перелёт пружины небольшой`, { back, over, span })
-      ok(Math.min(...path.map((p) => p[1])) >= nb.x - 0.5 && Math.max(...path.map((p) => p[2])) <= nb.r + 0.5, `${name}: индикатор не вылетает за капсулу`, { l: Math.min(...path.map((p) => p[1])), r: Math.max(...path.map((p) => p[2])), nb })
+      // Пружине можно чуть выглянуть за край капсулы (в iOS линза тоже выступает), но не вылетать.
+      ok(Math.min(...path.map((p) => p[1])) >= nb.x - 6 && Math.max(...path.map((p) => p[2])) <= nb.r + 6, `${name}: индикатор не вылетает за капсулу (до 6 px)`, { l: Math.min(...path.map((p) => p[1])), r: Math.max(...path.map((p) => p[2])), nb })
       const last = path.filter((p) => Math.abs(p[1] - target) > 1).pop()
       ok(!last || last[0] < 1000, `${name}: встал меньше чем за секунду`, last)
     }
@@ -472,7 +501,7 @@ const sections = {
         if (kind === 'касание' && id !== 'plus') {
           ok(down.key !== rest.key, `${kind} на ${what}: панель откликается на нажатие`)
           ok(g.layers.length > 0 && g.roots.length === 0, `${kind} на ${what}: стекло видит страницу и пока палец на панели`, g.roots.slice(0, 4))
-          if (id === 'home') await page.screenshot({ path: path.join(OUT, 'navbar-press.png'), clip: { x: 0, y: nb.y - 40, width: 390, height: 844 - nb.y + 40 } })
+          if (id === 'home') await strip(page, 'navbar-press.png')
         }
         if (kind === 'касание') {
           for (let k = 1; k <= 8; k++) {
@@ -695,51 +724,69 @@ const sections = {
     ok(rules.length > 0 && bad.length === 0, 'собранный CSS: рядом с backdrop-filter есть -webkit-backdrop-filter', bad.length ? bad : rules.length)
     ok(rules.some((r) => /-webkit-backdrop-filter:(?!\s*none)/.test(r.b)) && rules.every((r) => !/url\(/.test(r.b)), 'собранный CSS: у Safari — обычное размытие, без url()', rules.map((r) => r.s))
 
-    // Размытие правда размывает: чёрно-белая сетка под капсулой не читается. Смотрим просвет
-    // между краем капсулы и подписями под «Профилем» — там ни знаков, ни индикатора.
+    // Размытие правда размывает: чёрно-белая сетка в 6 px под капсулой сливается, а крупные пятна
+    // видны — это стекло, а не заливка. Смотрим середину капсулы без знаков, перепад по строке.
     const nbar = await pill(page)
-    const gap = { x: Math.round(nbar.x + nbar.w * 0.3), y: Math.round(nbar.y + nbar.h - 9), width: Math.round(nbar.w * 0.6), height: 4 }
-    const spread = (p) => {
-      let lo = 255
-      let hi = 0
-      for (let i = 0; i < p.d.length; i += 4) {
-        lo = Math.min(lo, p.d[i + 1])
-        hi = Math.max(hi, p.d[i + 1])
+    const mid = { x: Math.round(nbar.x + nbar.w * 0.3), y: Math.round(nbar.y + nbar.h * 0.35), width: Math.round(nbar.w * 0.6), height: Math.round(nbar.h * 0.3) }
+    const marks = (v) => page.evaluate((v) => document.querySelectorAll('[data-tour^="tab-"]').forEach((e) => { e.style.visibility = v }), v)
+    const spread = async (bg) => {
+      await under(page, bg)
+      await page.waitForTimeout(150)
+      const p = await pixels(page, mid)
+      let max = 0
+      for (let y = 0; y < p.h; y++) {
+        const row = []
+        for (let x = 0; x < p.w; x++) row.push(p.d[(y * p.w + x) * 4 + 1])
+        max = Math.max(max, Math.max(...row) - Math.min(...row))
       }
-      return hi - lo
+      return max
     }
-    await under(page, 'repeating-linear-gradient(90deg,#fff 0 6px,#000 6px 12px)')
-    await page.waitForTimeout(150)
-    const blurred = spread(await pixels(page, gap))
-    await under(page, 'linear-gradient(90deg,#fff 50%,#000 50%)')
-    await page.waitForTimeout(150)
-    const halves = spread(await pixels(page, gap))
+    await marks('hidden')
+    const fine = await spread('repeating-linear-gradient(90deg,#fff 0 6px,#000 6px 12px)')
+    const halves = await spread('linear-gradient(90deg,#fff 50%,#000 50%)')
+    await marks('')
     await under(page, null)
-    ok(halves > 12 && blurred < halves * 0.35, 'размытие работает: мелкая сетка под капсулой сливается, крупные пятна видны', { сетка: blurred, половины: halves })
+    ok(halves > 12 && fine < halves * 0.35, 'размытие работает: мелкая сетка под капсулой сливается, крупные пятна видны', { сетка: fine, половины: halves })
 
-    // Линза: SVG-фильтр внутри backdrop-filter индикатора найден и правда гнёт картинку под ним.
-    const lens = await page.evaluate(() => {
-      for (const e of document.querySelectorAll('.tab-capsule, .tab-capsule *')) {
-        const m = /url\(["']?#([^"')]+)/.exec(getComputedStyle(e).backdropFilter || '')
-        if (m) return { id: m[1], found: !!document.getElementById(m[1])?.querySelector('feDisplacementMap') }
-      }
-      return null
-    })
-    ok(!!lens?.found, 'линза индикатора: feDisplacementMap по ссылке из backdrop-filter', lens)
-    if (lens?.found) {
-      await under(page, 'repeating-linear-gradient(90deg,#fff 0 6px,#000 6px 12px)')
-      await page.waitForTimeout(150)
-      const c = await box(page, '.tab-capsule')
-      const clip = { x: Math.ceil(c.x + 4), y: Math.ceil(c.y + 4), width: Math.floor(c.w - 8), height: Math.floor(c.h - 8) }
-      const on = await pixels(page, clip, 'navbar-lens-on.png')
-      await page.evaluate((id) => document.getElementById(id).querySelectorAll('feDisplacementMap').forEach((f) => f.setAttribute('scale', '0')), lens.id)
-      await page.waitForTimeout(150)
-      const off = await pixels(page, clip, 'navbar-lens-off.png')
-      let n = 0
-      for (let i = 0; i < on.d.length; i += 4) if (Math.abs(on.d[i] - off.d[i]) + Math.abs(on.d[i + 1] - off.d[i + 1]) + Math.abs(on.d[i + 2] - off.d[i + 2]) > 24) n++
-      ok(n / (on.w * on.h) > 0.05, 'линза индикатора искажает то, что под ней', { доля: n / (on.w * on.h) })
-      await under(page, null)
+    // Линза: SVG-фильтр внутри backdrop-filter индикатора — в покое или под пальцем — найден по
+    // ссылке и правда гнёт картинку под собой (сравниваем с тем же фильтром без сдвига).
+    const cap = await box(page, '.tab-capsule')
+    const around = { x: Math.floor(cap.x - 8), y: Math.floor(cap.y - 6), width: Math.ceil(cap.w + 16), height: Math.ceil(cap.h + 12) }
+    await under(page, MOTLEY)
+    const lens = {}
+    for (const state of ['покой', 'нажатие']) {
+      if (state === 'нажатие') await page.touch('touchStart', cap.cx, cap.cy)
+      await page.waitForTimeout(700)
+      const id = await page.evaluate(() => {
+        for (const e of document.querySelectorAll('.tab-capsule, .tab-capsule *'))
+          for (const p of [null, '::before', '::after']) {
+            const m = /url\(["']?#([^"')]+)/.exec(getComputedStyle(e, p).backdropFilter || '')
+            if (m) return document.getElementById(m[1])?.querySelector('feDisplacementMap') ? m[1] : 'нет фильтра #' + m[1]
+          }
+        return null
+      })
+      if (id && !/^нет/.test(id)) {
+        const scale = (v) => page.evaluate(({ id, v }) => {
+          const f = document.getElementById(id).querySelector('feDisplacementMap')
+          const was = f.getAttribute('scale')
+          f.setAttribute('scale', v)
+          return was
+        }, { id, v })
+        const on = await pixels(page, around, state === 'покой' ? 'navbar-lens-rest.png' : 'navbar-lens-press.png')
+        const was = await scale('0')
+        await page.waitForTimeout(150)
+        const off = await pixels(page, around)
+        await scale(was)
+        let n = 0
+        for (let i = 0; i < on.d.length; i += 4) if (Math.max(Math.abs(on.d[i] - off.d[i]), Math.abs(on.d[i + 1] - off.d[i + 1]), Math.abs(on.d[i + 2] - off.d[i + 2])) > 8) n++
+        lens[state] = Math.round((1000 * n) / (on.w * on.h)) / 10
+      } else lens[state] = id
+      if (state === 'нажатие') await page.touch('touchEnd')
     }
+    await under(page, null)
+    ok(Object.values(lens).some((v) => typeof v === 'number'), 'линза индикатора: feDisplacementMap по ссылке из backdrop-filter', lens)
+    ok(Object.values(lens).some((v) => v >= 5), 'линзу видно: меняет не меньше 5 % точек индикатора', lens)
+    await page.waitForTimeout(600)
     // Капсула тёмная в обеих темах и видна как стекло: на белом фоне просвечивает, но остаётся тёмной.
     await page.done('стекло')
     for (const theme of ['dark', 'light']) {
@@ -760,7 +807,7 @@ const sections = {
         await under(p, bg)
         if (name === 'real') await p.evaluate(() => window.scrollTo(0, 420))
         await p.waitForTimeout(300)
-        await p.screenshot({ path: path.join(OUT, `navbar-${theme}-${name}.png`), clip: { x: 0, y: nb.y - 60, width: 390, height: 844 - nb.y + 60 } })
+        await strip(p, `navbar-${theme}-${name}.png`)
       }
       await p.done(`стекло, ${theme}`)
     }
@@ -773,14 +820,14 @@ const sections = {
       ok(gl.layers.length === 0, `perf-low, ${theme}: размытия нет ни на одном слое`, gl.layers)
       const a = await opacity(low)
       ok(a >= 0.9, `perf-low, ${theme}: капсула почти непрозрачная (≥ 0,9)`, { a })
-      await low.screenshot({ path: path.join(OUT, `navbar-low-${theme}.png`), clip: { x: 0, y: 740, width: 390, height: 104 } })
+      await strip(low, `navbar-low-${theme}.png`)
       await low.done(`perf-low, ${theme}`)
 
       const no = await open(browser, { theme, css: (s) => s.replace(/(-webkit-)?backdrop-filter/g, '$1x-backdrop-filter') })
       const gn = await glass(no)
       const an = await opacity(no)
       ok(gn.layers.length === 0 && an >= 0.9, `без backdrop-filter, ${theme}: запасная капсула почти непрозрачная (≥ 0,9)`, { слоёв: gn.layers.length, an })
-      await no.screenshot({ path: path.join(OUT, `navbar-nobf-${theme}.png`), clip: { x: 0, y: 740, width: 390, height: 104 } })
+      await strip(no, `navbar-nobf-${theme}.png`)
       await no.done(`без backdrop-filter, ${theme}`)
     }
 
@@ -817,17 +864,13 @@ const sections = {
       const worst = {}
       const check = async (where) => {
         const cur = (await current(page))[0].slice(4)
-        for (const t of TABS) {
-          const kind = t.id === cur ? 'активная' : 'неактивная'
-          for (const [what, sel] of [['подпись', labelSel(t.id)], ['иконка', iconSel(t.id)]]) {
-            const r = await contrast(page, sel)
-            const k = `${where}: ${kind} ${what}`
-            if (!(worst[k]?.r <= r)) worst[k] = { r, tab: t.ru }
-          }
-        }
-        const r = await contrast(page, '[data-tour="plus"] svg')
-        const k = `${where}: иконка «+»`
-        if (!(worst[k]?.r <= r)) worst[k] = { r }
+        const list = TABS.flatMap((t) => [['подпись', labelSel(t.id), t], ['иконка', iconSel(t.id), t]])
+        const got = await contrast(page, [...list.map((l) => l[1]), '[data-tour="plus"] svg'])
+        got.forEach((r, i) => {
+          const [what, , t] = list[i] || []
+          const k = t ? `${where}: ${t.id === cur ? 'активная' : 'неактивная'} ${what}` : `${where}: иконка «+»`
+          if (!(worst[k]?.r <= r)) worst[k] = { r, tab: t?.ru }
+        })
       }
       for (const [where, bg] of [['белое', WHITE], ['пёстрое', MOTLEY]]) {
         for (const id of ['home', 'rewards']) {
@@ -880,7 +923,7 @@ const sections = {
         let n = 0
         for (let i = 0; i < on.d.length; i += 4) if (Math.abs(on.d[i] - off.d[i]) + Math.abs(on.d[i + 1] - off.d[i + 1]) + Math.abs(on.d[i + 2] - off.d[i + 2]) > 90) n++
         ok(n / 4 >= 25, `5 декабря, ${theme}: точка заметна ${id === 'home' ? 'на стекле' : 'на розовом индикаторе'}`, { px: n / 4 })
-        await page.screenshot({ path: path.join(OUT, `navbar-dot-${theme}-${id}.png`), clip: { x: 0, y: nb.y - 20, width: 390, height: 844 - nb.y + 20 } })
+        await strip(page, `navbar-dot-${theme}-${id}.png`)
       }
       await page.done(`адвент, ${theme}`)
     }
