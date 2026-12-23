@@ -13,7 +13,7 @@ import {
   type ReactNode,
 } from 'react'
 import { flushSync } from 'react-dom'
-import { TabBar, type Tab } from './components/TabBar'
+import { LiquidBottomBar, type Tab } from './components/navigation/LiquidBottomBar'
 import { HomePage } from './pages/Home'
 import { useStore, type Transaction } from './store/transactions'
 import { useTheme, useAccent } from './lib/useTheme'
@@ -545,7 +545,7 @@ export default function App() {
       </div>
 
       {/* На «Настройках» подсвечиваем Профиль (у настроек нет своей вкладки). */}
-      <TabBar value={tab === 'settings' ? 'profile' : tab} onChange={changeTab} onAdd={openAdd} />
+      <LiquidBottomBar value={tab === 'settings' ? 'profile' : tab} onChange={changeTab} onAdd={openAdd} />
 
       {sheetMounted && (
         <Suspense fallback={null}>
