@@ -30,7 +30,9 @@ import { keepPanelAtRest } from './lib/panelRest'
 import { useBackButton } from './lib/useBackButton'
 import { requestAdventFocus, resetRewardsNav, rewardsNav } from './lib/rewardsNav'
 import { useSwipeNav, type SwipeDir, type SwipeHost } from './lib/useSwipeNav'
-import { openBlocks, TabActiveContext } from './lib/tabActive'
+import { openBlocks } from './lib/tabActive'
+import { TabLane } from './lib/TabLane'
+import { flushLanes } from './lib/storeLane'
 import { Toaster } from './components/ui/Toaster'
 import { LevelUpWatcher } from './components/LevelUp'
 import type { CategoryKind } from './store/categories'
@@ -483,6 +485,8 @@ export default function App() {
         return { kind: 'panel', panel: panelRefs.current[next] ?? null, scroll: scrollMemory.current[next] ?? 0 }
       },
       begin: () => {
+        // Соседа сейчас покажет палец — он уже с последними записями (lib/storeLane).
+        flushLanes()
         const want = keptFor(navRef.current.tab)
         startTransition(() => setKept((k) => keepWith(k, want)))
       },
@@ -637,7 +641,7 @@ const TabPanel = memo(function TabPanel({
       aria-hidden={active ? undefined : true}
     >
       <div className={`tab-host ${enter}`}>
-        <TabActiveContext.Provider value={active}>
+        <TabLane active={active}>
           <ChunkErrorBoundary>
             <Suspense fallback={active ? <PageFallback /> : null}>
               {tab === 'home' && (
@@ -664,7 +668,7 @@ const TabPanel = memo(function TabPanel({
               {!active && <Prewarm panel={self} />}
             </Suspense>
           </ChunkErrorBoundary>
-        </TabActiveContext.Provider>
+        </TabLane>
       </div>
     </div>
   )

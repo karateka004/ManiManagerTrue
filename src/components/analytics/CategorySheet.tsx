@@ -117,12 +117,12 @@ function Body({ categoryId, onClose, onEditTx }: { categoryId: string; onClose: 
       {rows.length === 0 ? (
         <div className="py-6 text-center text-[13px] text-ink-subtle">{t('cat.empty')}</div>
       ) : (
-        <div className="mt-1 divide-y divide-hairline">
+        <div className="mt-1">
           {rows.slice(0, MAX_ROWS).map((tx) => (
             <button
               key={tx.id}
               onClick={() => open(tx)}
-              className="flex w-full items-center gap-3 py-2.5 text-left active:opacity-70"
+              className="flex w-full items-center gap-3 border-t border-hairline py-2.5 text-left first:border-t-0 active:opacity-70"
             >
               <div className="min-w-0 flex-1" {...MASK}>
                 <div className="note-full text-[14px] font-semibold leading-snug text-ink">

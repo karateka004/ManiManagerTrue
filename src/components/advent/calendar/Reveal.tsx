@@ -112,7 +112,7 @@ function Body({
             <div className="adv-rev-name">{t('final.got')}</div>
           </div>
         </div>
-        <div className="mt-3 space-y-2">
+        <div className="mt-3 flex flex-col gap-2">
           {items.map((r) => (
             <ItemRow key={r.id} reward={r} />
           ))}

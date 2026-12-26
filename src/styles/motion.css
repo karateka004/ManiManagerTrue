@@ -156,6 +156,12 @@ button.row:active,
   animation: grow-x 500ms var(--ease-out) backwards;
   animation-delay: calc(var(--d, 0) * 1ms);
 }
+/* Полоса, длина которой МЕНЯЕТСЯ на глазах (доли категорий, бюджет): во всю
+   ширину дорожки и сдвинута влево — translateX(доля − 100 %), дорожка обрезает.
+   Переход width раскладывал страницу каждый кадр, сдвиг ведёт композитор. */
+@keyframes fill-x { from { transform: translateX(-100%); } }
+.fill-x { animation: fill-x 520ms var(--ease-out); }
+.fill-x-d { animation: fill-x 500ms var(--ease-out) backwards; }
 
 /* ---------- Короткие отклики ---------- */
 @keyframes pop {
@@ -177,11 +183,21 @@ button.row:active,
 
 /* Подсветка обновлённой строки: вспыхивает фоном акцента и гаснет. */
 @keyframes flash-row {
-  0% { background-color: rgb(var(--brand-500) / 0); }
-  18% { background-color: rgb(var(--brand-500) / 0.14); }
-  100% { background-color: rgb(var(--brand-500) / 0); }
+  0%, 100% { opacity: 0; }
+  18% { opacity: 1; }
 }
-.flash-row { animation: flash-row 1400ms var(--ease-out); }
+/* Слоем под содержимым строки, а не цветом её фона: прозрачность ведёт
+   композитор, фон — главный поток каждый кадр. */
+.flash-row { position: relative; isolation: isolate; }
+.flash-row::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: rgb(var(--brand-500) / 0.14);
+  opacity: 0;
+  animation: flash-row 1400ms var(--ease-out);
+}
 
 /* ---------- Скелетон загрузки ----------
    Блик — полоса втрое шире силуэта, едет сдвигом на композиторе. Та же картина через
@@ -270,14 +286,15 @@ button.row:active,
   inset: 0;
   overflow: hidden;
 }
+/* Десять строк текста, каждая — высотой в строку цифры (окно = одна строка). */
 .odo-strip {
   position: absolute;
   left: 0;
   right: 0;
   top: 0;
   height: 1000%;
-  display: flex;
-  flex-direction: column;
+  white-space: pre;
+  text-align: center;
 }
 /* 450 мс и шаг 25 мс на цифру: всё число встаёт не дольше чем за 0,65 с —
    дольше на экране висело бы неверное значение. До своего шага цифра стоит
@@ -289,11 +306,6 @@ button.row:active,
 @keyframes odo-roll {
   from { transform: translateY(var(--odo-from)); }
   to { transform: translateY(var(--odo-to)); }
-}
-.odo-strip > span {
-  display: block;
-  height: 10%;
-  text-align: center;
 }
 
 /* ---------- Слой эффектов (lib/fx) ---------- */
@@ -454,8 +466,8 @@ html:not(.dark) .fx-p.fx-flake { filter: drop-shadow(0 0 1px rgb(59 130 246 / 0.
    Переходы цифр тоже: значение сразу встаёт на место. */
 @media (prefers-reduced-motion: reduce) {
   .tab-in-r, .tab-in-l, .tab-in-deep, .tab-in-back,
-  .stagger > *, .rise-in-d, .grow-x, .grow-y-d, .grow-x-d,
-  .pop, .shake, .flash-row, .fade-up,
+  .stagger > *, .rise-in-d, .grow-x, .grow-y-d, .grow-x-d, .fill-x, .fill-x-d,
+  .pop, .shake, .flash-row::before, .fade-up,
   .overlay-in, .card-in, .lvlup-badge, .lvlup-glow, .badge-glint,
   .bubble-in-r, .bubble-in-l, .menu-in,
   .toast-in {

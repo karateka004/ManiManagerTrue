@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useCallback, useEffect, useState, useMemo, useRef } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useState, useMemo, useRef } from 'react'
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, RefObject } from 'react'
 import { Calendar, Plus, Delete, Check, X, Trash2, Hash, Keyboard, Shapes, RotateCcw, Repeat } from 'lucide-react'
 import {
@@ -320,7 +320,7 @@ function AddForm({
   // содержимому, и видно всю форму; сумма разворачивает обратно. Двойное
   // касание закрывает шторку. Каждое открытие — снова с клавиатурой (форма
   // монтируется заново).
-  const [keypadOpen, setKeypadOpen] = useState(true)
+  const [keypadOpen, setKeypadOpen, panelRef] = useFold()
   const keypadRef = useRef<HTMLDivElement>(null)
   const disarm = useRef<(() => void) | null>(null)
   // Свёрнутые клавиши не берут фокус и не читаются диктором.
@@ -335,7 +335,7 @@ function AddForm({
     const fold = () => setKeypadOpen(false)
     pad.addEventListener('tour-fold', fold)
     return () => pad.removeEventListener('tour-fold', fold)
-  }, [])
+  }, [setKeypadOpen])
   useEffect(() => () => disarm.current?.(), [])
   const showKeypad = () => {
     hapticSelect()
@@ -650,6 +650,17 @@ function AddForm({
   const dateLabel = date === todayKey ? tr('add.today') : date === yesterdayKey ? tr('add.yesterday') : dayjs(date).format('D MMM')
   const cat = categories.find((c) => c.id === categoryId)
   const paint = cat ? cardPaint(cat.color) : null
+  // Текст карточки сменился со светлого на тёмный (или обратно) — проявляется за
+  // те же 300 мс, но прозрачностью: переход color наследуют все 33 узла карточки,
+  // и каждый его кадр заново считал их стиль и рисовал шторку.
+  const cardRef = useRef<HTMLDivElement>(null)
+  const inkDark = paint ? paint.dark : !document.documentElement.classList.contains('dark')
+  const inkWas = useRef(inkDark)
+  useLayoutEffect(() => {
+    if (inkWas.current === inkDark) return
+    inkWas.current = inkDark
+    for (const row of cardRef.current?.children ?? []) row.animate?.({ opacity: [0.45, 1] }, { duration: 300, easing: 'ease' })
+  }, [inkDark])
   const saveLabel = editing ? tr('common.save') : kind === 'expense' ? tr('add.save_expense') : tr('add.save_income')
   const toggleOps = useCallback(() => { hapticSelect(); setOpsOpen((v) => !v) }, [])
 
@@ -738,7 +749,8 @@ function AddForm({
           возвращает свёрнутую клавиатуру. */}
       <div data-tour="amount" data-value={numeric} className="shrink-0 px-4 pb-2">
         <div
-          className={`rounded-[22px] px-4 pb-3 pt-3 [@media(max-height:700px)]:pb-2 [@media(max-height:700px)]:pt-2 transition-[background-color,color] duration-300 ${paint ? '' : 'bg-surface-sunken text-ink'}`}
+          ref={cardRef}
+          className={`rounded-[22px] px-4 pb-3 pt-3 [@media(max-height:700px)]:pb-2 [@media(max-height:700px)]:pt-2 transition-[background-color] duration-300 ${paint ? '' : 'bg-surface-sunken text-ink'}`}
           style={paint ? { background: paint.background, color: paint.color } : undefined}
         >
           <div className="flex min-w-0 items-center gap-2">
@@ -759,7 +771,7 @@ function AddForm({
               onClick={() => { hapticSelect(); setCurrencyOpen((v) => !v) }}
               aria-expanded={currencyOpen}
               aria-label={`${tr('cur.title_tx')}: ${txCurrency}`}
-              className="press flex shrink-0 items-center gap-1 rounded-full py-1 pl-1 pr-1 min-[360px]:pr-2 text-[11.5px] font-bold"
+              className="press card-chip flex shrink-0 items-center gap-1 rounded-full py-1 pl-1 pr-1 min-[360px]:pr-2 text-[11.5px] font-bold"
               style={{ background: paint ? (paint.dark ? 'rgb(0 0 0 / .12)' : 'rgb(0 0 0 / .2)') : 'rgb(var(--c-surface-raised))' }}
             >
               <CurrencyFlag code={txCurrency} size={16} />
@@ -768,7 +780,7 @@ function AddForm({
             <button
               onClick={() => { hapticSelect(); setDateOpen((v) => !v) }}
               aria-expanded={dateOpen}
-              className="press flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-bold"
+              className="press card-chip flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-bold"
               style={{ background: paint ? (paint.dark ? 'rgb(0 0 0 / .12)' : 'rgb(0 0 0 / .2)') : 'rgb(var(--c-surface-raised))' }}
             >
               <Calendar size={12} strokeWidth={2.4} />
@@ -805,7 +817,7 @@ function AddForm({
               onClick={() => { hapticSelect(); setTagsOpen((v) => !v) }}
               aria-expanded={tagsOpen || tags.length > 0}
               aria-label={tr('add.tag')}
-              className="press-icon flex h-7 shrink-0 items-center gap-0.5 rounded-full px-1.5 text-[12px] font-bold opacity-80"
+              className="press-icon card-chip flex h-7 shrink-0 items-center gap-0.5 rounded-full px-1.5 text-[12px] font-bold opacity-80"
             >
               <Hash size={14} strokeWidth={2.4} />
               {tags.length > 0 && tags.length}
@@ -981,8 +993,9 @@ function AddForm({
           тогда «Записать» — кнопкой во всю ширину. Промах между клавишами
           клавиатуру не сворачивает (data-tap-keep). */}
       <div
+        ref={panelRef}
         data-tap-keep
-        className="shrink-0 border-t border-hairline bg-surface-raised px-3 pt-1.5"
+        className="pad-panel shrink-0 border-t border-hairline bg-surface-raised px-3 pt-1.5"
         style={{ paddingBottom: 'calc(var(--safe-bottom, 0px) + 10px)' }}
       >
         <div
@@ -1007,7 +1020,7 @@ function AddForm({
           </div>
         </div>
         {!keypadOpen && (
-          <div className="flex gap-2 pt-1">
+          <div className="pad-save flex gap-2 pt-1">
             <button
               onClick={showKeypad}
               aria-label={tr('add.show_keypad')}
@@ -1032,6 +1045,62 @@ function AddForm({
       </div>
     </div>
   )
+}
+
+/**
+ * Клавиатура свёрнута или развёрнута — и плавный переход между ними. Раскладка
+ * сразу конечная; лист и низ с клавишами стартуют с прежних мест и доезжают
+ * сдвигом. `translate`, а не `transform`: тот у листа ведёт framer (выезд, уход).
+ * Прежнее место — по рамкам на экране, поэтому можно передумать на полпути.
+ */
+function useFold() {
+  const [open, setOpen] = useState(true)
+  const panel = useRef<HTMLDivElement>(null)
+  const from = useRef<{ sheet: number; panel: number } | null>(null)
+  const settle = useRef<(() => void) | null>(null)
+  const places = () => {
+    const el = panel.current
+    const sheet = el?.closest('[role="dialog"]')
+    return el && sheet ? { sheet: sheet.getBoundingClientRect().top, panel: el.getBoundingClientRect().top } : null
+  }
+  const toggle = useCallback((next: boolean) => {
+    from.current = places()
+    setOpen(next)
+  }, [])
+  useLayoutEffect(() => {
+    const was = from.current
+    const el = panel.current
+    from.current = null
+    if (!was || !el) return
+    settle.current?.()
+    const now = places()
+    if (!now || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const sheet = was.sheet - now.sheet
+    const inner = was.panel - now.panel - sheet
+    const moves: Animation[] = []
+    const slide = (node: Element | null | undefined, y: number) => {
+      if (!node?.animate || Math.abs(y) < 0.5) return
+      moves.push(node.animate({ translate: [`0 ${y}px`, '0 0'] }, { duration: 300, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }))
+    }
+    slide(el.closest('[role="dialog"]')?.parentElement, sheet)
+    slide(el, inner)
+    // Строка «Записать» стоит на своём месте внизу, пока лист и клавиши едут.
+    slide(el.querySelector('.pad-save'), -(sheet + inner))
+    if (!moves.length) return
+    el.classList.add('is-moving')
+    // Низкий экран: клавиши наезжают на категории, и форма уже стала короче —
+    // держим её прежней высоты, пока низ её не накрыл, иначе под ним пустота.
+    const form = el.previousElementSibling as HTMLElement | null
+    if (form && inner > 0) form.style.marginBottom = `${-inner}px`
+    settle.current = () => {
+      settle.current = null
+      moves.forEach((a) => a.cancel())
+      el.classList.remove('is-moving')
+      if (form) form.style.marginBottom = ''
+    }
+    moves[0].onfinish = settle.current
+  }, [open])
+  return [open, toggle, panel] as const
 }
 
 /**
@@ -1142,6 +1211,9 @@ const CategoryGrid = memo(function CategoryGrid({
   const [live, setLive] = useState<Category[] | null>(null)
   const [lift, setLift] = useState<string | null>(null)
   const list = live ?? categories
+  // Кого уже выбирали: их слой выбора остаётся — гаснет плавно, как и появился.
+  const picked = useRef(new Set<string>())
+  useEffect(() => { if (value) picked.current.add(value) }, [value])
   const ref = useRef<HTMLDivElement>(null)
   const hold = useRef<{ timer: number; x: number; y: number } | null>(null)
   const drag = useRef<string | null>(null)
@@ -1234,13 +1306,18 @@ const CategoryGrid = memo(function CategoryGrid({
               className={`cat-tile press flex min-w-0 flex-col items-center gap-1 rounded-2xl px-0 py-1 ${lift === c.id ? 'is-lifted' : ''}`}
             >
               <span
-                className={`flex h-11 w-11 items-center justify-center rounded-full transition-[background-color,box-shadow] [@media(max-height:700px)]:h-10 [@media(max-height:700px)]:w-10 duration-200 ${active ? 'pop' : ''}`}
-                style={{
-                  background: c.color + (active ? '3a' : '1c'),
-                  color: c.color,
-                  boxShadow: active ? `inset 0 0 0 2px ${c.color}` : undefined,
-                }}
+                className={`relative flex h-11 w-11 items-center justify-center rounded-full [@media(max-height:700px)]:h-10 [@media(max-height:700px)]:w-10 ${active ? 'pop' : ''}`}
+                style={{ background: c.color + '1c', color: c.color }}
               >
+                {/* Выбор — слоем поверх (кольцо и фон до 23 %): прозрачность ведёт
+                    композитор, а переход фона и тени рисовал главный поток. */}
+                {(active || picked.current.has(c.id)) && (
+                  <span
+                    aria-hidden
+                    className={`cat-on pointer-events-none absolute inset-0 rounded-full ${active ? '' : 'opacity-0'}`}
+                    style={{ background: c.color + '22', boxShadow: `inset 0 0 0 2px ${c.color}` }}
+                  />
+                )}
                 <CategoryIcon id={c.icon} size={20} />
               </span>
               <span className={`w-full truncate text-center text-[10.5px] font-semibold leading-tight tracking-[-0.01em] ${active ? 'text-ink' : 'text-ink-muted'}`}>

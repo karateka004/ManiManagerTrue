@@ -133,12 +133,12 @@ function DebtsBody({ t }: { t: T }) {
   return (
     <div data-debts>
       {open.length > 0 && (
-        <div className="card mb-3 grid grid-cols-2 divide-x divide-hairline">
+        <div className="card mb-3 grid grid-cols-2">
           <div className="p-3">
             <div className="caption-sm text-ink-subtle">{t.lent}</div>
             <div className="tabular mt-0.5 text-[17px] font-extrabold text-income-deep dark:text-income-light" {...MASK}>{sums('lent')}</div>
           </div>
-          <div className="p-3">
+          <div className="border-l border-hairline p-3">
             <div className="caption-sm text-ink-subtle">{t.borrowed}</div>
             <div className="tabular mt-0.5 text-[17px] font-extrabold text-expense-deep dark:text-expense-soft" {...MASK}>{sums('borrowed')}</div>
           </div>

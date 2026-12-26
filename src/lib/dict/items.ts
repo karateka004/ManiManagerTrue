@@ -159,4 +159,13 @@ addDict({
   'reward.title_ambassador.hint': { ru: 'Особый знак от команды Кошеля', en: 'A special token from the Koshel team' },
   'reward.title_fan.name': { ru: 'Преданный фанат', en: 'True fan' },
   'reward.title_fan.hint': { ru: 'За подписку на канал обновлений', en: 'For following the updates channel' },
+
+  /* Кнопки вещей */
+  'roadpass.equipped': { ru: 'Надето', en: 'Equipped' },
+  'roadpass.equip': { ru: 'Надеть', en: 'Equip' },
+
+  /* Имя и уровень рядом с вещами: Профиль, рейтинг, примерка */
+  'profile.guest': { ru: 'Гость', en: 'Guest' },
+  'profile.level': { ru: 'Уровень {level} из {max}', en: 'Level {level} of {max}' },
+  'lb.level_short': { ru: 'ур.', en: 'lvl' },
 })

@@ -11,7 +11,6 @@ import {
   AnimatePresence,
   animate,
   m,
-  useDragControls,
   useMotionValue,
   useReducedMotion,
   useTransform,
@@ -97,7 +96,6 @@ export function BottomSheet({
   subtitle,
   padBottom = 16,
 }: Props) {
-  const controls = useDragControls()
   const reduceMotion = useReducedMotion()
   const slideRef = useRef<HTMLDivElement>(null)
   const dragY = useMotionValue(0)
@@ -126,9 +124,60 @@ export function BottomSheet({
     return lockVerticalSwipes()
   }, [open])
 
+  // Перетаскивание — своё, не `drag` framer: тот при открытии мерит лист (стиль и
+  // раскладка всей новой шторки посреди задачи React) и перемеряет его на каждую
+  // перерисовку. Снимает слушателей — отпускание пальца или размонтирование.
+  const stopDrag = useRef<(() => void) | null>(null)
+  useEffect(() => () => stopDrag.current?.(), [])
+  // За время жеста вызывающий мог перерисоваться — закрываем его свежим onClose.
+  const close = useRef(onClose)
+  useEffect(() => { close.current = onClose })
+
   const startDrag = (e: ReactPointerEvent) => {
-    if (e.pointerType === 'mouse' && e.button !== 0) return
-    controls.start(e)
+    if (e.pointerType === 'mouse' ? e.button !== 0 : !e.isPrimary) return
+    stopDrag.current?.()
+    dragY.stop()
+    const id = e.pointerId
+    const x0 = e.clientX
+    const y0 = e.clientY
+    // Где стоял лист, когда палец прошёл 3 px; до того это ещё касание.
+    let from: number | null = null
+    let last = y0
+    const path = [{ y: y0, t: e.timeStamp }]
+    const move = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return
+      last = ev.clientY
+      if (from === null) {
+        if (Math.hypot(ev.clientX - x0, last - y0) < 3) return
+        from = dragY.get()
+      }
+      path.push({ y: last, t: ev.timeStamp })
+      dragY.set(Math.max(0, from + last - y0))
+    }
+    const end = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return
+      stopDrag.current?.()
+      if (from === null) return
+      // Скорость — по последним 100 мс пути. Жест короче — не бросок: дрогнувшее
+      // касание вкладки «Доход» на шапке — это 5 px за 8 мс, те же 650 px/с.
+      const b = path[path.length - 1]
+      const a = path.filter((p) => b.t - p.t > 100).pop()
+      if (last - y0 > CLOSE_OFFSET || (a && ((b.y - a.y) / (b.t - a.t)) * 1000 > CLOSE_VELOCITY)) {
+        hapticSelect()
+        close.current()
+      } else {
+        animate(dragY, 0, { type: 'spring', stiffness: 520, damping: 42 })
+      }
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
+    stopDrag.current = () => {
+      stopDrag.current = null
+      window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
+    }
   }
 
   const sheetStyle: MotionStyle = {
@@ -182,20 +231,6 @@ export function BottomSheet({
           <m.div
             role="dialog"
             aria-modal="true"
-            drag="y"
-            dragListener={false}
-            dragControls={controls}
-            dragConstraints={{ top: 0 }}
-            dragElastic={{ top: 0 }}
-            dragMomentum={false}
-            onDragEnd={(_, info) => {
-              if (info.offset.y > CLOSE_OFFSET || info.velocity.y > CLOSE_VELOCITY) {
-                hapticSelect()
-                onClose()
-              } else {
-                animate(dragY, 0, { type: 'spring', stiffness: 520, damping: 42 })
-              }
-            }}
             style={sheetStyle}
             className={clsx(
               'mx-auto w-full max-w-xl rounded-t-5xl bg-surface-raised shadow-raised dark:shadow-raised-dark',

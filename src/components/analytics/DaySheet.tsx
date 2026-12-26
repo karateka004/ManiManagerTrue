@@ -56,7 +56,7 @@ function Body({ dayKey, onClose, onEditTx }: { dayKey: number; onClose: () => vo
           </div>
         </div>
       </div>
-      <div className="mt-2 divide-y divide-hairline">
+      <div className="mt-2">
         {rows.map((x) => {
           const c = byId.get(x.categoryId)
           const color = c?.color ?? '#8A968F'
@@ -71,7 +71,7 @@ function Body({ dayKey, onClose, onEditTx }: { dayKey: number; onClose: () => vo
                 onClose()
                 onEditTx(x)
               }}
-              className="flex w-full items-center gap-3 py-3 text-left active:opacity-70"
+              className="flex w-full items-center gap-3 border-t border-hairline py-3 text-left first:border-t-0 active:opacity-70"
             >
               <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl" style={{ background: color + '26', color }}>
                 <CategoryIcon id={c?.icon ?? 'other'} size={19} />

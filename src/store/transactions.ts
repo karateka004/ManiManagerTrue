@@ -27,6 +27,7 @@ import { cleanManual, fixedOfMonth, type FixedMonth, type ManualRecur } from '..
 import { buildMonthlySummary, previousMonthBounds, type MonthlySummary } from '../lib/monthly'
 import { dedupeKey } from '../../shared/dedupe'
 import { setFormatLocale } from '../lib/format'
+import { withLane } from '../lib/storeLane'
 
 /** Язык по умолчанию: из Telegram (ru → русский, иначе английский). */
 function initialLang(): Lang {
@@ -903,7 +904,8 @@ if (typeof document !== 'undefined') {
   window.addEventListener('pagehide', flushPersist)
 }
 
-export const useStore = create<State & Actions>()(
+/** Хук стора; внутри вкладки уведомления идут через её полосу (lib/storeLane). */
+export const useStore = withLane(create<State & Actions>()(
   persist(
     (set, get) => ({
       transactions: [],
@@ -1614,7 +1616,7 @@ export const useStore = create<State & Actions>()(
       },
     },
   ),
-)
+))
 
 /**
  * Точка отсчёта для LAZY_KEYS — состояние сразу после загрузки (и после

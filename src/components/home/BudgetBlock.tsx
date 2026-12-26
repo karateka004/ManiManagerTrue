@@ -45,7 +45,8 @@ export function BudgetBlock({ onOpen }: { onOpen: (tab: PlanTab) => void }) {
   // С перенесённым остатком прошлого месяца (2.18).
   const budget = useStore((s) => effectiveBudget(s))
   const spentMonth = useStore(selectCurrentMonthExpense)
-  const typical = useStore(selectTypicalMonthSpend)
+  // Обычный месяц нужен только подсказке «какой бюджет поставить».
+  const typical = useStore((s) => (effectiveBudget(s) > 0 ? 0 : selectTypicalMonthSpend(s)))
 
   useBudgetWarning(exceeded.length)
 
@@ -130,8 +131,8 @@ export function BudgetBlock({ onOpen }: { onOpen: (tab: PlanTab) => void }) {
           {/* Полоса месяца: дневной лимит без неё — число без контекста. */}
           <div className="mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken">
             <div
-              className={`grow-x h-full rounded-full transition-[width,background-color] duration-500 ${monthOver ? 'bg-expense' : 'bg-income'}`}
-              style={{ width: `${monthRatio * 100}%` }}
+              className={`fill-x h-full rounded-full transition-[transform,background-color] duration-500 ${monthOver ? 'bg-expense' : 'bg-income'}`}
+              style={{ transform: `translateX(${(monthRatio - 1) * 100}%)` }}
             />
           </div>
           <div className="caption-sm mt-1.5 tabular-nums text-ink-subtle">
