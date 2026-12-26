@@ -160,6 +160,8 @@ export function BottomSheet({
       if (from === null) return
       // Скорость — по последним 100 мс пути. Жест короче — не бросок: дрогнувшее
       // касание вкладки «Доход» на шапке — это 5 px за 8 мс, те же 650 px/с.
+      // Палец остановился и подождал — передумал: пауза тоже в пути.
+      path.push({ y: last, t: ev.timeStamp })
       const b = path[path.length - 1]
       const a = path.filter((p) => b.t - p.t > 100).pop()
       if (last - y0 > CLOSE_OFFSET || (a && ((b.y - a.y) / (b.t - a.t)) * 1000 > CLOSE_VELOCITY)) {

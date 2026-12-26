@@ -50,7 +50,7 @@ function pause(fn: () => void): () => void {
 export function warmPanel(panel: HTMLElement): () => void {
   let cancel = () => {}
   /** Свайп уже показывает панель сам — не мешаем. */
-  const busy = () => !panel.hasAttribute('data-off') || panel.style.contentVisibility !== ''
+  const busy = () => !panel.hasAttribute('data-off') || !!panel.style.contentVisibility
 
   const done = () => {
     known.add(panel)

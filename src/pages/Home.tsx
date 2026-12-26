@@ -83,8 +83,8 @@ export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd,
       <AccountSwitcher />
       <PeriodSwitcher />
       <BalanceCard onTap={onAdd} onReconcile={openReconcile} />
-      {/* Бюджет и «Пора записать» считают регулярные платежи по всей истории —
-          следом за балансом и списком, а не в одной задаче с ними. */}
+      {/* Бюджет считает регулярные платежи по всей истории — следом за балансом и
+          списком, а не в одной задаче с ними. */}
       <LaterLane>{!noBudgetYet && <BudgetBlock onOpen={openPlanning} />}</LaterLane>
       {/* Ниже героя: карточка появляется после первой записи и не должна
           сдвигать только что обновившийся баланс. */}
@@ -94,9 +94,9 @@ export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd,
       <HomeScreenNudgeGate />
       <ChannelNudgeGate />
       <MonthlyRecap />
-      <LaterLane>
-        <DueRecurring />
-      </LaterLane>
+      {/* Не LaterLane: оплаченная строка с живой кнопкой осталась бы на экране,
+          и второе касание записало бы платёж ещё раз. */}
+      <DueRecurring />
       <CategoryList onEditTx={onEditTx} onAdd={onAdd} />
       <HomeSheets api={sheets} />
     </div>
