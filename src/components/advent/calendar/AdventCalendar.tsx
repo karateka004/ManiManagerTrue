@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Gift, HelpCircle, Sparkles } from 'lucide-react'
 import { useStore } from '../../../store/transactions'
 import { daysWord } from '../../../lib/i18n'
@@ -306,7 +306,7 @@ export default function AdventCalendar({ onAdd, onAsk }: { onAdd?: () => void; o
           <span className="text-white/60">{t('hero.need', { need: ADVENT_FINAL_NEED })}</span>
         </div>
         <div className="adv-bar" aria-hidden>
-          <i style={{ width: `${(opened / ADVENT_DAYS) * 100}%` }} />
+          <BarFill value={opened / ADVENT_DAYS} />
           <b style={{ left: `${(ADVENT_FINAL_NEED / ADVENT_DAYS) * 100}%` }} />
         </div>
         {finalReady ? (
@@ -349,4 +349,24 @@ export default function AdventCalendar({ onAdd, onAsk }: { onAdd?: () => void; o
       </Suspense>
     </section>
   )
+}
+
+/**
+ * Заливка «Собрано n из 31». Ширина встаёт сразу, а рост показывает сдвиг из
+ * прежнего места: левый край прячет сама полоса. Переход по width каждый кадр
+ * раскладывал страницу.
+ */
+function BarFill({ value }: { value: number }) {
+  const ref = useRef<HTMLElement>(null)
+  const prev = useRef(value)
+  useLayoutEffect(() => {
+    const from = prev.current
+    prev.current = value
+    if (from >= value) return
+    ref.current?.animate([{ transform: `translateX(${(from / value - 1) * 100}%)` }, { transform: 'none' }], {
+      duration: 700,
+      easing: 'cubic-bezier(0.16, 1, 0.3, 1)', // --ease-out
+    })
+  }, [value])
+  return <i ref={ref} style={{ width: `${value * 100}%` }} />
 }

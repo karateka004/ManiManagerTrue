@@ -4,16 +4,19 @@
  *
  * Императивно и без React-состояния: эффект живёт меньше секунды, и гонять
  * ради него перерисовку дерева незачем. Узлы кладутся в один фиксированный
- * слой поверх всего (pointer-events: none — тапы проходят насквозь), а
- * анимации — CSS keyframes из styles/motion.css. Удаление — по таймеру, а не
- * по animationend: если анимация не отыграет (свёрнутый webview), узел всё
- * равно уберётся и не останется висеть точкой поверх экрана.
+ * слой поверх всего (pointer-events: none — тапы проходят насквозь). Частицы и
+ * монетки двигает Element.animate с готовыми числами: с CSS keyframes через
+ * var() браузер пересчитывал стиль каждой из сорока частиц на каждом кадре
+ * главного потока. Удаление — по таймеру, а не по animationend: если анимация
+ * не отыграет (свёрнутый webview), узел всё равно уберётся и не останется
+ * висеть точкой поверх экрана.
  *
  * При «меньше движения» в системе частицы не рисуются вовсе; надпись «+N»
  * остаётся (это информация), но без полёта — просто появляется и тает.
  */
 
 import { isLowEnd } from './perf'
+import { replay } from './replay'
 
 type Point = { x: number; y: number }
 
@@ -26,6 +29,23 @@ function getLayer(): HTMLDivElement {
   layer.setAttribute('aria-hidden', 'true')
   document.body.appendChild(layer)
   return layer
+}
+
+let queued: { node: HTMLElement; play?: () => void }[] = []
+
+/**
+ * Узел — в слой, но после текущего обработчика. Всплеск, монетки и «+N» зовут
+ * подряд, и каждый сначала меряет своё место: вставленный раньше времени узел
+ * заставлял следующий замер разложить всю страницу посреди нажатия.
+ */
+function mount(node: HTMLElement, play?: () => void) {
+  if (queued.push({ node, play }) > 1) return
+  queueMicrotask(() => {
+    const list = queued
+    queued = []
+    getLayer().append(...list.map((q) => q.node))
+    for (const q of list) q.play?.()
+  })
 }
 
 export function prefersReducedMotion(): boolean {
@@ -81,6 +101,7 @@ export function burst(at: Point | Element | null | undefined, opts: BurstOptions
   box.style.top = '0'
   box.style.transform = `translate3d(${px(p.x)}, ${px(p.y)}, 0)`
 
+  const plays: (() => void)[] = []
   let longest = 0
   for (let i = 0; i < count; i++) {
     const s = document.createElement('span')
@@ -103,15 +124,12 @@ export function burst(at: Point | Element | null | undefined, opts: BurstOptions
           : opts.confetti && i % 3 !== 0
             ? 'fx-p fx-rect'
             : 'fx-p'
-    s.style.setProperty('--x0', '0px')
-    s.style.setProperty('--y0', '0px')
-    s.style.setProperty('--dx', px(Math.cos(angle) * dist))
-    s.style.setProperty(
-      '--dy',
-      px(Math.sin(angle) * dist * (opts.confetti ? 1.1 : snow ? 0.5 : 1) + fall - (opts.confetti ? spread * 0.35 : snow ? spread * 0.55 : 0)),
+    const dx = px(Math.cos(angle) * dist)
+    const dy = px(
+      Math.sin(angle) * dist * (opts.confetti ? 1.1 : snow ? 0.5 : 1) + fall - (opts.confetti ? spread * 0.35 : snow ? spread * 0.55 : 0),
     )
-    s.style.setProperty('--rot', `${Math.round((Math.random() - 0.5) * 540)}deg`)
-    s.style.setProperty('--s', String(0.6 + Math.random() * 0.6))
+    const rot = Math.round((Math.random() - 0.5) * 540)
+    const scale = 0.6 + Math.random() * 0.6
     const size =
       opts.shape === 'star'
         ? 9 + Math.round(Math.random() * 7)
@@ -122,13 +140,24 @@ export function burst(at: Point | Element | null | undefined, opts: BurstOptions
             : opts.confetti
               ? 5 + Math.round(Math.random() * 4)
               : 4 + Math.round(Math.random() * 5)
-    s.style.setProperty('--sz', `${size}px`)
-    s.style.setProperty('--dur', `${Math.round(dur)}ms`)
+    s.style.width = s.style.height = `${size}px`
+    s.style.margin = `${-size / 2}px 0 0 ${-size / 2}px`
     s.style.background = colors[i % colors.length]
     if (opts.confetti && i % 3 !== 0) s.style.height = `${3 + Math.round(Math.random() * 3)}px`
     box.appendChild(s)
+    const easing = 'cubic-bezier(0.12, 0.7, 0.3, 1)'
+    plays.push(() =>
+      s.animate(
+        [
+          { transform: 'translate3d(0, 0, 0) scale(0.3) rotate(0deg)', opacity: 1, easing },
+          { opacity: 1, offset: 0.65, easing },
+          { transform: `translate3d(${dx}, ${dy}, 0) scale(${scale}) rotate(${rot}deg)`, opacity: 0 },
+        ],
+        { duration: Math.round(dur), fill: 'forwards' },
+      ),
+    )
   }
-  getLayer().appendChild(box)
+  mount(box, () => plays.forEach((play) => play()))
   setTimeout(() => box.remove(), longest + 150)
 }
 
@@ -143,7 +172,7 @@ export function floatText(at: Point | Element | null | undefined, text: string, 
   s.style.setProperty('--y0', px(p.y))
   if (opts.color) s.style.color = opts.color
   if (opts.background) s.style.background = opts.background
-  getLayer().appendChild(s)
+  mount(s)
   setTimeout(() => s.remove(), 1450)
 }
 
@@ -163,7 +192,6 @@ export function flyCoins(from: Point | Element | null | undefined, n = 6, onArri
     onArrive?.()
     return
   }
-  const L = getLayer()
   // Не больше пяти: десяток монет — уже не награда, а рябь на экране.
   const count = Math.max(3, Math.min(5, n))
   const dur = 760
@@ -176,29 +204,27 @@ export function flyCoins(from: Point | Element | null | undefined, n = 6, onArri
     // Вершина дуги — над серединой пути: монетки «подбрасываются», а не ползут.
     const xm = (x0 + b.x) / 2 + jitter() * 1.4
     const ym = Math.min(y0, b.y) - 70 - Math.random() * 40
-    c.style.setProperty('--x0', px(x0))
-    c.style.setProperty('--y0', px(y0))
-    c.style.setProperty('--xm', px(xm))
-    c.style.setProperty('--ym', px(ym))
-    c.style.setProperty('--x1', px(b.x))
-    c.style.setProperty('--y1', px(b.y))
-    c.style.setProperty('--dur', `${dur}ms`)
-    c.style.setProperty('--delay', `${i * 55}ms`)
-    L.appendChild(c)
+    const easing = 'cubic-bezier(0.5, 0, 0.3, 1)'
+    const at = (x: number, y: number, scale: number) => `translate3d(${px(x)}, ${px(y)}, 0) scale(${scale})`
+    mount(c, () =>
+      c.animate(
+        [
+          { transform: at(x0, y0, 0.6), opacity: 0, easing },
+          { transform: at(x0, y0, 1), opacity: 1, offset: 0.12, easing },
+          { transform: at(xm, ym, 1.05), opacity: 1, offset: 0.55, easing },
+          { transform: at(b.x, b.y, 0.55), opacity: 0.2 },
+        ],
+        { duration: dur, delay: i * 55, fill: 'forwards' },
+      ),
+    )
     setTimeout(() => c.remove(), dur + i * 55 + 120)
   }
   if (onArrive) setTimeout(onArrive, dur - 80)
-  if (target instanceof HTMLElement) {
-    setTimeout(() => {
-      target.classList.remove('pop')
-      void target.offsetWidth // перезапуск анимации
-      target.classList.add('pop')
-    }, dur - 60)
-  }
+  if (target) setTimeout(() => replay(target, 'pop'), dur - 60)
 }
 
 /** Перезапуск CSS-анимации — в lib/replay (его берёт стартовая Главная). */
-export { replay } from './replay'
+export { replay }
 
 /** Цвета редкости для празднований (совпадают с RARITY в lib/rewards). */
 export const RARITY_FX: Record<string, string[]> = {
