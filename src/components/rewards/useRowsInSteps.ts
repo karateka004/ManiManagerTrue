@@ -15,10 +15,12 @@ const STEP = 8
  * стоят на месте с первого кадра, а то, что ниже экрана, дорисовывается следом
  * порциями: раньше тридцать строк с превью монтировались одной задачей, и
  * нажатие ждало её целиком. Порция ничего не двигает — она под краем экрана.
+ * Список сменили, уже прокрутив (`scrolled`, px), — сразу рисуем и до этого места:
+ * короткий список сбросил бы прокрутку.
  */
-export function useRowsInSteps(total: number): number {
+export function useRowsInSteps(total: number, scrolled = 0): number {
   const [n, setN] = useState(() => {
-    const first = Math.ceil(Math.max(0, window.innerHeight - HEAD_PX) / ROW_PX)
+    const first = Math.ceil(Math.max(0, window.innerHeight - HEAD_PX + scrolled) / ROW_PX)
     return first < total ? first : Infinity
   })
   useEffect(() => {

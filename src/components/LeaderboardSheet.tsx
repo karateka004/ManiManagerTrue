@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react'
+import { memo, startTransition, useDeferredValue, useEffect, useRef, useState, type RefObject } from 'react'
 import { Flame } from 'lucide-react'
 import { BottomSheet, SheetHeader } from './ui/BottomSheet'
 import { SegTrack } from './ui/SegTrack'
@@ -51,6 +51,7 @@ export function LeaderboardSheet({ open, onClose }: Props) {
   const t = useT()
   const [state, setState] = useState<State>({ status: 'loading' })
   const [tab, setTab] = useState<Tab>('xp')
+  const scroller = useRef<HTMLDivElement>(null)
 
   const myId = tg.user?.id
 
@@ -62,8 +63,9 @@ export function LeaderboardSheet({ open, onClose }: Props) {
     getLeaderboard()
       .then((r) => {
         if (!alive) return
-        if (r.ok) setState({ status: 'ok', total: r.total, xp: r.xp, refs: r.refs })
-        else setState({ status: 'error' })
+        if (!r.ok) return setState({ status: 'error' })
+        // Строки готовятся урывками, пока стоит скелетон, а не одной задачей.
+        startTransition(() => setState({ status: 'ok', total: r.total, xp: r.xp, refs: r.refs }))
       })
       .catch(() => alive && setState({ status: 'error' }))
     return () => {
@@ -71,7 +73,9 @@ export function LeaderboardSheet({ open, onClose }: Props) {
     }
   }, [open])
 
-  const board = state.status === 'ok' ? (tab === 'xp' ? state.xp : state.refs) : null
+  // Плашка переключателя отзывается сразу, доска под ней меняется следом.
+  const shownTab = useDeferredValue(tab)
+  const board = state.status === 'ok' ? (shownTab === 'xp' ? state.xp : state.refs) : null
 
   // Показываем свою строку отдельно, если не попал в выведенный топ.
   const meOutsideTop =
@@ -98,7 +102,7 @@ export function LeaderboardSheet({ open, onClose }: Props) {
         </SegTrack>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
         {/* Загрузка — скелетон строк той же высоты, а не слово «Загрузка»:
             список не прыгает, когда приходят данные. */}
         {state.status === 'loading' && <SkeletonRows />}
@@ -111,13 +115,13 @@ export function LeaderboardSheet({ open, onClose }: Props) {
 
         {board && board.top.length === 0 && (
           <div className="py-12 text-center text-sm text-ink-subtle">
-            {tab === 'refs' ? t('lb.empty_refs') : t('lb.empty_xp')}
+            {shownTab === 'refs' ? t('lb.empty_refs') : t('lb.empty_xp')}
           </div>
         )}
 
         {board && board.top.length > 0 && (
           // Каскад строк при открытии и при смене доски (key).
-          <Rows key={tab} board={board} me={meOutsideTop} myId={myId} tab={tab} t={t} />
+          <Rows key={shownTab} scroller={scroller} board={board} me={meOutsideTop} myId={myId} tab={shownTab} t={t} />
         )}
 
         <p className="mt-4 px-2 text-center text-[11px] leading-relaxed text-ink-subtle">
@@ -133,8 +137,22 @@ export function LeaderboardSheet({ open, onClose }: Props) {
  * каскадом, остальное дорисовывается следом под нижним краем и без анимации
  * (сто слоёв каскада, из которых видно пятнадцать, рисовались все).
  */
-function Rows({ board, me, myId, tab, t }: { board: LeaderBoard; me: LeaderBoard['me']; myId?: number; tab: Tab; t: TFunc }) {
-  const shown = useRowsInSteps(board.top.length)
+function Rows({
+  scroller,
+  board,
+  me,
+  myId,
+  tab,
+  t,
+}: {
+  scroller: RefObject<HTMLDivElement>
+  board: LeaderBoard
+  me: LeaderBoard['me']
+  myId?: number
+  tab: Tab
+  t: TFunc
+}) {
+  const shown = useRowsInSteps(board.top.length, scroller.current?.scrollTop)
   const [first] = useState(shown)
   return (
     <div className="card grouped stagger overflow-hidden">
