@@ -164,16 +164,23 @@
 .dark .heat-both { background: rgb(255 255 255 / 0.07); }
 
 /* Подсказка графика (как в статистике Telegram): пузырь над пальцем и
-   вертикальная линия. Положение пишет скраб напрямую (transform), без React. */
+   вертикальная линия. Положение пишет скраб напрямую (transform), без React.
+   Линия и пузырь — свои слои, пока подсказка видна: движение не
+   перерисовывает график под ними. contain — граница раскладки: новый текст
+   пузыря раскладывает только его, а не всю страницу до корня. */
 .an-scrub {
   position: absolute;
   inset: 0;
+  contain: layout size style;
   pointer-events: none;
   opacity: 0;
   transition: opacity 160ms ease;
 }
 .an-scrub[data-on] {
   opacity: 1;
+}
+.an-scrub[data-on] > * {
+  will-change: transform;
 }
 .an-guide {
   position: absolute;
@@ -185,6 +192,7 @@
 }
 .an-dot {
   position: absolute;
+  top: -5px;
   left: -5px;
   width: 10px;
   height: 10px;
@@ -196,7 +204,6 @@
   position: absolute;
   top: -6px;
   left: 0;
-  transform: translate(-50%, -100%);
   white-space: nowrap;
   border-radius: 12px;
   padding: 6px 10px;
