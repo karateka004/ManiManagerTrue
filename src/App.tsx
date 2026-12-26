@@ -29,7 +29,7 @@ import { whenIdle } from './lib/idle'
 import { useBackButton } from './lib/useBackButton'
 import { requestAdventFocus, resetRewardsNav, rewardsNav } from './lib/rewardsNav'
 import { useSwipeNav, type SwipeDir, type SwipeHost } from './lib/useSwipeNav'
-import { TabActiveContext } from './lib/tabActive'
+import { openBlocks, TabActiveContext } from './lib/tabActive'
 import { Toaster } from './components/ui/Toaster'
 import { LevelUpWatcher } from './components/LevelUp'
 import type { CategoryKind } from './store/categories'
@@ -678,23 +678,29 @@ const TabPanel = memo(function TabPanel({
 })
 
 /**
- * Скрытую панель (content-visibility: hidden) браузер не считает вовсе — ни
- * стилей, ни раскладки. Когда её содержимое смонтировалось, один раз в простое
- * считаем всё: браузер сохранит результат, и свайп или нажатие на вкладку
- * покажут её без пересчёта. Показать, прочитать и спрятать — в одной задаче:
- * кадр между ними не рисуется.
+ * Держит скрытую панель посчитанной (lib/panelWarm). Стоит внутри Suspense: считать
+ * начинаем, когда содержимое смонтировалось. Уборка — эффектом раскладки: панель
+ * открывают, и всё недосчитанное должно вернуться до первого её кадра.
  */
 function Prewarm({ panel }: { panel: { readonly current: HTMLElement | null } }) {
-  useEffect(
-    () =>
-      whenIdle(() => {
-        const el = panel.current
-        // Свайп уже показывает панель сам — не мешаем.
-        if (!el || !el.hasAttribute('data-off') || el.style.contentVisibility) return
-        el.style.contentVisibility = 'visible'
-        void el.offsetHeight
-        el.style.contentVisibility = ''
-      }),
+  useEffect(() => {
+    let stop: (() => void) | undefined
+    let alive = true
+    // Отдельным чанком: до первого экрана считать нечего. Не загрузился — вкладка
+    // посчитается при показе, как без прогрева.
+    void import('./lib/panelWarm').then(
+      (m) => alive && panel.current && (stop = m.warmPanel(panel.current)),
+      () => {},
+    )
+    return () => {
+      alive = false
+      stop?.()
+    }
+  }, [panel])
+  useLayoutEffect(
+    () => () => {
+      if (panel.current) openBlocks(panel.current)
+    },
     [panel],
   )
   return null
