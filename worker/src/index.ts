@@ -466,7 +466,7 @@ export default {
         return await handleAdminClarity(req, env, origin)
       }
       if (url.pathname === '/' || url.pathname === '/health') {
-        return json({ ok: true, service: 'koshel-worker' }, { status: 200 }, env, origin)
+        return json({ ok: true, service: 'koshel-worker', build: 'sec-26dec-a1' }, { status: 200 }, env, origin)
       }
     } catch (e) {
       // Не светим внутренности клиенту; полную ошибку видно в `wrangler tail`.
