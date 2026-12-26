@@ -1,8 +1,7 @@
-import { memo, useDeferredValue, useMemo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useStore } from '../../store/transactions'
-import { selectOverview } from '../../store/analytics'
-import type { CatDelta } from '../../lib/overview'
+import type { CatDelta, Overview } from '../../lib/overview'
 import { formatMoney } from '../../lib/format'
 import { categoriesWord, useCatName } from '../../lib/i18n'
 import { hapticSelect, hapticTap } from '../../lib/telegram'
@@ -29,10 +28,7 @@ type Kind = 'expense' | 'income'
  * «−46%» в середине месяца больше не значит «экономия». Строка ведёт в
  * карточку категории.
  */
-export const CategoriesWidget = memo(function CategoriesWidget({ onPick }: { onPick: (categoryId: string) => void }) {
-  // Ниже первого экрана: при смене периода сначала обновляется видимое
-  // (герой, показатели, подсказки), этот виджет — следующей задачей.
-  const o = useDeferredValue(useStore(selectOverview))
+export const CategoriesWidget = memo(function CategoriesWidget({ o, onPick }: { o: Overview; onPick: (categoryId: string) => void }) {
   const lang = useStore((s) => s.lang)
   const t = useAnT()
   const catName = useCatName()
@@ -49,7 +45,10 @@ export const CategoriesWidget = memo(function CategoriesWidget({ onPick }: { onP
     const gap = list.length > 1 ? GAP : 0
     return list.map((c) => {
       const len = Math.max(1.5, (c.amount / Math.max(total, 1)) * CIRC - gap)
-      const arc = { id: c.categoryId, color: c.color, len, offset }
+      // Появление — поворот от места перед началом кольца: сдвиг штриха на всю
+      // длину круга и есть поворот, но transform считает композитор, а
+      // stroke-dashoffset перерисовывал кольцо на главном потоке каждый кадр.
+      const arc = { id: c.categoryId, color: c.color, len, offset, turn: -(len + offset) / R }
       offset += len + gap
       return arc
     })
@@ -79,24 +78,33 @@ export const CategoriesWidget = memo(function CategoriesWidget({ onPick }: { onP
       ) : (
         <>
           <div className="relative mx-auto" style={{ width: SIZE, height: SIZE }}>
-            <svg width={SIZE} height={SIZE} className="-rotate-90" aria-hidden key={kind}>
-              <circle cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none" stroke="currentColor" strokeWidth={STROKE} className="text-ink/[.06]" />
+            <div className="absolute inset-0 -rotate-90" aria-hidden key={kind}>
+              <svg width={SIZE} height={SIZE} className="absolute inset-0">
+                <circle cx={SIZE / 2} cy={SIZE / 2} r={R} fill="none" stroke="currentColor" strokeWidth={STROKE} className="text-ink/[.06]" />
+              </svg>
+              {/* Долька — своим svg: поворот целого svg ведёт композитор, а
+                  transform элемента внутри svg Chromium раскладывает каждый кадр. */}
               {arcs.map((a, i) => (
-                <circle
+                <svg
                   key={a.id}
-                  cx={SIZE / 2}
-                  cy={SIZE / 2}
-                  r={R}
-                  fill="none"
-                  stroke={a.color}
-                  strokeWidth={STROKE}
-                  strokeDasharray={`${a.len.toFixed(2)} ${(CIRC - a.len).toFixed(2)}`}
-                  strokeDashoffset={(-a.offset).toFixed(2)}
-                  className="an-sweep"
-                  style={{ '--len': a.len.toFixed(2), animationDelay: `${Math.min(i, 8) * 45}ms` } as React.CSSProperties}
-                />
+                  width={SIZE}
+                  height={SIZE}
+                  className="an-sweep absolute inset-0"
+                  style={{ '--turn': `${a.turn.toFixed(4)}rad`, animationDelay: `${Math.min(i, 8) * 45}ms` } as React.CSSProperties}
+                >
+                  <circle
+                    cx={SIZE / 2}
+                    cy={SIZE / 2}
+                    r={R}
+                    fill="none"
+                    stroke={a.color}
+                    strokeWidth={STROKE}
+                    strokeDasharray={`${a.len.toFixed(2)} ${(CIRC - a.len).toFixed(2)}`}
+                    strokeDashoffset={(-a.offset).toFixed(2)}
+                  />
+                </svg>
               ))}
-            </svg>
+            </div>
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center">
               <span className="caption-sm text-ink-subtle">{kind === 'expense' ? t('w.expense') : t('w.income')}</span>
               <span className="mt-0.5 text-[19px] font-extrabold tracking-tight text-ink tabular" {...MASK}>

@@ -1,7 +1,7 @@
-import { memo, useDeferredValue, useMemo } from 'react'
+import { memo, useMemo } from 'react'
 import { ArrowUpRight, MessageCircle, X } from 'lucide-react'
-import { useStore, selectAllCategories, selectAnalyticsCurrency, selectRecurring, type Transaction } from '../../store/transactions'
-import { selectOverview } from '../../store/analytics'
+import { useStore, selectAllCategories, selectAnalyticsCurrency, selectRecurring, type PeriodMode, type State, type Transaction } from '../../store/transactions'
+import type { Overview } from '../../lib/overview'
 import { dayjs, formatMoney } from '../../lib/format'
 import { useCatName, useT, weekdaysFull, weekdaysShort } from '../../lib/i18n'
 import '../../lib/dict/entry'
@@ -13,10 +13,7 @@ import { Widget } from './Glass'
 import { useAnT } from './text'
 
 /** Ритм недели: средний расход по дням недели, самый дорогой — ярче. */
-export const RhythmWidget = memo(function RhythmWidget() {
-  // Ниже первого экрана: при смене периода сначала обновляется видимое
-  // (герой, показатели, подсказки), этот виджет — следующей задачей.
-  const o = useDeferredValue(useStore(selectOverview))
+export const RhythmWidget = memo(function RhythmWidget({ o }: { o: Overview }) {
   const lang = useStore((s) => s.lang)
   const t = useAnT()
   if (o.weekday.length !== 7) return null
@@ -63,14 +60,14 @@ const MAX_RECURRING_ROWS = 6
  * что это обходится за год. Последняя строка и есть смысл блока: годовую сумму
  * подписок и аренды люди почти никогда не держат в голове.
  */
-export const RecurringWidget = memo(function RecurringWidget() {
-  const all = useStore(selectRecurring)
-  const currency = useStore(selectAnalyticsCurrency)
+export const RecurringWidget = memo(function RecurringWidget({ data }: { data: State }) {
+  const all = selectRecurring(data)
+  const currency = selectAnalyticsCurrency(data)
   const lang = useStore((s) => s.lang)
   const t = useAnT()
   const catName = useCatName()
   const tr = useT()
-  const demo = useStore((s) => s.demoMode)
+  const demo = data.demoMode
   if (all.length === 0) return null
   const removeManual = (id: string) => {
     const st = useStore.getState()
@@ -136,11 +133,8 @@ export const RecurringWidget = memo(function RecurringWidget() {
 })
 
 /** Крупные покупки периода — без аренды и подписок; запись открывается на правку. */
-export const BiggestWidget = memo(function BiggestWidget({ onEditTx }: { onEditTx: (t: Transaction) => void }) {
-  // Ниже первого экрана: при смене периода сначала обновляется видимое
-  // (герой, показатели, подсказки), этот виджет — следующей задачей.
-  const o = useDeferredValue(useStore(selectOverview))
-  const all = useStore(selectAllCategories)
+export const BiggestWidget = memo(function BiggestWidget({ o, data, onEditTx }: { o: Overview; data: State; onEditTx: (t: Transaction) => void }) {
+  const all = selectAllCategories(data)
   const lang = useStore((s) => s.lang)
   const t = useAnT()
   const catName = useCatName()
@@ -183,11 +177,7 @@ export const BiggestWidget = memo(function BiggestWidget({ onEditTx }: { onEditT
  * «Спроси Кошель» — готовые вопросы по своим цифрам: про то, что выбилось
  * (подсказки), и про бюджет. Нажатие открывает ассистента и сразу спрашивает.
  */
-export const AskWidget = memo(function AskWidget({ onAsk }: { onAsk: (q: string) => void }) {
-  // Ниже первого экрана: при смене периода сначала обновляется видимое
-  // (герой, показатели, подсказки), этот виджет — следующей задачей.
-  const o = useDeferredValue(useStore(selectOverview))
-  const mode = useDeferredValue(useStore((s) => s.period.mode))
+export const AskWidget = memo(function AskWidget({ o, mode, onAsk }: { o: Overview; mode: PeriodMode; onAsk: (q: string) => void }) {
   const t = useAnT()
   const catName = useCatName()
 

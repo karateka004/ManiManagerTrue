@@ -1,4 +1,4 @@
-import { memo, useDeferredValue, useState, type ComponentType } from 'react'
+import { memo, useState, type ComponentType } from 'react'
 import {
   AlertTriangle,
   CalendarDays,
@@ -16,7 +16,6 @@ import {
   type LucideProps,
 } from 'lucide-react'
 import { useStore, type PeriodMode } from '../../store/transactions'
-import { selectOverview } from '../../store/analytics'
 import type { Insight, Overview } from '../../lib/overview'
 import { dayjs, formatMoney } from '../../lib/format'
 import { daysWord, useCatName, weekdaysAccusative, weekdaysFull } from '../../lib/i18n'
@@ -61,11 +60,7 @@ export interface InsightActions {
  * наблюдения и поводы похвалить. У подсказки про категорию — переход к ней и
  * лимит, у бюджетных — к плану. Считает их lib/overview (веса и правила).
  */
-export const InsightsWidget = memo(function InsightsWidget(props: InsightActions) {
-  // У нижнего края первого экрана: при смене периода обновляется следующей
-  // задачей, после героя и показателей.
-  const o = useDeferredValue(useStore(selectOverview))
-  const mode = useDeferredValue(useStore((s) => s.period.mode))
+export const InsightsWidget = memo(function InsightsWidget({ o, mode, ...props }: { o: Overview; mode: PeriodMode } & InsightActions) {
   const t = useAnT()
   const [all, setAll] = useState(false)
   if (o.insights.length === 0) return null
@@ -73,7 +68,7 @@ export const InsightsWidget = memo(function InsightsWidget(props: InsightActions
   const rest = o.insights.length - SHOWN
 
   return (
-    <Widget title={t('w.insights')} bodyClass="px-4 py-1" delay={90}>
+    <Widget title={t('w.insights')} bodyClass="px-4 py-1" delay={90} eager>
       {list.map((i, n) => (
         <Row key={i.id} insight={i} first={n === 0} o={o} mode={mode} {...props} />
       ))}

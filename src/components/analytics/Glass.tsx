@@ -15,6 +15,7 @@ export function Widget({
   className = '',
   bodyClass = 'p-4',
   hero,
+  eager,
   delay,
   ...rest
 }: {
@@ -25,6 +26,8 @@ export function Widget({
   bodyClass?: string
   /** Главный виджет — стекло с подсветкой акцентом. */
   hero?: boolean
+  /** Всегда на первом экране: рисовать сразу, без .an-lazy. */
+  eager?: boolean
   /** Задержка появления, мс (каскад сверху вниз при первом показе). */
   delay?: number
   'data-tour'?: string
@@ -32,9 +35,11 @@ export function Widget({
   return (
     // Всё, кроме героя, — content-visibility: auto (.an-lazy): виджеты за
     // экраном браузер не считает и не рисует. Без этого смена периода
-    // перерисовывала все шестнадцать стеклянных карточек ленты сразу.
+    // перерисовывала все шестнадцать стеклянных карточек ленты сразу. При
+    // показе вкладки такой виджет появляется кадром-двумя позже остальных —
+    // поэтому тот, что стоит на первом экране, без неё (eager).
     <section
-      className={`an-in ${hero ? 'mx-4 mt-5' : 'an-lazy px-4 pb-10 pt-5 -mb-10'} ${className}`}
+      className={`an-in ${hero ? 'mx-4 mt-5' : `${eager ? '' : 'an-lazy '}px-4 pb-10 pt-5 -mb-10`} ${className}`}
       style={delay ? { animationDelay: `${delay}ms` } : undefined}
     >
       {(title || action) && (

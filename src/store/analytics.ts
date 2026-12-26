@@ -111,6 +111,28 @@ export const selectTrend: (s: State, g: TrendGranularity) => TrendBucket[] = mem
   (s, g) => [activeTransactions(s), s.account, s.currency, g, localDayKey(Date.now())],
 )
 
+/* ---------- Снимки стора для ленты ---------- */
+
+/**
+ * Состояние, каким его должна показать лента Аналитики: сам объект стора, но
+ * новый — только когда поменялось то, что виджеты читают. Подписка страницы
+ * сравнивает десяток ссылок, а обзор (проходы по всей истории) считает уже
+ * отложенная отрисовка ленты: раньше виджеты подписывались на selectOverview
+ * сами, и расчёт вместе с перерисовкой всех шестнадцати карточек сидел прямо в
+ * нажатии на стрелку периода (и в «Записать» на Главной — вкладка-сосед).
+ */
+export const selectFeedState: (s: State) => State = memo1(
+  (s) => s,
+  (s) => [...dataDeps(s), s.period, s.monthlyBudget, s.budgetMeta],
+)
+
+/** То же без периода и бюджета — для виджетов, которым период не важен. */
+export const selectDataState: (s: State) => State = memo1((s) => s, dataDeps)
+
+function dataDeps(s: State): readonly unknown[] {
+  return [activeTransactions(s), s.account, s.currency, s.customCategories, s.recurringManual, s.demoMode, localDayKey(Date.now())]
+}
+
 /* ---------- Обзор (первый сегмент Аналитики) ---------- */
 
 /** Сколько прошлых периодов берём для «обычной нормы» категории. */
@@ -150,11 +172,63 @@ function previousWindows(p: Period, n: number): { start: number; end: number }[]
  * счёта или лимита тело не выполняется вовсе.
  */
 export const selectOverview: (s: State) => Overview = memo1(
-  (s) => overviewFor(s, s.period, selectAccountTransactions(s)),
-  // Сегодняшний день — тоже зависимость: открытое через полночь приложение
-  // иначе показывало бы «сегодня» вчерашним.
-  (s) => [activeTransactions(s), s.period, s.account, s.currency, s.monthlyBudget, s.budgetMeta, s.customCategories, localDayKey(Date.now())],
+  (s) => overviewOf(s, s.period),
+  (s) => [...overviewDeps(s), s.period],
 )
+
+/** Всё, кроме периода, от чего зависит обзор. Сегодняшний день — тоже: открытое
+ *  через полночь приложение иначе показывало бы «сегодня» вчерашним. */
+const overviewDeps = (s: State): readonly unknown[] => [
+  activeTransactions(s),
+  s.account,
+  s.currency,
+  s.monthlyBudget,
+  s.budgetMeta,
+  s.customCategories,
+  s.recurringManual,
+  localDayKey(Date.now()),
+]
+
+/** Сколько посчитанных периодов помним. */
+const OVERVIEWS_KEPT = 12
+let kept: { deps: readonly unknown[]; byPeriod: Map<string, Overview> } | null = null
+
+/**
+ * Обзор периода с памятью: пока данные те же, уже виденный (или посчитанный
+ * заранее, warmPreviousOverview) период не считается второй раз. Расчёт —
+ * одна неделимая задача, ~20 мс под CPU ×4 на каждое нажатие стрелки.
+ */
+function overviewOf(s: State, period: Period): Overview {
+  const deps = overviewDeps(s)
+  if (!kept?.deps.every((d, i) => Object.is(d, deps[i]))) kept = { deps, byPeriod: new Map() }
+  const { byPeriod } = kept
+  const { start, end } = periodBounds(period)
+  const lo = +start
+  const hi = +end
+  const key = `${period.mode}:${lo}:${hi}`
+  const known = byPeriod.get(key)
+  if (known) return known
+  const cur = s.account ?? s.currency
+  const inPeriod =
+    period === s.period
+      ? selectAccountTransactions(s)
+      : activeTransactions(s).filter((t) => {
+          if (txCurrency(t, s) !== cur) return false
+          const x = parseDay(t.date)
+          return x >= lo && x < hi
+        })
+  const o = overviewFor(s, period, inPeriod)
+  if (byPeriod.size >= OVERVIEWS_KEPT) byPeriod.delete(byPeriod.keys().next().value!)
+  byPeriod.set(key, o)
+  return o
+}
+
+/** Прошлый период — заранее, в простое: назад листают чаще всего. */
+export function warmPreviousOverview(s: State) {
+  const p = s.period
+  if (p.mode === 'all' || p.mode === 'range') return
+  overviewOf(s, { ...p, anchor: dayjs(p.anchor).subtract(1, UNIT[p.mode]).format('YYYY-MM-DD') })
+}
 
 const localDayKeyIso = () => dayjs().format('YYYY-MM-DD')
 

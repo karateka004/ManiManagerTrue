@@ -1,7 +1,7 @@
 import { memo, type ComponentType, type ReactNode } from 'react'
 import { CalendarCheck, PiggyBank, Receipt, Sun, type LucideProps } from 'lucide-react'
 import { useStore } from '../../store/transactions'
-import { selectOverview } from '../../store/analytics'
+import type { Overview } from '../../lib/overview'
 import { formatMoney } from '../../lib/format'
 import { daysWord } from '../../lib/i18n'
 import { MASK } from '../../lib/clarity'
@@ -12,8 +12,7 @@ import { useAnT } from './text'
  * сбережения, покупки и дни без трат. Каждый — одно число и одна строка
  * пояснения; цвет пояснения — только когда есть с чем сравнить.
  */
-export const KpiGrid = memo(function KpiGrid() {
-  const o = useStore(selectOverview)
+export const KpiGrid = memo(function KpiGrid({ o }: { o: Overview }) {
   const lang = useStore((s) => s.lang)
   const t = useAnT()
   const money = (v: number) => formatMoney(Math.round(v), o.currency)
