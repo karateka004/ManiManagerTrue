@@ -9,7 +9,10 @@
  */
 export function replay(el: Element | null | undefined, cls: string) {
   if (!el) return
-  el.classList.remove(cls)
-  void (el as HTMLElement).offsetWidth
+  // Класса ещё нет — анимация начнётся и так, без раскладки посреди обработчика.
+  if (el.classList.contains(cls)) {
+    el.classList.remove(cls)
+    void (el as HTMLElement).offsetWidth
+  }
   el.classList.add(cls)
 }

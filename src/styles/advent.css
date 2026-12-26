@@ -318,7 +318,12 @@ html:not(.dark) .festive-sky {
 }
 .bx-week .is-we { color: rgb(255 170 150 / 0.85); }
 .bx-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
-.bx-cell { position: relative; aspect-ratio: 1; perspective: 260px; }
+/* Перспектива и обратная сторона нужны, только пока крышка летит (.is-opening): у
+   стоящих крышек они держали по отдельному слою композитора на каждую из 31
+   клетки — и на открытые, где крышки уже не видно. */
+.bx-cell { position: relative; aspect-ratio: 1; }
+.bx-cell.is-opening { perspective: 260px; }
+.bx-cell.is-opening .bx-lid { backface-visibility: hidden; }
 .bx-well {
   position: absolute;
   inset: 0;
@@ -359,7 +364,6 @@ html:not(.dark) .festive-sky {
   align-items: center;
   justify-content: center;
   transform-origin: 50% 0;
-  backface-visibility: hidden;
   box-shadow: inset 0 0 0 1px rgb(232 195 106 / 0.85), inset 0 0 0 3px rgb(0 0 0 / 0.12), 0 2px 3px rgb(0 0 0 / 0.4);
   transition: transform 720ms cubic-bezier(0.2, 1.2, 0.35, 1), opacity 300ms 500ms;
 }
@@ -377,6 +381,8 @@ html:not(.dark) .festive-sky {
 }
 .bx-lid.paper-0 .bx-num { color: #9a6b14; text-shadow: 0 1px 0 rgb(255 255 255 / 0.6); }
 .bx-cell.is-open .bx-lid { transform: rotateX(-118deg); opacity: 0; }
+/* Улетела — её нет: прозрачная крышка с 3D-поворотом всё равно была слоем. */
+.bx-cell.is-open:not(.is-opening) .bx-lid { display: none; }
 .bx-cell.is-today .bx-lid {
   overflow: hidden;
   background: linear-gradient(160deg, #fff0b8, #e7b745 55%, #b6801c);
@@ -595,7 +601,6 @@ html:not(.dark) .festive-sky {
   inset: 0 auto 0 0;
   border-radius: inherit;
   background: linear-gradient(90deg, #ffd166, #ff8a5b);
-  transition: width 700ms var(--ease-out);
 }
 .adv-bar b { position: absolute; top: 0; bottom: 0; width: 2px; background: rgb(255 255 255 / 0.85); }
 .adv-next {
@@ -619,7 +624,13 @@ html.anim-paused .festive-snow,
 html.anim-paused .bullfinch,
 html.anim-paused .ny-chip::after,
 html.anim-paused .bulbs,
-html.anim-paused .bx-cell.is-today .bx-lid::after {
+html.anim-paused .bx-cell.is-today .bx-lid::after,
+/* То же в скрытой вкладке: там их не видно, а кадры они просят (lib/panelRest). */
+.tab-panel[data-off] .festive-snow,
+.tab-panel[data-off] .bullfinch,
+.tab-panel[data-off] .ny-chip::after,
+.tab-panel[data-off] .bulbs,
+.tab-panel[data-off] .bx-cell.is-today .bx-lid::after {
   animation-play-state: paused;
 }
 /* Слабое устройство: вечные анимации стоят, а то, что без движения не имеет

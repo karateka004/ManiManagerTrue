@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Clock3, Coins } from 'lucide-react'
 import { useStore, RECORD_COINS } from '../store/transactions'
 import { coinsWord, useT, type TFunc } from '../lib/i18n'
@@ -15,6 +15,7 @@ import {
   getReward,
   featuredToday,
   discountedPrice,
+  rewardPrice,
   msToMidnight,
   DAILY_DISCOUNT_PCT,
   SHOP_KINDS,
@@ -24,6 +25,7 @@ import {
   type RewardKind,
 } from '../lib/rewards'
 import { RewardRow } from '../components/rewards/RewardRow'
+import { useRowsInSteps } from '../components/rewards/useRowsInSteps'
 import { festive, season } from '../lib/season'
 import { useAdventT } from '../components/advent/text'
 
@@ -70,17 +72,20 @@ function useDailyDeal(owned: string[]): string[] {
   }, [today])
 }
 
+const minutesToMidnight = () => Math.max(1, Math.ceil(msToMidnight() / 60_000))
+
 /** «через 5 ч 12 мин» до полуночи; тикает раз в полминуты, без секунд. */
 function useUntilMidnight(t: TFunc): string {
-  const [ms, setMs] = useState(() => msToMidnight())
+  // Минуты, а не мс: то же число экран не перерисовывает (с мс — каждый тик и
+  // второй раз сразу при открытии).
+  const [minutes, setMinutes] = useState(minutesToMidnight)
   const active = useTabActive()
   useEffect(() => {
-    setMs(msToMidnight())
+    setMinutes(minutesToMidnight())
     if (!active) return
-    const id = setInterval(() => setMs(msToMidnight()), 30_000)
+    const id = setInterval(() => setMinutes(minutesToMidnight()), 30_000)
     return () => clearInterval(id)
   }, [active])
-  const minutes = Math.max(1, Math.ceil(ms / 60_000))
   const h = Math.floor(minutes / 60)
   const m = minutes % 60
   return h > 0 ? t('time.hm', { h, m }) : t('time.m', { m })
@@ -107,27 +112,29 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
   // тем, у кого есть её вещи (надеть их больше негде).
   const adventOwned = ADVENT_REWARDS.filter((r) => owned.includes(r.id)).length
   const showAdvent = festive(season()) || adventOwned > 0
-  const { trackRef, pillRef } = useSegPill<HTMLDivElement>(tab)
-  // Чипы видов не помещаются на узком экране — правый край тает, чтобы было
-  // видно, что ряд прокручивается (иначе «Эффекты» не найти).
-  const [chipsOverflow, setChipsOverflow] = useState(false)
-  useEffect(() => {
-    const el = trackRef.current
-    if (!el) return
-    const check = () => setChipsOverflow(el.scrollWidth - el.clientWidth > 2 && el.scrollLeft + el.clientWidth < el.scrollWidth - 2)
-    check()
-    el.addEventListener('scroll', check, { passive: true })
-    window.addEventListener('resize', check)
-    document.fonts?.ready.then(check)
-    return () => {
-      el.removeEventListener('scroll', check)
-      window.removeEventListener('resize', check)
-    }
-  }, [trackRef])
-  // Выбранный вид — в видимую часть ряда (только сам ряд, не страницу).
-  useKeepSegVisible(trackRef, tab)
 
-  const open = (reward: RewardDef, price?: number) => setProduct({ reward, price })
+  const open = useCallback((reward: RewardDef, price?: number) => setProduct({ reward, price }), [])
+  const equipped = useStore((s) => s.equipped)
+  const adventBadge = at('shop.badge')
+  const row = (r: RewardDef, key: string = r.id, priceOverride?: number) => (
+    <RewardRow
+      key={key}
+      reward={r}
+      lang={lang}
+      owned={owned.includes(r.id)}
+      equipped={equipped[r.kind] === r.id}
+      affordable={coins >= (priceOverride ?? rewardPrice(r))}
+      adventBadge={adventBadge}
+      priceOverride={priceOverride}
+      onOpen={open}
+    />
+  )
+
+  // Строки идут подряд через все три списка: сразу — первый экран, остальное следом.
+  const adventRows = showAdvent ? ADVENT_REWARDS.length : 0
+  const rows = useRowsInSteps(adventRows + featured.length + items.length + 1)
+  const featuredRows = rows - adventRows
+  const kindRows = featuredRows - featured.length
 
   return (
     <div className="pb-28">
@@ -154,14 +161,12 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
           footer={at('shop.hint', { n: adventOwned, total: ADVENT_REWARDS.length })}
           bodyClassName="stagger"
         >
-          {ADVENT_REWARDS.map((r) => (
-            <RewardRow key={'ny-' + r.id} reward={r} onOpen={open} />
-          ))}
+          {ADVENT_REWARDS.slice(0, rows).map((r) => row(r, 'ny-' + r.id))}
         </Group>
       )}
 
       {/* Витрина дня — группой строк, со сроком до обновления */}
-      {featured.length > 0 && (
+      {featured.length > 0 && featuredRows > 0 && (
         <Group
           className="mx-4 mt-5"
           title={
@@ -180,65 +185,92 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
           }
           bodyClassName="stagger"
         >
-          {featured.map((r) => (
-            <RewardRow key={'f-' + r.id} reward={r} priceOverride={discountedPrice(r)} onOpen={open} />
-          ))}
+          {featured.slice(0, featuredRows).map((r) => row(r, 'f-' + r.id, discountedPrice(r)))}
         </Group>
       )}
 
-      {/* Виды наград — чипы с плашкой, прокрутка вбок на узком экране */}
-      <div
-        ref={trackRef}
-        className="no-scrollbar relative mx-4 mt-6 flex gap-1 overflow-x-auto rounded-full bg-surface-sunken p-1"
-        style={
-          chipsOverflow
-            ? {
-                WebkitMaskImage: 'linear-gradient(90deg, #000 calc(100% - 32px), transparent)',
-                maskImage: 'linear-gradient(90deg, #000 calc(100% - 32px), transparent)',
-              }
-            : undefined
-        }
-      >
-        <span ref={pillRef} className="seg-pill" aria-hidden />
-        {SHOP_KINDS.map((k) => (
-          <button
-            key={k}
-            onClick={() => { hapticSelect(); setTab(k) }}
-            aria-pressed={tab === k}
-            className={`seg-slot shrink-0 grow whitespace-nowrap rounded-full px-2 py-1.5 text-[13px] font-semibold transition-colors duration-200 ${
-              tab === k ? 'seg-on text-ink' : 'text-ink-muted'
-            }`}
+      {kindRows > 0 && (
+        <>
+          <KindChips tab={tab} onChange={setTab} />
+
+          {/* Смена вида — список заново каскадом (key) */}
+          <Group
+            key={tab}
+            className="mx-4 mt-3"
+            bodyClassName="stagger"
+            footer={t('roadpass.owned_count', { n: ownedCount, total: SHOP_REWARDS.length })}
           >
-            {t(KIND_LABEL[k])}
-          </button>
-        ))}
-      </div>
+            {items.slice(0, kindRows).map((r) => row(r))}
+          </Group>
 
-      {/* Смена вида — список заново каскадом (key) */}
-      <Group
-        key={tab}
-        className="mx-4 mt-3"
-        bodyClassName="stagger"
-        footer={t('roadpass.owned_count', { n: ownedCount, total: SHOP_REWARDS.length })}
-      >
-        {items.map((r) => (
-          <RewardRow key={r.id} reward={r} onOpen={open} />
-        ))}
-      </Group>
-
-      {/* Откуда берутся монеты — без этого цена в 600 читается как стена. */}
-      <div className="mx-4 mt-5 flex items-start gap-3 rounded-3xl bg-surface-sunken/60 px-4 py-3.5">
-        <Coins size={18} strokeWidth={2} className="mt-0.5 shrink-0 text-ink-subtle" />
-        <p className="caption leading-snug text-ink-muted">
-          {t('shop.earn', { n: RECORD_COINS, word: coinsWord(lang, RECORD_COINS) })}
-        </p>
-      </div>
+          {/* Откуда берутся монеты — без этого цена в 600 читается как стена. */}
+          <div className="mx-4 mt-5 flex items-start gap-3 rounded-3xl bg-surface-sunken/60 px-4 py-3.5">
+            <Coins size={18} strokeWidth={2} className="mt-0.5 shrink-0 text-ink-subtle" />
+            <p className="caption leading-snug text-ink-muted">
+              {t('shop.earn', { n: RECORD_COINS, word: coinsWord(lang, RECORD_COINS) })}
+            </p>
+          </div>
+        </>
+      )}
 
       {seenProduct.current && (
         <Suspense fallback={null}>
           <ProductSheet reward={product?.reward ?? null} priceOverride={product?.price} onClose={() => setProduct(null)} />
         </Suspense>
       )}
+    </div>
+  )
+}
+
+/** Виды наград — чипы с плашкой, прокрутка вбок на узком экране. */
+function KindChips({ tab, onChange }: { tab: RewardKind; onChange: (k: RewardKind) => void }) {
+  const t = useT()
+  const { trackRef, pillRef } = useSegPill<HTMLDivElement>(tab)
+  // Чипы видов не помещаются на узком экране — правый край тает, чтобы было
+  // видно, что ряд прокручивается (иначе «Эффекты» не найти).
+  const [chipsOverflow, setChipsOverflow] = useState(false)
+  useEffect(() => {
+    const el = trackRef.current
+    if (!el) return
+    const check = () => setChipsOverflow(el.scrollWidth - el.clientWidth > 2 && el.scrollLeft + el.clientWidth < el.scrollWidth - 2)
+    check()
+    el.addEventListener('scroll', check, { passive: true })
+    window.addEventListener('resize', check)
+    document.fonts?.ready.then(check)
+    return () => {
+      el.removeEventListener('scroll', check)
+      window.removeEventListener('resize', check)
+    }
+  }, [trackRef])
+  // Выбранный вид — в видимую часть ряда (только сам ряд, не страницу).
+  useKeepSegVisible(trackRef, tab)
+
+  return (
+    <div
+      ref={trackRef}
+      className="no-scrollbar relative mx-4 mt-6 flex gap-1 overflow-x-auto rounded-full bg-surface-sunken p-1"
+      style={
+        chipsOverflow
+          ? {
+              WebkitMaskImage: 'linear-gradient(90deg, #000 calc(100% - 32px), transparent)',
+              maskImage: 'linear-gradient(90deg, #000 calc(100% - 32px), transparent)',
+            }
+          : undefined
+      }
+    >
+      <span ref={pillRef} className="seg-pill" aria-hidden />
+      {SHOP_KINDS.map((k) => (
+        <button
+          key={k}
+          onClick={() => { hapticSelect(); onChange(k) }}
+          aria-pressed={tab === k}
+          className={`seg-slot shrink-0 grow whitespace-nowrap rounded-full px-2 py-1.5 text-[13px] font-semibold transition-colors duration-200 ${
+            tab === k ? 'seg-on text-ink' : 'text-ink-muted'
+          }`}
+        >
+          {t(KIND_LABEL[k])}
+        </button>
+      ))}
     </div>
   )
 }

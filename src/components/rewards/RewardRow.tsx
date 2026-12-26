@@ -1,16 +1,23 @@
+import { memo } from 'react'
 import { Check, Gift } from 'lucide-react'
 import { CoinAmount } from './CoinAmount'
 import { useStore } from '../../store/transactions'
-import { useT } from '../../lib/i18n'
+import { translate, type Lang } from '../../lib/i18n'
 import '../../lib/dict/items'
 import '../../lib/dict/progress'
 import { hapticSelect, hapticTap } from '../../lib/telegram'
 import { rewardPrice, type RewardDef } from '../../lib/rewards'
 import { RewardThumb } from './RewardPreview'
-import { useAdventT } from '../advent/text'
 
 interface Props {
   reward: RewardDef
+  lang: Lang
+  owned: boolean
+  equipped: boolean
+  /** Хватает ли монет (по цене строки — со скидкой, если она есть). */
+  affordable: boolean
+  /** Подпись вещи новогодней коллекции вместо цены («Из окошка»). */
+  adventBadge: string
   /** Скидочная цена (витрина дня). Если задана и меньше обычной — показываем скидку. */
   priceOverride?: number
   /** Открыть шторку товара: примерка и покупка там. */
@@ -24,20 +31,16 @@ interface Props {
  * открывает шторку с примеркой, ценой и «Купить». Купленное можно надеть
  * прямо отсюда (это не тратит монет). Точка редкости убрана: редкость и так
  * видна по цене, а в шторке названа словом.
+ *
+ * Стор читает сам Магазин и отдаёт готовое: строк тут под тридцать, и подписки
+ * каждой (семь на строку) заметно удлиняли открытие экрана.
  */
-export function RewardRow({ reward, priceOverride, onOpen }: Props) {
-  const t = useT()
-  const at = useAdventT()
-  const equippedId = useStore((s) => s.equipped[reward.kind])
-  const owned = useStore((s) => s.owned.includes(reward.id))
-  const coins = useStore((s) => s.coins)
-  const equipReward = useStore((s) => s.equipReward)
-  const equipped = equippedId === reward.id
+export const RewardRow = memo(function RewardRow({ reward, lang, owned, equipped, affordable, adventBadge, priceOverride, onOpen }: Props) {
+  const t = (key: string) => translate(lang, key)
 
   const fullPrice = rewardPrice(reward)
   const price = priceOverride ?? fullPrice
   const discounted = priceOverride != null && priceOverride < fullPrice
-  const affordable = coins >= price
 
   const open = () => {
     hapticSelect()
@@ -48,7 +51,7 @@ export function RewardRow({ reward, priceOverride, onOpen }: Props) {
     e.stopPropagation()
     if (!owned || equipped) return
     hapticTap()
-    equipReward(reward.kind, reward.id)
+    useStore.getState().equipReward(reward.kind, reward.id)
   }
 
   // Строка — не <button>: внутри неё настоящая кнопка «Надеть», а кнопка в
@@ -102,7 +105,7 @@ export function RewardRow({ reward, priceOverride, onOpen }: Props) {
           // Вещь новогодней коллекции не продаётся — она в окошке адвента.
           <span className="flex shrink-0 items-center gap-1 rounded-full bg-surface-sunken px-3 py-1.5 text-[12px] font-bold text-ink-muted">
             <Gift size={13} strokeWidth={2.4} />
-            {at('shop.badge')}
+            {adventBadge}
           </span>
         ) : (
           <span
@@ -119,4 +122,4 @@ export function RewardRow({ reward, priceOverride, onOpen }: Props) {
       </span>
     </div>
   )
-}
+})

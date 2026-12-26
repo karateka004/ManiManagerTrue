@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useRef, type ReactNode } from 'react'
 import { Check, ChevronUp, Coins, Flame, Gift, Lightbulb, Lock, PackageOpen, Snowflake, Sparkles } from 'lucide-react'
 import { useStore } from '../../../store/transactions'
 import { coinsWord, daysWord, useT } from '../../../lib/i18n'
@@ -49,10 +49,11 @@ export function Reveal({
   onAction: (action: AdventAction, question?: string) => void
   canAsk: boolean
 }) {
-  const [shown, setShown] = useState(state)
-  useEffect(() => {
-    if (state) setShown(state)
-  }, [state])
+  // Ref, а не состояние с эффектом: карточка появляется тем же рендером, что и
+  // раскрытие, а не вторым следом.
+  const last = useRef(state)
+  if (state) last.current = state
+  const shown = last.current
   return (
     <div className={`adv-reveal ${state ? 'is-open' : ''}`} data-advent-reveal={state ? state.mode : undefined}>
       <div className="adv-reveal-clip">

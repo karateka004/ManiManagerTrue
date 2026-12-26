@@ -26,6 +26,7 @@ import { computeXp, levelFor } from './lib/levels'
 import { giftsFor } from './lib/rewards'
 import { lazyRetry } from './lib/lazyRetry'
 import { whenIdle } from './lib/idle'
+import { keepPanelAtRest } from './lib/panelRest'
 import { useBackButton } from './lib/useBackButton'
 import { requestAdventFocus, resetRewardsNav, rewardsNav } from './lib/rewardsNav'
 import { useSwipeNav, type SwipeDir, type SwipeHost } from './lib/useSwipeNav'
@@ -697,6 +698,7 @@ function Prewarm({ panel }: { panel: { readonly current: HTMLElement | null } })
       }),
     [panel],
   )
+  useEffect(() => (panel.current ? keepPanelAtRest(panel.current) : undefined), [panel])
   return null
 }
 

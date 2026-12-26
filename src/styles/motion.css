@@ -183,21 +183,29 @@ button.row:active,
 }
 .flash-row { animation: flash-row 1400ms var(--ease-out); }
 
-/* ---------- Скелетон загрузки ---------- */
+/* ---------- Скелетон загрузки ----------
+   Блик — полоса втрое шире силуэта, едет сдвигом на композиторе. Та же картина через
+   background-position перерисовывала все сорок силуэтов рейтинга каждый кадр. */
 .skeleton {
+  position: relative;
+  overflow: hidden;
+  border-radius: 999px;
+}
+.skeleton::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 300%;
   background: linear-gradient(
     90deg,
     rgb(var(--c-surface-sunken)) 25%,
     rgb(var(--c-surface-sunken) / 0.45) 45%,
     rgb(var(--c-surface-sunken)) 65%
   );
-  background-size: 300% 100%;
   animation: skeleton 1.3s ease-in-out infinite;
-  border-radius: 999px;
 }
 @keyframes skeleton {
-  from { background-position: 100% 0; }
-  to { background-position: 0 0; }
+  from { transform: translate3d(-66.6667%, 0, 0); }
 }
 
 /* ---------- Плавное раскрытие ----------
@@ -301,12 +309,8 @@ button.row:active,
   position: absolute;
   left: 0;
   top: 0;
-  width: var(--sz, 8px);
-  height: var(--sz, 8px);
-  margin: calc(var(--sz, 8px) / -2) 0 0 calc(var(--sz, 8px) / -2);
   border-radius: 999px;
   will-change: transform, opacity;
-  animation: fx-burst var(--dur, 820ms) cubic-bezier(0.12, 0.7, 0.3, 1) forwards;
 }
 .fx-p.fx-rect { border-radius: 2px; }
 /* Звезда — четырёхлучевая «искра», как блик на стекле. */
@@ -329,14 +333,6 @@ button.row:active,
 }
 html:not(.dark) .fx-p.fx-snow { box-shadow: 0 0 0 1px rgb(96 165 250 / 0.5); }
 html:not(.dark) .fx-p.fx-flake { filter: drop-shadow(0 0 1px rgb(59 130 246 / 0.7)); }
-@keyframes fx-burst {
-  0% { transform: translate3d(var(--x0), var(--y0), 0) scale(0.3) rotate(0deg); opacity: 1; }
-  65% { opacity: 1; }
-  100% {
-    transform: translate3d(calc(var(--x0) + var(--dx)), calc(var(--y0) + var(--dy)), 0) scale(var(--s, 1)) rotate(var(--rot, 0deg));
-    opacity: 0;
-  }
-}
 /* Монетка, летящая к счётчику: дуга через верхнюю точку. */
 .fx-coin {
   position: absolute;
@@ -350,15 +346,7 @@ html:not(.dark) .fx-p.fx-flake { filter: drop-shadow(0 0 1px rgb(59 130 246 / 0.
   background: #f5b524;
   box-shadow: inset 0 0 0 2px #d9921a;
   will-change: transform, opacity;
-  animation: fx-fly var(--dur, 760ms) cubic-bezier(0.5, 0, 0.3, 1) forwards;
-  animation-delay: var(--delay, 0ms);
   opacity: 0;
-}
-@keyframes fx-fly {
-  0% { transform: translate3d(var(--x0), var(--y0), 0) scale(0.6); opacity: 0; }
-  12% { opacity: 1; transform: translate3d(var(--x0), var(--y0), 0) scale(1); }
-  55% { transform: translate3d(var(--xm), var(--ym), 0) scale(1.05); opacity: 1; }
-  100% { transform: translate3d(var(--x1), var(--y1), 0) scale(0.55); opacity: 0.2; }
 }
 /* «+30 XP» — всплывает над кнопкой и тает. */
 .fx-float {
@@ -479,5 +467,5 @@ html:not(.dark) .fx-p.fx-flake { filter: drop-shadow(0 0 1px rgb(59 130 246 / 0.
   }
   .odo-roll { animation: none !important; }
   .seg-pill, .reveal, .press, .press-soft, .press-icon { transition: none !important; }
-  .skeleton { animation: none; }
+  .skeleton::before { animation: none; }
 }
