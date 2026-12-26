@@ -44,10 +44,11 @@ const FIRST = (() => {
 
 /**
  * Список живёт отдельно и монтируется вместе с листом: сначала релизы первого
- * экрана, остальные восемьдесят — по одному в простое, когда шторка уже встала.
+ * экрана, остальные восемьдесят — по четыре в простое, когда шторка уже встала (по
+ * одному быстрая прокрутка догоняла конец списка и упиралась в него).
  */
 function ReleaseList({ seenVersion }: { seenVersion: string }) {
-  const shown = useGrow(RELEASES.length, FIRST, 1, { delay: AFTER_SHEET })
+  const shown = useGrow(RELEASES.length, FIRST, 4, { delay: AFTER_SHEET })
   return (
     <div className="flex flex-col gap-3">
       {RELEASES.slice(0, shown).map((r) => (
