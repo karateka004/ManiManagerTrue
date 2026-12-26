@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useCallback, useEffect, useState, useMemo, useRef } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useState, useMemo, useRef } from 'react'
 import type { MouseEvent as ReactMouseEvent, PointerEvent as ReactPointerEvent, RefObject } from 'react'
 import { Calendar, Plus, Delete, Check, X, Trash2, Hash, Keyboard, Shapes, RotateCcw, Repeat } from 'lucide-react'
 import {
@@ -326,7 +326,7 @@ function AddForm({
   // содержимому, и видно всю форму; сумма разворачивает обратно. Двойное
   // касание закрывает шторку. Каждое открытие — снова с клавиатурой (форма
   // монтируется заново).
-  const [keypadOpen, setKeypadOpen] = useState(true)
+  const [keypadOpen, setKeypadOpen, panelRef] = useFold()
   const keypadRef = useRef<HTMLDivElement>(null)
   const disarm = useRef<(() => void) | null>(null)
   // Свёрнутые клавиши не берут фокус и не читаются диктором.
@@ -341,7 +341,7 @@ function AddForm({
     const fold = () => setKeypadOpen(false)
     pad.addEventListener('tour-fold', fold)
     return () => pad.removeEventListener('tour-fold', fold)
-  }, [])
+  }, [setKeypadOpen])
   useEffect(() => () => disarm.current?.(), [])
   const showKeypad = () => {
     hapticSelect()
@@ -741,12 +741,9 @@ function AddForm({
       {/* Карточка операции (2.14): та запись, что получится, — цвет и значок
           категории, сумма, день, валюта и заметка прямо в ней. Нажатие на сумму
           возвращает свёрнутую клавиатуру. */}
-      {/* Цвет текста меняется вместе с градиентом, без перехода: он наследуется, и
-          каждый кадр пересчитывал всю карточку, а чипы .press тянули свой переход
-          следом — полсекунды кадров по 10–15 мс на каждый выбор категории. */}
       <div data-tour="amount" data-value={numeric} className="shrink-0 px-4 pb-2">
         <div
-          className={`rounded-[22px] px-4 pb-3 pt-3 [@media(max-height:700px)]:pb-2 [@media(max-height:700px)]:pt-2 transition-[background-color] duration-300 ${paint ? '' : 'bg-surface-sunken text-ink'}`}
+          className={`rounded-[22px] px-4 pb-3 pt-3 [@media(max-height:700px)]:pb-2 [@media(max-height:700px)]:pt-2 transition-[background-color,color] duration-300 ${paint ? '' : 'bg-surface-sunken text-ink'}`}
           style={paint ? { background: paint.background, color: paint.color } : undefined}
         >
           <div className="flex min-w-0 items-center gap-2">
@@ -965,8 +962,9 @@ function AddForm({
           тогда «Записать» — кнопкой во всю ширину. Промах между клавишами
           клавиатуру не сворачивает (data-tap-keep). */}
       <div
+        ref={panelRef}
         data-tap-keep
-        className="shrink-0 border-t border-hairline bg-surface-raised px-3 pt-1.5"
+        className="pad-panel shrink-0 border-t border-hairline bg-surface-raised px-3 pt-1.5"
         style={{ paddingBottom: 'calc(var(--safe-bottom, 0px) + 10px)' }}
       >
         <div
@@ -991,7 +989,7 @@ function AddForm({
           </div>
         </div>
         {!keypadOpen && (
-          <div className="flex gap-2 pt-1">
+          <div className="pad-save flex gap-2 pt-1">
             <button
               onClick={showKeypad}
               aria-label={tr('add.show_keypad')}
@@ -1016,6 +1014,62 @@ function AddForm({
       </div>
     </div>
   )
+}
+
+/**
+ * Клавиатура свёрнута или развёрнута — и плавный переход между ними. Раскладка
+ * сразу конечная; лист и низ с клавишами стартуют с прежних мест и доезжают
+ * сдвигом. `translate`, а не `transform`: тот у листа ведёт framer (выезд, уход).
+ * Прежнее место — по рамкам на экране, поэтому можно передумать на полпути.
+ */
+function useFold() {
+  const [open, setOpen] = useState(true)
+  const panel = useRef<HTMLDivElement>(null)
+  const from = useRef<{ sheet: number; panel: number } | null>(null)
+  const settle = useRef<(() => void) | null>(null)
+  const places = () => {
+    const el = panel.current
+    const sheet = el?.closest('[role="dialog"]')
+    return el && sheet ? { sheet: sheet.getBoundingClientRect().top, panel: el.getBoundingClientRect().top } : null
+  }
+  const toggle = useCallback((next: boolean) => {
+    from.current = places()
+    setOpen(next)
+  }, [])
+  useLayoutEffect(() => {
+    const was = from.current
+    const el = panel.current
+    from.current = null
+    if (!was || !el) return
+    settle.current?.()
+    const now = places()
+    if (!now || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const sheet = was.sheet - now.sheet
+    const inner = was.panel - now.panel - sheet
+    const moves: Animation[] = []
+    const slide = (node: Element | null | undefined, y: number) => {
+      if (!node?.animate || Math.abs(y) < 0.5) return
+      moves.push(node.animate({ translate: [`0 ${y}px`, '0 0'] }, { duration: 300, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }))
+    }
+    slide(el.closest('[role="dialog"]')?.parentElement, sheet)
+    slide(el, inner)
+    // Строка «Записать» стоит на своём месте внизу, пока лист и клавиши едут.
+    slide(el.querySelector('.pad-save'), -(sheet + inner))
+    if (!moves.length) return
+    el.classList.add('is-moving')
+    // Низкий экран: клавиши наезжают на категории, и форма уже стала короче —
+    // держим её прежней высоты, пока низ её не накрыл, иначе под ним пустота.
+    const form = el.previousElementSibling as HTMLElement | null
+    if (form && inner > 0) form.style.marginBottom = `${-inner}px`
+    settle.current = () => {
+      settle.current = null
+      moves.forEach((a) => a.cancel())
+      el.classList.remove('is-moving')
+      if (form) form.style.marginBottom = ''
+    }
+    moves[0].onfinish = settle.current
+  }, [open])
+  return [open, toggle, panel] as const
 }
 
 /** Повтор частых операций чипами. memo — от набора суммы не зависит. */

@@ -11,8 +11,9 @@
 }
 .char-in { display: inline-block; animation: char-in 140ms var(--ease-out); }
 
-/* Чипы карточки перекрашиваются вместе с ней, сразу: плавным — только нажатие. */
-.card-chip { transition-property: transform !important; }
+/* Цвет чипов ведёт переход самой карточки (он наследуется); свой переход .press
+   начинался заново на каждом её кадре и тянулся ещё 200 мс. */
+.card-chip { transition-property: transform, background-color !important; }
 
 /* Выбранная категория: кольцо и плотнее фон — слоем, проявляется и гаснет. */
 .cat-on {
@@ -22,15 +23,14 @@
 @keyframes cat-on { from { opacity: 0; } }
 
 /* ---------- Клавиатура шторки операции ----------
-   Касание пустого места сворачивает её: строка сетки 1fr → 0fr, и лист (он по
-   содержимому) плавно садится — видно всю форму. Клавиши уходят вниз и гаснут
-   одним слоем (transform и opacity — на композиторе); раскладка на каждом кадре
-   — только внутри листа, страницу под ним это не трогает. Кривая с быстрым
-   стартом: отклик виден с первого кадра. */
+   Касание пустого места сворачивает её, и лист (он по содержимому) плавно садится
+   — видно всю форму. Раскладка сразу конечная, а едут слои: лист, низ с
+   клавишами и строка «Записать» — сдвигом translate на композиторе (useFold в
+   AddTransactionSheet). Раньше высоту строки вела сетка 1fr → 0fr: стиль,
+   раскладка и рисование всей шторки на каждом кадре. */
 .keypad-fold {
   display: grid;
   grid-template-rows: 1fr;
-  transition: grid-template-rows 300ms var(--ease-out);
 }
 .keypad-fold > div {
   min-height: 0;
@@ -44,6 +44,20 @@
   opacity: 0;
   transform: translateY(24px);
 }
+/* Пока едет: клавиши видны и за своей (уже нулевой) строкой, «Записать» лежит
+   поверх них, а под низом — его же фон: лист сел не весь, и там был бы просвет. */
+.pad-panel { position: relative; isolation: isolate; }
+.pad-panel.is-moving .keypad-fold > div { overflow: visible; }
+.pad-panel.is-moving .pad-save { position: relative; background: inherit; }
+.pad-panel.is-moving::after,
+.pad-panel.is-moving .pad-save::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 60vh;
+  background: inherit;
+}
+.pad-panel.is-moving::after { z-index: -1; }
 
 /* ---------- Перестановка категорий в шторке записи (2.14) ----------
    Плитки покачиваются, пока включён режим; поднятая — крупнее, с тенью.
@@ -60,5 +74,5 @@ html.anim-paused .cat-editing .cat-tile, html.perf-low .cat-editing .cat-tile { 
 /* Меньше движения (общий список — в styles/motion.css). */
 @media (prefers-reduced-motion: reduce) {
   .char-in { animation: none !important; }
-  .keypad-fold, .keypad-fold > div > * { transition: none !important; }
+  .keypad-fold > div > * { transition: none !important; }
 }
