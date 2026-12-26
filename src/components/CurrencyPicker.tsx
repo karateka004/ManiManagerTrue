@@ -1,4 +1,4 @@
-import { useDeferredValue, useEffect, useMemo, useState } from 'react'
+import { memo, useCallback, useDeferredValue, useMemo, useRef, useState } from 'react'
 import { Check, Search, X } from 'lucide-react'
 import { BottomSheet } from './ui/BottomSheet'
 import { Group, Row } from './ui/Group'
@@ -7,9 +7,10 @@ import { getCurrency, type Currency } from '../lib/currencies'
 import { currencyName, currenciesByName, POPULAR_CURRENCIES, searchCurrencies } from '../lib/currencyInfo'
 import { detectCurrency } from '../lib/currencyDetect'
 import { useStore } from '../store/transactions'
-import { useT, type Lang, type TFunc } from '../lib/i18n'
+import { useT, type Lang } from '../lib/i18n'
 import '../lib/dict/entry'
 import { hapticSelect } from '../lib/telegram'
+import { AFTER_SHEET, useGrow } from '../lib/useGrow'
 
 interface Props {
   open: boolean
@@ -37,15 +38,31 @@ interface Props {
  */
 export function CurrencyPicker({ open, onClose, value, onPick, title, subtitle, z }: Props) {
   const t = useT()
+  return (
+    <BottomSheet
+      open={open}
+      onClose={onClose}
+      layout="flex"
+      height="86vh"
+      z={z}
+      title={title ?? t('cur.title')}
+      subtitle={subtitle}
+    >
+      <PickerBody value={value} onPick={onPick} onClose={onClose} />
+    </BottomSheet>
+  )
+}
+
+/**
+ * Поле и список — отдельно от того, кто рисует BottomSheet: буква перерисовывала сам
+ * лист, и framer заново мерил его. Монтируется с открытием — поиск каждый раз чистый.
+ */
+function PickerBody({ value, onPick, onClose }: Pick<Props, 'value' | 'onPick' | 'onClose'>) {
+  const t = useT()
   const lang = useStore((s) => s.lang)
   const [query, setQuery] = useState('')
   // Поиск по 92 строкам дешёвый, но перерисовка списка — нет: набор не ждёт её.
   const deferred = useDeferredValue(query)
-
-  // Каждое открытие — с чистого поиска.
-  useEffect(() => {
-    if (open) setQuery('')
-  }, [open])
 
   // Валюта по региону — вторая в частых (после выбранной), с подписью.
   const detected = useMemo(() => {
@@ -67,34 +84,25 @@ export function CurrencyPicker({ open, onClose, value, onPick, title, subtitle, 
   const all = useMemo(() => currenciesByName(lang), [lang])
   const results = useMemo(() => (deferred.trim() ? searchCurrencies(deferred, lang) : null), [deferred, lang])
 
-  const pick = (code: Currency) => {
+  const act = useRef({ onPick, onClose })
+  act.current = { onPick, onClose }
+  const pick = useCallback((code: Currency) => {
     hapticSelect()
-    onPick(code)
-    onClose()
-  }
+    act.current.onPick(code)
+    act.current.onClose()
+  }, [])
+
+  // Частые закрывают первый экран, девяносто флагов под ними дорисовываются в
+  // простое, когда шторка встала.
+  const list = results ?? all
+  const shown = useGrow(list.length, Math.ceil(screen.height / 50), 5, { key: results, delay: results ? 300 : AFTER_SHEET })
 
   const row = (code: Currency) => (
-    <CurrencyRow
-      key={code}
-      code={code}
-      lang={lang}
-      t={t}
-      active={code === value}
-      regional={code === detected}
-      onPick={pick}
-    />
+    <CurrencyRow key={code} code={code} lang={lang} active={code === value} regional={code === detected} onPick={pick} />
   )
 
   return (
-    <BottomSheet
-      open={open}
-      onClose={onClose}
-      layout="flex"
-      height="86vh"
-      z={z}
-      title={title ?? t('cur.title')}
-      subtitle={subtitle}
-    >
+    <>
       <div className="shrink-0 px-4 pb-3">
         <label className="flex items-center gap-2.5 rounded-2xl bg-surface-sunken px-3.5 py-2.5">
           <Search size={17} strokeWidth={2.2} className="shrink-0 text-ink-subtle" aria-hidden />
@@ -132,7 +140,7 @@ export function CurrencyPicker({ open, onClose, value, onPick, title, subtitle, 
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
         {results ? (
           results.length > 0 ? (
-            <Group>{results.map(row)}</Group>
+            <Group>{results.slice(0, shown).map(row)}</Group>
           ) : (
             <div className="px-2 pt-8 text-center">
               <div className="text-[15px] font-semibold text-ink">{t('cur.empty', { q: query.trim() })}</div>
@@ -143,30 +151,29 @@ export function CurrencyPicker({ open, onClose, value, onPick, title, subtitle, 
           <>
             <Group title={t('cur.popular')}>{top.map(row)}</Group>
             <Group className="mt-5" title={t('cur.all')}>
-              {all.map(row)}
+              {all.slice(0, shown).map(row)}
             </Group>
           </>
         )}
       </div>
-    </BottomSheet>
+    </>
   )
 }
 
-function CurrencyRow({
+const CurrencyRow = memo(function CurrencyRow({
   code,
   lang,
-  t,
   active,
   regional,
   onPick,
 }: {
   code: Currency
   lang: Lang
-  t: TFunc
   active: boolean
   regional: boolean
   onPick: (code: Currency) => void
 }) {
+  const t = useT()
   const symbol = getCurrency(code).symbol
   return (
     <Row
@@ -184,4 +191,4 @@ function CurrencyRow({
       onClick={() => onPick(code)}
     />
   )
-}
+})

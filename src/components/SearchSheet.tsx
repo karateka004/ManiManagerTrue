@@ -1,14 +1,17 @@
-import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
 import { BottomSheet } from './ui/BottomSheet'
 import { CategoryIcon } from './icons/CategoryIcon'
 import { useStore, selectAllCategories, type Transaction } from '../store/transactions'
+import type { Category } from '../store/categories'
 import { categoryName } from '../lib/categoryNames'
-import { useT } from '../lib/i18n'
+import { useT, type Lang } from '../lib/i18n'
 import '../lib/dict/entry'
-import { formatMoney, dayjs } from '../lib/format'
+import { formatMoney, dayjs, type Currency } from '../lib/format'
 import { hapticSelect } from '../lib/telegram'
 import { MASK } from '../lib/clarity'
+import { AFTER_SHEET, useGrow } from '../lib/useGrow'
+import { whenIdle } from '../lib/idle'
 
 interface Props {
   open: boolean
@@ -53,11 +56,11 @@ function SearchBody({ open, onClose, onEditTx }: Props) {
   const transactions = useStore((s) => s.transactions)
   const categories = useStore(selectAllCategories)
   const lang = useStore((s) => s.lang)
-  const globalCurrency = useStore((s) => s.currency)
   const track = useStore((s) => s.track)
   const t = useT()
 
   const [query, setQuery] = useState('')
+  const [warm, setWarm] = useState(false)
   const inputRef = useRef<HTMLInputElement>(null)
 
   // Открыли — очищаем прошлый запрос и ставим фокус в поле.
@@ -65,14 +68,23 @@ function SearchBody({ open, onClose, onEditTx }: Props) {
     if (!open) return
     setQuery('')
     const id = setTimeout(() => inputRef.current?.focus(), 350)
-    return () => clearTimeout(id)
+    let idle = () => {}
+    const id2 = setTimeout(() => { idle = whenIdle(() => setWarm(true)) }, AFTER_SHEET)
+    return () => { clearTimeout(id); clearTimeout(id2); idle() }
   }, [open])
 
   const byId = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
 
+  // «3 130», как сумма написана на экране, — это 3130 в индексе.
+  const q = fold(query.trim()).replace(/(\d)[\s\u00A0\u202F]+(?=\d)/g, '$1')
+  const deferredQ = useDeferredValue(q)
+
   // Сразу от новых к старым: фильтр сохраняет порядок, сортировать на каждую букву не нужно.
+  // Собираем не в нажатии «Поиск» (2 400 операций держали первый кадр шторки), а в
+  // простое, когда она встала, — или с первой буквой, если человек успел раньше.
+  const need = open && (warm || deferredQ.length > 0)
   const index = useMemo(() => {
-    if (!open) return []
+    if (!need) return []
     return transactions
       .map((tx) => {
         const cat = byId.get(tx.categoryId)
@@ -83,11 +95,7 @@ function SearchBody({ open, onClose, onEditTx }: Props) {
         return { tx, cat, hay: fold(parts.join(' ')) }
       })
       .sort((a, b) => (a.tx.date < b.tx.date ? 1 : -1))
-  }, [open, transactions, byId, lang])
-
-  // «3 130», как сумма написана на экране, — это 3130 в индексе.
-  const q = fold(query.trim()).replace(/(\d)[\s\u00A0\u202F]+(?=\d)/g, '$1')
-  const deferredQ = useDeferredValue(q)
+  }, [need, transactions, byId, lang])
 
   // Задание «найди операцию» засчитываем за настоящий поиск, а не за открытие
   // шторки: иначе оно выполнялось бы случайным тапом и ничему не учило.
@@ -103,6 +111,14 @@ function SearchBody({ open, onClose, onEditTx }: Props) {
     const found = index.filter((row) => row.hay.includes(deferredQ))
     return { results: found.slice(0, MAX_RESULTS), total: found.length }
   }, [index, deferredQ])
+
+  const act = useRef({ onEditTx, onClose })
+  act.current = { onEditTx, onClose }
+  const pick = useCallback((tx: Transaction) => {
+    hapticSelect()
+    act.current.onEditTx(tx)
+    act.current.onClose()
+  }, [])
 
   return (
     <>
@@ -155,43 +171,80 @@ function SearchBody({ open, onClose, onEditTx }: Props) {
         ) : results.length === 0 ? (
           <div className="px-2 py-10 text-center text-sm text-ink-subtle">{t('search.empty')}</div>
         ) : (
-          // 2.0: результаты — одна группа с линиями, как список категорий на
-          // Главной; суммы обычным цветом, знак и так говорит, доход это или расход.
-          <div className="card grouped overflow-hidden">
-            {results.map(({ tx, cat }) => (
-              <button
-                key={tx.id}
-                onClick={() => { hapticSelect(); onEditTx(tx); onClose() }}
-                className="row"
-              >
-                <span
-                  className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                  style={{ background: (cat?.color ?? '#A8A8A8') + '22', color: cat?.color ?? '#A8A8A8' }}
-                >
-                  <CategoryIcon id={cat?.icon ?? 'other'} size={18} />
-                </span>
-
-                <span className="row-main">
-                  <span className="min-w-0 flex-1" {...MASK}>
-                    <span className="note-full text-[15px] font-semibold leading-snug text-ink">
-                      {tx.note || (cat ? categoryName(lang, cat.id, cat.name) : '—')}
-                    </span>
-                    <span className="caption mt-0.5 block truncate text-ink-subtle">
-                      {cat && tx.note ? `${categoryName(lang, cat.id, cat.name)} · ` : ''}
-                      {dayjs(tx.date).format('D MMM YYYY')}
-                    </span>
-                  </span>
-
-                  <span className="shrink-0 text-[15px] font-semibold tabular-nums text-ink">
-                    {tx.type === 'income' ? '+' : '−'}
-                    {formatMoney(tx.amount, tx.currency ?? globalCurrency).replace('−', '')}
-                  </span>
-                </span>
-              </button>
-            ))}
-          </div>
+          <Results rows={results} onPick={pick} />
         )}
       </div>
     </>
   )
 }
+
+interface Found {
+  tx: Transaction
+  cat: Category | undefined
+}
+
+/**
+ * Список результатов. memo — нажатие буквы перерисовывает только поле, а не сотню
+ * найденных строк; порции — на экран помещается дюжина, остальные дорисовываются в
+ * простое (раньше все сто раскладывались посреди набора: 60–100 мс под CPU ×4).
+ *
+ * 2.0: результаты — одна группа с линиями, как список категорий на Главной; суммы
+ * обычным цветом, знак и так говорит, доход это или расход.
+ */
+const Results = memo(function Results({ rows, onPick }: { rows: Found[]; onPick: (tx: Transaction) => void }) {
+  const list = useRef<HTMLDivElement>(null)
+  // Первая порция закрывает экран (screen.height, а не innerHeight: тот заставляет
+  // браузер разложить страницу посреди отрисовки). Уже прокрученный список на новую букву не
+  // укорачиваем — страница под пальцем прыгнула бы.
+  const first = useMemo(
+    () => ((list.current?.closest('[role=dialog]')?.scrollTop ?? 0) > 60 ? rows.length : Math.ceil(screen.height / 60)),
+    [rows],
+  )
+  const shown = useGrow(rows.length, first, 10, { key: rows, delay: 350 })
+  const lang = useStore((s) => s.lang)
+  const currency = useStore((s) => s.currency)
+  return (
+    <div ref={list} className="card grouped overflow-hidden">
+      {rows.slice(0, shown).map(({ tx, cat }) => (
+        <ResultRow key={tx.id} tx={tx} cat={cat} lang={lang} currency={currency} onPick={onPick} />
+      ))}
+    </div>
+  )
+})
+
+interface RowProps extends Found {
+  lang: Lang
+  currency: Currency
+  onPick: (tx: Transaction) => void
+}
+
+const ResultRow = memo(function ResultRow({ tx, cat, lang, currency, onPick }: RowProps) {
+  const name = cat ? categoryName(lang, cat.id, cat.name) : ''
+  return (
+    <button onClick={() => onPick(tx)} className="row">
+      <span
+        className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+        style={{ background: (cat?.color ?? '#A8A8A8') + '22', color: cat?.color ?? '#A8A8A8' }}
+      >
+        <CategoryIcon id={cat?.icon ?? 'other'} size={18} />
+      </span>
+
+      <span className="row-main">
+        <span className="min-w-0 flex-1" {...MASK}>
+          <span className="note-full text-[15px] font-semibold leading-snug text-ink">
+            {tx.note || name || '—'}
+          </span>
+          <span className="caption mt-0.5 block truncate text-ink-subtle">
+            {cat && tx.note ? `${name} · ` : ''}
+            {dayjs(tx.date).format('D MMM YYYY')}
+          </span>
+        </span>
+
+        <span className="shrink-0 text-[15px] font-semibold tabular-nums text-ink">
+          {tx.type === 'income' ? '+' : '−'}
+          {formatMoney(tx.amount, tx.currency ?? currency).replace('−', '')}
+        </span>
+      </span>
+    </button>
+  )
+})
