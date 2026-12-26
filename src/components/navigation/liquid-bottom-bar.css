@@ -23,12 +23,19 @@
    написанные руками -webkit-backdrop-filter и -webkit-mask, а iOS до 18 (маска —
    до 15.4) понимает только их: капсула вышла бы прозрачной без размытия. */
 
+/* Ход жеста нужен только самой капсуле: без наследования её начинка (стекло, блики)
+   не пересчитывается на каждом кадре. */
+@property --tab-swipe {
+  syntax: '*';
+  inherits: false;
+}
+
 .liquid-bar {
   padding-inline: 12px;
   /* Цвета — здесь, а не на :root: смена не пересчитывает стили документа. */
   --lg-tint-top: rgb(54 48 62 / 0.16);
   --lg-tint-bottom: rgb(30 25 38 / 0.24);
-  --lg-ink: rgb(255 255 255 / 0.92);
+  --lg-ink: 0.92;
   --lg-shadow: 0 0 0 0.5px rgb(20 10 16 / 0.2), 0 1px 3px rgb(20 10 16 / 0.22), 0 14px 32px -8px rgb(20 10 16 / 0.45);
   /* Пружина переезда: проскакивает на полтора процента (через всю капсулу — 3 px, край
      не задевает) и садится; упругость видна по самой капле (stretch в компоненте).
@@ -39,7 +46,7 @@
 .dark .liquid-bar {
   --lg-tint-top: rgb(80 76 88 / 0.26);
   --lg-tint-bottom: rgb(58 54 66 / 0.31);
-  --lg-ink: rgb(255 255 255 / 0.93);
+  --lg-ink: 0.93;
   --lg-shadow: 0 1px 3px rgb(0 0 0 / 0.5), 0 16px 34px -8px rgb(0 0 0 / 0.75);
 }
 .bottom-tabbar-row {
@@ -220,13 +227,21 @@
   font-size: 10px;
   font-weight: 600;
   line-height: 14px;
-  color: var(--lg-ink);
-  transition: color 0.28s ease, transform 0.36s var(--ease-spring);
+  color: #fff;
+  transition: transform 0.36s var(--ease-spring);
   /* Долгое нажатие не должно открывать меню iOS. */
   -webkit-touch-callout: none;
 }
 .bottom-tab svg { pointer-events: none; }
-.bottom-tab.active { color: #fff; }
+/* Невыбранная чуть тише. Непрозрачностью значка и подписи, а не цветом: переход цвета
+   перерисовывал панель главным потоком на каждом кадре — ровно тогда, когда въезжает экран. */
+.bottom-tab-icon > svg,
+.bottom-tab-label {
+  opacity: var(--lg-ink);
+  transition: opacity 0.28s ease;
+}
+.bottom-tab.active .bottom-tab-icon > svg,
+.bottom-tab.active .bottom-tab-label { opacity: 1; }
 .bottom-tab.pressed { transform: scale(0.94); }
 .bottom-tab.active.pressed { transform: scale(1.06); }
 /* Значок выбранной вкладки вжимается и пружинит — один раз, в момент выбора. */
