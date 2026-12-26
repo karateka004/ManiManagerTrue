@@ -27,9 +27,11 @@ export function initPerfFlags() {
   // Фокус ушёл с поля — выделение снимаем. Иначе каретка закрытой шторки (Поиск,
   // сумма, заметка) остаётся внутри Chromium, хотя поля уже нет в DOM, и на каждом
   // кадре он заново ищет её место обходом страницы: 3–25 мс к кадру (CPU ×4) до
-  // конца сеанса. Окно потеряло фокус — activeElement прежний, каретку не трогаем.
+  // конца сеанса. Окно потеряло фокус — activeElement прежний, каретку не трогаем;
+  // фокус ушёл в другое поле — оно заберёт выделение само.
   document.addEventListener('focusout', (e) => {
-    if (document.activeElement !== e.target) getSelection()?.removeAllRanges()
+    const to = e.relatedTarget as Element | null
+    if (document.activeElement !== e.target && !to?.matches('input, textarea')) getSelection()?.removeAllRanges()
   })
 }
 
