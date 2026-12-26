@@ -8,6 +8,11 @@
  * проверяем на каждый lint.
  *
  * Если нужна прозрачность вне шкалы — пишите явно, в скобках: `bg-x/[.16]`.
+ *
+ * Здесь же — запрет `space-x/y-*` и `divide-x/y`: их правила вида
+ * «.space-y-3 > :not([hidden]) ~ :not([hidden])» справа ловят любой элемент, и
+ * браузер при вставке или снятии ЛЮБОГО узла (шторка, тост) пересчитывал стили
+ * всей страницы — 400–600 элементов. Одного такого класса в сборке достаточно.
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -27,13 +32,17 @@ function* files(dir) {
 // Комментарии вырезаем: в них классы цитируются как пример ошибки.
 const stripComments = (s) => s.replace(/\/\*[\s\S]*?\*\//g, (m) => m.replace(/[^\n]/g, ' ')).replace(/(^|[^:])\/\/.*$/gm, '$1')
 
+const SIBLING = /(?<![\w[-])(?:[a-z]+:)*-?(?:space-[xy]-[\w.[\]]+|divide-[xy](?:-\w+)?)(?![\w-])/g
+
 const bad = []
+const sibling = []
 for (const f of files('src')) {
   const lines = stripComments(readFileSync(f, 'utf8')).split('\n')
   lines.forEach((line, i) => {
     for (const m of line.matchAll(RE)) {
       if (!SCALE.has(Number(m[2]))) bad.push(`${f}:${i + 1}  ${m[0]}`)
     }
+    for (const m of line.matchAll(SIBLING)) sibling.push(`${f}:${i + 1}  ${m[0]}`)
   })
 }
 
@@ -42,4 +51,9 @@ if (bad.length) {
   console.error('Возьмите ближайшее из шкалы (5, 10, 15, 20…) или задайте явно: /[.16]')
   process.exit(1)
 }
-console.log('check-tw-opacity: все прозрачности из шкалы')
+if (sibling.length) {
+  console.error('check-tw-opacity: space-*/divide-* — пересчёт стилей всей страницы на каждую вставку узла:\n  ' + sibling.join('\n  '))
+  console.error('Возьмите flex flex-col gap-* и border-t border-hairline first:border-t-0 на детях')
+  process.exit(1)
+}
+console.log('check-tw-opacity: все прозрачности из шкалы, space-*/divide-* нет')
