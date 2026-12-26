@@ -12,7 +12,6 @@ import {
 } from '../store/transactions'
 import type { Category, CategoryKind } from '../store/categories'
 import { formatMoney, dayjs } from '../lib/format'
-import { localDayKey } from '../lib/day'
 import { useCatName, useT } from '../lib/i18n'
 import '../lib/dict/entry'
 import { hapticTap, hapticSelect, hapticNotify } from '../lib/telegram'
@@ -285,12 +284,7 @@ function AddForm({
   const tr = useT()
   const catName = useCatName()
 
-  // Дни считаем раз в сутки, а не на каждую клавишу (форма могла пережить полночь).
-  const dayNow = localDayKey(Date.now())
-  const [todayISO, yesterdayKey] = useMemo(
-    () => [dayjs(dayNow).format('YYYY-MM-DD'), dayjs(dayNow).subtract(1, 'day').format('YYYY-MM-DD')],
-    [dayNow],
-  )
+  const todayISO = dayjs().format('YYYY-MM-DD')
   // Начальные значения — один раз при открытии (форма монтируется заново).
   const [expr, setExpr] = useState(() => (editing ? String(editing.amount).replace('.', ',') : '0'))
   const replaceRef = useRef(!!editing)
@@ -432,13 +426,13 @@ function AddForm({
    * сохраняем сразу — человек должен увидеть, что подставилось, и подтвердить.
    * Случайный тап по чипу не должен создавать запись.
    */
-  const applyFrequent = useCallback((f: FrequentEntry) => {
+  const applyFrequent = (f: FrequentEntry) => {
     hapticTap()
     track('use_repeat')
     setExpr(String(f.amount).replace('.', ','))
     setCategoryId(f.categoryId)
     setTxCurrency(f.currency)
-  }, [track])
+  }
 
   // Стабильные обработчики — клавиатура и сетка категорий не перерисовываются
   // на каждую цифру (memo).
@@ -652,6 +646,7 @@ function AddForm({
   }
 
   const todayKey = todayISO
+  const yesterdayKey = dayjs().subtract(1, 'day').format('YYYY-MM-DD')
   const dateLabel = date === todayKey ? tr('add.today') : date === yesterdayKey ? tr('add.yesterday') : dayjs(date).format('D MMM')
   const cat = categories.find((c) => c.id === categoryId)
   const paint = cat ? cardPaint(cat.color) : null
@@ -949,7 +944,31 @@ function AddForm({
 
         {/* Повтор частых операций — только при создании: в правке подставлять
             чужую сумму поверх редактируемой было бы неожиданно. */}
-        {!editing && frequent.length > 0 && <FrequentRow items={frequent} categories={categories} onPick={applyFrequent} />}
+        {!editing && frequent.length > 0 && (
+          <div data-tap-keep className="no-scrollbar stagger flex gap-2 overflow-x-auto px-4 pb-2">
+            {frequent.map((f) => {
+              const c = categories.find((x) => x.id === f.categoryId)
+              if (!c) return null // категорию удалили — подсказку не показываем
+              return (
+                <button
+                  key={`${f.categoryId}|${f.amount}|${f.currency}`}
+                  onClick={() => applyFrequent(f)}
+                  aria-label={`${tr('add.frequent')}: ${catName(c.id, c.name)} ${formatMoney(f.amount, f.currency)}`}
+                  className="press flex shrink-0 items-center gap-2 rounded-full bg-surface-sunken py-1 pl-1 pr-3"
+                >
+                  <span
+                    className="flex h-6 w-6 items-center justify-center rounded-full"
+                    style={{ background: c.color + '22', color: c.color }}
+                  >
+                    <RotateCcw size={12} strokeWidth={2.4} />
+                  </span>
+                  <span className="text-xs font-semibold text-ink">{catName(c.id, c.name)}</span>
+                  <span className="tabular text-xs font-bold text-ink-muted">{formatMoney(f.amount, f.currency)}</span>
+                </button>
+              )
+            })}
+          </div>
+        )}
 
         {/* Категории — круглые значки с подписью, все сразу; зажатая плитка
             перетаскивается. Подсказка трясётся, если сохраняли без категории. */}
@@ -1083,45 +1102,6 @@ function useFold() {
   }, [open])
   return [open, toggle, panel] as const
 }
-
-/** Повтор частых операций чипами. memo — от набора суммы не зависит. */
-const FrequentRow = memo(function FrequentRow({
-  items,
-  categories,
-  onPick,
-}: {
-  items: FrequentEntry[]
-  categories: Category[]
-  onPick: (f: FrequentEntry) => void
-}) {
-  const tr = useT()
-  const catName = useCatName()
-  return (
-    <div data-tap-keep className="no-scrollbar stagger flex gap-2 overflow-x-auto px-4 pb-2">
-      {items.map((f) => {
-        const c = categories.find((x) => x.id === f.categoryId)
-        if (!c) return null // категорию удалили — подсказку не показываем
-        return (
-          <button
-            key={`${f.categoryId}|${f.amount}|${f.currency}`}
-            onClick={() => onPick(f)}
-            aria-label={`${tr('add.frequent')}: ${catName(c.id, c.name)} ${formatMoney(f.amount, f.currency)}`}
-            className="press flex shrink-0 items-center gap-2 rounded-full bg-surface-sunken py-1 pl-1 pr-3"
-          >
-            <span
-              className="flex h-6 w-6 items-center justify-center rounded-full"
-              style={{ background: c.color + '22', color: c.color }}
-            >
-              <RotateCcw size={12} strokeWidth={2.4} />
-            </span>
-            <span className="text-xs font-semibold text-ink">{catName(c.id, c.name)}</span>
-            <span className="tabular text-xs font-bold text-ink-muted">{formatMoney(f.amount, f.currency)}</span>
-          </button>
-        )
-      })}
-    </div>
-  )
-})
 
 /**
  * Клавиатура 2.14: цифры без плашек, как калькулятор телефона; справа — стереть,
