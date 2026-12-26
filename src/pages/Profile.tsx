@@ -1,4 +1,4 @@
-import { lazy, Suspense, useMemo, useRef, useState, type MutableRefObject } from 'react'
+import { lazy, Suspense, useMemo, useRef, useState } from 'react'
 import { StoryShare } from '../components/StoryShare'
 import { Settings, Target, HandCoins, Check, ScrollText, Sparkles, Mic, ScanLine, MessageSquareText } from 'lucide-react'
 import { useStore, selectAllCategories, getCategory } from '../store/transactions'
@@ -70,6 +70,7 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
   const transactions = useStore((s) => s.transactions)
   const cats = useStore(selectAllCategories)
   const currency = useStore((s) => s.currency)
+  const track = useStore((s) => s.track)
   const equippedTitleId = useStore((s) => s.equipped.title)
   const user = tg.user
   const lvl = useLevel()
@@ -78,21 +79,35 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
   const eqTitleReward = equippedTitleId === 'title_newbie' && lvl.level > 1 ? undefined : getReward(equippedTitleId)
   const equippedTitle = eqTitleReward ? t('reward.' + eqTitleReward.id + '.name') : undefined
 
-  // Шторки — в ProfileSheets: открытие и закрытие перерисовывает только её, а не
-  // выписку, меню и отзыв.
-  const sheets = useRef<((which: ProfileSheet) => void) | null>(null)
-  const openSheet = (which: ProfileSheet) => sheets.current?.(which)
+  const [planningOpen, setPlanningOpen] = useState(false)
+  const seenPlanning = useRef(false)
+  if (planningOpen) seenPlanning.current = true
+
+  const [debtsOpen, setDebtsOpen] = useState(false)
+  const seenDebts = useRef(false)
+  if (debtsOpen) seenDebts.current = true
   const openDebts = useStore((s) => s.debts.reduce((n, d) => n + (d.closedAt ? 0 : 1), 0))
   const lang = useStore((s) => s.lang)
 
+  const openPlanning = () => {
+    track('open_planning')
+    setPlanningOpen(true)
+  }
+
   // Кошель+: тестерам плашка открывает шторку, остальным — «Скоро».
   const plusTester = useMemo(isPlusTester, [])
+  const [plusOpen, setPlusOpen] = useState(false)
+  const seenPlus = useRef(false)
+  if (plusOpen) seenPlus.current = true
 
   // История обновлений: версия, до которой человек уже всё видел, и счётчик новых.
   const [seenVersion, setSeenVersion] = useState(readSeenVersion)
+  const [changelogOpen, setChangelogOpen] = useState(false)
+  const seenChangelog = useRef(false)
+  if (changelogOpen) seenChangelog.current = true
   const unseenCount = useMemo(() => unseenReleaseCount(seenVersion), [seenVersion])
 
-  const changelogSeen = () => {
+  const closeChangelog = () => {
     // Открыл раздел — значит изменения просмотрены, счётчик гаснет.
     try {
       localStorage.setItem(VERSION_KEY, APP_VERSION)
@@ -100,6 +115,7 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
       /* приватный режим — переживём, счётчик просто появится снова */
     }
     setSeenVersion(APP_VERSION)
+    setChangelogOpen(false)
   }
 
   const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || t('profile.guest')
@@ -205,7 +221,7 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
       {/* Итоги года картинкой в историю Telegram — без сумм; кнопки нет, где Telegram не умеет. */}
       {stats.count >= 5 && <StoryShare year={new Date().getFullYear()} className="mx-4 mt-3 !w-auto" />}
 
-      <PlusCard onOpen={plusTester ? () => { hapticTap(); openSheet('plus') } : undefined} />
+      <PlusCard onOpen={plusTester ? () => { hapticTap(); setPlusOpen(true) } : undefined} />
 
       <Group className="mx-4 mt-4">
         {/* Уровень — строкой с полосой; подробности и награды на «Прогрессе». */}
@@ -232,14 +248,14 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
           icon={<Target size={18} strokeWidth={2} />}
           title={t('profile.planning')}
           chevron
-          onClick={() => openSheet('planning')}
+          onClick={openPlanning}
         />
         <Row
           icon={<HandCoins size={18} strokeWidth={2} />}
           title={lang === 'en' ? 'Debts' : 'Долги'}
           value={openDebts > 0 ? <span className="text-ink-muted">{openDebts}</span> : undefined}
           chevron
-          onClick={() => { hapticTap(); openSheet('debts') }}
+          onClick={() => { hapticTap(); setDebtsOpen(true) }}
         />
         {/* Настройки — и строкой меню: тут их ищут глазами, и подпись сразу
             говорит, что внутри. */}
@@ -264,68 +280,30 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
             )
           }
           chevron
-          onClick={() => openSheet('changelog')}
+          onClick={() => setChangelogOpen(true)}
         />
       </Group>
 
       {/* Отзыв */}
       <FeedbackBlock t={t} />
 
-      <ProfileSheets api={sheets} seenVersion={seenVersion} onChangelogSeen={changelogSeen} />
-    </div>
-  )
-}
-
-type ProfileSheet = 'planning' | 'debts' | 'plus' | 'changelog'
-
-/**
- * Шторки Профиля. Каждая монтируется при первом открытии и остаётся (анимация
- * закрытия). Открывают их через `api` — состояние не поднимается в страницу.
- */
-function ProfileSheets({
-  api,
-  seenVersion,
-  onChangelogSeen,
-}: {
-  api: MutableRefObject<((which: ProfileSheet) => void) | null>
-  seenVersion: string
-  onChangelogSeen: () => void
-}) {
-  const track = useStore((s) => s.track)
-  const [open, setOpen] = useState<ProfileSheet | null>(null)
-  const seen = useRef(new Set<ProfileSheet>())
-  if (open) seen.current.add(open)
-  const close = () => setOpen(null)
-
-  api.current = (which) => {
-    if (which === 'planning') track('open_planning')
-    setOpen(which)
-  }
-
-  return (
-    <>
       <Suspense fallback={null}>
-        {seen.current.has('planning') && <PlanningSheet open={open === 'planning'} onClose={close} />}
+        {seenPlanning.current && <PlanningSheet open={planningOpen} onClose={() => setPlanningOpen(false)} />}
       </Suspense>
       <Suspense fallback={null}>
-        {seen.current.has('debts') && <DebtsSheet open={open === 'debts'} onClose={close} />}
+        {seenDebts.current && <DebtsSheet open={debtsOpen} onClose={() => setDebtsOpen(false)} />}
       </Suspense>
+
       <Suspense fallback={null}>
-        {seen.current.has('plus') && <PlusSheet open={open === 'plus'} onClose={close} />}
+        {seenPlus.current && <PlusSheet open={plusOpen} onClose={() => setPlusOpen(false)} />}
       </Suspense>
+
       <Suspense fallback={null}>
-        {seen.current.has('changelog') && (
-          <ChangelogSheet
-            open={open === 'changelog'}
-            onClose={() => {
-              onChangelogSeen()
-              close()
-            }}
-            seenVersion={seenVersion}
-          />
+        {seenChangelog.current && (
+          <ChangelogSheet open={changelogOpen} onClose={closeChangelog} seenVersion={seenVersion} />
         )}
       </Suspense>
-    </>
+    </div>
   )
 }
 

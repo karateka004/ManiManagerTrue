@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Plus, BookOpen, ChevronDown, Check, Compass, Target } from 'lucide-react'
 import { TOUR_EVENT } from '../lib/introKeys'
 import {
@@ -93,11 +93,19 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
   const expenseCats = useStore((s) => selectCategoriesByKind(s, 'expense'))
   const customCats = allCats.filter((c) => c.custom)
   const [budgetsOpen, setBudgetsOpen] = useState(false)
-  // Шторки (гайд, валюта, редактор категории) — в SettingsSheets: их открытие и
-  // закрытие перерисовывает только её, а не весь экран.
-  const sheets = useRef<SettingsSheetsApi | null>(null)
+  const [editor, setEditor] = useState<{ open: boolean; cat: Category | null }>({ open: false, cat: null })
+  // Монтируем редактор только после первого открытия (держим смонтированным для анимации закрытия).
+  const seenEditor = useRef(false)
+  if (editor.open) seenEditor.current = true
+  const [guideOpen, setGuideOpen] = useState(false)
+  const seenGuide = useRef(false)
+  if (guideOpen) seenGuide.current = true
   const budgetsCount = Object.values(budgets).filter((v) => v > 0).length
 
+  // Выбор валюты: для основной ('main') или для слота быстрых валют (0..2).
+  const [picker, setPicker] = useState<{ open: boolean; target: 'main' | number }>({ open: false, target: 'main' })
+  const seenPicker = useRef(false)
+  if (picker.open) seenPicker.current = true
   // После смены основной валюты — предложить перенести записи из прежней.
   // Вопрос переживает уход с экрана (см. relabelPending).
   const [relabel, setRelabel] = useState<PendingRelabel | null>(readPendingRelabel)
@@ -207,8 +215,8 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
     }
   }
 
-  const pickCurrency = (target: 'main' | number, code: Currency) => {
-    if (target === 'main') {
+  const pickCurrency = (code: Currency) => {
+    if (picker.target === 'main') {
       if (code === currency) return
       const prev = currency
       // Считаем ДО смены: setCurrency закрепит прежнюю валюту за записями без
@@ -220,7 +228,7 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
       writePendingRelabel(next)
       setRelabel(next)
     } else {
-      setQuickCurrency(target, code)
+      setQuickCurrency(picker.target, code)
     }
   }
 
@@ -244,7 +252,7 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
           icon={<BookOpen size={18} strokeWidth={2} />}
           title={t('settings.guide')}
           chevron
-          onClick={() => { hapticTap(); sheets.current?.guide() }}
+          onClick={() => { hapticTap(); setGuideOpen(true) }}
         />
         {/* Обучение заново: после «Пропустить» тост обещает, что оно здесь. */}
         <Row
@@ -275,7 +283,7 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
           chevron
           onClick={() => {
             hapticTap()
-            sheets.current?.currency('main')
+            setPicker({ open: true, target: 'main' })
           }}
         />
       </Group>
@@ -296,7 +304,7 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
                 key={i}
                 onClick={() => {
                   hapticSelect()
-                  sheets.current?.currency(i)
+                  setPicker({ open: true, target: i })
                 }}
                 aria-label={`${currencyName(code, lang)} (${code})`}
                 className="press-soft seg-on flex flex-col items-center gap-1 rounded-[20px] py-2.5 text-ink"
@@ -403,13 +411,13 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
               </span>
             }
             chevron
-            onClick={() => { hapticSelect(); sheets.current?.category(c) }}
+            onClick={() => { hapticSelect(); setEditor({ open: true, cat: c }) }}
           />
         ))}
         <Row
           icon={<Plus size={18} strokeWidth={2.4} className="text-brand-600 dark:text-brand-300" />}
           title={<span className="text-brand-600 dark:text-brand-300">{t('settings.add_category')}</span>}
-          onClick={() => { hapticTap(); sheets.current?.category(null) }}
+          onClick={() => { hapticTap(); setEditor({ open: true, cat: null }) }}
         />
       </Group>
 
@@ -537,50 +545,6 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
         />
       </Group>
 
-      <SettingsSheets api={sheets} onPickCurrency={pickCurrency} />
-    </div>
-  )
-}
-
-interface SettingsSheetsApi {
-  guide: () => void
-  category: (cat: Category | null) => void
-  /** Основная валюта ('main') или слот быстрых валют (0..2). */
-  currency: (target: 'main' | number) => void
-}
-
-/**
- * Шторки Настроек. Каждая монтируется при первом открытии и остаётся (анимация
- * закрытия). Открывают их через `api` — состояние не поднимается в страницу.
- */
-function SettingsSheets({
-  api,
-  onPickCurrency,
-}: {
-  api: MutableRefObject<SettingsSheetsApi | null>
-  onPickCurrency: (target: 'main' | number, code: Currency) => void
-}) {
-  const t = useT()
-  const currency = useStore((s) => s.currency)
-  const quickCurrencies = useStore(selectQuickCurrencies)
-  const [editor, setEditor] = useState<{ open: boolean; cat: Category | null }>({ open: false, cat: null })
-  const seenEditor = useRef(false)
-  if (editor.open) seenEditor.current = true
-  const [guideOpen, setGuideOpen] = useState(false)
-  const seenGuide = useRef(false)
-  if (guideOpen) seenGuide.current = true
-  const [picker, setPicker] = useState<{ open: boolean; target: 'main' | number }>({ open: false, target: 'main' })
-  const seenPicker = useRef(false)
-  if (picker.open) seenPicker.current = true
-
-  api.current = {
-    guide: () => setGuideOpen(true),
-    category: (cat) => setEditor({ open: true, cat }),
-    currency: (target) => setPicker({ open: true, target }),
-  }
-
-  return (
-    <>
       {seenEditor.current && (
         <Suspense fallback={null}>
           <CategoryEditor
@@ -603,12 +567,12 @@ function SettingsSheets({
             open={picker.open}
             onClose={() => setPicker((p) => ({ ...p, open: false }))}
             value={picker.target === 'main' ? currency : quickCurrencies[picker.target] ?? null}
-            onPick={(code) => onPickCurrency(picker.target, code)}
+            onPick={pickCurrency}
             title={picker.target === 'main' ? t('cur.title_main') : t('cur.title_quick')}
           />
         </Suspense>
       )}
-    </>
+    </div>
   )
 }
 
