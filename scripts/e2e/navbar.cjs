@@ -440,6 +440,38 @@ const sections = {
   async motion(browser) {
     const page = await open(browser)
     const nb = await pill(page)
+    // Каплю ведёт композитор — тогда она едет, даже когда главный поток занят новым экраном.
+    // WebKit берёт на него только кубические кривые с y в пределах 0…1: linear() с точками,
+    // steps() и перелёт считает сам — на iPhone капля дёргалась. И трогается она раньше, чем
+    // начнёт монтироваться вкладка.
+    const drive = await page.evaluate(async () => {
+      const cap = document.querySelector('.tab-capsule')
+      const was = document.querySelector('.tab-panel:not([data-off])')
+      document.querySelector('[data-tour="tab-profile"]').click()
+      const early = cap.getAnimations().length
+      const same = document.querySelector('.tab-panel:not([data-off])') === was
+      const curves = []
+      for (const a of cap.getAnimations({ subtree: true })) {
+        const props = new Set()
+        for (const k of a.effect.getKeyframes()) {
+          for (const n of Object.keys(k)) if (!/offset|easing|composite/i.test(n)) props.add(n)
+          curves.push(k.easing)
+        }
+        if ([...props].some((n) => n !== 'transform' && n !== 'opacity')) curves.push('свойство ' + [...props])
+        curves.push(a.effect.getTiming().easing)
+      }
+      curves.push(...getComputedStyle(cap).transitionTimingFunction.split(/,(?![^(]*\))/), ...getComputedStyle(cap.firstElementChild).transitionTimingFunction.split(/,(?![^(]*\))/))
+      return { early, same, curves: [...new Set(curves.map((c) => c.trim()))] }
+    })
+    const slow = drive.curves.filter((c) => {
+      const m = /^cubic-bezier\(([^)]+)\)$/.exec(c)
+      if (!m) return !/^(linear|ease|ease-in|ease-out|ease-in-out)$/.test(c)
+      const [, y1, , y2] = m[1].split(',').map(Number)
+      return y1 < 0 || y1 > 1 || y2 < 0 || y2 > 1
+    })
+    ok(drive.curves.length > 2 && !slow.length, 'каплю ведёт композитор и в WebKit: кривые — в пределах 0…1', slow.length ? slow : drive.curves)
+    ok(drive.early > 0 && drive.same, 'капля трогается сразу, до переключения экрана', drive)
+    await page.waitForTimeout(1200)
     for (const [from, to] of [[0, 3], [3, 0], [1, 2]]) {
       await page.locator(tabSel(TABS[from].id)).tap()
       await page.waitForTimeout(1200)
@@ -710,7 +742,16 @@ const sections = {
     const g = await glass(page)
     const effect = g.layers.find((l) => /glass-effect/.test(l.el) && !l.indicator && !l.plus)
     ok(!!effect && /blur\(/.test(effect.value) && /saturate\(/.test(effect.value), 'слой effect капсулы: размытие и насыщенность фона', g.layers)
-    ok(g.layers.some((l) => l.indicator), 'в индикаторе — своё стекло', g.layers)
+    // Своё стекло у капли — только под пальцем: в покое и в пути фильтр считался бы каждый кадр впустую.
+    ok(!g.layers.some((l) => l.indicator), 'в покое у индикатора своего размытия нет', g.layers)
+    const drop = await box(page, '.tab-capsule')
+    await page.touch('touchStart', drop.cx, drop.cy)
+    await page.waitForTimeout(500)
+    const held = await glass(page)
+    ok(held.layers.some((l) => l.indicator && /blur\(/.test(l.value)), 'под пальцем в индикаторе — своё стекло', held.layers)
+    ok(held.roots.length === 0, 'под пальцем предки стекла не прячут страницу', held.roots.slice(0, 5))
+    await page.touch('touchEnd')
+    await page.waitForTimeout(700)
     ok(g.roots.length === 0, 'предки стекла не прячут страницу (opacity, filter, mask, blend, will-change)', g.roots.slice(0, 5))
     ok(g.both.length === 0, 'filter и backdrop-filter — не на одном элементе (iOS)', g.both)
 

@@ -11,6 +11,7 @@ import { UNMASK } from '../../lib/clarity'
 import { useStore } from '../../store/transactions'
 import { todayDoorWaiting } from '../../lib/season'
 import { whenIdle } from '../../lib/idle'
+import { afterFrame } from '../../lib/afterFrame'
 import './liquid-bottom-bar.css'
 
 // 'settings' остаётся валидным значением вкладки (рендерится в App), но в нижней
@@ -40,6 +41,9 @@ const ITEMS: { id: Tab; labelKey: string; icon: ComponentType<LucideProps> }[] =
  */
 const LENS = /Chrome\/\d/.test(navigator.userAgent) && !/;\s*(LOW|AVERAGE)\)/i.test(navigator.userAgent)
 
+/** Место капли под вкладкой с этим номером; `--tab-swipe` — ход жеста. */
+const placeOf = (i: number) => `translateX(calc((${i} + var(--tab-swipe, 0)) * 100%))`
+
 /**
  * Плавающая панель: стеклянная капсула с вкладками и отдельная круглая «+».
  *
@@ -62,6 +66,9 @@ export function LiquidBottomBar({ value, onChange, onAdd }: Props) {
   const barRef = useRef<HTMLElement>(null)
   const glassRef = useRef<HTMLDivElement>(null)
   const stretching = useRef<Animation | null>(null)
+  const capsuleRef = useRef<HTMLDivElement>(null)
+  // Капля уже едет, а вкладку переключим следующим кадром (go). Возвращает отмену.
+  const pending = useRef<(() => void) | null>(null)
   // Когда капля тронулась или её нажали: доезжает и отпружинивает она не дольше 0,75 с.
   const moved = useRef({ value, at: 0 })
   if (moved.current.value !== value) moved.current = { value, at: performance.now() }
@@ -81,6 +88,8 @@ export function LiquidBottomBar({ value, onChange, onAdd }: Props) {
     }
   }, [])
 
+  useEffect(() => () => pending.current?.(), [])
+
   const onPointerDown = (e: PointerEvent) => {
     const key = (e.target as HTMLElement).closest<HTMLElement>('[data-tab-key]')?.dataset.tabKey ?? null
     if (key === value) moved.current.at = performance.now()
@@ -88,8 +97,28 @@ export function LiquidBottomBar({ value, onChange, onAdd }: Props) {
   }
   const clearPressed = () => setPressed(null)
 
-  // Переезд по нажатию: хвост капли отстаёт и догоняет. Тянется только назад — передний
-  // край стоит на месте обёртки и за капсулу не выходит. Начинаем с того, что на экране
+  // Нажатие на другую вкладку. Сначала трогается капля — одна, лёгким кадром: дальше её ведёт
+  // композитор. Экран переключаем сразу за этим кадром: монтаж и раскладка вкладки занимают
+  // главный поток, и раньше капля ждала их конца.
+  const go = (id: Tab, i: number) => {
+    // Передумал раньше, чем вкладка переключилась, — прежний переход отменяется.
+    pending.current?.()
+    pending.current = null
+    const box = capsuleRef.current
+    if (!box) return onChange(id)
+    stretch(i)
+    // React запишет то же самое, когда переключится вкладка, — переход это не перебьёт.
+    box.style.transform = placeOf(i)
+    if (id === value) return onChange(id)
+    moved.current.at = performance.now()
+    pending.current = afterFrame(() => {
+      pending.current = null
+      onChange(id)
+    })
+  }
+
+  // Переезд по нажатию: хвост капли отстаёт и догоняет, в конце она проскакивает на полтора
+  // процента пути (через всю капсулу — 4 px, край не задевает) и садится. Начинаем с того, что на экране
   // (цель могли сменить на полпути), и тянем по остатку пути. Места индикатора анимация
   // не трогает; при листании пальцем её нет: там капля уже едет под пальцем.
   const stretch = (to: number) => {
@@ -112,7 +141,7 @@ export function LiquidBottomBar({ value, onChange, onAdd }: Props) {
           offset: 0.26,
           easing: 'cubic-bezier(0.4, 0, 0.3, 1)',
         },
-        { transform: `translateX(0%) scale(${1 - k * 0.22}, ${1 + k * 0.16})`, offset: 0.62, easing: 'ease-in-out' },
+        { transform: `translateX(${way * 1.7}%) scale(${1 - k * 0.22}, ${1 + k * 0.16})`, offset: 0.62, easing: 'ease-in-out' },
         { transform: 'translateX(0%) scale(1)' },
       ],
       { duration: 620 },
@@ -156,11 +185,12 @@ export function LiquidBottomBar({ value, onChange, onAdd }: Props) {
           <div className="bottom-tabbar-content">
             {activeIndex >= 0 && (
               <div
+                ref={capsuleRef}
                 aria-hidden
                 className="bottom-tab-indicator tab-capsule"
                 style={
                   {
-                    transform: `translateX(calc((${activeIndex} + var(--tab-swipe, 0)) * 100%))`,
+                    transform: placeOf(activeIndex),
                     // Ход жеста обнуляется той же записью, что и номер вкладки («0», «0.0», «0.00» —
                     // чтобы React увидел смену). Иначе после листания индикатор на миг получал цель
                     // «номер + 1» и пружина на середине пути начиналась заново — заметный рывок.
@@ -184,10 +214,7 @@ export function LiquidBottomBar({ value, onChange, onAdd }: Props) {
                   data-tab-key={item.id}
                   onClick={() => {
                     hapticSelect()
-                    // Сначала вкладка: App запоминает прокрутку, а чтение scrollY после
-                    // запуска анимации заставило бы считать стили посреди нажатия.
-                    onChange(item.id)
-                    stretch(i)
+                    go(item.id, i)
                   }}
                   aria-current={active ? 'page' : undefined}
                   data-tour={`tab-${item.id}`}
