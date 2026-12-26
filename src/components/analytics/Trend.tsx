@@ -1,5 +1,5 @@
 import { memo, useMemo, useRef, useState } from 'react'
-import { useStore, selectAnalyticsCurrency } from '../../store/transactions'
+import { useStore, selectAnalyticsCurrency, type State } from '../../store/transactions'
 import { selectTrend, type TrendBucket, type TrendGranularity } from '../../store/analytics'
 import { dayjs, formatMoney } from '../../lib/format'
 import { MASK } from '../../lib/clarity'
@@ -35,7 +35,7 @@ function axisNum(v: number, lang: string): string {
  * период — бледнее. Палец по графику показывает период целиком: потрачено,
  * пришло, разница.
  */
-export const TrendWidget = memo(function TrendWidget() {
+export const TrendWidget = memo(function TrendWidget({ data }: { data: State }) {
   const [gran, setGran] = useState<Gran>('month')
   // Задание «Посмотри динамику» (событие visit_charts): с 2.11 отдельного сегмента
   // нет, и задание было невыполнимо. Засчитываем, когда человек трогает график
@@ -51,8 +51,8 @@ export const TrendWidget = memo(function TrendWidget() {
     looked()
     setGran(g)
   }
-  const buckets = useStore((s) => selectTrend(s, gran))
-  const currency = useStore(selectAnalyticsCurrency)
+  const buckets = selectTrend(data, gran)
+  const currency = selectAnalyticsCurrency(data)
   const lang = useStore((s) => s.lang)
   const t = useAnT()
 

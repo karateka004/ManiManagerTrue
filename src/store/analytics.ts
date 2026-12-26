@@ -111,6 +111,28 @@ export const selectTrend: (s: State, g: TrendGranularity) => TrendBucket[] = mem
   (s, g) => [activeTransactions(s), s.account, s.currency, g, localDayKey(Date.now())],
 )
 
+/* ---------- Снимки стора для ленты ---------- */
+
+/**
+ * Состояние, каким его должна показать лента Аналитики: сам объект стора, но
+ * новый — только когда поменялось то, что виджеты читают. Подписка страницы
+ * сравнивает десяток ссылок, а обзор (проходы по всей истории) считает уже
+ * отложенная отрисовка ленты: раньше виджеты подписывались на selectOverview
+ * сами, и расчёт вместе с перерисовкой всех шестнадцати карточек сидел прямо в
+ * нажатии на стрелку периода (и в «Записать» на Главной — вкладка-сосед).
+ */
+export const selectFeedState: (s: State) => State = memo1(
+  (s) => s,
+  (s) => [...dataDeps(s), s.period, s.monthlyBudget, s.budgetMeta],
+)
+
+/** То же без периода и бюджета — для виджетов, которым период не важен. */
+export const selectDataState: (s: State) => State = memo1((s) => s, dataDeps)
+
+function dataDeps(s: State): readonly unknown[] {
+  return [activeTransactions(s), s.account, s.currency, s.customCategories, s.recurringManual, s.demoMode, localDayKey(Date.now())]
+}
+
 /* ---------- Обзор (первый сегмент Аналитики) ---------- */
 
 /** Сколько прошлых периодов берём для «обычной нормы» категории. */

@@ -1,8 +1,7 @@
-import { memo, useDeferredValue, useMemo, useState } from 'react'
+import { memo, useMemo, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
 import { useStore } from '../../store/transactions'
-import { selectOverview } from '../../store/analytics'
-import type { CatDelta } from '../../lib/overview'
+import type { CatDelta, Overview } from '../../lib/overview'
 import { formatMoney } from '../../lib/format'
 import { categoriesWord, useCatName } from '../../lib/i18n'
 import { hapticSelect, hapticTap } from '../../lib/telegram'
@@ -29,10 +28,7 @@ type Kind = 'expense' | 'income'
  * «−46%» в середине месяца больше не значит «экономия». Строка ведёт в
  * карточку категории.
  */
-export const CategoriesWidget = memo(function CategoriesWidget({ onPick }: { onPick: (categoryId: string) => void }) {
-  // Ниже первого экрана: при смене периода сначала обновляется видимое
-  // (герой, показатели, подсказки), этот виджет — следующей задачей.
-  const o = useDeferredValue(useStore(selectOverview))
+export const CategoriesWidget = memo(function CategoriesWidget({ o, onPick }: { o: Overview; onPick: (categoryId: string) => void }) {
   const lang = useStore((s) => s.lang)
   const t = useAnT()
   const catName = useCatName()

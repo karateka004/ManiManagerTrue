@@ -1,6 +1,7 @@
-import { memo, useDeferredValue, useMemo, useState } from 'react'
-import { useStore, periodBounds, type Period } from '../../store/transactions'
-import { selectCalendarMonth, selectOverview, type CalendarDay } from '../../store/analytics'
+import { memo, useMemo, useState } from 'react'
+import { useStore, periodBounds, type Period, type State } from '../../store/transactions'
+import { selectCalendarMonth, type CalendarDay } from '../../store/analytics'
+import type { Currency } from '../../lib/currencies'
 import { dayjs, formatMoney } from '../../lib/format'
 import { weekdaysShort } from '../../lib/i18n'
 import { localDayKey } from '../../lib/day'
@@ -38,6 +39,12 @@ function saveMode(m: CalMode) {
     /* приватный режим — выбор не запомнится */
   }
 }
+
+// Ширина экрана — один раз и при её смене: чтение window.innerWidth посреди
+// отрисовки заставляло браузер тут же разложить страницу с уже записанными
+// соседними виджетами (четыре раза по ~10 мс под CPU ×4 на смену периода).
+let narrow = typeof window !== 'undefined' && window.innerWidth < 360
+if (typeof window !== 'undefined') window.addEventListener('resize', () => (narrow = window.innerWidth < 360))
 
 /**
  * Число в клетке. До 100 000 — целиком: дневной итог не округляем (4050, а не
@@ -80,17 +87,22 @@ const net = (d: CalendarDay | null) => (d ? d.income - d.expense : 0)
  * зелёная — доходов, в итоге — по знаку. Выбор запоминается. Нажатие на день —
  * шторка со списком записей и правкой.
  */
-export const CalendarWidget = memo(function CalendarWidget({ onDay }: { onDay: (dayKey: number) => void }) {
-  // Ниже первого экрана: при смене периода сначала обновляется видимое
-  // (герой, показатели, подсказки), этот виджет — следующей задачей.
-  const period = useDeferredValue(useStore((s) => s.period))
+export const CalendarWidget = memo(function CalendarWidget({
+  data,
+  period,
+  currency,
+  onDay,
+}: {
+  data: State
+  period: Period
+  currency: Currency
+  onDay: (dayKey: number) => void
+}) {
   const monthStart = calendarMonth(period)
-  const days = useStore((s) => selectCalendarMonth(s, monthStart))
-  const o = useDeferredValue(useStore(selectOverview))
+  const days = selectCalendarMonth(data, monthStart)
   const lang = useStore((s) => s.lang)
   const t = useAnT()
   const [mode, setMode] = useState<CalMode>(readMode)
-  const narrow = typeof window !== 'undefined' && window.innerWidth < 360
   const num = (v: number) => cellNum(v, lang, narrow)
 
   const first = new Date(monthStart)
@@ -120,7 +132,7 @@ export const CalendarWidget = memo(function CalendarWidget({ onDay }: { onDay: (
     return { income, expense }
   }, [days])
 
-  const money = (v: number) => formatMoney(Math.round(v), o.currency)
+  const money = (v: number) => formatMoney(Math.round(v), currency)
   const cells: (number | null)[] = [...Array.from({ length: offset }, () => null), ...Array.from({ length: count }, (_, i) => i + 1)]
   const monthName = dayjs(monthStart).format('MMMM YYYY')
 
@@ -220,9 +232,11 @@ export const CalendarWidget = memo(function CalendarWidget({ onDay }: { onDay: (
               <span aria-hidden className={`text-[12px] font-bold leading-none ${v.lines.length ? 'opacity-70' : ''}`}>
                 {d}
               </span>
-              {v.lines.map((l) => (
+              {/* key — место, а не сумма: при смене месяца меняется текст, а
+                  не пересоздаётся элемент. */}
+              {v.lines.map((l, k) => (
                 <span
-                  key={l.text}
+                  key={k}
                   aria-hidden
                   className={`max-w-full truncate text-[10px] font-extrabold leading-none tracking-tight max-[359px]:text-[9px] ${l.tone}`}
                   {...MASK}

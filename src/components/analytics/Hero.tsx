@@ -1,7 +1,7 @@
 import { memo, useMemo, type ReactNode } from 'react'
 import { AlertTriangle } from 'lucide-react'
-import { useStore } from '../../store/transactions'
-import { selectOverview } from '../../store/analytics'
+import { useStore, type PeriodMode } from '../../store/transactions'
+import type { Overview } from '../../lib/overview'
 import { dayjs, formatMoney } from '../../lib/format'
 import { daysWord } from '../../lib/i18n'
 import { AnimatedMoney } from '../ui/Odometer'
@@ -24,9 +24,7 @@ function dayAt(startKey: number, i: number): number {
  * Главный виджет: сколько потрачено, с чем сравнить, как шли дни и куда
  * придём. Сравнение — честное: неполный период — с прошлым к тому же дню.
  */
-export const HeroWidget = memo(function HeroWidget() {
-  const o = useStore(selectOverview)
-  const mode = useStore((s) => s.period.mode)
+export const HeroWidget = memo(function HeroWidget({ o, mode }: { o: Overview; mode: PeriodMode }) {
   const lang = useStore((s) => s.lang)
   const t = useAnT()
   const money = (v: number) => formatMoney(Math.round(v), o.currency)
@@ -89,7 +87,7 @@ export const HeroWidget = memo(function HeroWidget() {
         )}
       </div>
 
-      <DayChart />
+      <DayChart o={o} />
 
       {/* Доходы и остаток — то же, что на Главной, но за выбранный период. */}
       <div className="grid grid-cols-2 border-t border-hairline">
@@ -112,7 +110,7 @@ export const HeroWidget = memo(function HeroWidget() {
               {t('hero.days_left', { n: o.daysTotal - o.daysPassed + 1, days: daysWord(lang, o.daysTotal - o.daysPassed + 1) })}
             </span>
           </div>
-          <ForecastBar />
+          <ForecastBar o={o} />
           {o.budget > 0 && (
             <div className="mt-1.5 text-right text-[12px] text-ink-subtle" {...MASK}>
               {t('hero.limit', { amount: money(o.budget) })}
@@ -150,8 +148,7 @@ function Stat({ label, children, tone, divider }: { label: string; children: Rea
  * Полоса «потрачено / доедет по прогнозу». Знаменатель — лимит, если он задан
  * и прогноз в него влезает, иначе сам прогноз.
  */
-function ForecastBar() {
-  const o = useStore(selectOverview)
+function ForecastBar({ o }: { o: Overview }) {
   const total = o.budget > 0 ? Math.max(o.budget, o.projected) : o.projected || 1
   const spentPct = Math.min(100, (o.spentToDate / total) * 100)
   const projPct = Math.min(100, (o.projected / total) * 100)
@@ -188,8 +185,7 @@ const H = 84
  * Траты по дням периода: сплошная — прожитое, пунктир — прогноз. Палец по
  * графику показывает день и сумму (useScrub).
  */
-function DayChart() {
-  const o = useStore(selectOverview)
+function DayChart({ o }: { o: Overview }) {
   const lang = useStore((s) => s.lang)
   const t = useAnT()
 
