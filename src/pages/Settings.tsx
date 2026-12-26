@@ -81,8 +81,6 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
   const [clarityOn, setClarityOn] = useState(clarityAllowed)
   const setRemindersEnabled = useStore((s) => s.setRemindersEnabled)
   const count = useStore((s) => s.transactions.length)
-  const themeMode = useStore((s) => s.themeMode)
-  const setThemeMode = useStore((s) => s.setThemeMode)
   const budgets = useStore((s) => s.budgets)
   const setBudget = useStore((s) => s.setBudget)
   const allCats = useStore(selectAllCategories)
@@ -272,16 +270,7 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
         onChange={(id) => { hapticSelect(); setLang(id) }}
       />
 
-      <Segment
-        title={t('settings.theme')}
-        options={[
-          { id: 'dark', label: t('settings.theme_dark') },
-          { id: 'light', label: t('settings.theme_light') },
-          { id: 'system', label: t('settings.theme_auto') },
-        ]}
-        value={themeMode}
-        onChange={(id) => { hapticSelect(); setThemeMode(id) }}
-      />
+      <ThemeSegment />
 
       {/* Валюта: основная — строкой с флагом, выбор — шторкой с поиском по 92
           валютам. Раньше тут были плитки USD/EUR/UAH и «Ещё валюты» на десяток,
@@ -594,6 +583,28 @@ function SectionHead({ title, action }: { title: ReactNode; action?: ReactNode }
       <h2 className="section-title">{title}</h2>
       {action && <span className="caption shrink-0 text-ink-subtle">{action}</span>}
     </div>
+  )
+}
+
+/**
+ * Тема — отдельно со своей подпиской: нажатие перерисовывает три кнопки, а не все
+ * Настройки, и перетекание экрана начинается сразу.
+ */
+function ThemeSegment() {
+  const t = useT()
+  const themeMode = useStore((s) => s.themeMode)
+  const setThemeMode = useStore((s) => s.setThemeMode)
+  return (
+    <Segment
+      title={t('settings.theme')}
+      options={[
+        { id: 'dark', label: t('settings.theme_dark') },
+        { id: 'light', label: t('settings.theme_light') },
+        { id: 'system', label: t('settings.theme_auto') },
+      ]}
+      value={themeMode}
+      onChange={(id) => { hapticSelect(); setThemeMode(id) }}
+    />
   )
 }
 

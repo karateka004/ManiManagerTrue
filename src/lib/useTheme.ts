@@ -33,6 +33,18 @@ function paintAccent(accent: string) {
 }
 
 /**
+ * Экран перетекает целиком (View Transitions) — свои переходы цвета у кнопок,
+ * тумблеров и плашек внутри него не видны, но красятся на главном потоке каждый
+ * кадр и срывают само перетекание (16 кадров из 25 под CPU ×4). Сразу в конец.
+ */
+function settleColors() {
+  for (const a of document.getAnimations?.() ?? []) {
+    const p = (a as Partial<CSSTransition>).transitionProperty
+    if (p && /color|shadow|fill|stroke/.test(p)) a.finish()
+  }
+}
+
+/**
  * Тема и акцент — до первой отрисовки (main.tsx, до `ready()` Telegram). Из
  * эффекта они ставились уже после первого кадра: у тёмной темы приложение
  * открывалось светлым и потом перетекало в тёмное.
@@ -81,7 +93,10 @@ export function useTheme() {
       const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
       if (started.current && doc.startViewTransition && !reduce) {
         try {
-          doc.startViewTransition(flip)
+          doc.startViewTransition(() => {
+            flip()
+            settleColors()
+          })
           return
         } catch {
           /* старый движок — переключим без перехода */
@@ -134,7 +149,10 @@ export function useAccent() {
     const reduce = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
     if (started.current && doc.startViewTransition && !reduce) {
       try {
-        doc.startViewTransition(paint)
+        doc.startViewTransition(() => {
+          paint()
+          settleColors()
+        })
       } catch {
         paint()
       }
