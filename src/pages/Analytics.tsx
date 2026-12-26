@@ -14,8 +14,9 @@ import { DaySheet } from '../components/analytics/DaySheet'
 import { rgbTriplet, Widget } from '../components/analytics/Glass'
 import { useAnT } from '../components/analytics/text'
 import { useStore, type Period, type State, type Transaction } from '../store/transactions'
-import { selectDataState, selectFeedState, selectOverview } from '../store/analytics'
+import { selectDataState, selectFeedState, selectOverview, warmPreviousOverview } from '../store/analytics'
 import type { Overview } from '../lib/overview'
+import { whenIdle } from '../lib/idle'
 import { useTabActive } from '../lib/tabActive'
 import { isBackendConfigured } from '../lib/api'
 import { hapticTap, tg } from '../lib/telegram'
@@ -78,6 +79,59 @@ const Head = memo(function Head() {
     </>
   )
 })
+
+/**
+ * Посчитать скрытый виджет. Вместе со стилями рождаются и его анимации
+ * (столбики растут) — и отыграли бы за экраном. Поэтому, когда прокрутка
+ * подведёт к нему, запускаем их с начала — как без расчёта заранее.
+ */
+function layoutHidden(widget: HTMLElement) {
+  const inner = widget.lastElementChild
+  if (!inner) return
+  const hidden = inner.checkVisibility?.({ contentVisibilityAuto: true }) === false
+  inner.getBoundingClientRect()
+  if (!hidden) return
+  const fresh = widget.getAnimations({ subtree: true }).filter((a) => a.playState === 'running')
+  if (fresh.length === 0) return
+  const replay = (e: Event) => {
+    if ((e as ContentVisibilityAutoStateChangeEvent).skipped) return
+    widget.removeEventListener('contentvisibilityautostatechange', replay)
+    for (const a of fresh) a.currentTime = 0
+  }
+  widget.addEventListener('contentvisibilityautostatechange', replay)
+}
+
+/**
+ * Раскладка виджетов за экраном — заранее. Их (.an-lazy) браузер считает, только
+ * когда прокрутка подвела к краю экрана, и раскладка в 15–30 мс (CPU ×4)
+ * попадала в середину жеста. Как только данные улеглись, считаем в простое, по
+ * одному: чтение рамки внутри скрытого поддерева считает только его, результат
+ * браузер помнит — при прокрутке остаётся нарисовать.
+ */
+function useAhead(shown: Shown, state: State) {
+  const active = useTabActive()
+  useEffect(() => {
+    if (!active) return
+    let cancel = () => {}
+    const list = [...document.querySelectorAll<HTMLElement>('.an-page .an-lazy')]
+    const next = () => {
+      const el = list.shift()
+      cancel = whenIdle(() => {
+        // Раскладка готова — последним считаем прошлый период: назад листают
+        // чаще всего.
+        if (!el) return warmPreviousOverview(state)
+        layoutHidden(el)
+        next()
+      })
+    }
+    // Пауза: листают месяцы один за другим — считать нечего, всё сменится.
+    const timer = setTimeout(next, 600)
+    return () => {
+      clearTimeout(timer)
+      cancel()
+    }
+  }, [active, shown, state])
+}
 
 interface FeedProps extends Props {
   state: State
@@ -176,6 +230,8 @@ const Feed = memo(function Feed({ state, whole, onCategory, onDay, onPlan, onEdi
   const data = selectDataState(state)
   const now = useMemo<Shown>(() => ({ o, period: state.period, data }), [o, state.period, data])
   const [kpi, tips, cats, cal, low] = useCascade(now, 5, whole).map((s) => (isEmpty(s.o) ? now : s))
+
+  useAhead(low, state)
 
   const empty = isEmpty(o)
   // Вторая краска ауры — главная категория периода: страница окрашена данными.
