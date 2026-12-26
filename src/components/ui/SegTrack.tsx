@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type HTMLAttributes, type RefObject } from 'react'
 import clsx from 'clsx'
-import { useTabActive } from '../../lib/tabActive'
-import { whenIdle } from '../../lib/idle'
+import { useTabActive, WARM } from '../../lib/tabActive'
 
 /**
  * Скользящая плашка под выбранным пунктом сегмента.
@@ -43,7 +42,8 @@ export function useSegPill<T extends HTMLElement = HTMLDivElement>(active: unkno
   const placed = useRef(false)
   // Сегмент на скрытой вкладке (App держит её отрисованной рядом, а период у
   // Главной и Аналитики общий): замер заставил бы браузер считать всю скрытую
-  // страницу посреди нажатия. Там плашку ставим в простое, без анимации.
+  // страницу посреди нажатия. Там плашку ставим без анимации, когда страница
+  // посчитана (lib/panelWarm): раньше замер сам раскладывал её всю разом.
   const shown = useTabActive()
   const shownRef = useRef(shown)
   shownRef.current = shown
@@ -76,13 +76,16 @@ export function useSegPill<T extends HTMLElement = HTMLDivElement>(active: unkno
     }
   }
 
-  /** Поставить плашку: на виду — в ближайшем кадре, на скрытой вкладке — в простое. */
+  /** Поставить плашку: на виду — в ближайшем кадре, на скрытой вкладке — когда её посчитают. */
   const place = (animate: boolean): (() => void) | undefined => {
     if (shownRef.current) {
       schedule(() => measure(animate))
       return undefined
     }
-    return whenIdle(() => measure(false)?.())
+    const panel = trackRef.current?.closest('.tab-panel')
+    const later = () => schedule(() => measure(false))
+    panel?.addEventListener(WARM, later, { once: true })
+    return () => panel?.removeEventListener(WARM, later)
   }
 
   // Смена выбора (нажатие) — плашка едет от старого места; вкладку просто

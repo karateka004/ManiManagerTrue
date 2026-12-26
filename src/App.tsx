@@ -30,7 +30,7 @@ import { keepPanelAtRest } from './lib/panelRest'
 import { useBackButton } from './lib/useBackButton'
 import { requestAdventFocus, resetRewardsNav, rewardsNav } from './lib/rewardsNav'
 import { useSwipeNav, type SwipeDir, type SwipeHost } from './lib/useSwipeNav'
-import { TabActiveContext } from './lib/tabActive'
+import { openBlocks, TabActiveContext } from './lib/tabActive'
 import { Toaster } from './components/ui/Toaster'
 import { LevelUpWatcher } from './components/LevelUp'
 import type { CategoryKind } from './store/categories'
@@ -486,17 +486,9 @@ export default function App() {
         const want = keptFor(navRef.current.tab)
         startTransition(() => setKept((k) => keepWith(k, want)))
       },
-      progress: (p, follow) => {
-        // Капсула нижней панели едет вместе с экранами. С Настроек — нет: там
-        // подсвечен Профиль, и «назад» в него капсулу не двигает. Переменная —
-        // на самой капсуле: на <html> её наследовал бы весь документ, и браузер
-        // пересчитывал бы стили всех трёх страниц на каждом кадре жеста.
-        const capsule = document.querySelector<HTMLElement>('.tab-capsule')
-        if (!capsule) return
-        const value = navRef.current.tab === 'settings' ? 0 : p
-        capsule.style.setProperty('--tab-swipe', value ? value.toFixed(4) : '0')
-        capsule.style.transition = follow ? 'none' : ''
-      },
+      // С Настроек капсулу не ведём: там подсвечен Профиль, и «назад» в него её не двигает.
+      capsule: () =>
+        navRef.current.tab === 'settings' ? null : document.querySelector<HTMLElement>('.tab-capsule'),
       commit: (dir) => {
         const cur = navRef.current.tab
         hapticSelect()
@@ -679,23 +671,29 @@ const TabPanel = memo(function TabPanel({
 })
 
 /**
- * Скрытую панель (content-visibility: hidden) браузер не считает вовсе — ни
- * стилей, ни раскладки. Когда её содержимое смонтировалось, один раз в простое
- * считаем всё: браузер сохранит результат, и свайп или нажатие на вкладку
- * покажут её без пересчёта. Показать, прочитать и спрятать — в одной задаче:
- * кадр между ними не рисуется.
+ * Держит скрытую панель посчитанной (lib/panelWarm). Стоит внутри Suspense: считать
+ * начинаем, когда содержимое смонтировалось. Уборка — эффектом раскладки: панель
+ * открывают, и всё недосчитанное должно вернуться до первого её кадра.
  */
 function Prewarm({ panel }: { panel: { readonly current: HTMLElement | null } }) {
-  useEffect(
-    () =>
-      whenIdle(() => {
-        const el = panel.current
-        // Свайп уже показывает панель сам — не мешаем.
-        if (!el || !el.hasAttribute('data-off') || el.style.contentVisibility) return
-        el.style.contentVisibility = 'visible'
-        void el.offsetHeight
-        el.style.contentVisibility = ''
-      }),
+  useEffect(() => {
+    let stop: (() => void) | undefined
+    let alive = true
+    // Отдельным чанком: до первого экрана считать нечего. Не загрузился — вкладка
+    // посчитается при показе, как без прогрева.
+    void import('./lib/panelWarm').then(
+      (m) => alive && panel.current && (stop = m.warmPanel(panel.current)),
+      () => {},
+    )
+    return () => {
+      alive = false
+      stop?.()
+    }
+  }, [panel])
+  useLayoutEffect(
+    () => () => {
+      if (panel.current) openBlocks(panel.current)
+    },
     [panel],
   )
   useEffect(() => (panel.current ? keepPanelAtRest(panel.current) : undefined), [panel])

@@ -62,6 +62,9 @@ export function LiquidBottomBar({ value, onChange, onAdd }: Props) {
   const barRef = useRef<HTMLElement>(null)
   const glassRef = useRef<HTMLDivElement>(null)
   const stretching = useRef<Animation | null>(null)
+  // Когда капля тронулась или её нажали: доезжает и отпружинивает она не дольше 0,75 с.
+  const moved = useRef({ value, at: 0 })
+  if (moved.current.value !== value) moved.current = { value, at: performance.now() }
 
   useEffect(() => {
     if (!LENS) return
@@ -78,8 +81,11 @@ export function LiquidBottomBar({ value, onChange, onAdd }: Props) {
     }
   }, [])
 
-  const onPointerDown = (e: PointerEvent) =>
-    setPressed((e.target as HTMLElement).closest<HTMLElement>('[data-tab-key]')?.dataset.tabKey ?? null)
+  const onPointerDown = (e: PointerEvent) => {
+    const key = (e.target as HTMLElement).closest<HTMLElement>('[data-tab-key]')?.dataset.tabKey ?? null
+    if (key === value) moved.current.at = performance.now()
+    setPressed(key)
+  }
   const clearPressed = () => setPressed(null)
 
   // Переезд по нажатию: хвост капли отстаёт и догоняет. Тянется только назад — передний
@@ -90,9 +96,12 @@ export function LiquidBottomBar({ value, onChange, onAdd }: Props) {
     const glass = glassRef.current
     if (!glass?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const box = glass.parentElement!
-    const way = to - new DOMMatrix(getComputedStyle(box).transform).m41 / box.offsetWidth
+    // Замер — только если капля ещё едет или тянется: он заставляет браузер считать стили
+    // посреди нажатия. В покое она стоит ровно под своей вкладкой.
+    const moving = performance.now() - moved.current.at < 750
+    const way = to - (moving ? new DOMMatrix(getComputedStyle(box).transform).m41 / box.offsetWidth : activeIndex)
     if (Math.abs(way) < 0.1) return
-    const from = getComputedStyle(glass).transform
+    const from = moving ? getComputedStyle(glass).transform : 'none'
     stretching.current?.cancel()
     const k = 0.1 + 0.06 * Math.abs(way)
     const run = glass.animate(
@@ -175,8 +184,10 @@ export function LiquidBottomBar({ value, onChange, onAdd }: Props) {
                   data-tab-key={item.id}
                   onClick={() => {
                     hapticSelect()
-                    stretch(i)
+                    // Сначала вкладка: App запоминает прокрутку, а чтение scrollY после
+                    // запуска анимации заставило бы считать стили посреди нажатия.
                     onChange(item.id)
+                    stretch(i)
                   }}
                   aria-current={active ? 'page' : undefined}
                   data-tour={`tab-${item.id}`}
@@ -188,7 +199,7 @@ export function LiquidBottomBar({ value, onChange, onAdd }: Props) {
                       <span data-advent-dot aria-hidden className="bottom-tab-dot" />
                     )}
                   </span>
-                  <span className="max-w-full truncate">{t(item.labelKey)}</span>
+                  <span className="bottom-tab-label max-w-full truncate">{t(item.labelKey)}</span>
                 </button>
               )
             })}
