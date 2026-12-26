@@ -26,11 +26,8 @@ export interface SwipeHost {
   target(dir: SwipeDir): SwipeTarget | null
   /** Жест вбок начался: соседей, которых ещё нет, пора отрисовать. */
   begin(): void
-  /**
-   * Ход жеста для нижней панели: доля ширины экрана, «+» — к следующей вкладке.
-   * `follow` — палец на экране, капсула идёт за ним без своей пружины.
-   */
-  progress(p: number, follow: boolean): void
+  /** Капсула нижней панели, если она едет вместе с экранами. */
+  capsule(): HTMLElement | null
   /** Экраны доехали — переключить. Синхронно: после вызова DOM уже новый. */
   commit(dir: SwipeDir): void
 }

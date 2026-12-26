@@ -485,17 +485,9 @@ export default function App() {
         const want = keptFor(navRef.current.tab)
         startTransition(() => setKept((k) => keepWith(k, want)))
       },
-      progress: (p, follow) => {
-        // Капсула нижней панели едет вместе с экранами. С Настроек — нет: там
-        // подсвечен Профиль, и «назад» в него капсулу не двигает. Переменная —
-        // на самой капсуле: на <html> её наследовал бы весь документ, и браузер
-        // пересчитывал бы стили всех трёх страниц на каждом кадре жеста.
-        const capsule = document.querySelector<HTMLElement>('.tab-capsule')
-        if (!capsule) return
-        const value = navRef.current.tab === 'settings' ? 0 : p
-        capsule.style.setProperty('--tab-swipe', value ? value.toFixed(4) : '0')
-        capsule.style.transition = follow ? 'none' : ''
-      },
+      // С Настроек капсулу не ведём: там подсвечен Профиль, и «назад» в него её не двигает.
+      capsule: () =>
+        navRef.current.tab === 'settings' ? null : document.querySelector<HTMLElement>('.tab-capsule'),
       commit: (dir) => {
         const cur = navRef.current.tab
         hapticSelect()

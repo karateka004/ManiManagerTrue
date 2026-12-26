@@ -1,3 +1,4 @@
+import { openBlocks } from './tabActive'
 import { tg } from './telegram'
 import type { SwipeDir, SwipeHost, SwipeTarget } from './useSwipeNav'
 
@@ -36,6 +37,17 @@ const AXIS = 1.2
 const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
 /** Скорость броска, px/мс. */
 const FLICK = 0.3
+/**
+ * Чем вести экраны под пальцем. Инлайновый `transform` Chromium на каждом кадре
+ * жеста встречает полным пересбором слоёв страницы (Layerize: 1,5–5 мс под
+ * CPU ×4, тем дольше, чем сложнее экран). У элемента с анимацией transform меняется
+ * только число в готовом слое, поэтому там ведём приостановленной анимацией:
+ * палец двигает её время. WebKit анимацию на паузе пересоздаёт при каждой
+ * перемотке — ему остаётся инлайновый стиль.
+ */
+const SCRUB = /Chrome\/\d/.test(navigator.userAgent) && 'animate' in Element.prototype
+/** Половина хода приостановленной анимации, мс: точность — тысячные доли пикселя. */
+const HALF = 1000
 
 interface Drag {
   id: number
@@ -46,6 +58,8 @@ interface Drag {
   dx: number
   samples: { t: number; x: number }[]
   width: number
+  /** Высота окна: чтение innerHeight посреди кадра форсирует раскладку. */
+  height: number
   /** Верх контейнера вкладок в координатах документа. */
   top: number
   heights: Map<HTMLElement, number>
@@ -67,20 +81,64 @@ export function attachSwipe(root: HTMLElement, host: () => SwipeHost): () => voi
   let shown: HTMLElement | null = null
   let settling: { timer: number; finish: () => void } | null = null
 
-  const put = (el: HTMLElement, x: number, y: number, transition: string, opacity?: number) => {
-    if (!styled.includes(el)) {
-      styled.push(el)
-      el.style.willChange = 'transform'
+  // Экраны и капсула под пальцем (SCRUB): приостановленная анимация на весь ход.
+  const scrubs = new Map<HTMLElement, Animation>()
+  // Капсула нижней панели, если жест её ведёт.
+  let capsule: HTMLElement | null = null
+
+  /** Снять анимацию жеста — дальше элемент стоит по своему style. */
+  const free = (el: HTMLElement) => {
+    scrubs.get(el)?.cancel()
+    scrubs.delete(el)
+  }
+
+  /** Под палец: `p` — доля хода (−1…1) от `from` до `to`, посередине — место покоя. */
+  const lead = (el: HTMLElement, prop: 'transform' | 'translate', from: string, to: string, p: number) => {
+    let run = scrubs.get(el)
+    if (!run) {
+      el.style.transition = 'none'
+      run = el.animate({ [prop]: [from, to] }, { duration: HALF * 2, fill: 'both' })
+      run.pause()
+      scrubs.set(el, run)
     }
+    run.currentTime = HALF * (1 + p)
+  }
+
+  /** Держать элемент отдельным слоем до конца жеста. */
+  const own = (el: HTMLElement) => {
+    if (styled.includes(el)) return
+    styled.push(el)
+    el.style.willChange = 'transform'
+  }
+
+  const at = (x: number, y: number) => `translate3d(${x}px,${y}px,0)`
+
+  const put = (el: HTMLElement, x: number, y: number, transition: string, opacity?: number) => {
+    own(el)
+    free(el)
     el.style.transition = transition
-    el.style.transform = `translate3d(${x}px,${y}px,0)`
+    el.style.transform = at(x, y)
     if (opacity !== undefined) el.style.opacity = String(opacity)
+  }
+
+  /**
+   * Капсула нижней панели едет вместе с экранами: `p` — доля ширины экрана, «+» —
+   * к следующей вкладке; `spring` — палец отпущен, доезжает своей пружиной.
+   * Переменная — на самой капсуле: на <html> её наследовал бы весь документ, и
+   * браузер пересчитывал бы стили всех трёх страниц на каждом кадре жеста.
+   */
+  const progress = (p: number, spring: boolean) => {
+    if (!capsule) return
+    free(capsule)
+    capsule.style.setProperty('--tab-swipe', p ? p.toFixed(4) : '0')
+    capsule.style.transition = spring ? '' : 'none'
   }
 
   const reset = () => {
     cancelAnimationFrame(frame)
     frame = 0
     for (const el of styled) {
+      free(el)
       el.style.transition = ''
       el.style.transform = ''
       el.style.opacity = ''
@@ -90,7 +148,8 @@ export function attachSwipe(root: HTMLElement, host: () => SwipeHost): () => voi
     }
     styled = []
     shown = null
-    host().progress(0, false)
+    progress(0, true)
+    capsule = null
   }
 
   /**
@@ -103,14 +162,16 @@ export function attachSwipe(root: HTMLElement, host: () => SwipeHost): () => voi
       h = panel.offsetHeight
       d.heights.set(panel, h)
     }
-    const max = Math.max(0, d.top + h - window.innerHeight)
+    const max = Math.max(0, d.top + h - d.height)
     return Math.round(d.top - Math.min(Math.max(0, scroll), max))
   }
 
-  const placeNeighbor = (d: Drag, target: SwipeTarget | null, dir: SwipeDir, x: number, transition: string) => {
+  /** `live` — под пальцем (приостановленной анимацией), иначе инлайновым стилем с `transition`. */
+  const placeNeighbor = (d: Drag, target: SwipeTarget | null, dir: SwipeDir, x: number, transition: string, live = false) => {
     const panel = target?.kind === 'panel' ? target.panel : null
     if (shown && shown !== panel) {
       // Палец повернул в другую сторону — прежнего соседа прячем.
+      free(shown)
       shown.style.visibility = ''
       shown.style.contentVisibility = ''
       shown.style.transform = ''
@@ -118,12 +179,22 @@ export function attachSwipe(root: HTMLElement, host: () => SwipeHost): () => voi
       shown = null
     }
     if (!panel || target?.kind !== 'panel') return
-    shown = panel
-    // Скрытую панель прячет content-visibility (на старых iOS — visibility):
-    // открываем оба, высоту ниже читаем уже у показанной.
-    panel.style.visibility = 'visible'
-    panel.style.contentVisibility = 'visible'
-    put(panel, x + (dir === 'next' ? d.width : -d.width), neighborY(d, panel, target.scroll), transition)
+    if (shown !== panel) {
+      shown = panel
+      // Не всё ещё посчитано в простое (lib/panelWarm) — досчитается сейчас.
+      openBlocks(panel)
+      // Скрытую панель прячет content-visibility (на старых iOS — visibility):
+      // открываем оба, высоту ниже читаем уже у показанной.
+      panel.style.visibility = 'visible'
+      panel.style.contentVisibility = 'visible'
+    }
+    const w = d.width
+    const base = dir === 'next' ? w : -w
+    const y = neighborY(d, panel, target.scroll)
+    if (live) {
+      own(panel)
+      lead(panel, 'transform', at(base - w, y), at(base + w, y), x / w)
+    } else put(panel, x + base, y, transition)
   }
 
   /** Где сейчас текущий экран: за пальцем, с сопротивлением («назад») или резинкой (край). */
@@ -146,9 +217,18 @@ export function attachSwipe(root: HTMLElement, host: () => SwipeHost): () => voi
     const cur = host().current()
     if (!d?.locked || !cur) return
     const { dir, target, x } = place(d)
-    put(cur, x, 0, 'none', target?.kind === 'back' ? 1 - 0.4 * Math.min(1, x / d.width) : undefined)
-    placeNeighbor(d, target, dir, x, 'none')
-    host().progress(target?.kind === 'panel' ? -x / d.width : 0, true)
+    const w = d.width
+    const back = target?.kind === 'back'
+    // «Назад» ещё и гаснет — его ведём стилем.
+    const live = SCRUB && !back
+    if (live) {
+      own(cur)
+      lead(cur, 'transform', at(-w, 0), at(w, 0), x / w)
+    } else put(cur, x, 0, 'none', back ? 1 - 0.4 * Math.min(1, x / w) : undefined)
+    placeNeighbor(d, target, dir, x, 'none', live)
+    const p = target?.kind === 'panel' ? -x / w : 0
+    if (!live) progress(p, false)
+    else if (capsule) lead(capsule, 'translate', '-100%', '100%', p)
   }
 
   const release = (d: Drag, mayCommit: boolean) => {
@@ -172,6 +252,7 @@ export function attachSwipe(root: HTMLElement, host: () => SwipeHost): () => voi
     // Последнее положение под пальцем — от него и поедет доводка.
     put(cur, x, 0, 'none', back ? 1 - 0.4 * Math.min(1, x / w) : undefined)
     placeNeighbor(d, target, dir, x, 'none')
+    progress(target?.kind === 'panel' ? -x / w : 0, false)
     void getComputedStyle(cur).transform
 
     const endX = !go ? 0 : back ? w * 0.5 : dir === 'next' ? -w : w
@@ -183,7 +264,7 @@ export function attachSwipe(root: HTMLElement, host: () => SwipeHost): () => voi
     put(cur, endX, 0, transition, back ? (go ? 0 : 1) : undefined)
     placeNeighbor(d, target, dir, endX, transition)
     // Капсула нижней панели доезжает своей пружиной.
-    host().progress(go && target?.kind === 'panel' ? (dir === 'next' ? 1 : -1) : 0, false)
+    progress(go && target?.kind === 'panel' ? (dir === 'next' ? 1 : -1) : 0, true)
 
     const s = {
       timer: 0,
@@ -249,6 +330,7 @@ export function attachSwipe(root: HTMLElement, host: () => SwipeHost): () => voi
       dx: 0,
       samples: [],
       width: 0,
+      height: 0,
       top: 0,
       heights: new Map(),
       target,
@@ -277,7 +359,9 @@ export function attachSwipe(root: HTMLElement, host: () => SwipeHost): () => voi
       // Отсчёт — от точки, где жест признан: без скачка на величину порога.
       d.x0 = t.clientX
       d.width = root.clientWidth || window.innerWidth
+      d.height = window.innerHeight
       d.top = root.getBoundingClientRect().top + window.scrollY
+      capsule = host().capsule()
       host().begin()
     }
     e.preventDefault()
