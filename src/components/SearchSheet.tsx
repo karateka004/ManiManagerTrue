@@ -193,10 +193,11 @@ interface Found {
  */
 const Results = memo(function Results({ rows, onPick }: { rows: Found[]; onPick: (tx: Transaction) => void }) {
   const list = useRef<HTMLDivElement>(null)
-  // Первая порция закрывает экран. Уже прокрученный список на новую букву не
+  // Первая порция закрывает экран (screen.height, а не innerHeight: тот заставляет
+  // браузер разложить страницу посреди отрисовки). Уже прокрученный список на новую букву не
   // укорачиваем — страница под пальцем прыгнула бы.
   const first = useMemo(
-    () => ((list.current?.closest('[role=dialog]')?.scrollTop ?? 0) > 60 ? rows.length : Math.ceil(window.innerHeight / 60)),
+    () => ((list.current?.closest('[role=dialog]')?.scrollTop ?? 0) > 60 ? rows.length : Math.ceil(screen.height / 60)),
     [rows],
   )
   const shown = useGrow(rows.length, first, 10, { key: rows, delay: 350 })

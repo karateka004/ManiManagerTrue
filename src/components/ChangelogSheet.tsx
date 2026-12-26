@@ -36,12 +36,18 @@ export function ChangelogSheet({ open, onClose, seenVersion }: Props) {
   )
 }
 
+/** Сколько релизов закрывают лист целиком даже на высоком экране: от 14 пунктов, ~70 px каждый. */
+const FIRST = (() => {
+  let items = 0
+  return RELEASES.findIndex((r) => (items += r.items.length) >= 14) + 1 || RELEASES.length
+})()
+
 /**
  * Список живёт отдельно и монтируется вместе с листом: сначала релизы первого
  * экрана, остальные восемьдесят — по одному в простое, когда шторка уже встала.
  */
 function ReleaseList({ seenVersion }: { seenVersion: string }) {
-  const shown = useGrow(RELEASES.length, 4, 1, { delay: AFTER_SHEET })
+  const shown = useGrow(RELEASES.length, FIRST, 1, { delay: AFTER_SHEET })
   return (
     <div className="flex flex-col gap-3">
       {RELEASES.slice(0, shown).map((r) => (
