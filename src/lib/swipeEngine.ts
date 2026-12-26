@@ -45,7 +45,7 @@ const FLICK = 0.3
  * палец двигает её время. WebKit анимацию на паузе пересоздаёт при каждой
  * перемотке — ему остаётся инлайновый стиль.
  */
-const SCRUB = /Chrome\/\d/.test(navigator.userAgent) && 'animate' in Element.prototype
+const SCRUB = /Chrome\/\d/.test(navigator.userAgent) && !!CSS.supports?.('translate', '0px')
 /** Половина хода приостановленной анимации, мс: точность — тысячные доли пикселя. */
 const HALF = 1000
 
