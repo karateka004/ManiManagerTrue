@@ -68,7 +68,7 @@ export const InsightsWidget = memo(function InsightsWidget({ o, mode, ...props }
   const rest = o.insights.length - SHOWN
 
   return (
-    <Widget title={t('w.insights')} bodyClass="px-4 py-1" delay={90}>
+    <Widget title={t('w.insights')} bodyClass="px-4 py-1" delay={90} eager>
       {list.map((i, n) => (
         <Row key={i.id} insight={i} first={n === 0} o={o} mode={mode} {...props} />
       ))}
