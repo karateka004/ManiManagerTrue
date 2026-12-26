@@ -184,8 +184,11 @@ const XP_STREAK_BASE = 600
  * задевать честного человека, поэтому небольшой люфт закладываем намеренно.
  */
 const XP_GRACE = 30 * XP_PER_TRANSACTION
-/** Сколько операций принимаем на веру, если облачного блоба ещё нет (первый запуск). */
-const OPS_WITHOUT_BLOB = 500
+/** Сколько операций принимаем на веру, если облачного блоба ещё нет (первый запуск).
+ * Небольшое: без блоба это ничем не подтверждённое число от клиента, и давать по
+ * нему заметный XP «с нуля» — щель для накрутки рейтинга. Реальные операции
+ * приезжают облачным блобом почти сразу (его пишет /data/put). */
+const OPS_WITHOUT_BLOB = 50
 /**
  * Абсолютный предел, применяемый ко ВСЕМ записям рейтинга при каждой записи —
  * заодно подрезает значения, накрученные до появления проверки. Честному игроку
@@ -303,7 +306,12 @@ async function verifyInitData(initData: string, botTokenRaw: string): Promise<Tg
     const userRaw = params.get('user')
     // Поле user от Telegram компактное; что-то длиннее — мусор/попытка DoS парсера.
     if (!userRaw || userRaw.length > 1000) return null
-    return JSON.parse(userRaw) as TgUser
+    const parsed = JSON.parse(userRaw) as TgUser
+    // id Telegram — всегда положительное целое. Строку или дробь не принимаем:
+    // из id строятся ключи KV (`data:${id}` и др.), и нечисловой id мог бы
+    // склеить чужие ключи или замусорить пространство имён.
+    if (!Number.isSafeInteger(parsed.id) || parsed.id <= 0) return null
+    return parsed
   } catch {
     return null
   }
@@ -820,8 +828,11 @@ async function readLeaderboardTotal(env: Env, fallback: number): Promise<number>
  * только аналитике владельца: рейтинг видят все участники, и показывать им, когда
  * и как часто заходит каждый, незачем.
  */
-function publicEntry(e: LeaderEntry): Omit<LeaderEntry, 'src' | 'vm' | 'vd' | 'firstSeen' | 'fsx'> {
-  const { src: _src, vm: _vm, vd: _vd, firstSeen: _fs, fsx: _fsx, ...rest } = e
+function publicEntry(e: LeaderEntry): Omit<LeaderEntry, 'src' | 'vm' | 'vd' | 'firstSeen' | 'fsx' | 'username' | 'at'> {
+  // `username` и `at` (время последнего захода) рейтингу чужих глаз не нужны —
+  // клиент их не рисует, а по @username человека можно найти в Telegram напрямую.
+  // `id` оставляем: клиент по нему помечает строку «· ты».
+  const { src: _src, vm: _vm, vd: _vd, firstSeen: _fs, fsx: _fsx, username: _u, at: _at, ...rest } = e
   return rest
 }
 
@@ -1099,6 +1110,8 @@ async function handleTgWebhook(req: Request, env: Env): Promise<Response> {
  * Адрес вебхука берём из самого запроса, чтобы не держать копию домена в коде.
  */
 async function handleAdminWebhook(req: Request, env: Env, origin: string | null): Promise<Response> {
+  const ip = req.headers.get('CF-Connecting-IP') ?? 'unknown'
+  if (await isRateLimited(env, 'admin-try', ip, ADMIN_TRY_PER_MIN, 60)) return tooMany(env, origin)
   const key = req.headers.get('X-Admin-Key') ?? ''
   if (!env.ADMIN_KEY || !timingSafeEqual(key, env.ADMIN_KEY)) {
     return json({ ok: false, error: 'forbidden' }, { status: 403 }, env, origin)
@@ -1426,6 +1439,8 @@ async function handleGiftNotify(req: Request, env: Env, origin: string | null): 
  * OWNER_CHAT_ID, никого больше зацепить нельзя даже при утечке ключа.
  */
 async function handleAdminTest(req: Request, env: Env, origin: string | null): Promise<Response> {
+  const ip = req.headers.get('CF-Connecting-IP') ?? 'unknown'
+  if (await isRateLimited(env, 'admin-try', ip, ADMIN_TRY_PER_MIN, 60)) return tooMany(env, origin)
   const key = req.headers.get('X-Admin-Key') ?? ''
   if (!env.ADMIN_KEY || !timingSafeEqual(key, env.ADMIN_KEY)) {
     return json({ ok: false, error: 'forbidden' }, { status: 403 }, env, origin)
@@ -1458,11 +1473,17 @@ async function isAdmin(req: Request, env: Env): Promise<boolean> {
 }
 
 async function adminGate(req: Request, env: Env, origin: string | null, scope: string, perMin: number): Promise<Response | null> {
-  if (!(await isAdmin(req, env))) return json({ ok: false, error: 'forbidden' }, { status: 403 }, env, origin)
   const ip = req.headers.get('CF-Connecting-IP') ?? 'unknown'
+  // Заслон от перебора ADMIN_KEY: лимит по IP ДО проверки ключа, иначе неверные
+  // ключи ничем не ограничены (сам `scope`-лимит ниже срабатывает уже после входа).
+  if (await isRateLimited(env, 'admin-try', ip, ADMIN_TRY_PER_MIN, 60)) return tooMany(env, origin)
+  if (!(await isAdmin(req, env))) return json({ ok: false, error: 'forbidden' }, { status: 403 }, env, origin)
   if (await isRateLimited(env, scope, ip, perMin, 60)) return tooMany(env, origin)
   return null
 }
+
+/** Попыток входа в админку с одного IP в минуту — заведомо выше, чем нужно владельцу. */
+const ADMIN_TRY_PER_MIN = 20
 
 /**
  * Собранная таблица людей живёт в памяти изолята 20 секунд. Дашборд обновляется

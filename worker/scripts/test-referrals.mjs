@@ -21,6 +21,8 @@ const env = { BOT_TOKEN: 'x', REFERRALS: kv }
 const ana = { id: 501, first_name: 'Аня', username: 'anya' }
 const old = { id: 502, first_name: 'Старый' }
 
+// Приглашающий — настоящий пользователь приложения (есть карточка рейтинга).
+await kv.put('lb:100', '1', { metadata: { id: 100 } })
 {
   const r = await claimReferral(env, ana, '100')
   check('новичок по ссылке — ждём первую запись', r.pending === true && r.counted === false, r)
@@ -51,6 +53,8 @@ const old = { id: 502, first_name: 'Старый' }
   check('уже ведёт учёт — не засчитываем', r.reason === 'existing' && (await kv.get('claimed:502')) === null && sent.length === 0, r)
   check('сам себя — нет', (await claimReferral(env, { id: 7 }, '7')).reason === 'self_or_empty')
   check('мусорная ссылка — нет', (await claimReferral(env, { id: 8 }, 'abc')).reason === 'self_or_empty')
+  const ghost = await claimReferral(env, { id: 9, first_name: 'z' }, '999999')
+  check('приглашающий-призрак — не записываем и не пишем боту', ghost.reason === 'unknown_inviter' && sent.length === 0, { ghost, sent })
   check('битый список друзей читается пустым', readFriends('{oops').length === 0 && readFriends('{"a":1}').length === 0)
 }
 

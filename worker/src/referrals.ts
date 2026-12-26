@@ -47,7 +47,7 @@ export async function cloudOps(env: Env, id: string): Promise<number> {
 }
 
 export type ClaimResult =
-  | { counted: false; reason: 'self_or_empty' | 'already' | 'existing' }
+  | { counted: false; reason: 'self_or_empty' | 'already' | 'existing' | 'unknown_inviter' }
   | { counted: false; pending: true }
 
 /** Пришёл по ссылке `refId`. */
@@ -64,6 +64,12 @@ export async function claimReferral(
   if (await env.REFERRALS.get(`claimed:${me}`)) return { counted: false, reason: 'already' }
   // Уже ведёт учёт — это не новый человек, а переход по чужой ссылке.
   if ((await cloudOps(env, me)) > 0) return { counted: false, reason: 'existing' }
+  // Приглашающий обязан быть настоящим пользователем приложения: ссылку-приглашение
+  // держит только тот, кто его открывал (у него есть карточка рейтинга `lb:` или
+  // облако `data:`). Иначе через этот эндпоинт бота можно было заставить написать
+  // любому Telegram id, подставив его в `ref`.
+  const inviterSeen = (await env.REFERRALS.get(`lb:${refId}`)) !== null || (await cloudOps(env, refId)) > 0
+  if (!inviterSeen) return { counted: false, reason: 'unknown_inviter' }
 
   await env.REFERRALS.put(`claimed:${me}`, refId)
   await env.REFERRALS.put(REF_PENDING_PREFIX + me, refId, { expirationTtl: REF_PENDING_TTL })
