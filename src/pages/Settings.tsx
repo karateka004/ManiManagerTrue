@@ -53,6 +53,7 @@ import { readPendingRelabel, writePendingRelabel, type PendingRelabel } from '..
 import { useCatName, useT } from '../lib/i18n'
 import type { Lang } from '../lib/i18n'
 import '../lib/dict/settings'
+import '../lib/dict/notify'
 import { clarityAllowed, clarityAvailable, setClarityAllowed } from '../lib/clarity'
 
 /**

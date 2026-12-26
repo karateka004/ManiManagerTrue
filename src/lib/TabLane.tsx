@@ -12,7 +12,7 @@ export function TabLane({ active, children }: { active: boolean; children: React
   const [state, setState] = useState<unknown>(null)
   const [lane] = useState(() => createLane(useStore, setState))
   useLayoutEffect(() => lane.show(active), [lane, active])
-  useLayoutEffect(() => lane.seen(state), [lane, state])
+  useLayoutEffect(() => lane.drawn(state), [lane, state])
   // Новое значение контекста = «перерисуй скрытую вкладку»: читают её хуки стора.
   const value = useMemo(() => ({ ...lane }), [lane, state])
   return (

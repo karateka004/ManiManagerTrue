@@ -1,5 +1,5 @@
 /**
- * Словарь ленивых экранов — Карточки разрешения писать и итога недели на Главной.
+ * Словарь ленивых экранов — Карточки разрешения писать и итога недели на Главной, ответы Настроек.
  * Ключи регистрируются при импорте модуля (addDict): файл, который берёт ключ
  * отсюда, импортирует словарь сам — `import '…/lib/dict/notify'`. Так тексты едут
  * с чанком экрана, а не в стартовом (см. lib/i18n.ts; сторожит scripts/check-i18n.mjs).
@@ -20,4 +20,12 @@ addDict({
   'remind.off': { ru: 'Напоминания выключены', en: 'Reminders are off' },
   'remind.undo': { ru: 'Вернуть', en: 'Undo' },
   'remind.open_chat': { ru: 'Нажми «Запустить» внизу чата с ботом', en: 'Tap Start at the bottom of the bot chat' },
+  'settings.save_failed': { ru: 'Не получилось сохранить', en: 'Couldn’t save' },
+  'settings.save_failed_sub': { ru: 'Проверь связь и попробуй ещё раз', en: 'Check your connection and try again' },
+  'remind.granted': { ru: 'Напоминания включены', en: 'Reminders are on' },
+  'remind.granted_sub': { ru: 'Вечером и только в дни без записей', en: 'Evenings, only on days with no entries' },
+  'remind.denied_settings_sub': {
+    ru: 'Без разрешения Telegram бот не сможет написать',
+    en: 'Without Telegram’s permission the bot can’t message you',
+  },
 })

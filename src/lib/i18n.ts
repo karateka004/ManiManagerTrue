@@ -51,30 +51,15 @@ const DICT: Dict = {
   'common.all_time': { ru: 'За всё время', en: 'All time' },
 
   /* Настройки */
-  'settings.save_failed': { ru: 'Не получилось сохранить', en: 'Couldn’t save' },
-  'settings.save_failed_sub': { ru: 'Проверь связь и попробуй ещё раз', en: 'Check your connection and try again' },
   'sync.merged': { ru: 'Подтянули изменения с другого устройства', en: 'Synced changes from your other device' },
-  'remind.granted': { ru: 'Напоминания включены', en: 'Reminders are on' },
-  'remind.granted_sub': { ru: 'Вечером и только в дни без записей', en: 'Evenings, only on days with no entries' },
-  'remind.denied_settings_sub': {
-    ru: 'Без разрешения Telegram бот не сможет написать',
-    en: 'Without Telegram’s permission the bot can’t message you',
-  },
 
   /* Ассистент: вопросы про свои деньги прямо в приложении */
   'ai.open': { ru: 'Открыть ассистента', en: 'Open assistant' },
-
-  /* Профиль */
-  'profile.guest': { ru: 'Гость', en: 'Guest' },
-  'profile.level': { ru: 'Уровень {level} из {max}', en: 'Level {level} of {max}' },
 
   /* Планирование (бюджет/лимиты/цели) */
   'plan.tab_limits': { ru: 'Лимиты', en: 'Limits' },
   'plan.tab_goals': { ru: 'Цели', en: 'Goals' },
   'plan.tab_invest': { ru: 'Активы', en: 'Assets' },
-
-  /* Лидерборд */
-  'lb.level_short': { ru: 'ур.', en: 'lvl' },
 
   /* Обзор — первый сегмент Аналитики */
   'due.title': { ru: 'Пора записать', en: 'Time to record' },
@@ -129,10 +114,6 @@ const DICT: Dict = {
     en: 'Add your first entry with the + button below, or just text the bot in plain words: “Spent 3 on coffee” — a category breakdown will appear here.',
   },
   'empty.enable_demo': { ru: 'Включить демо-режим', en: 'Enable demo mode' },
-
-  /* Шторка «Достижения» (RoadpassSheet) */
-  'roadpass.equipped': { ru: 'Надето', en: 'Equipped' },
-  'roadpass.equip': { ru: 'Надеть', en: 'Equip' },
 
   /* Валюта: выбор, перенос записей, подсказка на Главной */
   'cur.title_main': { ru: 'Основная валюта', en: 'Main currency' },

@@ -19,11 +19,16 @@ import { whenIdle } from './idle'
  * прошлое состояние не мечутся между «старым» и «новым».
  */
 type AnyApi = StoreApi<any>
+type Listener = (state: any, prev: any) => void
 export interface StoreLane extends AnyApi {
+  /** Догнать стор сразу. */
+  now(): void
+  /** Догнать стор по кусочкам. */
+  soon(): void
   /** Открыта ли вкладка; открывшаяся сразу догоняет стор. */
   show(on: boolean): void
   /** Вкладка отрисована с этим состоянием стора. */
-  seen(state: unknown): void
+  drawn(state: unknown): void
 }
 
 export const StoreLaneContext = createContext<AnyApi | null>(null)
@@ -38,8 +43,28 @@ const LAG = 700
 const HEAVY = ['transactions', 'period', 'account', 'currency', 'demoMode', 'lang', 'budgets', 'monthlyBudget', 'customCategories']
 const heavy = (a: any, b: any) => HEAVY.some((k) => a[k] !== b[k])
 
-/** Скрытые вкладки, отставшие от стора: как догнать — сразу или по кусочкам. */
-const late = new Map<StoreLane, { now(): void; soon(): void }>()
+/** Одна подписка на стор на всю полосу; кому и когда передать — решает onChange. */
+function relay(store: AnyApi, onChange: Listener) {
+  const listeners = new Set<Listener>()
+  let off: (() => void) | null = null
+  return {
+    listeners,
+    tell: () => listeners.forEach((l) => l(store.getState(), store.getState())),
+    subscribe: (l: Listener) => {
+      listeners.add(l)
+      off ??= store.subscribe(onChange)
+      return () => {
+        listeners.delete(l)
+        if (listeners.size) return
+        off?.()
+        off = null
+      }
+    },
+  }
+}
+
+/** Скрытые вкладки, отставшие от стора. */
+const late = new Set<StoreLane>()
 let planned = false
 
 function plan() {
@@ -47,7 +72,7 @@ function plan() {
   planned = true
   setTimeout(() => {
     planned = false
-    const queue = [...late.values()]
+    const queue = [...late]
     const next = () => {
       queue.shift()?.soon()
       if (queue.length) whenIdle(next)
@@ -57,50 +82,38 @@ function plan() {
 }
 
 /** Догнать все скрытые вкладки сейчас: соседа вот-вот покажет палец. */
-export function flushLanes() {
-  for (const lane of [...late.values()]) lane.now()
-}
+export const flushLanes = () => [...late].forEach((lane) => lane.now())
 
 export function createLane(store: AnyApi, rerender: (state: unknown) => void): StoreLane {
-  const listeners = new Set<Parameters<AnyApi['subscribe']>[0]>()
   let shown = true
-  let off: (() => void) | null = null
-  // Стор, каким он был, когда скрытая вкладка начала отставать.
-  let from: unknown = null
-  const now = () => {
-    late.delete(lane)
-    const s = store.getState()
-    listeners.forEach((l) => l(s, s))
-  }
-  const soon = () => {
-    const s = store.getState()
-    if (!heavy(from, s)) return now()
-    startTransition(() => rerender(s))
-  }
+  // Состояние стора, которое вкладка уже показывает.
+  let seen: unknown = store.getState()
+  const { listeners, subscribe, tell } = relay(store, () => {
+    if (shown) return lane.now()
+    late.add(lane)
+    plan()
+  })
   const lane: StoreLane = {
     ...store,
-    subscribe: (l) => {
-      listeners.add(l)
-      off ??= store.subscribe((_, prev) => {
-        if (shown) return now()
-        if (!late.has(lane)) from = prev
-        late.set(lane, { now, soon })
-        plan()
-      })
-      return () => {
-        listeners.delete(l)
-        if (listeners.size) return
-        off?.()
-        off = null
-        late.delete(lane)
-      }
+    subscribe,
+    now: () => {
+      seen = store.getState()
+      late.delete(lane)
+      tell()
+    },
+    soon: () => {
+      const s = store.getState()
+      if (listeners.size && heavy(seen, s)) startTransition(() => rerender(s))
+      else lane.now()
     },
     show: (on) => {
       shown = on
-      if (on && late.has(lane)) now()
+      if (on && late.has(lane)) lane.now()
     },
-    seen: (state) => {
-      if (state === store.getState()) late.delete(lane)
+    drawn: (state) => {
+      if (state !== store.getState()) return
+      seen = state
+      late.delete(lane)
     },
   }
   return lane
@@ -109,27 +122,14 @@ export function createLane(store: AnyApi, rerender: (state: unknown) => void): S
 /**
  * Полоса «следом»: блок открытой вкладки перерисовывается отдельной задачей
  * сразу после той, где стор изменился, — баланс и список на экране раньше, а
- * тяжёлый расчёт блока их не держит.
+ * тяжёлый расчёт блока их не держит. Вкладка догоняет стор при открытии (now
+ * передаёт одно и то же состояние) — блок обновляется вместе с ней, сразу.
  */
 export function createLater(store: AnyApi, rerender: (state: unknown) => void): AnyApi {
-  const listeners = new Set<Parameters<AnyApi['subscribe']>[0]>()
-  let off: (() => void) | null = null
-  return {
-    ...store,
-    subscribe: (l) => {
-      listeners.add(l)
-      off ??= store.subscribe((s, prev) => {
-        if (heavy(prev, s)) startTransition(() => rerender(s))
-        else listeners.forEach((x) => x(s, prev))
-      })
-      return () => {
-        listeners.delete(l)
-        if (listeners.size) return
-        off?.()
-        off = null
-      }
-    },
-  }
+  const { subscribe, tell } = relay(store, (s, prev) =>
+    heavy(prev, s) ? startTransition(() => rerender(s)) : tell(),
+  )
+  return { ...store, subscribe }
 }
 
 /** Хук стора, который внутри вкладки подписан на её полосу. */
