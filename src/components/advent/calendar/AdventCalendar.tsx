@@ -88,7 +88,8 @@ export default function AdventCalendar({ onAdd, onAsk }: { onAdd?: () => void; o
     setReveal(next)
     window.setTimeout(() => {
       const el = revealRef.current
-      if (!el) return
+      // Успели уйти в Магазин или на другую вкладку — не прокручивать чужой экран.
+      if (!el || !activeRef.current) return
       const r = el.getBoundingClientRect()
       const bottom = window.innerHeight - 96 // над панелью вкладок
       if (r.top + Math.min(r.height, 260) > bottom) {

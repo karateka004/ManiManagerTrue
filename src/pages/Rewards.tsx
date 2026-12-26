@@ -1,4 +1,18 @@
-import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState, type Dispatch, type SetStateAction } from 'react'
+import {
+  createContext,
+  lazy,
+  memo,
+  Suspense,
+  useCallback,
+  useContext,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type Dispatch,
+  type SetStateAction,
+} from 'react'
 import { Coins } from 'lucide-react'
 import {
   useStore,
@@ -49,7 +63,7 @@ import { flyCoins, floatText, replay } from '../lib/fx'
 import { useBackButton } from '../lib/useBackButton'
 import { onRewardsReset, requestAdventFocus, rewardsNav, type RewardsScreen } from '../lib/rewardsNav'
 import { useHeroSkin } from '../lib/useHeroSkin'
-import { useTabActive } from '../lib/tabActive'
+import { TabActiveContext, useTabActive } from '../lib/tabActive'
 import { festive, daysToNewYear } from '../lib/season'
 import { useSeason } from '../components/advent/useSeason'
 import { AdventTile } from '../components/advent/AdventHub'
@@ -68,16 +82,108 @@ const LeaderboardSheet = lazy(() => import('../components/LeaderboardSheet').the
 // (запись, монеты, задание) не должна перерисовывать 31 окошко.
 const AdventCalendar = memo(lazy(() => import('../components/advent/calendar/AdventCalendar')))
 
+interface HostProps {
+  onAdd?: () => void
+  onAsk?: (q: string) => void
+}
+
 /**
- * Вкладка «Прогресс» — хаб геймификации: уровень, серия, магазин, рейтинг,
- * задания, друзья.
+ * Вкладка «Прогресс» открыта — даже если хаб сейчас под Магазином или Титулами.
+ * TabActiveContext внутри хаба говорит другое: «хаб виден».
+ */
+const TabShownContext = createContext(true)
+
+/**
+ * Вкладка «Прогресс»: хаб и его вложенные экраны — Магазин и Титулы уровня.
+ *
+ * Хаб под вложенным экраном не размонтируется, а прячется, как соседние вкладки
+ * (`.tab-panel[data-off]`, content-visibility: hidden — браузер хранит его стили и
+ * раскладку). Раньше «назад» заново монтировал весь хаб: ~970 элементов, доска из
+ * 31 окошка и сцены плиток — под CPU ×4 до 100 мс одной задачей. Скрытый хаб ведёт
+ * себя как скрытая вкладка: таймеры и сцены смотрят в TabActiveContext.
+ */
+export function RewardsPage({ onAdd, onAsk }: HostProps = {}) {
+  const tabShown = useTabActive()
+  // Вложенный экран вкладки: Магазин или Титулы. `enter` — как он появился:
+  // вглубь (справа), назад на хаб (слева, как в нативной навигации) или без
+  // своей анимации — когда вкладка просто открылась заново.
+  // Открытый под-экран переживает уход с вкладки (см. lib/rewardsNav).
+  const [view, setView] = useState<{ screen: RewardsScreen; enter: 'none' | 'deep' | 'back' }>(() => ({
+    screen: rewardsNav.screen,
+    enter: 'none',
+  }))
+  const { screen } = view
+  useEffect(() => {
+    rewardsNav.screen = screen
+  }, [screen])
+  // Повторный тап по вкладке «Прогресс» из Магазина — назад на хаб (как в iOS).
+  useEffect(
+    () =>
+      onRewardsReset((next) =>
+        setView((v) => (v.screen === next ? v : { screen: next, enter: next === 'hub' ? 'back' : 'deep' })),
+      ),
+    [],
+  )
+  const goHub = useCallback(() => setView({ screen: 'hub', enter: 'back' }), [])
+  const goDeep = useCallback((next: RewardsScreen) => {
+    rewardsNav.hubScroll = window.scrollY
+    setView({ screen: next, enter: 'deep' })
+  }, [])
+
+  // Вложенный экран открывается с начала, хаб — там, где его оставили. Только
+  // при переходе внутри вкладки: при открытии самой вкладки прокрутку ставит
+  // App, и этот эффект (он срабатывает раньше App) её бы сбил.
+  const shownScreen = useRef(screen)
+  useLayoutEffect(() => {
+    if (shownScreen.current === screen) return
+    shownScreen.current = screen
+    if (tabShown) window.scrollTo(0, screen === 'hub' ? rewardsNav.hubScroll : 0)
+  }, [screen, tabShown])
+
+  // Системная «Назад» Telegram возвращает из Магазина и Титулов на хаб.
+  useBackButton(tabShown && screen !== 'hub', goHub)
+
+  // Магазин и Титулы уровня — полноэкранные под-виды этой же вкладки (нижняя
+  // панель остаётся). Въезжают «вглубь», хаб при возврате — слева.
+  const hub = screen === 'hub'
+  const deep = view.enter === 'deep' ? 'tab-in-deep' : ''
+  return (
+    <>
+      <div
+        className={`tab-panel ${hub && view.enter === 'back' ? 'tab-in-back' : ''}`}
+        data-off={hub ? undefined : ''}
+        aria-hidden={hub ? undefined : true}
+      >
+        <TabShownContext.Provider value={tabShown}>
+          <TabActiveContext.Provider value={tabShown && hub}>
+            <RewardsHub onAdd={onAdd} onAsk={onAsk} onOpen={goDeep} />
+          </TabActiveContext.Provider>
+        </TabShownContext.Provider>
+      </div>
+      {screen === 'shop' && (
+        <div className={deep}>
+          <ShopScreen onBack={goHub} />
+        </div>
+      )}
+      {screen === 'titles' && (
+        <div className={deep}>
+          <LevelRewardsScreen onBack={goHub} />
+        </div>
+      )}
+    </>
+  )
+}
+
+/**
+ * Хаб «Прогресса»: уровень, серия, магазин, рейтинг, задания, друзья.
+ * memo: переход в Магазин и обратно меняет только видимость — хаб не перерисовывается.
  *
  * 2.0: вместо бенто-плиток 2×2 с нарисованными обложками — одна группа строк, и
  * у каждой строки справа данные: сколько монет, какое место, сколько титулов.
  * Картинка на плитке ничего не сообщала, а за цифрой приходили — и её как раз
  * не было видно.
  */
-export function RewardsPage({ onAdd, onAsk }: { onAdd?: () => void; onAsk?: (q: string) => void } = {}) {
+const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps & { onOpen: (screen: RewardsScreen) => void }) {
   const t = useT()
   const at = useAdventT()
   // Новогодний сезон: праздничный вид, а в декабре окошко адвента вместо «Серии дня».
@@ -103,31 +209,9 @@ export function RewardsPage({ onAdd, onAsk }: { onAdd?: () => void; onAsk?: (q: 
 
   // Вкладка может быть отрисована скрытой рядом с открытой (свайп, см. App):
   // тогда она не ходит в сеть «при открытии», не трогает прокрутку и «Назад».
-  // Всё, что зависит от этого, — в RewardsWhenShown ниже: страница сама
+  // Всё, что зависит от этого, — в RewardsWhenShown ниже: хаб сам
   // useTabActive() не читает (см. там).
   const [referral, setReferral] = useState<{ count: number; friends: ReferralFriend[] } | null>(null)
-  // Вложенный экран вкладки: Магазин или Титулы. `enter` — как он появился:
-  // вглубь (справа), назад на хаб (слева, как в нативной навигации) или без
-  // своей анимации — когда вкладка просто открылась заново.
-  // Открытый под-экран переживает уход с вкладки (см. lib/rewardsNav).
-  const [view, setView] = useState<{ screen: RewardsScreen; enter: 'none' | 'deep' | 'back' }>(() => ({
-    screen: rewardsNav.screen,
-    enter: 'none',
-  }))
-  useEffect(() => {
-    rewardsNav.screen = view.screen
-  }, [view.screen])
-  // Повторный тап по вкладке «Прогресс» из Магазина — назад на хаб (как в iOS).
-  useEffect(
-    () =>
-      onRewardsReset((screen) =>
-        setView((v) => (v.screen === screen ? v : { screen, enter: screen === 'hub' ? 'back' : 'deep' })),
-      ),
-    [],
-  )
-  const shopOpen = view.screen === 'shop'
-  const levelRewardsOpen = view.screen === 'titles'
-  const goTo = (screen: RewardsScreen) => setView({ screen, enter: screen === 'hub' ? 'back' : 'deep' })
   const [leaderboardOpen, setLeaderboardOpen] = useState(false)
   const seenLeaderboard = useRef(false)
   if (leaderboardOpen) seenLeaderboard.current = true
@@ -248,13 +332,9 @@ export function RewardsPage({ onAdd, onAsk }: { onAdd?: () => void; onAsk?: (q: 
 
   const openShop = () => {
     track('open_achievements')
-    rewardsNav.hubScroll = window.scrollY
-    goTo('shop')
+    onOpen('shop')
   }
-  const openTitles = () => {
-    rewardsNav.hubScroll = window.scrollY
-    goTo('titles')
-  }
+  const openTitles = () => onOpen('titles')
   // Плитка «Адвент» — к календарю ниже на этом же экране.
   const openAdvent = () => {
     track('open_advent')
@@ -272,59 +352,29 @@ export function RewardsPage({ onAdd, onAsk }: { onAdd?: () => void; onAsk?: (q: 
     (r) => !owned.includes(r.id) && lvl.level >= r.unlockLevel && streak.best >= (r.unlockDays ?? 0),
   ).length
 
-  // Магазин и Титулы уровня — полноэкранные под-виды этой же вкладки (нижняя
-  // панель остаётся). Въезжают «вглубь», хаб при возврате — слева.
-  const deep = view.enter === 'deep' ? 'tab-in-deep' : ''
-  const whenShown = (
-    <RewardsWhenShown
-      screen={view.screen}
-      onBack={() => goTo('hub')}
-      recheckSub={recheckSub}
-      setReferral={setReferral}
-      reconcileReferralRewards={reconcileReferralRewards}
-      profile={{
-        xp: lvl.xp,
-        level: lvl.level,
-        ops: txCount,
-        coins,
-        streakBest: streak.best,
-        title: equipped.title,
-        frame: equipped.frame,
-        accent: equipped.accent,
-      }}
-      cooling={cooling}
-      questClaims={questClaims}
-      setNow={setNow}
-    />
-  )
-  // whenShown — всегда первым в одном и том же фрагменте: смена под-экрана его не
-  // перемонтирует (shownScreen помнит прежний экран).
-  if (shopOpen)
-    return (
-      <>
-        {whenShown}
-        <div className={deep}>
-          <ShopScreen onBack={() => goTo('hub')} />
-        </div>
-      </>
-    )
-  if (levelRewardsOpen)
-    return (
-      <>
-        {whenShown}
-        <div className={deep}>
-          <LevelRewardsScreen onBack={() => goTo('hub')} />
-        </div>
-      </>
-    )
-
   // Отсчёт до Нового года — до 31 декабря; в январе шапка просто поздравляет.
   const nyDays = sea.phase === 'teaser' || sea.phase === 'live' ? daysToNewYear(seaNow) : 0
 
   return (
-    <>
-    {whenShown}
-    <div className={`relative isolate pb-28 ${view.enter === 'back' ? 'tab-in-back' : ''}`}>
+    <div className="relative isolate pb-28">
+      <RewardsWhenShown
+        recheckSub={recheckSub}
+        setReferral={setReferral}
+        reconcileReferralRewards={reconcileReferralRewards}
+        profile={{
+          xp: lvl.xp,
+          level: lvl.level,
+          ops: txCount,
+          coins,
+          streakBest: streak.best,
+          title: equipped.title,
+          frame: equipped.frame,
+          accent: equipped.accent,
+        }}
+        cooling={cooling}
+        questClaims={questClaims}
+        setNow={setNow}
+      />
       {fest && <FestiveSky />}
       <div className="flex items-end justify-between gap-3 px-5 pb-1 pt-6">
         <div className="min-w-0">
@@ -508,9 +558,8 @@ export function RewardsPage({ onAdd, onAsk }: { onAdd?: () => void; onAsk?: (q: 
         {seenLeaderboard.current && <LeaderboardSheet open={leaderboardOpen} onClose={() => setLeaderboardOpen(false)} />}
       </Suspense>
     </div>
-    </>
   )
-}
+})
 
 /**
  * Место в рейтинге по XP для строки «Таблица лидеров».
@@ -541,18 +590,16 @@ function useMyRank() {
 type ProfileStats = Parameters<typeof submitProfile>[0]
 
 /**
- * То, что «Прогресс» делает, только пока он на экране: проверка подписок, друзья,
- * профиль в рейтинге, тик перезарядки заданий, «Назад» и прокрутка под-экрана.
+ * То, что «Прогресс» делает, только пока он на экране (хаб или его под-экран):
+ * проверка подписок, друзья, профиль в рейтинге, тик перезарядки заданий.
  *
- * Отдельным компонентом, а не в RewardsPage: вкладку прячут и показывают при
+ * Отдельным компонентом, а не в RewardsHub: вкладку прячут и показывают при
  * каждом переходе, и useTabActive() в самой странице перерисовывал её целиком
  * (~160 компонентов, плитки со сценами, задания) на вход и на уход, а ответы
  * сети — ещё раз. Здесь на смену видимости перерисовывается только этот пустой
  * компонент; страницу трогают лишь новые данные.
  */
 function RewardsWhenShown({
-  screen,
-  onBack,
   recheckSub,
   setReferral,
   reconcileReferralRewards,
@@ -561,8 +608,6 @@ function RewardsWhenShown({
   questClaims,
   setNow,
 }: {
-  screen: RewardsScreen
-  onBack: () => void
   recheckSub: () => void
   setReferral: Dispatch<SetStateAction<{ count: number; friends: ReferralFriend[] } | null>>
   reconcileReferralRewards: (count: number) => void
@@ -571,7 +616,7 @@ function RewardsWhenShown({
   questClaims: Record<string, number>
   setNow: Dispatch<SetStateAction<number>>
 }) {
-  const active = useTabActive()
+  const active = useContext(TabShownContext)
   // Последняя recheckSub страницы: эффект ниже живёт от показа до скрытия.
   const recheck = useRef(recheckSub)
   recheck.current = recheckSub
@@ -619,18 +664,6 @@ function RewardsWhenShown({
     return () => clearInterval(id)
   }, [cooling, questClaims, active, setNow])
 
-  // Вложенный экран открывается с начала, хаб — там, где его оставили. Только
-  // при переходе внутри вкладки: при открытии самой вкладки прокрутку ставит
-  // App, и этот эффект (он срабатывает раньше App) её бы сбил.
-  const shownScreen = useRef(screen)
-  useLayoutEffect(() => {
-    if (shownScreen.current === screen) return
-    shownScreen.current = screen
-    if (active) window.scrollTo(0, screen === 'hub' ? rewardsNav.hubScroll : 0)
-  }, [screen, active])
-
-  // Системная «Назад» Telegram возвращает из Магазина и Титулов на хаб.
-  useBackButton(active && screen !== 'hub', onBack)
   return null
 }
 
