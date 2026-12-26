@@ -655,6 +655,17 @@ function AddForm({
   const dateLabel = date === todayKey ? tr('add.today') : date === yesterdayKey ? tr('add.yesterday') : dayjs(date).format('D MMM')
   const cat = categories.find((c) => c.id === categoryId)
   const paint = cat ? cardPaint(cat.color) : null
+  // Текст карточки сменился со светлого на тёмный (или обратно) — проявляется за
+  // те же 300 мс, но прозрачностью: переход color наследуют все 33 узла карточки,
+  // и каждый его кадр заново считал их стиль и рисовал шторку.
+  const cardRef = useRef<HTMLDivElement>(null)
+  const inkDark = paint ? paint.dark : !document.documentElement.classList.contains('dark')
+  const inkWas = useRef(inkDark)
+  useLayoutEffect(() => {
+    if (inkWas.current === inkDark) return
+    inkWas.current = inkDark
+    for (const row of cardRef.current?.children ?? []) row.animate?.({ opacity: [0.45, 1] }, { duration: 300, easing: 'ease' })
+  }, [inkDark])
   const saveLabel = editing ? tr('common.save') : kind === 'expense' ? tr('add.save_expense') : tr('add.save_income')
   const toggleOps = useCallback(() => { hapticSelect(); setOpsOpen((v) => !v) }, [])
 
@@ -743,7 +754,8 @@ function AddForm({
           возвращает свёрнутую клавиатуру. */}
       <div data-tour="amount" data-value={numeric} className="shrink-0 px-4 pb-2">
         <div
-          className={`rounded-[22px] px-4 pb-3 pt-3 [@media(max-height:700px)]:pb-2 [@media(max-height:700px)]:pt-2 transition-[background-color,color] duration-300 ${paint ? '' : 'bg-surface-sunken text-ink'}`}
+          ref={cardRef}
+          className={`rounded-[22px] px-4 pb-3 pt-3 [@media(max-height:700px)]:pb-2 [@media(max-height:700px)]:pt-2 transition-[background-color] duration-300 ${paint ? '' : 'bg-surface-sunken text-ink'}`}
           style={paint ? { background: paint.background, color: paint.color } : undefined}
         >
           <div className="flex min-w-0 items-center gap-2">
