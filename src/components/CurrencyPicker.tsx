@@ -95,7 +95,7 @@ function PickerBody({ value, onPick, onClose }: Pick<Props, 'value' | 'onPick' |
   // Частые закрывают первый экран, девяносто флагов под ними дорисовываются в
   // простое, когда шторка встала.
   const list = results ?? all
-  const shown = useGrow(list.length, results ? Math.ceil(screen.height / 50) : 8, 5, { key: results, delay: results ? 300 : AFTER_SHEET })
+  const shown = useGrow(list.length, Math.ceil(screen.height / 50), 5, { key: results, delay: results ? 300 : AFTER_SHEET })
 
   const row = (code: Currency) => (
     <CurrencyRow key={code} code={code} lang={lang} active={code === value} regional={code === detected} onPick={pick} />
