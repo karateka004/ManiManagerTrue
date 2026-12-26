@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
 import { Target, Plus, Trash2, Link2, Wand2, Pencil, Check } from 'lucide-react'
 import { InvestmentsTab, useCurrencyOptions } from './planning/InvestmentsTab'
 import { CurrencyFlag } from './ui/CurrencyFlag'
@@ -44,54 +44,88 @@ type Tab = PlanTab
 
 export function PlanningSheet({ open, onClose, initialTab }: Props) {
   const t = useT()
-  // Лимиты — главный инструмент планирования, поэтому открываются первыми.
-  const [tab, setTab] = useState<Tab>(initialTab ?? 'limits')
-
-  // Шторка остаётся смонтированной после закрытия (чтобы отыграла exit-анимация),
-  // поэтому нужную вкладку выставляем в момент открытия, а не только при монтировании.
-  // Прямо при отрисовке, а не эффектом: эффект срабатывал после первой отрисовки,
-  // и повторное открытие на другой вкладке сначала монтировало прежнюю (лимиты —
-  // ~60 строк с иконками), а следом нужную.
-  const [shownFor, setShownFor] = useState({ open, initialTab })
-  if (shownFor.open !== open || shownFor.initialTab !== initialTab) {
-    setShownFor({ open, initialTab })
-    if (open && initialTab) setTab(initialTab)
-  }
+  // Вкладка, на которой закрыли: без initialTab шторка откроется на ней же.
+  // Лимиты — главный инструмент планирования, поэтому они первые.
+  const last = useRef<Tab>(initialTab ?? 'limits')
+  // Номер открытия: успели закрыть и открыть, пока лист уезжал, — содержимое то
+  // же самое, и нужную вкладку ему надо назвать заново.
+  const [seen, setSeen] = useState({ open, n: 0 })
+  if (seen.open !== open) setSeen({ open, n: seen.n + (open ? 1 : 0) })
 
   return (
     <BottomSheet open={open} onClose={onClose} layout="flex" maxHeight="92vh" padBottom={0}>
       {/* 2.0: без значка в зелёном квадрате и подзаголовка-перечисления —
           вкладки ниже и так называют разделы. */}
       <SheetHeader title={t('plan.title')} onClose={onClose} />
+      <PlanningBody session={seen.n} initialTab={initialTab} last={last} />
+    </BottomSheet>
+  )
+}
 
+/**
+ * Вкладки и их содержимое — отдельно от того, кто рисует BottomSheet: нажатие на
+ * вкладку перерисовывало сам лист, и framer заново мерил его (раскладка посреди
+ * нажатия, ~20 мс под CPU ×4). Лист монтирует содержимое при открытии — нужная
+ * вкладка видна с первого кадра.
+ *
+ * Плашка и подпись отвечают сразу, содержимое вкладки — следом, своим кадром.
+ */
+function PlanningBody({ session, initialTab, last }: { session: number; initialTab?: Tab; last: MutableRefObject<Tab> }) {
+  const t = useT()
+  const [tab, setTab] = useState<Tab>(initialTab ?? last.current)
+  // Прямо при отрисовке, а не эффектом: эффект сначала показал бы прежнюю вкладку.
+  const [shownFor, setShownFor] = useState({ session, initialTab })
+  if (shownFor.session !== session || shownFor.initialTab !== initialTab) {
+    setShownFor({ session, initialTab })
+    if (initialTab) setTab(initialTab)
+  }
+  useEffect(() => {
+    last.current = tab
+  }, [tab, last])
+  const shown = useDeferredValue(tab)
+  const pick = (next: Tab) => {
+    setTab(next)
+    hapticSelect()
+  }
+
+  return (
+    <>
       {/* Вкладки: лимиты → бюджет → цели → активы (порядок = приоритет).
           Без иконок: четыре подписи с иконками на 320 px не помещались. */}
       <div className="shrink-0 px-4 pb-3">
         <SegTrack active={tab}>
-          <TabButton active={tab === 'limits'} onClick={() => { setTab('limits'); hapticSelect() }}>
+          <TabButton active={tab === 'limits'} onClick={() => pick('limits')}>
             {t('plan.tab_limits')}
           </TabButton>
-          <TabButton active={tab === 'budget'} onClick={() => { setTab('budget'); hapticSelect() }}>
+          <TabButton active={tab === 'budget'} onClick={() => pick('budget')}>
             {t('plan.tab_budget')}
           </TabButton>
-          <TabButton active={tab === 'goals'} onClick={() => { setTab('goals'); hapticSelect() }}>
+          <TabButton active={tab === 'goals'} onClick={() => pick('goals')}>
             {t('plan.tab_goals')}
           </TabButton>
-          <TabButton active={tab === 'invest'} onClick={() => { setTab('invest'); hapticSelect() }}>
+          <TabButton active={tab === 'invest'} onClick={() => pick('invest')}>
             {t('plan.tab_invest')}
           </TabButton>
         </SegTrack>
       </div>
 
-      <div key={tab} className="tab-enter min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
-        {tab === 'limits' && <LimitsTab t={t} />}
-        {tab === 'budget' && <BudgetTab t={t} onTab={setTab} />}
-        {tab === 'goals' && <GoalsTab t={t} />}
-        {tab === 'invest' && <InvestmentsTab t={t} />}
-      </div>
-    </BottomSheet>
+      <TabContent key={shown} tab={shown} onTab={setTab} />
+    </>
   )
 }
+
+/** memo — срочный кадр нажатия (плашка) не перерисовывает уходящую вкладку. */
+const TabContent = memo(function TabContent({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) {
+  const t = useT()
+  return (
+    <div className="tab-enter min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
+      {tab === 'limits' && <LimitsTab t={t} />}
+      {tab === 'budget' && <BudgetTab t={t} onTab={onTab} />}
+      {tab === 'goals' && <GoalsTab t={t} />}
+      {tab === 'invest' && <InvestmentsTab t={t} />}
+    </div>
+  )
+})
 
 function TabButton({ active, onClick, children }: { active: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
