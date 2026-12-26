@@ -496,11 +496,8 @@ const FALLBACK_QUICK: Currency[] = ['USD', 'EUR', 'UAH']
  */
 function quickCurrenciesOf(s: State): Currency[] {
   const list: Currency[] = [s.currency]
-  let prev: Currency | undefined
   for (const t of s.transactions) {
-    if (t.currency === prev) continue
-    prev = t.currency
-    if (prev && !list.includes(prev)) list.push(prev)
+    if (t.currency && !list.includes(t.currency)) list.push(t.currency)
     if (list.length >= 3) break
   }
   for (const c of FALLBACK_QUICK) {
