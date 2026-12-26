@@ -101,7 +101,7 @@ export function burst(at: Point | Element | null | undefined, opts: BurstOptions
   box.style.top = '0'
   box.style.transform = `translate3d(${px(p.x)}, ${px(p.y)}, 0)`
 
-  const plays: (() => void)[] = []
+  const plays: ((total: number) => void)[] = []
   let longest = 0
   for (let i = 0; i < count; i++) {
     const s = document.createElement('span')
@@ -146,18 +146,23 @@ export function burst(at: Point | Element | null | undefined, opts: BurstOptions
     if (opts.confetti && i % 3 !== 0) s.style.height = `${3 + Math.round(Math.random() * 3)}px`
     box.appendChild(s)
     const easing = 'cubic-bezier(0.12, 0.7, 0.3, 1)'
-    plays.push(() =>
+    const end = `translate3d(${dx}, ${dy}, 0) scale(${scale}) rotate(${rot}deg)`
+    // Все частицы заканчиваются вместе: свою раньше других просто держит последний
+    // кадр (она уже прозрачна). Конец каждой анимации будит главный поток, и сорок
+    // концов вразнобой будили его больше секунды.
+    plays.push((total) =>
       s.animate(
         [
-          { transform: 'translate3d(0, 0, 0) scale(0.3) rotate(0deg)', opacity: 1, easing },
-          { opacity: 1, offset: 0.65, easing },
-          { transform: `translate3d(${dx}, ${dy}, 0) scale(${scale}) rotate(${rot}deg)`, opacity: 0 },
+          { transform: 'translate3d(0, 0, 0) scale(0.3) rotate(0deg)', opacity: 1, offset: 0, easing },
+          { opacity: 1, offset: (0.65 * dur) / total, easing },
+          { transform: end, opacity: 0, offset: dur / total },
+          { transform: end, opacity: 0, offset: 1 },
         ],
-        { duration: Math.round(dur), fill: 'forwards' },
+        { duration: total, fill: 'forwards' },
       ),
     )
   }
-  mount(box, () => plays.forEach((play) => play()))
+  mount(box, () => plays.forEach((play) => play(longest + 1)))
   setTimeout(() => box.remove(), longest + 150)
 }
 
@@ -195,9 +200,15 @@ export function flyCoins(from: Point | Element | null | undefined, n = 6, onArri
   // Не больше пяти: десяток монет — уже не награда, а рябь на экране.
   const count = Math.max(3, Math.min(5, n))
   const dur = 760
+  const step = 55
+  // Долетевшая монетка ещё 120 мс видна у счётчика. Конец у всех общий (см. burst).
+  const total = dur + (count - 1) * step + 120
+  const box = document.createElement('div')
+  const plays: (() => void)[] = []
   for (let i = 0; i < count; i++) {
     const c = document.createElement('span')
     c.className = 'fx-coin'
+    box.appendChild(c)
     const jitter = () => (Math.random() - 0.5) * 26
     const x0 = a.x + jitter()
     const y0 = a.y + jitter() * 0.6
@@ -206,19 +217,28 @@ export function flyCoins(from: Point | Element | null | undefined, n = 6, onArri
     const ym = Math.min(y0, b.y) - 70 - Math.random() * 40
     const easing = 'cubic-bezier(0.5, 0, 0.3, 1)'
     const at = (x: number, y: number, scale: number) => `translate3d(${px(x)}, ${px(y)}, 0) scale(${scale})`
-    mount(c, () =>
+    const when = (part: number) => (i * step + dur * part) / total
+    const start = at(x0, y0, 0.6)
+    const end = at(b.x, b.y, 0.55)
+    const gone = Math.min(1, (i * step + dur + 120) / total)
+    plays.push(() =>
       c.animate(
         [
-          { transform: at(x0, y0, 0.6), opacity: 0, easing },
-          { transform: at(x0, y0, 1), opacity: 1, offset: 0.12, easing },
-          { transform: at(xm, ym, 1.05), opacity: 1, offset: 0.55, easing },
-          { transform: at(b.x, b.y, 0.55), opacity: 0.2 },
+          { transform: start, opacity: 0, offset: 0 },
+          { transform: start, opacity: 0, offset: when(0), easing },
+          { transform: at(x0, y0, 1), opacity: 1, offset: when(0.12), easing },
+          { transform: at(xm, ym, 1.05), opacity: 1, offset: when(0.55), easing },
+          { transform: end, opacity: 0.2, offset: when(1) },
+          { transform: end, opacity: 0.2, offset: gone },
+          { transform: end, opacity: 0, offset: gone },
+          { transform: end, opacity: 0, offset: 1 },
         ],
-        { duration: dur, delay: i * 55, fill: 'forwards' },
+        { duration: total, fill: 'forwards' },
       ),
     )
-    setTimeout(() => c.remove(), dur + i * 55 + 120)
   }
+  mount(box, () => plays.forEach((play) => play()))
+  setTimeout(() => box.remove(), total)
   if (onArrive) setTimeout(onArrive, dur - 80)
   if (target) setTimeout(() => replay(target, 'pop'), dur - 60)
 }

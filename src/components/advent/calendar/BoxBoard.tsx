@@ -1,7 +1,7 @@
-import { memo, type CSSProperties } from 'react'
+import { memo, useMemo } from 'react'
 import { Gift, Snowflake } from 'lucide-react'
 import { useStore } from '../../../store/transactions'
-import { doorPrize } from '../../../lib/advent'
+import { doorPrize, type DoorPrize, type DoorState } from '../../../lib/advent'
 import { GiftGlyph } from './GiftGlyph'
 import { useAdventT } from '../text'
 import { weekGrid, type BoardProps } from './types'
@@ -22,7 +22,7 @@ export const BoxBoard = memo(function BoxBoard({ year, phase, states, selected, 
   const lang = useStore((s) => s.lang)
   const advent = useStore((s) => s.advent)
   const t = useAdventT()
-  const grid = weekGrid(year)
+  const grid = useMemo(() => weekGrid(year), [year])
   const firstCol = grid[0].col
   const last = grid[30]
   const tail = 6 - last.col
@@ -71,41 +71,23 @@ export const BoxBoard = memo(function BoxBoard({ year, phase, states, selected, 
         ))}
         {states.map((state, i) => {
           const day = i + 1
-          const g = grid[i]
-          const paper = (g.col + g.row) % 4
-          const cls = [
-            'adv-door',
-            'bx-cell',
-            `is-${state}`,
-            selected === day ? 'is-sel' : '',
-            opening === day ? 'is-opening' : '',
-          ].join(' ')
+          // Только что нажатое рисуем открытым, не дожидаясь стора (AdventCalendar.commit).
+          const shown = opening === day ? 'open' : state
           return (
-            <button
+            <Cell
               key={day}
-              ref={doorRef(day)}
-              type="button"
-              data-day={day}
-              data-state={state}
-              onClick={() => onDoor(day)}
-              aria-label={label(day, state)}
-              className={cls}
-              style={{ gridColumn: g.col + 1, gridRow: g.row + 1 } as CSSProperties}
-            >
-              <span className="bx-well">
-                <span className="bx-tissue" />
-                {state === 'open' && (
-                  <span className="bx-ks">
-                    <GiftGlyph prize={doorPrize(day, advent, year)} />
-                  </span>
-                )}
-              </span>
-              <span className={`bx-lid paper-${paper}`}>
-                <span className="bx-num">{day}</span>
-                {state === 'missed' && <Snowflake className="bx-frost" size={10} strokeWidth={2.8} />}
-              </span>
-              {state === 'today' && <span className="bx-tag">{t('door.today')}</span>}
-            </button>
+              day={day}
+              col={grid[i].col}
+              row={grid[i].row}
+              state={shown}
+              prize={shown === 'open' ? doorPrize(day, advent, year) : null}
+              selected={selected === day}
+              opening={opening === day}
+              today={t('door.today')}
+              label={label(day, shown)}
+              doorRef={doorRef}
+              onDoor={onDoor}
+            />
           )
         })}
         {tail >= 2 && (
@@ -122,3 +104,56 @@ export const BoxBoard = memo(function BoxBoard({ year, phase, states, selected, 
     </div>
   )
 })
+
+interface CellProps extends Pick<BoardProps, 'doorRef' | 'onDoor'> {
+  day: number
+  col: number
+  row: number
+  state: DoorState
+  /** Что лежит в открытом ящичке. */
+  prize: DoorPrize | null
+  selected: boolean
+  opening: boolean
+  /** Подпись бирки дня. */
+  today: string
+  label: string
+}
+
+const samePrize = (a: DoorPrize | null, b: DoorPrize | null) =>
+  a === b || (!!a && !!b && a.type === b.type && (a as { id?: string | null }).id === (b as { id?: string | null }).id)
+
+/** Ящичек. memo: доска перерисовывается на каждое открытие, а меняется в ней одно окошко. */
+const Cell = memo(
+  function Cell({ day, col, row, state, prize, selected, opening, today, label, doorRef, onDoor }: CellProps) {
+    const ref = useMemo(() => doorRef(day), [doorRef, day])
+    const paper = (col + row) % 4
+    return (
+      <button
+        ref={ref}
+        type="button"
+        data-day={day}
+        data-state={state}
+        onClick={() => onDoor(day)}
+        aria-label={label}
+        className={['adv-door', 'bx-cell', `is-${state}`, selected ? 'is-sel' : '', opening ? 'is-opening' : ''].join(' ')}
+        style={{ gridColumn: col + 1, gridRow: row + 1 }}
+      >
+        <span className="bx-well">
+          <span className="bx-tissue" />
+          {prize && (
+            <span className="bx-ks">
+              <GiftGlyph prize={prize} />
+            </span>
+          )}
+        </span>
+        <span className={`bx-lid paper-${paper}`}>
+          <span className="bx-num">{day}</span>
+          {state === 'missed' && <Snowflake className="bx-frost" size={10} strokeWidth={2.8} />}
+        </span>
+        {state === 'today' && <span className="bx-tag">{today}</span>}
+      </button>
+    )
+  },
+  (a, b) =>
+    (Object.keys(b) as (keyof CellProps)[]).every((k) => (k === 'prize' ? samePrize(a.prize, b.prize) : a[k] === b[k])),
+)

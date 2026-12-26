@@ -1,9 +1,10 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Gift, HelpCircle, Sparkles } from 'lucide-react'
-import { useStore } from '../../../store/transactions'
+import { flushPersist, useStore } from '../../../store/transactions'
 import { daysWord } from '../../../lib/i18n'
 import { dayjs } from '../../../lib/format'
 import { hapticNotify, hapticTap } from '../../../lib/telegram'
+import { afterFrame } from '../../../lib/afterFrame'
 import { burst, flyCoins, floatText, prefersReducedMotion, replay } from '../../../lib/fx'
 import { showToast } from '../../../lib/toast'
 import { clarityEvent } from '../../../lib/clarity'
@@ -106,21 +107,44 @@ export default function AdventCalendar({ onAdd, onAsk }: { onAdd?: () => void; o
     if (xp > 0) window.setTimeout(() => floatText(el, `+${xp} XP`), 180)
   }
 
-  /** Открыть окошко: в свой день — бесплатно, пропущенное — за монеты. */
+  /**
+   * Открыть окошко: в свой день — бесплатно, пропущенное — за монеты.
+   *
+   * Два шага: сначала отклик — крышка летит, частицы разлетаются (доска рисует
+   * окошко открытым по `opening`), а запись в стор — сразу после этого кадра. От неё
+   * перерисовываются уровень, плитки, задания и другие вкладки: вместе с откликом это
+   * была одна задача, и крышка трогалась с опозданием.
+   */
+  const committing = useRef(false)
   const commit = (day: number) => {
-    const r = openDoor(slice(useStore.getState()), day, new Date())
+    if (committing.current) return
+    const now = new Date()
+    const before = slice(useStore.getState())
+    const r = openDoor(before, day, now)
     if (!r.ok) {
       if (r.reason === 'coins') hapticNotify('error')
       return
     }
-    useStore.setState(r.patch)
+    committing.current = true
     hapticNotify('success')
     clarityEvent(r.late ? 'advent_late' : 'advent_door')
     setOpening(day)
     window.setTimeout(() => setOpening((o) => (o === day ? null : o)), 1600)
     celebrate(doorEls.current[day - 1], r.gift.coins + (r.streak?.coins ?? 0), r.gift.xp + (r.streak?.xp ?? 0))
+    let result = r
+    afterFrame(() => {
+      committing.current = false
+      // За кадр стор мог смениться (слияние облака, запись из бота) — тогда считаем заново.
+      const after = slice(useStore.getState())
+      const same = (Object.keys(after) as (keyof AdventSlice)[]).every((k) => after[k] === before[k])
+      const fresh = same ? r : openDoor(after, day, now)
+      if (!fresh.ok) return
+      result = fresh
+      useStore.setState(fresh.patch)
+      if (document.visibilityState === 'hidden') flushPersist()
+    })
     // Дверца распахивается (переход в CSS) — подарок раскрывается чуть позже.
-    window.setTimeout(() => showReveal({ mode: 'got', day, result: r }), r.late ? 260 : 520)
+    window.setTimeout(() => showReveal({ mode: 'got', day, result }), r.late ? 260 : 520)
   }
 
   const onDoor = (day: number) => {
