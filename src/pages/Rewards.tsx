@@ -152,7 +152,9 @@ export function RewardsPage({ onAdd, onAsk }: HostProps = {}) {
   return (
     <>
       <div
-        className={`tab-panel ${hub && view.enter === 'back' ? 'tab-in-back' : ''}`}
+        // Класс — только спрятанному: открытая «.tab-panel» на странице одна, и это
+        // вкладка (её ищут SegTrack, обучение и сценарии scripts/e2e).
+        className={hub ? (view.enter === 'back' ? 'tab-in-back' : '') : 'tab-panel'}
         data-off={hub ? undefined : ''}
         aria-hidden={hub ? undefined : true}
       >

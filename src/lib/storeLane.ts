@@ -21,8 +21,8 @@ import { whenIdle } from './idle'
 type AnyApi = StoreApi<any>
 type Listener = (state: any, prev: any) => void
 export interface StoreLane extends AnyApi {
-  /** Догнать стор сразу. */
-  now(): void
+  /** Догнать стор сразу; prev — каким он был (полосе «следом» знать, что менялось). */
+  now(prev?: unknown): void
   /** Догнать стор по кусочкам. */
   soon(): void
   /** Открыта ли вкладка; открывшаяся сразу догоняет стор. */
@@ -49,7 +49,7 @@ function relay(store: AnyApi, onChange: Listener) {
   let off: (() => void) | null = null
   return {
     listeners,
-    tell: () => listeners.forEach((l) => l(store.getState(), store.getState())),
+    tell: (prev: any = store.getState()) => listeners.forEach((l) => l(store.getState(), prev)),
     subscribe: (l: Listener) => {
       listeners.add(l)
       off ??= store.subscribe(onChange)
@@ -88,18 +88,18 @@ export function createLane(store: AnyApi, rerender: (state: unknown) => void): S
   let shown = true
   // Состояние стора, которое вкладка уже показывает.
   let seen: unknown = store.getState()
-  const { listeners, subscribe, tell } = relay(store, () => {
-    if (shown) return lane.now()
+  const { listeners, subscribe, tell } = relay(store, (_, prev) => {
+    if (shown) return lane.now(prev)
     late.add(lane)
     plan()
   })
   const lane: StoreLane = {
     ...store,
     subscribe,
-    now: () => {
+    now: (prev) => {
       seen = store.getState()
       late.delete(lane)
-      tell()
+      tell(prev)
     },
     soon: () => {
       const s = store.getState()
@@ -122,8 +122,8 @@ export function createLane(store: AnyApi, rerender: (state: unknown) => void): S
 /**
  * Полоса «следом»: блок открытой вкладки перерисовывается отдельной задачей
  * сразу после той, где стор изменился, — баланс и список на экране раньше, а
- * тяжёлый расчёт блока их не держит. Вкладка догоняет стор при открытии (now
- * передаёт одно и то же состояние) — блок обновляется вместе с ней, сразу.
+ * тяжёлый расчёт блока их не держит. Вкладка догоняет стор при открытии (now без
+ * prev) — блок обновляется вместе с ней, сразу.
  */
 export function createLater(store: AnyApi, rerender: (state: unknown) => void): AnyApi {
   const { subscribe, tell } = relay(store, (s, prev) =>
