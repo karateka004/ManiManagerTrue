@@ -323,11 +323,15 @@
    Экономия: слабое устройство и свёрнутый Telegram
    ===================================================================== */
 
-/* Telegram свёрнут или вкладка скрыта — бесконечные украшения на паузе. */
+/* Telegram свёрнут или вкладка скрыта — бесконечные украшения на паузе. То же в
+   скрытой вкладке приложения: кадры они просят и там (lib/panelRest). */
 html.anim-paused .frame-ring::before,
 html.anim-paused .frame-ring::after,
 html.anim-paused .hero-surface::before,
-html.anim-paused .typing-dot {
+html.anim-paused .typing-dot,
+.tab-panel[data-off] .frame-ring::before,
+.tab-panel[data-off] .frame-ring::after,
+.tab-panel[data-off] .hero-surface::before {
   animation-play-state: paused !important;
 }
 

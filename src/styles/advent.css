@@ -624,7 +624,13 @@ html.anim-paused .festive-snow,
 html.anim-paused .bullfinch,
 html.anim-paused .ny-chip::after,
 html.anim-paused .bulbs,
-html.anim-paused .bx-cell.is-today .bx-lid::after {
+html.anim-paused .bx-cell.is-today .bx-lid::after,
+/* То же в скрытой вкладке: там их не видно, а кадры они просят (lib/panelRest). */
+.tab-panel[data-off] .festive-snow,
+.tab-panel[data-off] .bullfinch,
+.tab-panel[data-off] .ny-chip::after,
+.tab-panel[data-off] .bulbs,
+.tab-panel[data-off] .bx-cell.is-today .bx-lid::after {
   animation-play-state: paused;
 }
 /* Слабое устройство: вечные анимации стоят, а то, что без движения не имеет

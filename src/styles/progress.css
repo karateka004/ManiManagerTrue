@@ -111,7 +111,11 @@
 .ts-still, .ts-still * { animation: none !important; }
 .ts-still .ts-ember { opacity: 0; }
 html.anim-paused .ts-bob, html.anim-paused .ts-twinkle, html.anim-paused .ts-flicker,
-html.anim-paused .ts-ember, html.anim-paused .ts-halo { animation-play-state: paused; }
+html.anim-paused .ts-ember, html.anim-paused .ts-halo,
+/* Скрытая вкладка (lib/panelRest): блёстки и блики ждут показа, а не играют впустую. */
+.tab-panel[data-off] .ts-bob, .tab-panel[data-off] .ts-twinkle, .tab-panel[data-off] .ts-flicker,
+.tab-panel[data-off] .ts-ember, .tab-panel[data-off] .ts-halo,
+.tab-panel[data-off] .sheen::after { animation-play-state: paused; }
 html.perf-low .ts-bob, html.perf-low .ts-twinkle, html.perf-low .ts-flicker,
 html.perf-low .ts-ember, html.perf-low .ts-halo { animation: none; }
 
@@ -165,7 +169,9 @@ html.perf-low .ts-ember, html.perf-low .ts-halo { animation: none; }
 
 /* Telegram свёрнут или вкладка скрыта — бесконечное на паузе; слабое устройство — без него. */
 html.anim-paused .breathe,
-html.anim-paused .quest-glow::before {
+html.anim-paused .quest-glow::before,
+.tab-panel[data-off] .breathe,
+.tab-panel[data-off] .quest-glow::before {
   animation-play-state: paused !important;
 }
 html.perf-low .quest-glow::before,
