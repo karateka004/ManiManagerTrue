@@ -207,6 +207,10 @@ const CategoryRow = memo(function CategoryRow({
         // раскладку не влияет.
         style={delay >= 0 ? { animationDelay: `${delay}ms` } : undefined}
         aria-expanded={open}
+        // Отыграла — класс долой: следующая вспышка начнётся без пересчёта (lib/replay).
+        onAnimationEnd={(e) => {
+          if (e.animationName === 'flash-row') e.currentTarget.classList.remove('flash-row')
+        }}
       >
         <span
           className="mr-3 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl"
@@ -239,9 +243,9 @@ const CategoryRow = memo(function CategoryRow({
               категорию находят на диаграмме в Аналитике. */}
           <span className="mt-0.5 block h-[3px] w-full overflow-hidden rounded-full bg-surface-sunken">
             <span
-              className={`block h-full rounded-full transition-[width] duration-500 ${delay >= 0 ? 'grow-x-d' : ''}`}
+              className={`block h-full rounded-full transition-transform duration-500 ${delay >= 0 ? 'fill-x-d' : ''}`}
               style={{
-                width: `${Math.max(2, Math.min(cat.pct, 100))}%`,
+                transform: `translateX(${Math.max(2, Math.min(cat.pct, 100)) - 100}%)`,
                 background: cat.color,
                 ...(delay >= 0 ? { animationDelay: `${delay + 80}ms` } : null),
               }}

@@ -27,6 +27,7 @@ import { channelNudgeDue } from '../lib/channelNudge'
 import { HOME_NUDGE_MIN_RECORDS, homeNudgeDue } from '../lib/homeNudge'
 import { useNotifyFirst } from '../lib/notifyNudge'
 import { MASK } from '../lib/clarity'
+import { LaterLane } from '../lib/TabLane'
 
 // Планирование — та же ленивая шторка, что в Профиле (общий чанк).
 const PlanningSheet = lazy(() =>
@@ -82,7 +83,9 @@ export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd,
       <AccountSwitcher />
       <PeriodSwitcher />
       <BalanceCard onTap={onAdd} onReconcile={openReconcile} />
-      {!noBudgetYet && <BudgetBlock onOpen={openPlanning} />}
+      {/* Бюджет и «Пора записать» считают регулярные платежи по всей истории —
+          следом за балансом и списком, а не в одной задаче с ними. */}
+      <LaterLane>{!noBudgetYet && <BudgetBlock onOpen={openPlanning} />}</LaterLane>
       {/* Ниже героя: карточка появляется после первой записи и не должна
           сдвигать только что обновившийся баланс. */}
       <RemindNudgeGate />
@@ -91,7 +94,9 @@ export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd,
       <HomeScreenNudgeGate />
       <ChannelNudgeGate />
       <MonthlyRecap />
-      <DueRecurring />
+      <LaterLane>
+        <DueRecurring />
+      </LaterLane>
       <CategoryList onEditTx={onEditTx} onAdd={onAdd} />
       <HomeSheets api={sheets} />
     </div>
@@ -400,7 +405,7 @@ function GoalBody({ goal, currency, netByCur }: { goal: Goal; currency: Currency
       </div>
       <div className="mt-1.5 flex items-center gap-2">
         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-sunken">
-          <div className="grow-x h-full rounded-full bg-brand-500 transition-[width] duration-500" style={{ width: `${pct}%` }} />
+          <div className="fill-x h-full rounded-full bg-brand-500 transition-transform duration-500" style={{ transform: `translateX(${pct - 100}%)` }} />
         </div>
         <span className="shrink-0 text-[11px] font-semibold tabular text-ink-muted">{Math.round(pct)}%</span>
       </div>

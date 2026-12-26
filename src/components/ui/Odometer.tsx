@@ -49,7 +49,9 @@ export const Odometer = memo(function Odometer({
   )
 })
 
-const DIGITS = ['0', '1', '2', '3', '4', '5', '6', '7', '8', '9']
+/** Лента 0–9 одной строкой с переносами: десять элементов на цифру (110 на баланс)
+    браузер стилизовал и раскладывал в одном кадре с записью операции. */
+const STRIP = '0\n1\n2\n3\n4\n5\n6\n7\n8\n9'
 
 /** «Меньше движения» в системе — цифры встают сразу, без ленты. */
 const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false
@@ -82,9 +84,7 @@ function Digit({ d, i }: { d: number; i: number }) {
             } as CSSProperties
           }
         >
-          {DIGITS.map((x) => (
-            <span key={x}>{x}</span>
-          ))}
+          {STRIP}
         </span>
       </span>
     </span>

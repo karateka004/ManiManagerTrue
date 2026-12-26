@@ -24,7 +24,9 @@ const SHOW_DAYS = 10
  * возвращается — отметка о просмотре лежит рядом с флагом онбординга.
  */
 export function MonthlyRecap() {
-  const summary = useStore(selectMonthlySummary)
+  // Итоги живут только в начале месяца: в двадцатых числах это уже история —
+  // тогда и считать их на каждую запись незачем.
+  const summary = useStore((s) => (daysIntoMonth(Date.now()) > SHOW_DAYS ? null : selectMonthlySummary(s)))
   const currency = useStore(selectAnalyticsCurrency)
   const t = useT()
   const catName = useCatName()
@@ -45,8 +47,6 @@ export function MonthlyRecap() {
   }, [key])
 
   if (!summary || dismissed || seen) return null
-  // Итоги живут только в начале месяца: в двадцатых числах это уже история.
-  if (daysIntoMonth(Date.now()) > SHOW_DAYS) return null
 
   const close = () => {
     hapticTap()
