@@ -11,6 +11,16 @@
 }
 .char-in { display: inline-block; animation: char-in 140ms var(--ease-out); }
 
+/* Чипы карточки перекрашиваются вместе с ней, сразу: плавным — только нажатие. */
+.card-chip { transition-property: transform !important; }
+
+/* Выбранная категория: кольцо и плотнее фон — слоем, проявляется и гаснет. */
+.cat-on {
+  transition: opacity 200ms ease;
+  animation: cat-on 200ms ease;
+}
+@keyframes cat-on { from { opacity: 0; } }
+
 /* ---------- Клавиатура шторки операции ----------
    Касание пустого места сворачивает её: строка сетки 1fr → 0fr, и лист (он по
    содержимому) плавно садится — видно всю форму. Клавиши уходят вниз и гаснут

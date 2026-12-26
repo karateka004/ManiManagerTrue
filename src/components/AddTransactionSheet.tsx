@@ -12,6 +12,7 @@ import {
 } from '../store/transactions'
 import type { Category, CategoryKind } from '../store/categories'
 import { formatMoney, dayjs } from '../lib/format'
+import { localDayKey } from '../lib/day'
 import { useCatName, useT } from '../lib/i18n'
 import '../lib/dict/entry'
 import { hapticTap, hapticSelect, hapticNotify } from '../lib/telegram'
@@ -284,7 +285,12 @@ function AddForm({
   const tr = useT()
   const catName = useCatName()
 
-  const todayISO = dayjs().format('YYYY-MM-DD')
+  // Дни считаем раз в сутки, а не на каждую клавишу (форма могла пережить полночь).
+  const dayNow = localDayKey(Date.now())
+  const [todayISO, yesterdayKey] = useMemo(
+    () => [dayjs(dayNow).format('YYYY-MM-DD'), dayjs(dayNow).subtract(1, 'day').format('YYYY-MM-DD')],
+    [dayNow],
+  )
   // Начальные значения — один раз при открытии (форма монтируется заново).
   const [expr, setExpr] = useState(() => (editing ? String(editing.amount).replace('.', ',') : '0'))
   const replaceRef = useRef(!!editing)
@@ -426,13 +432,13 @@ function AddForm({
    * сохраняем сразу — человек должен увидеть, что подставилось, и подтвердить.
    * Случайный тап по чипу не должен создавать запись.
    */
-  const applyFrequent = (f: FrequentEntry) => {
+  const applyFrequent = useCallback((f: FrequentEntry) => {
     hapticTap()
     track('use_repeat')
     setExpr(String(f.amount).replace('.', ','))
     setCategoryId(f.categoryId)
     setTxCurrency(f.currency)
-  }
+  }, [track])
 
   // Стабильные обработчики — клавиатура и сетка категорий не перерисовываются
   // на каждую цифру (memo).
@@ -646,7 +652,6 @@ function AddForm({
   }
 
   const todayKey = todayISO
-  const yesterdayKey = dayjs().subtract(1, 'day').format('YYYY-MM-DD')
   const dateLabel = date === todayKey ? tr('add.today') : date === yesterdayKey ? tr('add.yesterday') : dayjs(date).format('D MMM')
   const cat = categories.find((c) => c.id === categoryId)
   const paint = cat ? cardPaint(cat.color) : null
@@ -736,9 +741,12 @@ function AddForm({
       {/* Карточка операции (2.14): та запись, что получится, — цвет и значок
           категории, сумма, день, валюта и заметка прямо в ней. Нажатие на сумму
           возвращает свёрнутую клавиатуру. */}
+      {/* Цвет текста меняется вместе с градиентом, без перехода: он наследуется, и
+          каждый кадр пересчитывал всю карточку, а чипы .press тянули свой переход
+          следом — полсекунды кадров по 10–15 мс на каждый выбор категории. */}
       <div data-tour="amount" data-value={numeric} className="shrink-0 px-4 pb-2">
         <div
-          className={`rounded-[22px] px-4 pb-3 pt-3 [@media(max-height:700px)]:pb-2 [@media(max-height:700px)]:pt-2 transition-[background-color,color] duration-300 ${paint ? '' : 'bg-surface-sunken text-ink'}`}
+          className={`rounded-[22px] px-4 pb-3 pt-3 [@media(max-height:700px)]:pb-2 [@media(max-height:700px)]:pt-2 transition-[background-color] duration-300 ${paint ? '' : 'bg-surface-sunken text-ink'}`}
           style={paint ? { background: paint.background, color: paint.color } : undefined}
         >
           <div className="flex min-w-0 items-center gap-2">
@@ -759,7 +767,7 @@ function AddForm({
               onClick={() => { hapticSelect(); setCurrencyOpen((v) => !v) }}
               aria-expanded={currencyOpen}
               aria-label={`${tr('cur.title_tx')}: ${txCurrency}`}
-              className="press flex shrink-0 items-center gap-1 rounded-full py-1 pl-1 pr-1 min-[360px]:pr-2 text-[11.5px] font-bold"
+              className="press card-chip flex shrink-0 items-center gap-1 rounded-full py-1 pl-1 pr-1 min-[360px]:pr-2 text-[11.5px] font-bold"
               style={{ background: paint ? (paint.dark ? 'rgb(0 0 0 / .12)' : 'rgb(0 0 0 / .2)') : 'rgb(var(--c-surface-raised))' }}
             >
               <CurrencyFlag code={txCurrency} size={16} />
@@ -768,7 +776,7 @@ function AddForm({
             <button
               onClick={() => { hapticSelect(); setDateOpen((v) => !v) }}
               aria-expanded={dateOpen}
-              className="press flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-bold"
+              className="press card-chip flex shrink-0 items-center gap-1 rounded-full px-2.5 py-1 text-[11.5px] font-bold"
               style={{ background: paint ? (paint.dark ? 'rgb(0 0 0 / .12)' : 'rgb(0 0 0 / .2)') : 'rgb(var(--c-surface-raised))' }}
             >
               <Calendar size={12} strokeWidth={2.4} />
@@ -805,7 +813,7 @@ function AddForm({
               onClick={() => { hapticSelect(); setTagsOpen((v) => !v) }}
               aria-expanded={tagsOpen || tags.length > 0}
               aria-label={tr('add.tag')}
-              className="press-icon flex h-7 shrink-0 items-center gap-0.5 rounded-full px-1.5 text-[12px] font-bold opacity-80"
+              className="press-icon card-chip flex h-7 shrink-0 items-center gap-0.5 rounded-full px-1.5 text-[12px] font-bold opacity-80"
             >
               <Hash size={14} strokeWidth={2.4} />
               {tags.length > 0 && tags.length}
@@ -932,31 +940,7 @@ function AddForm({
 
         {/* Повтор частых операций — только при создании: в правке подставлять
             чужую сумму поверх редактируемой было бы неожиданно. */}
-        {!editing && frequent.length > 0 && (
-          <div data-tap-keep className="no-scrollbar stagger flex gap-2 overflow-x-auto px-4 pb-2">
-            {frequent.map((f) => {
-              const c = categories.find((x) => x.id === f.categoryId)
-              if (!c) return null // категорию удалили — подсказку не показываем
-              return (
-                <button
-                  key={`${f.categoryId}|${f.amount}|${f.currency}`}
-                  onClick={() => applyFrequent(f)}
-                  aria-label={`${tr('add.frequent')}: ${catName(c.id, c.name)} ${formatMoney(f.amount, f.currency)}`}
-                  className="press flex shrink-0 items-center gap-2 rounded-full bg-surface-sunken py-1 pl-1 pr-3"
-                >
-                  <span
-                    className="flex h-6 w-6 items-center justify-center rounded-full"
-                    style={{ background: c.color + '22', color: c.color }}
-                  >
-                    <RotateCcw size={12} strokeWidth={2.4} />
-                  </span>
-                  <span className="text-xs font-semibold text-ink">{catName(c.id, c.name)}</span>
-                  <span className="tabular text-xs font-bold text-ink-muted">{formatMoney(f.amount, f.currency)}</span>
-                </button>
-              )
-            })}
-          </div>
-        )}
+        {!editing && frequent.length > 0 && <FrequentRow items={frequent} categories={categories} onPick={applyFrequent} />}
 
         {/* Категории — круглые значки с подписью, все сразу; зажатая плитка
             перетаскивается. Подсказка трясётся, если сохраняли без категории. */}
@@ -1033,6 +1017,45 @@ function AddForm({
     </div>
   )
 }
+
+/** Повтор частых операций чипами. memo — от набора суммы не зависит. */
+const FrequentRow = memo(function FrequentRow({
+  items,
+  categories,
+  onPick,
+}: {
+  items: FrequentEntry[]
+  categories: Category[]
+  onPick: (f: FrequentEntry) => void
+}) {
+  const tr = useT()
+  const catName = useCatName()
+  return (
+    <div data-tap-keep className="no-scrollbar stagger flex gap-2 overflow-x-auto px-4 pb-2">
+      {items.map((f) => {
+        const c = categories.find((x) => x.id === f.categoryId)
+        if (!c) return null // категорию удалили — подсказку не показываем
+        return (
+          <button
+            key={`${f.categoryId}|${f.amount}|${f.currency}`}
+            onClick={() => onPick(f)}
+            aria-label={`${tr('add.frequent')}: ${catName(c.id, c.name)} ${formatMoney(f.amount, f.currency)}`}
+            className="press flex shrink-0 items-center gap-2 rounded-full bg-surface-sunken py-1 pl-1 pr-3"
+          >
+            <span
+              className="flex h-6 w-6 items-center justify-center rounded-full"
+              style={{ background: c.color + '22', color: c.color }}
+            >
+              <RotateCcw size={12} strokeWidth={2.4} />
+            </span>
+            <span className="text-xs font-semibold text-ink">{catName(c.id, c.name)}</span>
+            <span className="tabular text-xs font-bold text-ink-muted">{formatMoney(f.amount, f.currency)}</span>
+          </button>
+        )
+      })}
+    </div>
+  )
+})
 
 /**
  * Клавиатура 2.14: цифры без плашек, как калькулятор телефона; справа — стереть,
@@ -1142,6 +1165,9 @@ const CategoryGrid = memo(function CategoryGrid({
   const [live, setLive] = useState<Category[] | null>(null)
   const [lift, setLift] = useState<string | null>(null)
   const list = live ?? categories
+  // Кого уже выбирали: их слой выбора остаётся — гаснет плавно, как и появился.
+  const picked = useRef(new Set<string>())
+  useEffect(() => { if (value) picked.current.add(value) }, [value])
   const ref = useRef<HTMLDivElement>(null)
   const hold = useRef<{ timer: number; x: number; y: number } | null>(null)
   const drag = useRef<string | null>(null)
@@ -1234,13 +1260,18 @@ const CategoryGrid = memo(function CategoryGrid({
               className={`cat-tile press flex min-w-0 flex-col items-center gap-1 rounded-2xl px-0 py-1 ${lift === c.id ? 'is-lifted' : ''}`}
             >
               <span
-                className={`flex h-11 w-11 items-center justify-center rounded-full transition-[background-color,box-shadow] [@media(max-height:700px)]:h-10 [@media(max-height:700px)]:w-10 duration-200 ${active ? 'pop' : ''}`}
-                style={{
-                  background: c.color + (active ? '3a' : '1c'),
-                  color: c.color,
-                  boxShadow: active ? `inset 0 0 0 2px ${c.color}` : undefined,
-                }}
+                className={`relative flex h-11 w-11 items-center justify-center rounded-full [@media(max-height:700px)]:h-10 [@media(max-height:700px)]:w-10 ${active ? 'pop' : ''}`}
+                style={{ background: c.color + '1c', color: c.color }}
               >
+                {/* Выбор — слоем поверх (кольцо и фон до 23 %): прозрачность ведёт
+                    композитор, а переход фона и тени рисовал главный поток. */}
+                {(active || picked.current.has(c.id)) && (
+                  <span
+                    aria-hidden
+                    className={`cat-on pointer-events-none absolute inset-0 rounded-full ${active ? '' : 'opacity-0'}`}
+                    style={{ background: c.color + '22', boxShadow: `inset 0 0 0 2px ${c.color}` }}
+                  />
+                )}
                 <CategoryIcon id={c.icon} size={20} />
               </span>
               <span className={`w-full truncate text-center text-[10.5px] font-semibold leading-tight tracking-[-0.01em] ${active ? 'text-ink' : 'text-ink-muted'}`}>
