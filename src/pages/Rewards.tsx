@@ -2,6 +2,7 @@ import {
   createContext,
   lazy,
   memo,
+  startTransition,
   Suspense,
   useCallback,
   useContext,
@@ -127,7 +128,8 @@ export function RewardsPage({ onAdd, onAsk }: HostProps = {}) {
   const goHub = useCallback(() => setView({ screen: 'hub', enter: 'back' }), [])
   const goDeep = useCallback((next: RewardsScreen) => {
     rewardsNav.hubScroll = window.scrollY
-    setView({ screen: next, enter: 'deep' })
+    // Экран собирается урывками, пока плитка под пальцем отыгрывает нажатие.
+    startTransition(() => setView({ screen: next, enter: 'deep' }))
   }, [])
 
   // Вложенный экран открывается с начала, хаб — там, где его оставили. Только
