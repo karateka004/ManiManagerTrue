@@ -119,7 +119,7 @@ export function BalanceCard({ onTap, onReconcile }: { onTap?: () => void; onReco
             </>
           ) : (
             /* Несколько валют — стопка строк */
-            <div className="mt-2 space-y-3">
+            <div className="mt-2 flex flex-col gap-3">
               {entries.map(([cur, totals], i) => (
                 <div key={cur}>
                   {i > 0 && <div className="mb-3 border-t border-white/10" />}

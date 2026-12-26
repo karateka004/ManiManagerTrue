@@ -85,7 +85,7 @@ export function MonthlyRecap() {
         </div>
       </div>
 
-      <div className="mt-3 divide-y divide-hairline border-t border-hairline">
+      <div className="mt-3 border-t border-hairline">
         {summary.topCategory && (
           <Row
             label={t('recap.top')}
@@ -124,7 +124,7 @@ function Row({
   value: string
 }) {
   return (
-    <div className="flex items-center gap-2 px-4 py-2.5">
+    <div className="flex items-center gap-2 border-t border-hairline px-4 py-2.5 first:border-t-0">
       <span className="shrink-0 text-[12px] text-ink-subtle">{label}</span>
       <span className="min-w-0 flex flex-1 items-center justify-end gap-1.5">
         {icon && (
