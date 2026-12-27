@@ -29,7 +29,7 @@ export function ScreenHeader({
         <button
           onClick={() => { hapticTap(); onBack() }}
           aria-label={t('common.back')}
-          className="press-icon flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-raised text-ink-muted shadow-soft"
+          className="press-icon relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-raised text-ink-muted shadow-soft after:absolute after:-inset-1"
         >
           <ChevronLeft size={20} strokeWidth={2.4} />
         </button>

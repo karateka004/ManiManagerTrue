@@ -1,6 +1,6 @@
 import { memo } from 'react'
 import { Check, Clock3 } from 'lucide-react'
-import { rewardPrice, type RewardDef } from '../../lib/rewards'
+import { DAILY_DISCOUNT_PCT, rewardPrice, type RewardDef } from '../../lib/rewards'
 import { useT } from '../../lib/i18n'
 import '../../lib/dict/items'
 import { UNMASK } from '../../lib/clarity'
@@ -25,7 +25,9 @@ export const Deal = memo(function Deal({ items, until, onOpen }: { items: ShelfI
     <section className="shop-velvet mx-4 mt-4" aria-label={st('deal')}>
       <span className="shop-spot" aria-hidden />
       <div className="relative flex items-center justify-between gap-3 px-4 pt-4">
-        <h2 className="text-[15px] font-semibold" {...UNMASK}>{st('deal')}</h2>
+        <h2 className="text-[15px] font-semibold" {...UNMASK}>
+          {st('deal')} <span className="font-medium text-white/70">−{DAILY_DISCOUNT_PCT}%</span>
+        </h2>
         <span className="flex items-center gap-1 text-[13px] font-medium tabular-nums text-white/70" aria-label={st('deal.until', { time: until })}>
           <Clock3 size={13} strokeWidth={2.4} aria-hidden />
           {until}

@@ -138,7 +138,7 @@ const closeSheet = async (page) => { await page.keyboard.press('Escape'); await 
       await closeSheet(page); await closeSheet(page)
       await step(page, `${lang} Путь`, async () => { await page.locator('.tab-panel:not([data-off])').getByRole('button', { name: L(/Путь/, /Path/) }).first().click({ timeout: 4000 }); await page.waitForTimeout(1200) }, seen)
       await closeSheet(page)
-      await step(page, `${lang} Рейтинг`, async () => { await page.locator('.tab-panel:not([data-off])').getByRole('button', { name: L(/Рейтинг/, /Ranking/) }).first().click({ timeout: 4000 }); await page.waitForTimeout(1200) }, seen)
+      await step(page, `${lang} Рейтинг`, async () => { await page.locator('.tab-panel:not([data-off])').getByRole('button', { name: L(/Рейтинг/, /Leaderboard/) }).first().click({ timeout: 4000 }); await page.waitForTimeout(1200) }, seen)
       await closeSheet(page)
       await step(page, `${lang} Профиль`, async () => { await page.locator('[data-tour="tab-profile"]').click(); await page.waitForTimeout(1500) }, seen)
       await step(page, `${lang} Планирование`, async () => { await page.locator('.tab-panel:not([data-off])').getByRole('button', { name: L(/Планирование/, /Planning/) }).first().click({ timeout: 4000 }); await page.waitForTimeout(1200) }, seen)

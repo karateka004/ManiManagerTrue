@@ -299,7 +299,7 @@ export function SheetHeader({
             onPointerDown={(e) => e.stopPropagation()}
             onClick={onClose}
             aria-label={t('common.close')}
-            className="press flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-ink-muted"
+            className="press relative flex h-9 w-9 after:absolute after:-inset-1 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-ink-muted"
           >
             <X size={18} strokeWidth={2.4} />
           </button>

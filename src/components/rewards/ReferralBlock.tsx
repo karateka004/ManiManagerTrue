@@ -9,6 +9,7 @@ import { openTelegramLink, hapticTap, hapticSelect } from '../../lib/telegram'
 import { useT } from '../../lib/i18n'
 import '../../lib/dict/progress'
 import { QUESTS, type QuestDef } from '../../lib/quests'
+import { ClaimButton } from '../ui/ClaimButton'
 import { Row } from '../ui/Group'
 import { showToast } from '../../lib/toast'
 import { MASK } from '../../lib/clarity'
@@ -96,13 +97,9 @@ export function ReferralBlock({
                 </span>
                 <span className="caption-sm font-semibold text-ink">{h('fr.mark', { n: m.goal, word: friendsWord(lang, m.goal) })}</span>
                 {ready ? (
-                  <button
-                    type="button"
-                    onClick={(e) => onClaim(m, e.currentTarget)}
-                    className="press sheen rounded-full bg-brand-600 px-3 py-1.5 text-[13px] font-bold text-white"
-                  >
+                  <ClaimButton small onClick={(e) => onClaim(m, e.currentTarget)}>
                     {h('claim')}
-                  </button>
+                  </ClaimButton>
                 ) : (
                   <span className="caption-sm tabular-nums text-ink-muted">{taken ? h('fr.got') : `+${m.xp} XP`}</span>
                 )}
@@ -115,7 +112,7 @@ export function ReferralBlock({
           <button
             type="button"
             onClick={share}
-            className="press flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-surface-sunken px-4 py-2.5 text-[14px] font-bold text-ink"
+            className="press flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-surface-sunken min-h-[44px] px-4 text-[14px] font-bold text-ink"
           >
             <Send size={16} strokeWidth={2.2} aria-hidden />
             {h('fr.call')}
@@ -143,7 +140,7 @@ export function ReferralBlock({
             className="press-soft flex w-full items-center justify-between gap-3 border-t border-hairline px-4 py-3 text-left text-[14px] font-semibold text-ink"
           >
             {h('fr.show', { n: friends.length })}
-            <ChevronDown size={17} strokeWidth={2.4} className={`shrink-0 text-ink-subtle transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+            <ChevronDown size={17} strokeWidth={2.4} className={`shrink-0 text-ink-muted transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
           </button>
           {open && (
             <div className="grouped border-t border-hairline">
@@ -159,7 +156,7 @@ export function ReferralBlock({
                   subtitle={f.username ? <span {...MASK}>@{f.username}</span> : undefined}
                   value={
                     f.pending ? (
-                      <span className="text-[12px] text-ink-subtle">{t('profile.friend_pending')}</span>
+                      <span className="text-[12px] text-ink-muted">{t('profile.friend_pending')}</span>
                     ) : (
                       <span className="text-ink-muted">+{REF_REWARD.xp} XP</span>
                     )

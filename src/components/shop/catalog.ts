@@ -17,8 +17,14 @@ import {
 export type SectionId = RewardKind | 'ny' | 'mine'
 export const KIND_ORDER: readonly RewardKind[] = ['card', 'frame', 'title', 'accent', 'effect']
 
-/** Товары, которые можно собрать: стартовые есть у всех и в счёт не идут. */
+/** Товары за монеты: куплены все — витрине нечего предлагать. */
 export const GOODS: readonly RewardDef[] = SHOP_REWARDS.filter((r) => !DEFAULT_OWNED.includes(r.id))
+
+/**
+ * Что считаем в «2 из 14» на полках: и стартовые — они у человека есть, и «0 из 10»
+ * рядом с надетой «Классикой» читалось ошибкой. «Без рамки» и «Без эффекта» — не вещи.
+ */
+export const COUNTED: readonly RewardDef[] = SHOP_REWARDS.filter((r) => r.id !== 'frame_none' && r.id !== 'effect_none')
 
 /** Полка вида: стартовая вещь, новинки, остальное — порядком каталога. */
 export const SHELF: Record<RewardKind, RewardDef[]> = Object.fromEntries(

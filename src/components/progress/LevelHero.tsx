@@ -10,6 +10,8 @@ import { usePath, type PathState } from '../../lib/usePrizes'
 import { useHeroSkin } from '../../lib/useHeroSkin'
 import { hapticTap } from '../../lib/telegram'
 import { replay } from '../../lib/fx'
+import { fmtNum } from '../../lib/fmtNum'
+import { ClaimButton } from '../ui/ClaimButton'
 import { Odometer } from '../ui/Odometer'
 import { Garland } from '../advent/Festive'
 import { RankSign } from '../rewards/RankSign'
@@ -47,7 +49,7 @@ export const LevelHero = memo(function LevelHero({ fest, onOpen }: { fest: boole
     prevXp.current = path.xp
   }, [path.xp])
 
-  const xp = path.xp.toLocaleString('ru-RU')
+  const xp = fmtNum(lang, path.xp)
   const left = recordsFor(lvl.toNext)
 
   return (
@@ -72,7 +74,11 @@ export const LevelHero = memo(function LevelHero({ fest, onOpen }: { fest: boole
         </div>
         <div className="min-w-0 flex-1">
           <div className="text-[21px] font-extrabold leading-[1.15] tracking-tight max-[359px]:text-[19px]">{name}</div>
-          <div className="caption mt-1 leading-snug text-white/70">{h('hero.sub', { rank: t('rank.' + rank.id), n: lvl.level })}</div>
+          <div className="pgh-dots caption mt-1 leading-snug text-white/70">
+            <span>
+              <i>{t('rank.' + rank.id)}</i> <i>{h('hero.level', { n: lvl.level })}</i>
+            </span>
+          </div>
           <div className="caption mt-0.5 tabular-nums text-white/70 min-[360px]:hidden">{xp} XP</div>
         </div>
         <div className="shrink-0 text-right max-[359px]:hidden">
@@ -105,7 +111,7 @@ export const LevelHero = memo(function LevelHero({ fest, onOpen }: { fest: boole
           <>
             <span>
               {h('hero.to', { n: lvl.level + 1 })}{' '}
-              <b className="whitespace-nowrap font-bold text-white">{lvl.toNext.toLocaleString('ru-RU')} XP</b>
+              <b className="whitespace-nowrap font-bold text-white">{fmtNum(lang, lvl.toNext)} XP</b>
             </span>
             <span>{h('hero.about', { n: left, word: aboutRecords(lang, left) })}</span>
           </>
@@ -127,21 +133,16 @@ function NextReward({ path }: { path: PathState }) {
     const item = steps.map((x) => getReward(x.reward)).find((r) => r !== undefined)
     const one = steps.length === 1 ? steps[0] : null
     return (
-      <Foot wrap art={item && <RewardThumb reward={item} />}>
+      <Foot wrap art={item && <span className="max-[359px]:hidden"><RewardThumb reward={item} /></span>}>
         <span className="min-w-[6em] flex-1 text-[15px]">
           <span className="block text-[15px] font-bold leading-snug">{one ? h('hero.ready1') : h('hero.ready', { n: steps.length })}</span>
           <span className="caption block leading-snug text-white/70">
             {one ? h('hero.ready_at', { n: one.level }) : h('hero.ready_coins', { coins: path.readyCoins, word: coinsWord(lang, path.readyCoins) })}
           </span>
         </span>
-        <button
-          type="button"
-          data-path-claim
-          onClick={(e) => claim(path.ready, e.currentTarget, h)}
-          className="press sheen pointer-events-auto shrink-0 rounded-full bg-white px-4 py-2 text-[14px] font-bold text-[#141614]"
-        >
+        <ClaimButton tone="white" data-path-claim className="pointer-events-auto" onClick={(e) => claim(path.ready, e.currentTarget, h)}>
           {h('claim')}
-        </button>
+        </ClaimButton>
       </Foot>
     )
   }
@@ -157,7 +158,7 @@ function NextReward({ path }: { path: PathState }) {
     ? h(reward.kind === 'card' ? 'hero.new_card' : reward.kind === 'frame' ? 'hero.new_frame' : 'hero.new_title')
     : `${next.coins} ${coinsWord(lang, next.coins)}`
   return (
-    <Foot art={reward ? <Art reward={reward} /> : <Coins size={22} aria-hidden />}>
+    <Foot art={reward ? <Art reward={reward} /> : <Coins size={22} className="text-[#f0c667]" aria-hidden />}>
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-bold leading-snug">{title}</span>
         <span className="caption block leading-snug text-white/70">

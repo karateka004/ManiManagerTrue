@@ -100,13 +100,17 @@ export function StreakTile({ festive }: { festive?: boolean }) {
     active > 0
       ? giftSoon
         ? t('streak.gift_hint', { n: active, of: giftDay })
-        : t('streak.in_row', { n: active, word: daysWord(lang, active) }) +
-          (giftDay !== undefined
-            ? ' · ' + h('tile.gift', { n: giftDay })
-            : streak.best > active
-              ? ' · ' + t('roadpass.streak_record', { best: streak.best })
-              : '')
+        : t('streak.in_row', { n: active, word: daysWord(lang, active) })
       : t('streak.none')
+  // Второе — своей строкой: через точку перенос оставлял её висеть в конце.
+  const more =
+    active === 0 || giftSoon
+      ? null
+      : giftDay !== undefined
+        ? h('tile.gift', { n: giftDay })
+        : streak.best > active
+          ? t('roadpass.streak_record', { best: streak.best })
+          : null
 
   return (
     <button
@@ -131,10 +135,10 @@ export function StreakTile({ festive }: { festive?: boolean }) {
           ) : (
             <span
               ref={badgeRef}
-              className="sheen flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-extrabold tabular-nums text-orange-600 shadow-soft"
+              className="sheen flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-extrabold tabular-nums text-orange-700 shadow-soft"
             >
-              {t('quest.claim')} +<Coins size={11} strokeWidth={2.6} />
-              {next.coins}
+              {t('quest.claim')} +{next.coins}
+              <Coins size={11} strokeWidth={2.6} aria-hidden />
             </span>
           )}
         </div>
@@ -142,7 +146,10 @@ export function StreakTile({ festive }: { festive?: boolean }) {
 
       <div className="w-full px-4 pb-4 pt-3">
         <div className="text-[16px] font-bold leading-tight text-ink">{t('streak.title')}</div>
-        <div className="mt-1 text-[12px] leading-snug text-ink-subtle">{subtitle}</div>
+        <div className="mt-1 text-[12px] leading-snug text-ink-muted">
+          {subtitle}
+          {more && <span className="block">{more}</span>}
+        </div>
         {/* Семь последних дней: закрашены дни серии; сегодняшний, пока день не
             засчитан, мягко «дышит», после — заполняется с отскоком. */}
         {!hasWeek && (

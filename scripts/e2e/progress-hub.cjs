@@ -173,7 +173,7 @@ const RICH = {
     const before = await store(page)
     ok((await hub(page, '[data-week-claim]').count()) === 1, 'три дня записаны — одна «Забрать» в «Неделе»')
     await hub(page, '[data-week-claim]').click()
-    ok((await page.locator('.fx-coin').count()) > 0, 'монеты полетели')
+    ok(await page.locator('.fx-coin').first().waitFor({ state: 'attached', timeout: 600 }).then(() => true, () => false), 'монеты полетели')
     await page.waitForTimeout(1500)
     let s = await store(page)
     ok(s.coins === before.coins + 10 && s.bonusXp === before.bonusXp + 20 && s.prizes.includes('w:2027-01-18:3'), '+20 XP и 10 монет, ключ записан', [s.coins, s.bonusXp, s.prizes])

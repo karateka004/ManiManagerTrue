@@ -14,7 +14,6 @@
   --shelf-shade: 0 10px 18px -4px rgb(0 0 0 / 0.8);
   --gold-ink: #f0c667;
 }
-.shop-gold { color: var(--gold-ink); }
 
 /* ---------- Бархат: витрина дня и сцена карточки ---------- */
 .shop-velvet {
@@ -81,7 +80,10 @@
 
 /* ---------- Чипы-якоря ---------- */
 .shop-chips { position: sticky; top: var(--safe-top, 0px); z-index: 10; margin-top: 14px; background: rgb(var(--c-surface)); }
+/* Нажимается 44 px: чип ниже, поле добирает ::after. */
+.shop-chip::after { content: ''; position: absolute; inset: -5px -4px; }
 .shop-chip {
+  position: relative;
   flex-shrink: 0;
   border-radius: 999px;
   padding: 9px 14px;
@@ -118,10 +120,12 @@
 .shop-art { display: flex; width: 100%; height: var(--ah); align-items: flex-end; justify-content: center; }
 .shop-label { display: flex; width: 100%; flex-direction: column; align-items: center; gap: 4px; padding-top: 20px; text-align: center; }
 .shop-name { width: calc(100% + 10px); margin: 0 -5px; font-size: 14px; font-weight: 600; line-height: 1.2; color: rgb(var(--c-ink)); overflow-wrap: anywhere; }
-.shop-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 5px; font-size: 13px; font-weight: 500; line-height: 1.25; color: rgb(var(--c-ink-subtle)); }
+.shop-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 5px; font-size: 13px; font-weight: 500; line-height: 1.25; color: rgb(var(--c-ink-muted)); }
 .shop-line .shop-price { font-size: 14px; font-weight: 700; color: rgb(var(--c-ink)); }
 .shop-line .shop-price > svg { color: var(--gold-ink); }
-.shop-line .shop-price.is-far { color: rgb(var(--c-ink-subtle)); }
+.shop-deal-rest .shop-price > svg { color: #f0c667; }
+.shop-deal-buy .shop-price > svg { color: #8a5b06; }
+.shop-line .shop-price.is-far { color: rgb(var(--c-ink-muted)); }
 .shop-line .shop-price.is-far > svg { color: inherit; }
 .shop-new { font-size: 12px; font-weight: 700; color: rgb(var(--brand-600)); }
 .shop-on { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; color: rgb(var(--brand-600)); }

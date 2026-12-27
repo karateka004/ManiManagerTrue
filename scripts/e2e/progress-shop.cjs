@@ -99,7 +99,7 @@ const closeItem = async (page) => {
     const s = await store(page)
     ok(s.coins === 5000 - want && s.owned.includes(id), 'списалась та же сумма', [s.coins, want])
     await closeItem(page)
-    ok((await page.locator('[data-shop-collected]').innerText()) === 'Собрано 1 из 43', '«Собрано» — без стартовых', await page.locator('[data-shop-collected]').innerText())
+    ok((await page.locator('[data-shop-collected]').innerText()) === 'Собрано 4 из 46', '«Собрано» — со стартовыми', await page.locator('[data-shop-collected]').innerText())
     const fresh = await page.locator('.shop-cell:has(.shop-new)').evaluateAll((els) => els.map((e) => e.dataset.item).sort())
     ok(fresh.join() === 'card_guilloche,card_leather,card_velvet,effect_coins,frame_milled,frame_stitch', '«Новое» — только у шести новинок', fresh)
     goods = await page.locator('.shop-cell').evaluateAll((els) => els.map((e) => e.dataset.item))
@@ -145,7 +145,7 @@ const closeItem = async (page) => {
     const owned = goods.filter((id) => !(left && id === 'effect_coins'))
     const { ctx, page } = await newShop(browser, { lang: 'en', state: { owned } })
     ok((await page.locator('[data-deal]').count()) === deals, `не куплено ${left}: в витрине ${deals}`)
-    ok((await page.locator('[data-shop-collected]').innerText()).includes(`${43 - left} of 43`), `не куплено ${left}: счёт`)
+    ok((await page.locator('[data-shop-collected]').innerText()).includes(`${46 - left} of 46`), `не куплено ${left}: счёт`)
     ok(page.errs.length === 0, 'ошибок нет', page.errs)
     await ctx.close()
   }

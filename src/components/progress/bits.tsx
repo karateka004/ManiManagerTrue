@@ -9,7 +9,8 @@ import { clarityEvent } from '../../lib/clarity'
 import { getReward } from '../../lib/rewards'
 import { translate } from '../../lib/i18n'
 import '../../lib/dict/items'
-import { claimPrizes } from '../../lib/usePrizes'
+import { afterFrame } from '../../lib/afterFrame'
+import { claimPrizes, type PrizeGain } from '../../lib/usePrizes'
 import { requestPath } from '../../lib/rewardsNav'
 import type { HubT } from './text'
 
@@ -45,7 +46,7 @@ export function Ring({ ratio, children }: { ratio: number; children: ReactNode }
 export function CoinsLine({ n }: { n: number }) {
   return (
     <span className="inline-flex items-center gap-1 text-[13px] font-semibold tabular-nums text-ink-muted">
-      <Coins size={12} strokeWidth={2.4} aria-hidden />
+      <Coins size={12} strokeWidth={2.4} className="gold-ink" aria-hidden />
       {n}
     </span>
   )
@@ -69,7 +70,15 @@ export function claim(keys: readonly string[], from: Element, t: HubT) {
   if (!gain) return
   hapticNotify('success')
   clarityEvent(gain.levels.length ? 'path_claim' : 'week_claim')
-  celebrate(at, gain.xp, gain.coins)
+  // Кадр с новым состоянием — первым, частицы и тост — следом, не одной задачей с перерисовкой.
+  afterFrame(() => {
+    celebrate(at, gain.xp, gain.coins)
+    afterFrame(() => tell(gain, t))
+  })
+}
+
+/** Что получено — тостом; вещь можно сразу надеть. */
+function tell(gain: PrizeGain, t: HubT) {
   const one = gain.rewards.length === 1 ? getReward(gain.rewards[0]) : undefined
   const { lang, equipReward } = useStore.getState()
   if (one) {

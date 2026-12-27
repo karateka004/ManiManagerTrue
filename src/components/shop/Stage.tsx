@@ -4,6 +4,7 @@ import type { AccentPalette, RewardDef } from '../../lib/rewards'
 import { heroSkinClass } from '../../lib/useHeroSkin'
 import { formatMoney } from '../../lib/format'
 import { playSaveEffect } from '../../lib/saveEffect'
+import { fmtNum } from '../../lib/fmtNum'
 import { tg } from '../../lib/telegram'
 import { MASK } from '../../lib/clarity'
 import { useT } from '../../lib/i18n'
@@ -39,7 +40,7 @@ export function RewardStage({ reward }: { reward: RewardDef }) {
       return (
         <>
           <CardStage reward={reward} />
-          <div className="mt-2 text-center text-[13px] font-medium text-ink-subtle">{st('as.balance')}</div>
+          <div className="mt-2 text-center text-[13px] font-medium text-ink-muted">{st('as.balance')}</div>
         </>
       )
     case 'frame':
@@ -78,22 +79,26 @@ export function RatingRow({ reward }: { reward: RewardDef }) {
   const t = useT()
   const st = useShopT()
   const lvl = useLevel()
+  const lang = useStore((s) => s.lang)
   const equippedTitle = useStore((s) => s.equipped.title)
   const user = tg.user
   const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || t('profile.guest')
   const title = reward.kind === 'title' ? reward.id : equippedTitle
   return (
     <div>
-      <div className="text-[13px] font-medium text-ink-subtle">{st('as.rating')}</div>
+      <div className="text-[13px] font-medium text-ink-muted">{st('as.rating')}</div>
       <div data-rating-row className="mt-2 flex items-center gap-3 rounded-2xl px-3 py-2.5 ring-1 ring-inset ring-hairline">
         <Avatar size={44} frameId={reward.kind === 'frame' ? reward.id : undefined} />
         <div className="min-w-0 flex-1" {...MASK}>
           <div className="truncate text-[15px] font-semibold text-ink">{name}</div>
-          <div className="text-[13px] font-medium leading-snug text-ink-subtle">«{t('reward.' + title + '.name')}»</div>
+          <div className="text-[13px] font-medium leading-snug text-ink-muted [overflow-wrap:anywhere]">«{t('reward.' + title + '.name')}»</div>
         </div>
-        <RankSign level={lvl.level} size={30} />
+        {/* На узком экране место нужнее титулу: ради него строка и показана. */}
+        <span className="shrink-0 max-[359px]:hidden">
+          <RankSign level={lvl.level} size={30} />
+        </span>
         <span className="shrink-0 text-[15px] font-bold tabular-nums text-ink">
-          {lvl.xp.toLocaleString('ru-RU')} <span className="text-[13px] font-medium text-ink-subtle">XP</span>
+          {fmtNum(lang, lvl.xp)} <span className="text-[13px] font-medium text-ink-muted">XP</span>
         </span>
       </div>
     </div>
@@ -127,7 +132,7 @@ function AccentStage({ reward }: { reward: RewardDef }) {
           <div className="grow-x h-full w-2/3 rounded-full bg-brand-500" />
         </div>
       </div>
-      <div className="mt-2 text-center text-[13px] font-medium text-ink-subtle">{st('as.accent')}</div>
+      <div className="mt-2 text-center text-[13px] font-medium text-ink-muted">{st('as.accent')}</div>
     </>
   )
 }
@@ -189,7 +194,7 @@ function EffectStage({ reward }: { reward: RewardDef }) {
         </button>
       </div>
       {effect !== 'none' && (
-        <div className="mt-2 text-center text-[13px] font-medium leading-snug text-ink-subtle">{t('shop.effect_try')}</div>
+        <div className="mt-2 text-center text-[13px] font-medium leading-snug text-ink-muted">{t('shop.effect_try')}</div>
       )}
     </>
   )

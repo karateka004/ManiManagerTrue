@@ -5,6 +5,7 @@ import { coinsWord, daysWord, weekdaysShort } from '../../lib/i18n'
 import { useWeek, type ChallengeId, type WeekDay, type WeekPrize } from '../../lib/usePrizes'
 import { BOT_USERNAME } from '../../lib/api'
 import { hapticTap, openTelegramLink } from '../../lib/telegram'
+import { ClaimButton } from '../ui/ClaimButton'
 import { useHubT } from './text'
 import { CoinsLine, Ring, claim } from './bits'
 
@@ -16,7 +17,7 @@ const ICON: Record<ChallengeId, LucideIcon> = { fresh: Flame, cats: Palette, not
  * день — просто контур. День серии, взятый касанием без записи, показан точкой и
  * в отметки не идёт. До начала «Недели» карточки нет.
  */
-export const WeekCard = memo(function WeekCard({ onAdd }: { onAdd?: () => void }) {
+export const WeekCard = memo(function WeekCard() {
   const h = useHubT()
   const lang = useStore((s) => s.lang)
   const w = useWeek()
@@ -38,7 +39,7 @@ export const WeekCard = memo(function WeekCard({ onAdd }: { onAdd?: () => void }
         ))}
       </ol>
       {w.days.some((d) => d.state === 'tap') && (
-        <p className="caption-sm flex items-center gap-2 px-4 pt-2.5 leading-snug text-ink-subtle">
+        <p className="caption-sm flex items-center gap-2 px-4 pt-2.5 leading-snug text-ink-muted">
           <i className="pgh-dot pgh-dot-tap pgh-dot-mini" aria-hidden />
           {h('week.tap')}
         </p>
@@ -61,7 +62,7 @@ export const WeekCard = memo(function WeekCard({ onAdd }: { onAdd?: () => void }
               <Mark key={m.key} m={m} label={m.need === 7 ? h('week.all') : h('week.mark', { n: m.need, word: daysWord(lang, m.need) })} />
             ))}
           </div>
-          <Challenge c={w.challenge} onAdd={onAdd} />
+          <Challenge c={w.challenge} />
         </>
       )}
 
@@ -84,14 +85,9 @@ export const WeekCard = memo(function WeekCard({ onAdd }: { onAdd?: () => void }
 function Claim({ keys, small }: { keys: string[]; small?: boolean }) {
   const h = useHubT()
   return (
-    <button
-      type="button"
-      data-week-claim
-      onClick={(e) => claim(keys, e.currentTarget, h)}
-      className={`press sheen shrink-0 rounded-full bg-brand-600 font-bold text-white ${small ? 'px-3 py-1.5 text-[13px]' : 'px-4 py-2 text-[14px]'}`}
-    >
+    <ClaimButton small={small} data-week-claim className={small ? '-my-2' : ''} onClick={(e) => claim(keys, e.currentTarget, h)}>
       {h('claim')}
-    </button>
+    </ClaimButton>
   )
 }
 
@@ -103,7 +99,7 @@ function Day({ d, name, linked, last }: { d: WeekDay; name: string; linked: bool
       <i className={`pgh-dot pgh-dot-${kind}`} data-day-state={d.state} aria-hidden>
         {d.state === 'record' && <Check size={15} strokeWidth={3} />}
       </i>
-      <span className={`caption-sm ${d.today ? 'font-bold text-ink' : 'text-ink-subtle'}`}>
+      <span className={`caption-sm ${d.today ? 'font-bold text-ink' : 'text-ink-muted'}`}>
         {name}
         <span className="sr-only">
           {d.today ? `, ${h('week.d_today')}` : ''}, {h(`week.d_${d.state}`)}
@@ -135,37 +131,38 @@ function Mark({ m, label }: { m: WeekPrize; label: string }) {
   )
 }
 
-/** Испытание недели: что сделать — словами, и кнопка, которая к этому ведёт. */
-function Challenge({ c, onAdd }: { c: WeekPrize & { id: ChallengeId }; onAdd?: () => void }) {
+/**
+ * Испытание недели: что сделать — одной фразой, сколько есть — кольцом и числом.
+ * Кнопка — только «Открыть чат»: записать — это «+» под пальцем, вторая такая же
+ * делала карточку выше и уводила плитки с первого экрана.
+ */
+function Challenge({ c }: { c: WeekPrize & { id: ChallengeId } }) {
   const h = useHubT()
   const Icon = ICON[c.id]
-  const bot = c.id === 'bot'
-  const go = () => {
-    hapticTap()
-    if (bot) openTelegramLink(`https://t.me/${BOT_USERNAME}`)
-    else onAdd?.()
-  }
   return (
     <div className="flex items-center gap-3.5 border-t border-hairline px-4 py-3" data-week-challenge={c.id}>
       <Ring ratio={c.done ? 1 : c.have / c.need}>
         {c.taken ? <Check size={18} strokeWidth={2.6} className="pgh-thread" /> : <Icon size={18} strokeWidth={2} />}
       </Ring>
       <div className="min-w-0 flex-1">
-        <div className="caption-sm text-ink-subtle">{h('ch.kicker')}</div>
-        <div className="mt-0.5 text-[15px] font-semibold leading-snug text-ink">{h(`ch.${c.id}`)}</div>
+        <span className="sr-only">{h('ch.kicker')}. </span>
+        <div className="text-[15px] font-semibold leading-snug text-ink">{h(`ch.${c.id}`)}</div>
         {!c.done && (
           <>
             <div className="caption mt-0.5 leading-snug text-ink-muted">{h(`ch.${c.id}_x`, { need: c.need, have: c.have })}</div>
-            {bot && <div className="caption mt-0.5 leading-snug text-ink-subtle">{h('ch.bot_hint')}</div>}
-            <button
-              type="button"
-              data-add-from={bot ? undefined : 'tile'}
-              onClick={go}
-              className="press pgh-thread -mb-2 -ml-2 mt-0.5 flex items-center gap-0.5 px-2 py-2 text-[13px] font-bold leading-tight"
-            >
-              {h(bot ? 'ch.open_bot' : 'ch.add')}
-              <ChevronRight size={14} strokeWidth={2.6} aria-hidden />
-            </button>
+            {c.id === 'bot' && (
+              <button
+                type="button"
+                onClick={() => {
+                  hapticTap()
+                  openTelegramLink(`https://t.me/${BOT_USERNAME}`)
+                }}
+                className="press pgh-thread -mb-3 -ml-2 -mt-1 flex min-h-[44px] items-center gap-0.5 px-2 text-[13px] font-bold leading-tight"
+              >
+                {h('ch.open_bot')}
+                <ChevronRight size={14} strokeWidth={2.6} aria-hidden />
+              </button>
+            )}
           </>
         )}
       </div>
