@@ -40,6 +40,6 @@
 .plq-lacquer::before,
 .plq-lacquer::after { background: rgb(255 224 160 / 0.45); }
 @media (max-width: 359px) {
-  .plq { padding-inline: 8px; font-size: 13px; }
+  .plq { padding-inline: 4px; font-size: 13px; letter-spacing: -0.03em; }
   .plq::before, .plq::after { display: none; }
 }

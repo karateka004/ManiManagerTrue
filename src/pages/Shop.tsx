@@ -1,81 +1,27 @@
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { Clock3, Coins } from 'lucide-react'
-import { useStore, RECORD_COINS } from '../store/transactions'
-import { coinsWord, useT, type TFunc } from '../lib/i18n'
-import '../lib/dict/progress'
+import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { Coins } from 'lucide-react'
+import { useStore } from '../store/transactions'
 import { useTabActive } from '../lib/tabActive'
 import { hapticSelect } from '../lib/telegram'
-import { Group } from '../components/ui/Group'
+import { UNMASK } from '../lib/clarity'
+import { festive, season } from '../lib/season'
 import { ScreenHeader } from '../components/ui/ScreenHeader'
 import { Odometer } from '../components/ui/Odometer'
-import { useKeepSegVisible, useSegPill } from '../components/ui/SegTrack'
-import { dayjs } from '../lib/format'
-import {
-  rewardsByKind,
-  getReward,
-  featuredToday,
-  discountedPrice,
-  rewardPrice,
-  msToMidnight,
-  DAILY_DISCOUNT_PCT,
-  SHOP_KINDS,
-  SHOP_REWARDS,
-  ADVENT_REWARDS,
-  type RewardDef,
-  type RewardKind,
-} from '../lib/rewards'
-import { RewardRow } from '../components/rewards/RewardRow'
+import { getReward, msToMidnight, type RewardDef } from '../lib/rewards'
 import { useRowsInSteps } from '../components/rewards/useRowsInSteps'
-import { festive, season } from '../lib/season'
-import { useAdventT } from '../components/advent/text'
+import { EARNED, GOODS, KIND_ORDER, NEW_YEAR, SHELF, priceOf, useDailyDeal, type SectionId } from '../components/shop/catalog'
+import { Deal } from '../components/shop/Deal'
+import { Shelves, type ShelfItem } from '../components/shop/Shelf'
+import { useShopT, type ShopT } from '../components/shop/text'
+import '../styles/pg-shop.css'
 
-// Шторка товара — отдельным чанком по первому открытию (в нём примерка).
+// Карточка вещи — отдельным чанком по первому открытию (в нём примерка).
 const ProductSheet = lazy(() => import('../components/rewards/ProductSheet').then((m) => ({ default: m.ProductSheet })))
-
-const KIND_LABEL: Record<RewardKind, string> = {
-  card: 'shop.kind_card',
-  accent: 'shop.kind_accent',
-  frame: 'shop.kind_frame',
-  title: 'shop.kind_title',
-  effect: 'shop.kind_effect',
-}
-
-/** Ключ снимка витрины дня: набор фиксируется при первом заходе за день. */
-const DEAL_KEY = 'koshel:deal'
-
-/**
- * Витрина дня — снимок на сутки. Купленное в набор не попадает (скидка на то,
- * что у человека уже есть, витрину только занимала), но и после покупки
- * витрина не перемешивается: купленная вещь остаётся на месте с пометкой.
- */
-function useDailyDeal(owned: string[]): string[] {
-  const today = dayjs().format('YYYY-MM-DD')
-  return useMemo(() => {
-    try {
-      const raw = localStorage.getItem(DEAL_KEY)
-      const saved = raw ? (JSON.parse(raw) as { date?: string; ids?: unknown }) : null
-      if (saved?.date === today && Array.isArray(saved.ids) && saved.ids.every((x) => typeof x === 'string')) {
-        return saved.ids as string[]
-      }
-    } catch {
-      /* битый снимок — соберём заново */
-    }
-    const ids = featuredToday(today, owned)
-    try {
-      localStorage.setItem(DEAL_KEY, JSON.stringify({ date: today, ids }))
-    } catch {
-      /* приватный режим — витрина просто пересчитается */
-    }
-    return ids
-    // Снимок зависит только от дня: покупка не должна менять витрину.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [today])
-}
 
 const minutesToMidnight = () => Math.max(1, Math.ceil(msToMidnight() / 60_000))
 
-/** «через 5 ч 12 мин» до полуночи; тикает раз в полминуты, без секунд. */
-function useUntilMidnight(t: TFunc): string {
+/** «5 ч 12 мин» до полуночи; тикает раз в полминуты, без секунд. */
+function useUntilMidnight(st: ShopT): string {
   // Минуты, а не мс: то же число экран не перерисовывает (с мс — каждый тик и
   // второй раз сразу при открытии).
   const [minutes, setMinutes] = useState(minutesToMidnight)
@@ -88,189 +34,224 @@ function useUntilMidnight(t: TFunc): string {
   }, [active])
   const h = Math.floor(minutes / 60)
   const m = minutes % 60
-  return h > 0 ? t('time.hm', { h, m }) : t('time.m', { m })
+  return h > 0 ? st('hm', { h, m }) : st('m', { m })
+}
+
+const NARROW = '(max-width: 359px)'
+function useNarrow(): boolean {
+  const [narrow, setNarrow] = useState(() => window.matchMedia(NARROW).matches)
+  useEffect(() => {
+    const mq = window.matchMedia(NARROW)
+    const on = () => setNarrow(mq.matches)
+    mq.addEventListener?.('change', on)
+    return () => mq.removeEventListener?.('change', on)
+  }, [])
+  return narrow
+}
+
+interface Section {
+  id: SectionId
+  title: string
+  /** «2 из 13» — без стартовых. */
+  count?: string
+  note?: string
+  items: ShelfItem[]
 }
 
 /** Полноэкранный магазин кастомизации (под-вид вкладки «Прогресс»). */
 export function ShopScreen({ onBack }: { onBack: () => void }) {
-  const t = useT()
-  const at = useAdventT()
-  const lang = useStore((s) => s.lang)
+  const st = useShopT()
   const coins = useStore((s) => s.coins)
   const owned = useStore((s) => s.owned)
-  const [tab, setTab] = useState<RewardKind>('card')
-  const [product, setProduct] = useState<{ reward: RewardDef; price?: number } | null>(null)
+  const equipped = useStore((s) => s.equipped)
+  const [product, setProduct] = useState<RewardDef | null>(null)
   const seenProduct = useRef(false)
   if (product) seenProduct.current = true
+  const open = useCallback((reward: RewardDef) => setProduct(reward), [])
+  const close = useCallback(() => setProduct(null), [])
 
-  const dealIds = useDailyDeal(owned)
-  const featured = dealIds.map((id) => getReward(id)).filter((r): r is RewardDef => Boolean(r))
-  const until = useUntilMidnight(t)
-  const items = rewardsByKind(tab)
-  const ownedCount = SHOP_REWARDS.filter((r) => owned.includes(r.id)).length
-  // Новогодняя коллекция: в сезон — всем (видно, что ждёт в окошках), после —
-  // тем, у кого есть её вещи (надеть их больше негде).
-  const adventOwned = ADVENT_REWARDS.filter((r) => owned.includes(r.id)).length
-  const showAdvent = festive(season()) || adventOwned > 0
+  const narrow = useNarrow()
+  const deal = useDailyDeal(owned)
+  const until = useUntilMidnight(st)
+  const collected = GOODS.filter((r) => owned.includes(r.id)).length
 
-  const open = useCallback((reward: RewardDef, price?: number) => setProduct({ reward, price }), [])
-  const equipped = useStore((s) => s.equipped)
-  const adventBadge = at('shop.badge')
-  const row = (r: RewardDef, key: string = r.id, priceOverride?: number) => (
-    <RewardRow
-      key={key}
-      reward={r}
-      lang={lang}
-      owned={owned.includes(r.id)}
-      equipped={equipped[r.kind] === r.id}
-      affordable={coins >= (priceOverride ?? rewardPrice(r))}
-      adventBadge={adventBadge}
-      priceOverride={priceOverride}
-      onOpen={open}
-    />
-  )
+  const { sections, dealItems } = useMemo(() => {
+    const item = (reward: RewardDef): ShelfItem => {
+      const price = priceOf(reward, deal)
+      const has = owned.includes(reward.id)
+      const state = equipped[reward.kind] === reward.id ? 'on' : has ? 'owned' : reward.source === 'advent' ? 'advent' : 'sale'
+      return { reward, state, price, affordable: coins >= price }
+    }
+    const of = (list: readonly RewardDef[]) => st('of', { n: list.filter((r) => owned.includes(r.id)).length, total: list.length })
+    const out: Section[] = []
+    // Новогодняя коллекция: в сезон — всем (видно, что ждёт в окошках), после —
+    // тем, у кого есть её вещи.
+    const ny = festive(season()) || NEW_YEAR.some((r) => owned.includes(r.id))
+    const nySection: Section = { id: 'ny', title: st('ny.title'), count: of(NEW_YEAR), note: st('ny.hint'), items: ny ? NEW_YEAR.map(item) : [] }
+    if (ny && festive(season())) out.push(nySection)
+    for (const k of KIND_ORDER)
+      out.push({ id: k, title: st(`kind.${k}`), count: of(GOODS.filter((r) => r.kind === k)), items: SHELF[k].map(item) })
+    if (ny && !festive(season())) out.push(nySection)
+    // Титулы уровня, вещи «Пути», подарки — здесь только полученные: закрытые
+    // показывает «Путь», а надеть удобнее там, где всё остальное.
+    const mine = EARNED.filter((r) => owned.includes(r.id) || equipped[r.kind] === r.id)
+    if (mine.length > 0) out.push({ id: 'mine', title: st('mine.title'), note: st('mine.hint'), items: mine.map(item) })
+    const dealt = deal.map(getReward).filter((r): r is RewardDef => Boolean(r)).map(item)
+    // Всё собрано — витрине нечего предлагать.
+    return { sections: out, dealItems: GOODS.every((r) => owned.includes(r.id)) ? [] : dealt }
+  }, [coins, deal, equipped, owned, st])
 
-  // Строки идут подряд через все три списка: сразу — первый экран, остальное следом.
-  const adventRows = showAdvent ? ADVENT_REWARDS.length : 0
-  const rows = useRowsInSteps(adventRows + featured.length + items.length + 1)
-  const featuredRows = rows - adventRows
-  const kindRows = featuredRows - featured.length
+  // Полки ниже экрана дорисовываются порциями; чип просит раздел, до которого
+  // ещё не дошли, — рисуем всё сразу и прокручиваем.
+  const total = sections.reduce((n, s) => n + s.items.length, 0)
+  const steps = useRowsInSteps(total)
+  const [jump, setJump] = useState<{ id: SectionId } | null>(null)
+  const limit = jump ? Infinity : steps
+  const barRef = useRef<HTMLDivElement>(null)
+  useLayoutEffect(() => {
+    if (!jump) return
+    const el = document.getElementById('shop-' + jump.id)
+    if (!el) return
+    const top = el.getBoundingClientRect().top + window.scrollY - (barRef.current?.offsetHeight ?? 0) - 10
+    window.scrollTo({ top, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  }, [jump])
+  const go = useCallback((id: SectionId) => {
+    hapticSelect()
+    setJump({ id })
+  }, [])
 
+  let before = 0
+  const all = limit >= total
   return (
     <div className="pb-28">
       <ScreenHeader
-        kicker={t('shop.kicker')}
-        title={t('shop.title')}
+        kicker={st('kicker')}
+        title={st('title')}
         onBack={onBack}
         trailing={
           // Счётчик монет — барабаном: покупка видна как убывание суммы.
           <span
             data-coin-target
-            className="flex shrink-0 items-center gap-1 rounded-full bg-surface-sunken px-3 py-1.5 text-[13px] font-bold tabular-nums text-ink"
+            className="flex shrink-0 items-center gap-1.5 rounded-full bg-surface-raised px-3 py-2 text-[15px] font-bold tabular-nums text-ink shadow-soft"
           >
-            <Coins size={14} strokeWidth={2.4} />
+            <Coins size={16} strokeWidth={2.4} className="shop-gold" />
             <Odometer text={coins.toLocaleString('ru-RU')} />
           </span>
         }
       />
 
-      {showAdvent && (
-        <Group
-          className="mx-4 mt-5"
-          title={at('shop.title')}
-          footer={at('shop.hint', { n: adventOwned, total: ADVENT_REWARDS.length })}
-          bodyClassName="stagger"
-        >
-          {ADVENT_REWARDS.slice(0, rows).map((r) => row(r, 'ny-' + r.id))}
-        </Group>
-      )}
+      {dealItems.length > 0 && <Deal items={dealItems} until={until} onOpen={open} />}
 
-      {/* Витрина дня — группой строк, со сроком до обновления */}
-      {featured.length > 0 && featuredRows > 0 && (
-        <Group
-          className="mx-4 mt-5"
-          title={
-            <span className="flex items-baseline gap-2">
-              {t('shop.featured')}
-              <span className="caption font-semibold text-ink-subtle">−{DAILY_DISCOUNT_PCT}%</span>
-            </span>
-          }
-          action={
-            // Срок до новой витрины — коротко и с часами: «через …» не влезало
-            // рядом с заголовком на 320 px и переносило его на две строки.
-            <span className="flex items-center gap-1 tabular-nums" aria-label={t('shop.deal_refresh', { time: until })}>
-              <Clock3 size={13} strokeWidth={2.4} />
-              {until}
-            </span>
-          }
-          bodyClassName="stagger"
-        >
-          {featured.slice(0, featuredRows).map((r) => row(r, 'f-' + r.id, discountedPrice(r)))}
-        </Group>
-      )}
+      <Chips barRef={barRef} ids={sections.map((s) => s.id).join()} ready={all} onGo={go} />
 
-      {kindRows > 0 && (
-        <>
-          <KindChips tab={tab} onChange={setTab} />
+      {sections.map((s) => {
+        const left = limit - before
+        before += s.items.length
+        if (left <= 0) return null
+        return (
+          <section key={s.id} id={'shop-' + s.id} data-shop-section={s.id} className="shop-section">
+            <div className="flex items-baseline justify-between gap-3 px-4">
+              <h2 className="text-[16px] font-bold leading-tight text-ink" {...UNMASK}>{s.title}</h2>
+              {s.count && <span className="shrink-0 text-[13px] font-medium tabular-nums text-ink-subtle">{s.count}</span>}
+            </div>
+            {s.note && <p className="mt-1 px-4 text-[13px] font-medium leading-snug text-ink-subtle">{s.note}</p>}
+            <Shelves id={s.id} items={left >= s.items.length ? s.items : s.items.slice(0, left)} narrow={narrow} onOpen={open} />
+          </section>
+        )
+      })}
 
-          {/* Смена вида — список заново каскадом (key) */}
-          <Group
-            key={tab}
-            className="mx-4 mt-3"
-            bodyClassName="stagger"
-            footer={t('roadpass.owned_count', { n: ownedCount, total: SHOP_REWARDS.length })}
-          >
-            {items.slice(0, kindRows).map((r) => row(r))}
-          </Group>
-
-          {/* Откуда берутся монеты — без этого цена в 600 читается как стена. */}
-          <div className="mx-4 mt-5 flex items-start gap-3 rounded-3xl bg-surface-sunken/60 px-4 py-3.5">
-            <Coins size={18} strokeWidth={2} className="mt-0.5 shrink-0 text-ink-subtle" />
-            <p className="caption leading-snug text-ink-muted">
-              {t('shop.earn', { n: RECORD_COINS, word: coinsWord(lang, RECORD_COINS) })}
-            </p>
-          </div>
-        </>
+      {all && (
+        <div className="mx-4 mt-2 text-center">
+          <p className="text-[15px] font-semibold text-ink" data-shop-collected>
+            {st(collected === GOODS.length ? 'collected.all' : 'collected', { n: collected, total: GOODS.length })}
+          </p>
+          <p className="mt-1 text-[13px] font-medium leading-snug text-ink-subtle">{st('earn')}</p>
+        </div>
       )}
 
       {seenProduct.current && (
         <Suspense fallback={null}>
-          <ProductSheet reward={product?.reward ?? null} priceOverride={product?.price} onClose={() => setProduct(null)} />
+          <ProductSheet reward={product} deal={deal} onClose={close} onEarn={onBack} />
         </Suspense>
       )}
     </div>
   )
 }
 
-/** Виды наград — чипы с плашкой, прокрутка вбок на узком экране. */
-function KindChips({ tab, onChange }: { tab: RewardKind; onChange: (k: RewardKind) => void }) {
-  const t = useT()
-  const { trackRef, pillRef } = useSegPill<HTMLDivElement>(tab)
-  // Чипы видов не помещаются на узком экране — правый край тает, чтобы было
-  // видно, что ряд прокручивается (иначе «Эффекты» не найти).
-  const [chipsOverflow, setChipsOverflow] = useState(false)
+/**
+ * Чипы-якоря: прилипают к верху, ведут к разделу и подсвечивают тот, что сейчас
+ * под ними (IntersectionObserver — без чтения раскладки при прокрутке).
+ */
+const Chips = memo(function Chips({
+  barRef,
+  ids,
+  ready,
+  onGo,
+}: {
+  barRef: RefObject<HTMLDivElement>
+  ids: string
+  /** Все разделы нарисованы — можно наблюдать за последними. */
+  ready: boolean
+  onGo: (id: SectionId) => void
+}) {
+  const st = useShopT()
+  const list = ids.split(',') as SectionId[]
+  const [active, setActive] = useState<SectionId>(list[0])
+  const trackRef = useRef<HTMLDivElement>(null)
+  // Нажатый чип остаётся выбранным, пока человек не прокрутит сам: последние
+  // разделы короче экрана, и до полосы под чипами они не доезжают.
+  const held = useRef(false)
   useEffect(() => {
-    const el = trackRef.current
-    if (!el) return
-    const check = () => setChipsOverflow(el.scrollWidth - el.clientWidth > 2 && el.scrollLeft + el.clientWidth < el.scrollWidth - 2)
-    check()
-    el.addEventListener('scroll', check, { passive: true })
-    window.addEventListener('resize', check)
-    document.fonts?.ready.then(check)
-    return () => {
-      el.removeEventListener('scroll', check)
-      window.removeEventListener('resize', check)
+    const free = () => {
+      held.current = false
     }
-  }, [trackRef])
-  // Выбранный вид — в видимую часть ряда (только сам ряд, не страницу).
-  useKeepSegVisible(trackRef, tab)
+    window.addEventListener('touchmove', free, { passive: true })
+    window.addEventListener('wheel', free, { passive: true })
+    return () => {
+      window.removeEventListener('touchmove', free)
+      window.removeEventListener('wheel', free)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return
+    const seen = new Set<string>()
+    const io = new IntersectionObserver(
+      (entries) => {
+        for (const e of entries) {
+          const id = (e.target as HTMLElement).dataset.shopSection!
+          if (e.isIntersecting) seen.add(id)
+          else seen.delete(id)
+        }
+        const first = ids.split(',').find((id) => seen.has(id))
+        if (first && !held.current) setActive(first as SectionId)
+      },
+      // Полоса под чипами: раздел, который её пересекает, и есть текущий.
+      { rootMargin: '-90px 0px -70% 0px' },
+    )
+    for (const id of ids.split(',')) {
+      const el = document.getElementById('shop-' + id)
+      if (el) io.observe(el)
+    }
+    return () => io.disconnect()
+  }, [ids, ready])
+
+  // Активный чип — в видимую часть ряда (двигаем сам ряд, не страницу).
+  useEffect(() => {
+    const track = trackRef.current
+    const chip = track?.querySelector<HTMLElement>('[aria-current="true"]')
+    if (track && chip) track.scrollTo({ left: chip.offsetLeft - 48, behavior: 'smooth' })
+  }, [active])
 
   return (
-    <div
-      ref={trackRef}
-      className="no-scrollbar relative mx-4 mt-6 flex gap-1 overflow-x-auto rounded-full bg-surface-sunken p-1"
-      style={
-        chipsOverflow
-          ? {
-              WebkitMaskImage: 'linear-gradient(90deg, #000 calc(100% - 32px), transparent)',
-              maskImage: 'linear-gradient(90deg, #000 calc(100% - 32px), transparent)',
-            }
-          : undefined
-      }
-    >
-      <span ref={pillRef} className="seg-pill" aria-hidden />
-      {SHOP_KINDS.map((k) => (
-        <button
-          key={k}
-          onClick={() => { hapticSelect(); onChange(k) }}
-          aria-pressed={tab === k}
-          className={`seg-slot shrink-0 grow whitespace-nowrap rounded-full px-2 py-1.5 text-[13px] font-semibold transition-colors duration-200 ${
-            tab === k ? 'seg-on text-ink' : 'text-ink-muted'
-          }`}
-        >
-          {t(KIND_LABEL[k])}
-        </button>
-      ))}
+    <div ref={barRef} className="shop-chips">
+      <nav ref={trackRef} aria-label={st('chips')} className="no-scrollbar relative flex gap-2 overflow-x-auto px-4 py-2" {...UNMASK}>
+        {list.map((id) => (
+          <button key={id} type="button" data-chip={id} aria-current={id === active} onClick={() => { held.current = true; setActive(id); onGo(id) }} className="shop-chip press">
+            {st(`kind.${id}`)}
+          </button>
+        ))}
+      </nav>
     </div>
   )
-}
+})

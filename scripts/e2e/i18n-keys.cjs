@@ -134,7 +134,7 @@ const closeSheet = async (page) => { await page.keyboard.press('Escape'); await 
       await closeSheet(page)
       await step(page, `${lang} Прогресс`, async () => { await page.locator('[data-tour="tab-rewards"]').click(); await page.waitForTimeout(1500) }, seen)
       await step(page, `${lang} Магазин`, async () => { await page.locator('.tab-panel:not([data-off])').getByRole('button', { name: L(/Магазин/, /Shop/) }).first().click({ timeout: 4000 }); await page.waitForTimeout(1200) }, seen)
-      await step(page, `${lang} Магазин → вещь`, async () => { await page.locator('.tab-panel:not([data-off]) [role="button"]:has-text("' + L('Полночь', 'Midnight') + '")').first().click({ timeout: 4000 }); await page.waitForTimeout(900) }, seen)
+      await step(page, `${lang} Магазин → вещь`, async () => { await page.locator('[data-item="card_midnight"]').click({ timeout: 4000 }); await page.waitForTimeout(900) }, seen)
       await closeSheet(page); await closeSheet(page)
       await step(page, `${lang} Титулы уровня`, async () => { await page.locator('.tab-panel:not([data-off])').getByRole('button', { name: L(/Титулы уровня/, /Level titles/) }).first().click({ timeout: 4000 }); await page.waitForTimeout(1200) }, seen)
       await closeSheet(page)
