@@ -30,6 +30,12 @@
 /* Табличка титула (shop/Plaque) в строке героя: по содержимому, длинное имя переносится. */
 .pgh-plate.plq { flex: 0 1 auto; width: auto; max-width: 46%; min-height: 36px; padding: 7px 14px; font-size: 13px; overflow-wrap: anywhere; hyphens: auto; }
 
+/* «Луна · 11-й уровень»: перенеслось — точка у края прячется, а не висит. */
+.pgh-dots { overflow: hidden; }
+.pgh-dots > span { display: flex; flex-wrap: wrap; margin-left: -.95em; }
+.pgh-dots i { font-style: normal; white-space: nowrap; }
+.pgh-dots i::before { content: '·'; display: inline-block; width: .95em; text-align: center; }
+
 /* Дни недели: кружки на строчке, между записанными подряд — нить. */
 .pgh-day { position: relative; display: grid; justify-items: center; gap: 5px; flex: 1 1 0; min-width: 0; }
 .pgh-dot { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-style: normal; }

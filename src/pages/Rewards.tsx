@@ -390,7 +390,7 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
         <LevelHero fest={fest} onOpen={openPath} />
       </div>
 
-      {fresh ? quests : <WeekCard onAdd={onAdd} />}
+      {fresh ? quests : <WeekCard />}
 
       {/* Плитки 2×2: Магазин · Рейтинг · Серия · Путь — с живыми сценами и данными. */}
       <div className="stagger mx-4 mt-4 grid grid-cols-2 gap-3">
@@ -405,7 +405,9 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
               ? rank.total >= rank.rank
                 ? t('progress.rank', { rank: rank.rank, total: rank.total })
                 : t('progress.rank_only', { rank: rank.rank })
-              : undefined
+              : tg.isInTelegram
+                ? undefined
+                : h('tile.rating_tg')
           }
           onClick={openLeaderboard}
         />

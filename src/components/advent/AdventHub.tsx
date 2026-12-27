@@ -82,7 +82,7 @@ export function AdventTile({ onOpen }: { onOpen: () => void }) {
       </div>
       <div className="w-full px-4 pb-4 pt-3">
         <div className="text-[16px] font-bold leading-tight text-ink">{tr('streak.title')}</div>
-        <div className="mt-1 text-[12px] leading-snug text-ink-subtle">{subtitle}</div>
+        <div className="mt-1 text-[12px] leading-snug text-ink-muted">{subtitle}</div>
         {/* Семь последних дней серии; сегодняшний, пока окошко ждёт, «дышит». */}
         <span className="mt-2 flex gap-[3px]" aria-hidden>
           {week.map((on, i) => (

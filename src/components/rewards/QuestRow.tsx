@@ -4,11 +4,10 @@ import { coinsWord, type TFunc } from '../../lib/i18n'
 import '../../lib/dict/progress'
 import { season } from '../../lib/season'
 import { useAdventT } from '../advent/text'
+import { ClaimButton } from '../ui/ClaimButton'
 import { CoinsLine, Ring } from '../progress/bits'
 import { useHubT } from '../progress/text'
 import { QuestIcon } from './QuestIcon'
-
-const CLAIM = 'press sheen shrink-0 rounded-full bg-brand-600 px-4 py-2 text-[14px] font-bold text-white'
 
 /**
  * Задания на «Прогрессе»: готовые — одной строкой с одной «Забрать», ниже
@@ -44,7 +43,7 @@ export function QuestRows({
       {ready.length > 0 && <ReadyRow ready={ready} t={t} onClaim={(from) => onClaim(ready, from)} />}
       {quests.map((q) => !q.claimable && <QuestRow key={q.def.id} q={q} t={t} onAction={onAction} onAdd={onAdd} />)}
       {cooling.length > 0 && (
-        <p className="caption border-t border-hairline px-4 py-3 text-ink-subtle first:border-t-0" data-quest-cooling>
+        <p className="caption border-t border-hairline px-4 py-3 text-ink-muted first:border-t-0" data-quest-cooling>
           {h('q.next', { time: formatLeft(Math.min(...cooling) - now, t) })}
         </p>
       )}
@@ -58,7 +57,7 @@ function ReadyRow({ ready, t, onClaim }: { ready: QuestProgress[]; t: TFunc; onC
   const lang = useStore((s) => s.lang)
   const xp = ready.reduce((sum, q) => sum + q.def.xp, 0)
   const coins = ready.reduce((sum, q) => sum + q.def.coins, 0)
-  const pile = ready.slice(0, 3)
+  const pile = ready.slice(0, 2)
   return (
     <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 px-4 py-3" data-quests-ready={ready.length}>
       <span className="flex shrink-0 max-[359px]:hidden" aria-hidden>
@@ -71,7 +70,7 @@ function ReadyRow({ ready, t, onClaim }: { ready: QuestProgress[]; t: TFunc; onC
           </span>
         ))}
       </span>
-      <span className="min-w-[120px] flex-1">
+      <span className="min-w-[104px] flex-1">
         <span className="block text-[15px] font-semibold leading-snug text-ink">
           {ready.length === 1 ? t('quest.' + ready[0].def.id + '.title') : h('q.ready', { n: ready.length })}
         </span>
@@ -79,9 +78,9 @@ function ReadyRow({ ready, t, onClaim }: { ready: QuestProgress[]; t: TFunc; onC
           {h('q.reward', { xp, coins, word: coinsWord(lang, coins) })}
         </span>
       </span>
-      <button type="button" onClick={(e) => onClaim(e.currentTarget)} className={CLAIM} data-quests-claim>
+      <ClaimButton onClick={(e) => onClaim(e.currentTarget)} data-quests-claim>
         {h('claim')}
-      </button>
+      </ClaimButton>
     </div>
   )
 }
@@ -89,6 +88,7 @@ function ReadyRow({ ready, t, onClaim }: { ready: QuestProgress[]; t: TFunc; onC
 function QuestRow({ q, t, onAction, onAdd }: { q: QuestProgress; t: TFunc; onAction: (q: QuestProgress) => void; onAdd?: () => void }) {
   const at = useAdventT()
   const h = useHubT()
+  const lang = useStore((s) => s.lang)
   const { def, current, ratio } = q
   // Подписка на канал: пока не подтверждена, нужна кнопка, ведущая в канал.
   const button = def.actionUrl
@@ -108,19 +108,18 @@ function QuestRow({ q, t, onAction, onAdd }: { q: QuestProgress; t: TFunc; onAct
           {def.id === 'streak_3' && season().phase === 'live' ? at('quest.streak3') : t('quest.' + def.id + '.desc')}
         </div>
         {(def.goal > 1 || button) && (
-          <div className="caption mt-0.5 tabular-nums leading-snug text-ink-subtle">
-            {button ? `+${def.xp} XP` : h('q.have', { n: current, total: def.goal })}
+          <div className="caption mt-0.5 tabular-nums leading-snug text-ink-muted">
+            {button ? h(def.coins > 0 ? 'q.reward' : 'q.reward_xp', { xp: def.xp, coins: def.coins, word: coinsWord(lang, def.coins) }) : h('q.have', { n: current, total: def.goal })}
           </div>
         )}
       </div>
-      {button ? (
-        <button
-          type="button"
-          data-add-from={def.id === 'first_tx' ? 'tile' : undefined}
-          onClick={button.run}
-          className={def.id === 'first_tx' ? CLAIM : 'press shrink-0 rounded-full bg-surface-sunken px-3.5 py-2 text-[13px] font-bold text-ink'}
-        >
+      {button && def.id === 'first_tx' ? (
+        <ClaimButton data-add-from="tile" onClick={button.run}>
           {button.label}
+        </ClaimButton>
+      ) : button ? (
+        <button type="button" onClick={button.run} className="press -my-1 flex min-h-[44px] shrink-0 items-center text-ink">
+          <span className="flex h-9 items-center rounded-full bg-surface-sunken px-3.5 text-[13px] font-bold">{button.label}</span>
         </button>
       ) : (
         <span className="shrink-0 text-right">
@@ -139,5 +138,5 @@ export function formatLeft(ms: number, t: TFunc): string {
   const d = Math.floor(minutes / 1440)
   const h = Math.floor((minutes % 1440) / 60)
   const m = minutes % 60
-  return d > 0 ? t('time.dh', { d, h }) : h > 0 ? t('time.hm', { h, m }) : t('time.m', { m })
+  return d > 0 ? t('time.dh', { d, h }) : h > 0 ? t(m > 0 ? 'time.hm' : 'time.h', { h, m }) : t('time.m', { m })
 }

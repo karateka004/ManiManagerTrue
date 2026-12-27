@@ -27,6 +27,7 @@ addDict({
 
   /* Обратный отсчёт до открытия слота */
   'time.hm': { ru: '{h} ч {m} мин', en: '{h} h {m} min' },
+  'time.h': { ru: '{h} ч', en: '{h} h' },
   'time.m': { ru: '{m} мин', en: '{m} min' },
   'time.soon': { ru: 'меньше минуты', en: 'less than a minute' },
   'time.dh': { ru: '{d} д {h} ч', en: '{d} d {h} h' },

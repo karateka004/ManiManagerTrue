@@ -7,6 +7,7 @@ import '../../lib/dict/progress'
 import { DAILY_DISCOUNT_PCT, SHOP_REWARDS, rewardPrice } from '../../lib/rewards'
 import { MAX_LEVEL } from '../../lib/levels'
 import { usePath } from '../../lib/usePrizes'
+import { fmtNum } from '../../lib/fmtNum'
 import { Odometer } from '../ui/Odometer'
 import { Tile, TileBadge } from '../ui/Tile'
 import { levelsWord, useHubT } from './text'
@@ -18,6 +19,7 @@ export const ShopTile = memo(function ShopTile({ festive, onOpen }: { festive: b
   const t = useT()
   const h = useHubT()
   const coins = useStore((s) => s.coins)
+  const lang = useStore((s) => s.lang)
   const got = useStore((s) => GOODS.filter((r) => s.owned.includes(r.id)).length)
   return (
     <Tile
@@ -31,8 +33,8 @@ export const ShopTile = memo(function ShopTile({ festive, onOpen }: { festive: b
         <TileBadge>
           {/* Сюда прилетают монетки после «Забрать» (data-coin-target). */}
           <span data-coin-target className="inline-flex items-center gap-1">
-            <Coins size={12} strokeWidth={2.6} />
-            <Odometer text={coins.toLocaleString('ru-RU')} />
+            <Coins size={12} strokeWidth={2.6} className="gold-ink" aria-hidden />
+            <Odometer text={fmtNum(lang, coins)} />
           </span>
         </TileBadge>
       }
@@ -44,7 +46,7 @@ export const ShopTile = memo(function ShopTile({ festive, onOpen }: { festive: b
 export const PathTile = memo(function PathTile({ festive, onOpen }: { festive: boolean; onOpen: () => void }) {
   const h = useHubT()
   const lang = useStore((s) => s.lang)
-  const { level, ready } = usePath()
+  const { level } = usePath()
   const left = MAX_LEVEL - level
   return (
     <Tile
@@ -53,13 +55,9 @@ export const PathTile = memo(function PathTile({ festive, onOpen }: { festive: b
       accent="violet"
       title={h('tile.path')}
       subtitle={
-        ready.length > 0
-          ? h('tile.path_ready', { n: ready.length })
-          : left > 0
-            ? h('tile.path_left', { n: left, word: levelsWord(lang, left) })
-            : h('tile.path_top')
+        // Сколько наград ждёт, говорит карточка уровня — здесь того же числа не повторяем.
+        left > 0 ? h('tile.path_left', { n: left, word: levelsWord(lang, left) }) : h('tile.path_top')
       }
-      badge={ready.length > 0 ? <TileBadge className="text-brand-600 dark:text-brand-300">+{ready.length}</TileBadge> : undefined}
       onClick={onOpen}
     />
   )
