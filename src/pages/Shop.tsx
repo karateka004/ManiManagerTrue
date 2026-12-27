@@ -1,15 +1,14 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { Coins } from 'lucide-react'
 import { useStore } from '../store/transactions'
 import { useTabActive } from '../lib/tabActive'
 import { hapticSelect } from '../lib/telegram'
 import { UNMASK } from '../lib/clarity'
 import { festive, season } from '../lib/season'
 import { ScreenHeader } from '../components/ui/ScreenHeader'
-import { Odometer } from '../components/ui/Odometer'
-import { getReward, msToMidnight, type RewardDef } from '../lib/rewards'
+import { CoinChip } from '../components/ui/CoinChip'
+import { DEFAULT_OWNED, getReward, msToMidnight, type RewardDef } from '../lib/rewards'
 import { useRowsInSteps } from '../components/rewards/useRowsInSteps'
-import { EARNED, GOODS, KIND_ORDER, NEW_YEAR, SHELF, priceOf, useDailyDeal, type SectionId } from '../components/shop/catalog'
+import { COUNTED, EARNED, GOODS, KIND_ORDER, NEW_YEAR, SHELF, priceOf, useDailyDeal, type SectionId } from '../components/shop/catalog'
 import { Deal } from '../components/shop/Deal'
 import { Shelves, type ShelfItem } from '../components/shop/Shelf'
 import { useShopT, type ShopT } from '../components/shop/text'
@@ -34,7 +33,7 @@ function useUntilMidnight(st: ShopT): string {
   }, [active])
   const h = Math.floor(minutes / 60)
   const m = minutes % 60
-  return h > 0 ? st('hm', { h, m }) : st('m', { m })
+  return h > 0 ? st(m > 0 ? 'hm' : 'h', { h, m }) : st('m', { m })
 }
 
 const NARROW = '(max-width: 359px)'
@@ -52,7 +51,7 @@ function useNarrow(): boolean {
 interface Section {
   id: SectionId
   title: string
-  /** «2 из 13» — без стартовых. */
+  /** «2 из 14» — со стартовой: она тоже твоя. */
   count?: string
   note?: string
   items: ShelfItem[]
@@ -73,7 +72,7 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
   const narrow = useNarrow()
   const deal = useDailyDeal(owned)
   const until = useUntilMidnight(st)
-  const collected = GOODS.filter((r) => owned.includes(r.id)).length
+  const collected = COUNTED.filter((r) => owned.includes(r.id) || DEFAULT_OWNED.includes(r.id)).length
 
   const { sections, dealItems } = useMemo(() => {
     const item = (reward: RewardDef): ShelfItem => {
@@ -82,7 +81,7 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
       const state = equipped[reward.kind] === reward.id ? 'on' : has ? 'owned' : reward.source === 'advent' ? 'advent' : 'sale'
       return { reward, state, price, affordable: coins >= price }
     }
-    const of = (list: readonly RewardDef[]) => st('of', { n: list.filter((r) => owned.includes(r.id)).length, total: list.length })
+    const of = (list: readonly RewardDef[]) => st('of', { n: list.filter((r) => owned.includes(r.id) || DEFAULT_OWNED.includes(r.id)).length, total: list.length })
     const out: Section[] = []
     // Новогодняя коллекция: в сезон — всем (видно, что ждёт в окошках), после —
     // тем, у кого есть её вещи.
@@ -90,7 +89,7 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
     const nySection: Section = { id: 'ny', title: st('ny.title'), count: of(NEW_YEAR), note: st('ny.hint'), items: ny ? NEW_YEAR.map(item) : [] }
     if (ny && festive(season())) out.push(nySection)
     for (const k of KIND_ORDER)
-      out.push({ id: k, title: st(`kind.${k}`), count: of(GOODS.filter((r) => r.kind === k)), items: SHELF[k].map(item) })
+      out.push({ id: k, title: st(`kind.${k}`), count: of(COUNTED.filter((r) => r.kind === k)), items: SHELF[k].map(item) })
     if (ny && !festive(season())) out.push(nySection)
     // Титулы уровня, вещи «Пути», подарки — здесь только полученные: закрытые
     // показывает «Путь», а надеть удобнее там, где всё остальное.
@@ -129,14 +128,7 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
         title={st('title')}
         onBack={onBack}
         trailing={
-          // Счётчик монет — барабаном: покупка видна как убывание суммы.
-          <span
-            data-coin-target
-            className="flex shrink-0 items-center gap-1.5 rounded-full bg-surface-raised px-3 py-2 text-[15px] font-bold tabular-nums text-ink shadow-soft"
-          >
-            <Coins size={16} strokeWidth={2.4} className="shop-gold" />
-            <Odometer text={coins.toLocaleString('ru-RU')} />
-          </span>
+          <CoinChip />
         }
       />
 
@@ -152,9 +144,9 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
           <section key={s.id} id={'shop-' + s.id} data-shop-section={s.id} className="shop-section">
             <div className="flex items-baseline justify-between gap-3 px-4">
               <h2 className="text-[16px] font-bold leading-tight text-ink" {...UNMASK}>{s.title}</h2>
-              {s.count && <span className="shrink-0 text-[13px] font-medium tabular-nums text-ink-subtle">{s.count}</span>}
+              {s.count && <span className="shrink-0 text-[13px] font-medium tabular-nums text-ink-muted">{s.count}</span>}
             </div>
-            {s.note && <p className="mt-1 px-4 text-[13px] font-medium leading-snug text-ink-subtle">{s.note}</p>}
+            {s.note && <p className="mt-1 px-4 text-[13px] font-medium leading-snug text-ink-muted">{s.note}</p>}
             <Shelves id={s.id} items={left >= s.items.length ? s.items : s.items.slice(0, left)} narrow={narrow} onOpen={open} />
           </section>
         )
@@ -163,9 +155,9 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
       {all && (
         <div className="mx-4 mt-2 text-center">
           <p className="text-[15px] font-semibold text-ink" data-shop-collected>
-            {st(collected === GOODS.length ? 'collected.all' : 'collected', { n: collected, total: GOODS.length })}
+            {st(collected === COUNTED.length ? 'collected.all' : 'collected', { n: collected, total: COUNTED.length })}
           </p>
-          <p className="mt-1 text-[13px] font-medium leading-snug text-ink-subtle">{st('earn')}</p>
+          <p className="mt-1 text-[13px] font-medium leading-snug text-ink-muted">{st('earn')}</p>
         </div>
       )}
 

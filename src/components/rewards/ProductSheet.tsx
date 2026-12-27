@@ -5,6 +5,7 @@ import { DEFAULT_EQUIPPED, rewardPrice, type RewardDef } from '../../lib/rewards
 import { coinsWord, useT } from '../../lib/i18n'
 import '../../lib/dict/items'
 import { hapticNotify, hapticTap } from '../../lib/telegram'
+import { fmtNum } from '../../lib/fmtNum'
 import { burst, RARITY_FX } from '../../lib/fx'
 import { QUESTS } from '../../lib/quests'
 import { PATH } from '../../lib/prizes'
@@ -54,7 +55,7 @@ export function ProductSheet({
   )
 }
 
-const MAIN = 'press-soft flex w-full items-center justify-center gap-2 rounded-full bg-brand-500 py-3.5 text-[16px] font-bold text-white'
+const MAIN = 'press-soft flex w-full items-center justify-center gap-2 rounded-full bg-brand-600 py-3.5 text-[16px] font-bold text-white'
 const QUIET = 'flex items-center justify-center gap-2 rounded-full bg-surface-sunken py-3.5 text-[15px] font-bold text-ink'
 const SECOND = 'press mt-1 w-full rounded-full py-3 text-center text-[15px] font-semibold text-ink-muted'
 
@@ -109,7 +110,7 @@ function Body({ reward, price, onClose, onEarn }: { reward: RewardDef; price: nu
       <div className="mt-2 flex flex-wrap items-center gap-x-2.5 text-[13px] font-semibold">
         <Pips rarity={reward.rarity} />
         <span className={`rarity-text-${reward.rarity}`}>{t('rarity.' + reward.rarity)}</span>
-        {level && <span className="font-medium text-ink-subtle">{st('from.level', { n: level })}</span>}
+        {level && <span className="font-medium text-ink-muted">{st('from.level', { n: level })}</span>}
       </div>
 
       {(reward.kind === 'frame' || reward.kind === 'title') && (
@@ -165,17 +166,17 @@ function Body({ reward, price, onClose, onEarn }: { reward: RewardDef; price: nu
       {/* Одна подпись о монетах: до покупки — сколько останется, после — сколько
           есть (барабаном: видно, как сумма уменьшилась). */}
       {!owned && !reward.source && affordable && (
-        <div className="mt-3 text-center text-[13px] font-medium tabular-nums text-ink-subtle" data-left>
+        <div className="mt-3 text-center text-[13px] font-medium tabular-nums text-ink-muted" data-left>
           {coins === price
             ? st('left.zero')
-            : st('left', { n: (coins - price).toLocaleString('ru-RU'), word: coinsWord(lang, coins - price) })}
+            : st('left', { n: fmtNum(lang, coins - price), word: coinsWord(lang, coins - price) })}
         </div>
       )}
       {justBought && (
-        <div className="flex items-center justify-center gap-1 text-[13px] font-medium tabular-nums text-ink-subtle">
+        <div className="flex items-center justify-center gap-1 text-[13px] font-medium tabular-nums text-ink-muted">
           {t('shop.balance')}
           <span className="inline-flex items-center gap-1 font-semibold text-ink-muted">
-            <Odometer text={coins.toLocaleString('ru-RU')} /> {coinsWord(lang, coins)}
+            <Odometer text={fmtNum(lang, coins)} /> {coinsWord(lang, coins)}
           </span>
         </div>
       )}
@@ -203,7 +204,7 @@ function Earn({ price, full, coins, onEarn }: { price: number; full: number; coi
       (coinDay === today ? 0 : RECORD_COINS) +
       (streak.lastClaim === today ? 0 : streakReward(effectiveStreak(streak) + 1).coins)
     const quests = sum(QUESTS.filter((q) => q.group !== 'limited' && !claimed.includes(q.id)))
-    const n = (x: number) => x.toLocaleString('ru-RU')
+    const n = (x: number) => fmtNum(lang, x)
     return {
       ready: readyCoins > 0,
       sources: [
@@ -214,29 +215,29 @@ function Earn({ price, full, coins, onEarn }: { price: number; full: number; coi
         { id: 'level', on: path.next?.coins ?? 0, label: st('src.level', { n: path.next?.level ?? 0 }), value: '+' + n(path.next?.coins ?? 0) },
       ].filter((x) => x.on > 0),
     }
-  }, [claimed, coinDay, path, st, streak, week])
+  }, [claimed, coinDay, lang, path, st, streak, week])
 
   return (
     <div data-short>
       <div className="flex items-baseline justify-between gap-3 text-[15px] font-bold text-ink">
-        <span>{st('short', { n: (price - coins).toLocaleString('ru-RU'), word: coinsWord(lang, price - coins) })}</span>
-        <span className="inline-flex shrink-0 items-center gap-1 text-[14px] font-semibold tabular-nums text-ink-subtle">
-          <Coins size={14} strokeWidth={2.4} className="shop-gold" aria-hidden />
-          {price < full && <s className="font-medium opacity-70">{full.toLocaleString('ru-RU')}</s>}
-          {st('short.of', { have: coins.toLocaleString('ru-RU'), price: price.toLocaleString('ru-RU') })}
+        <span>{st('short', { n: fmtNum(lang, price - coins), word: coinsWord(lang, price - coins) })}</span>
+        <span className="inline-flex shrink-0 items-center gap-1 text-[14px] font-semibold tabular-nums text-ink-muted">
+          <Coins size={14} strokeWidth={2.4} className="gold-ink" aria-hidden />
+          {price < full && <s className="font-medium opacity-70">{fmtNum(lang, full)}</s>}
+          {st('short.of', { have: fmtNum(lang, coins), price: fmtNum(lang, price) })}
         </span>
       </div>
       <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-surface-sunken" aria-hidden>
         <div className="h-full rounded-full bg-brand-500" style={{ width: `${Math.min(100, (coins / price) * 100)}%` }} />
       </div>
-      <div className="mt-4 text-[13px] font-medium text-ink-subtle">{st('where')}</div>
+      <div className="mt-4 text-[13px] font-medium text-ink-muted">{st('where')}</div>
       <ul className="mt-1">
         {sources.slice(0, 4).map((x) => (
           <li key={x.id} data-src={x.id} className="flex items-center justify-between gap-3 border-t border-hairline py-2.5 text-[15px] font-medium text-ink first:border-t-0">
             <span>{x.label}</span>
             <span className="inline-flex shrink-0 items-center gap-1 font-bold tabular-nums">
               {x.value}
-              <Coins size={14} strokeWidth={2.4} className="shop-gold" aria-hidden />
+              <Coins size={14} strokeWidth={2.4} className="gold-ink" aria-hidden />
             </span>
           </li>
         ))}

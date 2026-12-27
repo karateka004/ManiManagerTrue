@@ -10,6 +10,7 @@ const RU = {
   'deal': 'Витрина дня',
   'deal.until': 'Новая витрина через {time}',
   'hm': '{h} ч {m} мин',
+  'h': '{h} ч',
   'm': '{m} мин',
 
   'kind.card': 'Обложки',
@@ -73,14 +74,15 @@ const RU = {
 type Key = keyof typeof RU
 
 const EN: Record<Key, string> = {
-  'kicker': 'Coins for records',
+  'kicker': 'Coins for entries',
   'title': 'Shop',
-  'deal': 'Deal of the day',
+  'deal': 'Daily deal',
   'deal.until': 'New deals in {time}',
   'hm': '{h}h {m}m',
+  'h': '{h}h',
   'm': '{m}m',
 
-  'kind.card': 'Cards',
+  'kind.card': 'Covers',
   'kind.frame': 'Frames',
   'kind.title': 'Titles',
   'kind.accent': 'Palettes',
@@ -97,7 +99,7 @@ const EN: Record<Key, string> = {
   'of': '{n} of {total}',
   'collected': 'Collected {n} of {total}',
   'collected.all': 'Collection complete: {n} of {total}',
-  'earn': 'Coins come from quests, your streak and the first record of the day. Deals change every night.',
+  'earn': 'Coins come from quests, your streak and the first entry of the day. Deals change every night.',
 
   'new': 'New',
   'on': 'Equipped',
@@ -107,7 +109,7 @@ const EN: Record<Key, string> = {
   'wear': 'Equip',
   'pick': 'Choose',
 
-  'item.card': '“{name}” card',
+  'item.card': '“{name}” cover',
   'item.frame': '“{name}” frame',
   'item.title': '“{name}” title',
   'item.accent': '“{name}” palette',
@@ -135,7 +137,7 @@ const EN: Record<Key, string> = {
   'src.quests': 'Quests',
   'src.week': 'Weekly rewards',
   'src.level': 'Level {n}',
-  'src.day': 'First record of the day',
+  'src.day': 'First entry of the day',
   'src.upto': 'up to {n}',
 }
 
