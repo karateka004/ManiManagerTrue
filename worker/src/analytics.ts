@@ -115,6 +115,8 @@ export interface UserCard {
    * следующая отправка или дозаполнение (backfillCards).
    */
   wn?: number
+  /** То же вместе с записями бота, если их больше: потолок опыта за серию (leaderboard.ts). */
+  wb?: number
   /** Самый ранний момент создания операции, epoch ms: время от прихода до первой записи. */
   f1?: number
   /** Операций без опыта: импорт, созданный с WEEK_FROM (shared/xp.ts). Нет поля — ноль. */
@@ -229,6 +231,7 @@ export function buildUserCard(
   const currencies = new Set<string>()
   const days = new Set<number>()
   const writeDays = new Set<number>()
+  const allDays = new Set<number>()
   // Идущая неделя рейтинга: по записи в каждый день, вместе с записями бота.
   const week = weekNo(writeLocalDay(now, tz))
   const monday = weekStart(week)
@@ -250,6 +253,7 @@ export function buildUserCard(
     const made = recordedAt(t, now)
     if (made === null) continue
     const day = writeLocalDay(made, tz)
+    if (allDays.size < 4000) allDays.add(day)
     if (day >= monday && day < monday + 7) weekly[day - monday]++
     if ((t.id as string).startsWith(BOT_ID_PREFIX)) {
       if (made > lastBot) lastBot = made
@@ -308,6 +312,7 @@ export function buildUserCard(
     card.wd = mask!.d
     card.f1 = firstMade
   }
+  if (allDays.size > writeDays.size) card.wb = allDays.size
   if (week >= 0) {
     const valid = txs.filter((t): t is { id: string } => typeof t?.id === 'string')
     const free = valid.length - xpRecords(valid)
@@ -338,7 +343,7 @@ export function fitMeta(meta: DataMeta): DataMeta {
   if (meta.c) {
     const c = meta.c
     const core: UserCard = { ops: c.ops }
-    for (const k of ['ft', 'lt', 'dd', 'v', 'wn', 'wm', 'wd', 'f1', 'ix'] as const) if (c[k] !== undefined) (core as unknown as Record<string, unknown>)[k] = c[k]
+    for (const k of ['ft', 'lt', 'dd', 'v', 'wn', 'wm', 'wd', 'f1', 'ix', 'wb'] as const) if (c[k] !== undefined) (core as unknown as Record<string, unknown>)[k] = c[k]
     const slim: DataMeta = { ...meta, c: core }
     if (metaBytes(slim) <= META_BUDGET) return slim
   }

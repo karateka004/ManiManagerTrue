@@ -186,6 +186,20 @@ eq('очки: пусто 0, запись 6, пять и сто — 10, неде�
   eq('потолок: неделя даёт 130, без недель — прежний', [xpCeiling({ ...base, weeks: 1 }) - c0, xpCeiling({ ...base, weeks: -3 }) - c0], [XP_WEEK, 0])
   eq('потолок: недельный опыт — не больше 20 на запись', xpCeiling({ ...base, xpOps: 3, weeks: 50 }) - xpCeiling({ ...base, xpOps: 3, weeks: 0 }), 60)
 
+  // Год записей с пропуском раз в месяц: рекорд серии 30, а рубежи 7/14/30 берутся
+  // заново — 11 кругов по 220 XP и 24 дня последнего. Потолок не должен это резать.
+  {
+    const year = Array.from({ length: 365 }, (_, i) => i).filter((i) => i % 31 !== 30)
+    const streakXp = 11 * 220 + 24 * 2 + 60
+    for (const [name, prefix] of [['приложение', ''], ['только бот', 'bot_']]) {
+      const kv = new KV()
+      await sync(kv, 6, year.map((i) => op(clock - (365 - i) * DAY, prefix)), 180, { streak: { best: 30 } })
+      const honest = year.length * 12 + 1684 + 435 + streakXp
+      await post(kv, '/profile', 6, { xp: honest })
+      eq(`профиль: год с пропуском раз в месяц (${name}) — не режем`, kv.meta('lb:6').xp, honest)
+    }
+  }
+
   const cap = async (txs, tweak) => {
     const kv = new KV()
     await sync(kv, 7, txs)

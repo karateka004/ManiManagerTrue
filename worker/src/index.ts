@@ -579,6 +579,7 @@ async function handleProfile(req: Request, env: Env, origin: string | null): Pro
     xpOps: Math.max(0, ops - clampInt(card?.ix)),
     refs,
     streakBest: clampInt(card?.sb),
+    days: Math.max(clampInt(card?.wn), clampInt(card?.wb)),
     // Недели считаем по самому раннему поясу: у кого-то понедельник уже начался.
     // Без облака недельному опыту взяться неоткуда.
     weeks: card ? weekNo(writeLocalDay(now, 840)) + 1 : 0,
