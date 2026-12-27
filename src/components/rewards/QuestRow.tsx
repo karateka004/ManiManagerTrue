@@ -1,25 +1,22 @@
-import { Lock } from 'lucide-react'
 import { useStore } from '../../store/transactions'
 import type { QuestProgress, QuestSlot } from '../../lib/quests'
 import { coinsWord, type TFunc } from '../../lib/i18n'
 import '../../lib/dict/progress'
-import { Row } from '../ui/Group'
 import { season } from '../../lib/season'
 import { useAdventT } from '../advent/text'
+import { CoinsLine, Ring } from '../progress/bits'
+import { useHubT } from '../progress/text'
 import { QuestIcon } from './QuestIcon'
 
+const CLAIM = 'press sheen shrink-0 rounded-full bg-brand-600 px-4 py-2 text-[14px] font-bold text-white'
+
 /**
- * Строки заданий для группы на «Прогрессе»: задания и перезаряжающиеся слоты.
- *
- * 2.0: раньше каждое задание было отдельной карточкой с цветной иконкой, двумя
- * пилюлями наград и полосой прогресса — шесть одинаковых коробок, в которых
- * готовое к получению ничем не отличалось от несделанного. Теперь это строки
- * одной группы: награда — текстом, прогресс — числом справа, а кнопка есть
- * только у того, что можно забрать прямо сейчас.
+ * Задания на «Прогрессе»: готовые — одной строкой с одной «Забрать», ниже
+ * ближайшие с кольцом прогресса. Описание целиком, с переносом: обрезанное
+ * многоточием не объясняло, что делать. Перезарядка — тихой подписью внизу.
  *
  * Без framer: забранная строка просто уходит, новая появляется с CSS-классом
- * `.tab-enter`. Внутри данные, а entrance-анимация framer при приостановленном
- * rAF оставила бы строку невидимой (см. «Грабли» в CLAUDE.md).
+ * `.tab-enter` (внутри данные, см. «Грабли» в CLAUDE.md).
  */
 export function QuestRows({
   slots,
@@ -27,124 +24,111 @@ export function QuestRows({
   t,
   onClaim,
   onAction,
-  quiet,
+  onAdd,
 }: {
   slots: QuestSlot[]
   now: number
   t: TFunc
   /** `from` — кнопка, из которой летят монетки и всплывает «+XP». */
-  onClaim: (q: QuestProgress, from: Element | null) => void
-  onAction?: (q: QuestProgress) => void
-  /** Кнопки «Забрать» — нейтральные: брендовая одна, «Забрать всё» в заголовке. */
-  quiet?: boolean
+  onClaim: (q: QuestProgress[], from: Element) => void
+  onAction: (q: QuestProgress) => void
+  /** «Записать» у первого задания новичка. */
+  onAdd?: () => void
 }) {
-  if (slots.length === 0) {
-    return (
-      <div className="row">
-        <div className="row-main caption text-ink-subtle">{t('quest.empty')}</div>
-      </div>
-    )
-  }
-
-  // Перезаряжающиеся слоты — одной строкой: после «Забрать всё» иначе
-  // стояли три одинаковых «Следующее задание · через 8 ч».
-  const cooling = slots.filter((s): s is Extract<QuestSlot, { kind: 'locked' }> => s.kind !== 'quest')
-  const soonest = cooling.length ? Math.min(...cooling.map((s) => s.unlockAt)) : 0
-  const firstCooling = slots.findIndex((s) => s.kind !== 'quest')
-
+  const h = useHubT()
+  const quests = slots.flatMap((s) => (s.kind === 'quest' ? [s.quest] : []))
+  const ready = quests.filter((q) => q.claimable)
+  const cooling = slots.flatMap((s) => (s.kind === 'locked' ? [s.unlockAt] : []))
   return (
     <>
-      {slots.map((slot, i) =>
-        slot.kind === 'quest' ? (
-          <QuestRow
-            key={slot.quest.def.id}
-            q={slot.quest}
-            t={t}
-            quiet={quiet}
-            onClaim={(from) => onClaim(slot.quest, from)}
-            onAction={onAction ? () => onAction(slot.quest) : undefined}
-          />
-        ) : i === firstCooling ? (
-          <Row
-            // «Забрать всё» забирает несколько заданий в одну миллисекунду —
-            // у их перезарядок одинаковое время, поэтому в ключе и номер слота.
-            key={`locked-${slot.unlockAt}-${i}`}
-            className="tab-enter"
-            icon={<Lock size={18} strokeWidth={2} />}
-            title={
-              <span className="text-ink-muted">
-                {cooling.length > 1 ? t('quest.locked_many', { n: cooling.length }) : t('quest.locked_title')}
-              </span>
-            }
-            subtitle={t(cooling.length > 1 ? 'quest.locked_many_desc' : 'quest.locked_desc', {
-              time: formatLeft(soonest - now, t),
-            })}
-          />
-        ) : null,
+      {ready.length > 0 && <ReadyRow ready={ready} t={t} onClaim={(from) => onClaim(ready, from)} />}
+      {quests.map((q) => !q.claimable && <QuestRow key={q.def.id} q={q} t={t} onAction={onAction} onAdd={onAdd} />)}
+      {cooling.length > 0 && (
+        <p className="caption border-t border-hairline px-4 py-3 text-ink-subtle first:border-t-0" data-quest-cooling>
+          {h('q.next', { time: formatLeft(Math.min(...cooling) - now, t) })}
+        </p>
       )}
     </>
   )
 }
 
-function QuestRow({
-  q,
-  t,
-  onClaim,
-  onAction,
-  quiet,
-}: {
-  q: QuestProgress
-  t: TFunc
-  onClaim: (from: Element | null) => void
-  onAction?: () => void
-  quiet?: boolean
-}) {
+/** Всё готовое — одной строкой: восемь зелёных «Забрать» подряд были стеной кнопок. */
+function ReadyRow({ ready, t, onClaim }: { ready: QuestProgress[]; t: TFunc; onClaim: (from: Element) => void }) {
+  const h = useHubT()
   const lang = useStore((s) => s.lang)
-  const at = useAdventT()
-  const { def, current, claimable, done } = q
-  // Подписка на канал: пока не подтверждена, нужна кнопка, ведущая в канал.
-  const showAction = !!def.actionUrl && !done && !!onAction
-
+  const xp = ready.reduce((sum, q) => sum + q.def.xp, 0)
+  const coins = ready.reduce((sum, q) => sum + q.def.coins, 0)
+  const pile = ready.slice(0, 3)
   return (
-    <Row
-      className="tab-enter"
-      icon={<QuestIcon id={def.id} size={18} />}
-      title={t('quest.' + def.id + '.title')}
-      // «Три дня подряд» в декабре: день серии засчитывает и окошко адвента.
-      subtitle={def.id === 'streak_3' && season().phase === 'live' ? at('quest.streak3') : t('quest.' + def.id + '.desc')}
-      value={
-        claimable || showAction ? undefined : (
-          <span className="text-ink-muted">
-            {current}/{def.goal}
+    <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 px-4 py-3" data-quests-ready={ready.length}>
+      <span className="flex shrink-0 max-[359px]:hidden" aria-hidden>
+        {pile.map((q, i) => (
+          <span
+            key={q.def.id}
+            className={`flex h-10 w-10 items-center justify-center rounded-full bg-brand-600 text-white ring-2 ring-surface-raised ${i ? '-ml-4' : ''}`}
+          >
+            <QuestIcon id={q.def.id} size={17} />
           </span>
-        )
-      }
-      trailing={
-        claimable ? (
-          <button
-            type="button"
-            onClick={(e) => onClaim(e.currentTarget)}
-            className={`press shrink-0 rounded-full px-3.5 py-1.5 text-[13px] font-bold ${
-              quiet ? 'bg-surface-sunken text-ink' : 'sheen bg-brand-500 text-white'
-            }`}
-          >
-            {t('quest.claim')}
-          </button>
-        ) : showAction ? (
-          <button
-            type="button"
-            onClick={onAction}
-            className="press shrink-0 rounded-full bg-surface-sunken px-3.5 py-1.5 text-[13px] font-bold text-ink"
-          >
-            {t('quest.subscribe')}
-          </button>
-        ) : undefined
-      }
-    >
-      <span className="caption-sm mt-1 block tabular-nums text-ink-muted">
-        +{def.xp} XP · {def.coins} {coinsWord(lang, def.coins)}
+        ))}
       </span>
-    </Row>
+      <span className="min-w-[120px] flex-1">
+        <span className="block text-[15px] font-semibold leading-snug text-ink">
+          {ready.length === 1 ? t('quest.' + ready[0].def.id + '.title') : h('q.ready', { n: ready.length })}
+        </span>
+        <span className="caption mt-0.5 block tabular-nums leading-snug text-ink-muted">
+          {h('q.reward', { xp, coins, word: coinsWord(lang, coins) })}
+        </span>
+      </span>
+      <button type="button" onClick={(e) => onClaim(e.currentTarget)} className={CLAIM} data-quests-claim>
+        {h('claim')}
+      </button>
+    </div>
+  )
+}
+
+function QuestRow({ q, t, onAction, onAdd }: { q: QuestProgress; t: TFunc; onAction: (q: QuestProgress) => void; onAdd?: () => void }) {
+  const at = useAdventT()
+  const h = useHubT()
+  const { def, current, ratio } = q
+  // Подписка на канал: пока не подтверждена, нужна кнопка, ведущая в канал.
+  const button = def.actionUrl
+    ? { label: t('quest.subscribe'), run: () => onAction(q) }
+    : def.id === 'first_tx' && onAdd
+      ? { label: h('q.first'), run: onAdd }
+      : null
+  return (
+    <div className="tab-enter flex items-center gap-3.5 border-t border-hairline px-4 py-3 first:border-t-0" data-quest={def.id}>
+      <Ring ratio={ratio}>
+        <QuestIcon id={def.id} size={18} />
+      </Ring>
+      <div className="min-w-0 flex-1">
+        <div className="text-[15px] font-semibold leading-snug text-ink">{t('quest.' + def.id + '.title')}</div>
+        <div className="caption mt-0.5 leading-snug text-ink-muted">
+          {/* «Три дня подряд» в декабре: день серии засчитывает и окошко адвента. */}
+          {def.id === 'streak_3' && season().phase === 'live' ? at('quest.streak3') : t('quest.' + def.id + '.desc')}
+        </div>
+        {(def.goal > 1 || button) && (
+          <div className="caption mt-0.5 tabular-nums leading-snug text-ink-subtle">
+            {button ? `+${def.xp} XP` : h('q.have', { n: current, total: def.goal })}
+          </div>
+        )}
+      </div>
+      {button ? (
+        <button
+          type="button"
+          data-add-from={def.id === 'first_tx' ? 'tile' : undefined}
+          onClick={button.run}
+          className={def.id === 'first_tx' ? CLAIM : 'press shrink-0 rounded-full bg-surface-sunken px-3.5 py-2 text-[13px] font-bold text-ink'}
+        >
+          {button.label}
+        </button>
+      ) : (
+        <span className="shrink-0 text-right">
+          <span className="block text-[14px] font-semibold tabular-nums text-ink">+{def.xp} XP</span>
+          <CoinsLine n={def.coins} />
+        </span>
+      )}
+    </div>
   )
 }
 

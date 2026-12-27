@@ -1,0 +1,72 @@
+/* =====================================================================
+   Хаб «Прогресса» 3.0: карточка уровня, «Неделя», табличка титула, «С возвращением».
+   Ленивый CSS вкладки (импорт — pages/Rewards). Префикс pgh-, движения нет.
+   ===================================================================== */
+:root {
+  /* Нить — сделанное; отверстия — впереди. */
+  --thread: rgb(var(--brand-600));
+  --hole: rgb(20 22 20 / 0.26);
+}
+.dark {
+  --thread: rgb(var(--brand-400));
+  --hole: rgb(255 255 255 / 0.2);
+}
+.pgh-thread { color: var(--thread); }
+
+/* Кнопка во всю карточку: под текстом, но над фоном обложки. */
+.pgh-hero-tap { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
+.pgh-hero { transition: transform 260ms var(--ease-out); }
+.pgh-hero:has(.pgh-hero-tap:active) { transform: scale(0.985); }
+/* Рисунок обложек «Пути» и «Гильоша» заходит под текст — на герое тише. */
+.pgh-hero:is(.skin-moon, .skin-sun, .skin-stars, .skin-galaxy, .skin-guilloche)::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(90deg, transparent 30%, rgb(8 9 12 / 0.42) 62%);
+  pointer-events: none;
+}
+
+/* Табличка титула (shop/Plaque) в строке героя: по содержимому, длинное имя переносится. */
+.pgh-plate.plq { flex: 0 1 auto; width: auto; max-width: 46%; min-height: 36px; padding: 7px 14px; font-size: 13px; overflow-wrap: anywhere; hyphens: auto; }
+
+/* Дни недели: кружки на строчке, между записанными подряд — нить. */
+.pgh-day { position: relative; display: grid; justify-items: center; gap: 5px; flex: 1 1 0; min-width: 0; }
+.pgh-dot { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-style: normal; }
+.pgh-dot-record { background: rgb(var(--brand-600)); color: #fff; }
+.pgh-dot-today { box-shadow: inset 0 0 0 2px var(--thread); }
+.pgh-dot-tap { box-shadow: inset 0 0 0 1.5px var(--thread); }
+.pgh-dot-tap::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--thread); }
+.pgh-dot-empty { box-shadow: inset 0 0 0 1.5px var(--hole); }
+.pgh-dot-mini { width: 16px; height: 16px; flex: none; }
+.pgh-dot-mini::after { width: 5px; height: 5px; }
+.pgh-holes::after, .pgh-sewn::after {
+  content: '';
+  position: absolute;
+  top: 15px;
+  left: calc(50% + 19px);
+  right: calc(-50% + 19px);
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--hole) 0 3px, transparent 3px 6px);
+}
+.pgh-sewn::after { background: var(--thread); border-radius: 1px; }
+
+/* «Друзья»: три отметки на ремне. */
+.pgh-strap { position: absolute; top: 22px; left: 16.7%; right: 16.7%; height: 2px; background: repeating-linear-gradient(90deg, var(--hole) 0 5px, transparent 5px 10px); }
+.pgh-strap > i { position: absolute; inset: 0; background: var(--thread); transform-origin: 0 50%; }
+
+.pgh-node { box-shadow: inset 0 0 0 1.5px var(--hole); }
+.pgh-node-ready { box-shadow: inset 0 0 0 2px var(--thread); }
+
+/* «С возвращением» — бархат, тёмный в обеих темах. */
+.pgh-velvet {
+  color: #fff;
+  background-image:
+    radial-gradient(80% 90% at 50% -10%, rgb(255 255 255 / 0.1), transparent 70%),
+    linear-gradient(170deg, rgb(46 58 70), rgb(22 28 35));
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pgh-hero { transition: none; }
+}

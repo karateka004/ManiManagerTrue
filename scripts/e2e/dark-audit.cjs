@@ -76,7 +76,7 @@ let bright = 0
   const shopBtn = page.getByRole('button', { name: /Магазин/ }).first()
   if (await shopBtn.count()) { await shopBtn.click(); await shot('shop'); await esc() }
   await tab('Профиль'); await shot('profile')
-  const lb = page.getByRole('button', { name: /Таблица лидеров/ }).first()
+  const lb = page.getByRole('button', { name: /Рейтинг/ }).first()
   if (await lb.count()) { await lb.click(); await shot('sheet-leaderboard'); await esc() }
   const wn = page.getByRole('button', { name: /Обновления/ }).first()
   if (await wn.count()) { await wn.click(); await shot('sheet-whatsnew'); await esc() }

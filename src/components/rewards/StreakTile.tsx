@@ -2,6 +2,8 @@ import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { Check, Coins } from 'lucide-react'
 import dayjs from 'dayjs'
 import { useStore } from '../../store/transactions'
+import { selectWeek } from '../../lib/usePrizes'
+import { useHubT } from '../progress/text'
 import { daysWord, useT } from '../../lib/i18n'
 import '../../lib/dict/items'
 import '../../lib/dict/progress'
@@ -21,8 +23,8 @@ import { TileScene } from './TileScene'
  * что раньше. Награда одна: второй способ в тот же день ничего не добавляет.
  *
  * Пока день не засчитан, поле обложки горит сплошным градиентом, в углу —
- * «Забрать +N». Под заголовком — длина серии (или счёт до подарка) и семь
- * последних дней полосками.
+ * «Забрать +N». Под заголовком — длина серии и ближайший подарок (7, 14, 30-й
+ * день), до «Недели» — ещё семь последних дней полосками.
  *
  * Разметка повторяет Tile вручную: у горячего состояния своё поле и свой цвет
  * сцены — протаскивать этот частный случай в общий Tile незачем.
@@ -33,6 +35,9 @@ export function StreakTile({ festive }: { festive?: boolean }) {
   const equipReward = useStore((s) => s.equipReward)
   const lang = useStore((s) => s.lang)
   const t = useT()
+  const h = useHubT()
+  // Семь дней показывает карточка «Неделя» выше — вторые семь полосок здесь лишние.
+  const hasWeek = useStore((s) => selectWeek(s) !== null)
 
   // Заморозки серии из адвента (до 14 января): пропуск, который они закроют, серию не гасит.
   const freezes = freezesLeft(useStore((s) => s.advent))
@@ -96,7 +101,11 @@ export function StreakTile({ festive }: { festive?: boolean }) {
       ? giftSoon
         ? t('streak.gift_hint', { n: active, of: giftDay })
         : t('streak.in_row', { n: active, word: daysWord(lang, active) }) +
-          (streak.best > active ? ' · ' + t('roadpass.streak_record', { best: streak.best }) : '')
+          (giftDay !== undefined
+            ? ' · ' + h('tile.gift', { n: giftDay })
+            : streak.best > active
+              ? ' · ' + t('roadpass.streak_record', { best: streak.best })
+              : '')
       : t('streak.none')
 
   return (
@@ -136,16 +145,18 @@ export function StreakTile({ festive }: { festive?: boolean }) {
         <div className="mt-1 text-[12px] leading-snug text-ink-subtle">{subtitle}</div>
         {/* Семь последних дней: закрашены дни серии; сегодняшний, пока день не
             засчитан, мягко «дышит», после — заполняется с отскоком. */}
-        <span className="mt-2 flex gap-[3px]" aria-hidden>
-          {week.map((on, i) => (
-            <span
-              key={i}
-              className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
-                on ? 'bg-orange-500' : i === 6 && !done ? 'breathe bg-orange-500/40' : 'bg-surface-sunken'
-              } ${i === 6 && on && justDone ? 'pop' : ''}`}
-            />
-          ))}
-        </span>
+        {!hasWeek && (
+          <span className="mt-2 flex gap-[3px]" aria-hidden>
+            {week.map((on, i) => (
+              <span
+                key={i}
+                className={`h-1 flex-1 rounded-full transition-colors duration-300 ${
+                  on ? 'bg-orange-500' : i === 6 && !done ? 'breathe bg-orange-500/40' : 'bg-surface-sunken'
+                } ${i === 6 && on && justDone ? 'pop' : ''}`}
+              />
+            ))}
+          </span>
+        )}
       </div>
     </button>
   )
