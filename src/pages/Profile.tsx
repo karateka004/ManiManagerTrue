@@ -8,14 +8,15 @@ import { openTelegramLink, hapticTap, hapticNotify } from '../lib/telegram'
 import { tg } from '../lib/telegram'
 import { sendFeedback, isBackendConfigured, BOT_USERNAME } from '../lib/api'
 import { useLevel } from '../components/LevelBar'
-import { LEVELS } from '../lib/levels'
+import { rankOf } from '../lib/ranks'
 import { getReward } from '../lib/rewards'
 import { useCatName, useT, type TFunc } from '../lib/i18n'
 import '../lib/dict/items'
 import '../lib/dict/profile'
 import type { Currency } from '../lib/currencies'
 import { Group, Row } from '../components/ui/Group'
-import { RewardBadge } from '../components/rewards/RewardBadge'
+import { RankSign } from '../components/rewards/RankSign'
+import { usePathT } from '../components/path/text'
 import { isPlusTester, usePlusT } from '../lib/plus'
 
 import { APP_VERSION, VERSION_KEY } from '../lib/introKeys'
@@ -66,6 +67,7 @@ interface CurrencyTotals {
  */
 export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
   const t = useT()
+  const pt = usePathT()
   const catName = useCatName()
   const transactions = useStore((s) => s.transactions)
   const cats = useStore(selectAllCategories)
@@ -228,11 +230,11 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
         <Row
           lead={
             <span className="mr-3 shrink-0">
-              <RewardBadge level={lvl.level} size={28} />
+              <RankSign level={lvl.level} size={34} />
             </span>
           }
           title={t('level.t' + lvl.level)}
-          subtitle={t('profile.level', { level: lvl.level, max: LEVELS.length })}
+          subtitle={pt('level_rank', { rank: t('rank.' + rankOf(lvl.level).id), n: lvl.level })}
           value={<span className="text-ink-muted">{lvl.xp.toLocaleString('ru-RU')} XP</span>}
           chevron
           onClick={() => { hapticTap(); onOpenRewards() }}

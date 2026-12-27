@@ -1,168 +1,301 @@
-import { Lock, Check, Flame, Star } from 'lucide-react'
+import { startTransition, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { Check, ChevronDown, ChevronUp, Coins } from 'lucide-react'
+import '../styles/pg-path.css'
 import { useStore } from '../store/transactions'
 import { useT } from '../lib/i18n'
 import '../lib/dict/items'
-import '../lib/dict/progress'
-import { hapticTap, hapticNotify } from '../lib/telegram'
-import { Group, Row } from '../components/ui/Group'
+import { hapticNotify, hapticTap } from '../lib/telegram'
+import { afterFrame } from '../lib/afterFrame'
+import { useTabActive } from '../lib/tabActive'
+import { levelFor, MAX_LEVEL, recordsFor } from '../lib/levels'
+import { getReward, REWARDS } from '../lib/rewards'
+import { RANKS, rankOf, type Rank } from '../lib/ranks'
+import { claimPrizes, usePath, type PathState, type PathStep, type PrizeGain } from '../lib/usePrizes'
+import { burst, flyCoins, RARITY_FX } from '../lib/fx'
+import { showToast } from '../lib/toast'
+import { Group } from '../components/ui/Group'
+import { Odometer } from '../components/ui/Odometer'
 import { ScreenHeader } from '../components/ui/ScreenHeader'
-import { useLevel } from '../components/LevelBar'
-import { LEVEL_REWARDS, REWARDS, type RewardDef } from '../lib/rewards'
+import { RankSign } from '../components/rewards/RankSign'
 import { RewardBadge } from '../components/rewards/RewardBadge'
-import { burst, RARITY_FX } from '../lib/fx'
+import { Road, WearButton } from '../components/path/Road'
+import { FrameThumb, PathThumb } from '../components/path/PathThumb'
+import { Plaque } from '../components/shop/Plaque'
+import { usePathT, type PathT } from '../components/path/text'
+
+type Claim = (keys: string[], from: Element) => void
+
+/** Что получили, словами: «10 титулов, обложка и 380 монет». */
+function gainText(pt: PathT, g: PrizeGain): string {
+  const n = (kind: string) => g.rewards.filter((id) => getReward(id)?.kind === kind).length
+  const things = [
+    g.rewards.length === 1
+      ? pt.item(g.rewards[0])
+      : ([['title', 'titles'], ['card', 'covers'], ['frame', 'frames']] as const)
+          .filter(([k]) => n(k) > 0)
+          .map(([k, w]) => pt.count(n(k), w))
+          .join(', '),
+  ].filter(Boolean)
+  return things.length ? pt('and', { a: things[0], b: pt.count(g.coins, 'coins') }) : pt.count(g.coins, 'coins')
+}
 
 /**
- * Полноэкранные «Титулы уровня» (под-вид вкладки «Награды», заменил заглушку De-Fi).
- * За каждый уровень (1..10) — уникальный титул: забирается бесплатно по достижении
- * уровня, надевается в профиль и виден другим игрокам в таблице лидеров.
+ * «Путь» — награды за уровни (под-экран «Прогресса», id экрана прежний — 'titles').
+ * Свой ранг — дорогой с пятью ступенями, пройденные — строкой, будущие —
+ * планшетом с тремя вещами. Любой ранг раскрывается в такую же дорогу касанием.
+ * Правила и выдача — lib/prizes.
  */
 export function LevelRewardsScreen({ onBack }: { onBack: () => void }) {
   const t = useT()
-  const lvl = useLevel()
-  // Второе условие — рекорд серии записей (плитка «Серия записей» на хабе наград).
-  const days = useStore((s) => s.streak.best)
-  const streakNow = useStore((s) => s.streak.count)
+  const pt = usePathT()
+  const path = usePath()
+  const coins = useStore((s) => s.coins)
   const owned = useStore((s) => s.owned)
-  const claimed = LEVEL_REWARDS.filter((r) => owned.includes(r.id)).length
-  // Особые титулы (за задание, подарок от команды, из адвента) — только
-  // полученные: в Магазине их не купить, а надеть их здесь удобнее всего.
-  const special = REWARDS.filter(
-    (r) => r.kind === 'title' && (r.source === 'quest' || r.source === 'gift' || r.source === 'advent') && owned.includes(r.id),
-  )
+  const special = REWARDS.filter((r) => r.kind === 'title' && (r.source === 'quest' || r.source === 'gift' || r.source === 'advent') && owned.includes(r.id))
+  const cur = rankOf(path.level)
+  const [open, setOpen] = useState<readonly string[]>([])
+  const toggle = (id: string) => {
+    hapticTap()
+    setOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]))
+  }
+
+  const claim: Claim = (keys, from) => {
+    const gain = claimPrizes(keys)
+    if (!gain) return
+    hapticNotify('success')
+    flyCoins(from, 3 + Math.round(gain.coins / 40))
+    if (gain.rewards.length) burst(from, { colors: RARITY_FX[getReward(gain.rewards[gain.rewards.length - 1])?.rarity ?? 'rare'], count: 18, spread: 80 })
+    // Одну награду видно на её же строке; несколько — в свёрнутых рангах, поэтому словами.
+    if (keys.length > 1) {
+      const last = getReward(gain.rewards[gain.rewards.length - 1])
+      showToast({
+        icon: 'gift',
+        text: pt('claimed', { what: gainText(pt, gain) }),
+        // «Надеть» — про старшую из полученных вещей: она названа второй строкой.
+        sub: last && gain.rewards.length > 1 ? pt.item(last.id) : undefined,
+        action: last && { label: pt('equip'), run: () => useStore.getState().equipReward(last.kind, last.id) },
+      })
+    }
+  }
+
+  // Ниже своего ранга — следом, по одному планшету за кадр: они под краем экрана.
+  const below = RANKS.length - 1 - cur.index
+  const [shown, setShown] = useState(0)
+  useEffect(() => {
+    if (shown <= below) return afterFrame(() => startTransition(() => setShown((n) => n + 1)))
+  }, [shown, below])
+
+  // Своя ступень не видна (внизу ранга, над ней — пройденные) — экран открывается на ней.
+  // Микрозадача: прокрутку в начало ставят эффекты родителей того же показа, мы — после них.
+  const root = useRef<HTMLDivElement>(null)
+  const active = useTabActive()
+  useLayoutEffect(() => {
+    if (!active) return
+    queueMicrotask(() => {
+      if (window.scrollY > 0) return
+      const row = root.current?.querySelector('.is-now')?.getBoundingClientRect()
+      const h = window.innerHeight
+      if (row && row.bottom > h * 0.72) window.scrollTo(0, row.bottom - h * 0.55)
+    })
+    // Один раз на показ экрана.
+  }, [active])
+
+  const section = (r: Rank) => {
+    const steps = path.steps.slice(r.from - 1, r.to)
+    const now = r.index === cur.index
+    if (!now && !open.includes(r.id))
+      return r.index < cur.index ? (
+        <PastRank key={r.id} rank={r} steps={steps} onOpen={() => toggle(r.id)} onClaim={claim} />
+      ) : (
+        <Tray key={r.id} rank={r} steps={steps} onOpen={() => toggle(r.id)} />
+      )
+    return (
+      <section key={r.id} data-rank={r.id}>
+        <RankHead rank={r} path={path} now={now} onClose={now ? undefined : () => toggle(r.id)} />
+        <Road steps={steps} level={path.level} ratio={levelFor(path.xp).ratio} onClaim={claim} />
+      </section>
+    )
+  }
 
   return (
-    <div className="pb-28">
-      <ScreenHeader kicker={t('lvlrew.kicker')} title={t('lvlrew.title')} onBack={onBack} />
+    <div ref={root} className="pb-28" data-path>
+      <ScreenHeader
+        kicker={pt('kicker', { n: path.days })}
+        title={pt('title')}
+        onBack={onBack}
+        trailing={
+          <span
+            data-coin-target
+            className="flex shrink-0 items-center gap-1 rounded-full bg-surface-sunken px-3 py-1.5 text-[13px] font-bold tabular-nums text-ink"
+          >
+            <Coins size={14} strokeWidth={2.4} aria-hidden />
+            <Odometer text={pt.num(coins)} />
+          </span>
+        }
+      />
+      <div className="mx-4 mt-3 flex flex-col gap-2">
+        {path.ready.length > 1 && (
+          <div className="card flex flex-wrap items-center gap-x-3 gap-y-2 py-3 pl-4 pr-3" data-claim-all>
+            <div className="min-w-0 flex-[1_1_120px]">
+              <div className="text-[15px] font-bold leading-snug text-ink">{pt('all.title', { n: path.ready.length })}</div>
+              <div className="text-[13px] leading-snug text-ink-muted">{pt.count(path.readyCoins, 'coins')}</div>
+            </div>
+            <button type="button" className="press sheen pth-btn bg-brand-600 text-white" onClick={(e) => claim(path.ready, e.currentTarget)}>
+              {pt('all.cta')}
+            </button>
+          </div>
+        )}
 
-      <p className="caption mx-4 mt-3 px-1 leading-relaxed text-ink-muted">{t('lvlrew.hint')}</p>
+        {RANKS.slice(0, cur.index + 1).map(section)}
+        {path.level === MAX_LEVEL && (
+          <div className="px-2 pb-2 pt-1 text-center" data-path-end>
+            <div className="text-[15px] font-bold text-ink">{pt('end_title')}</div>
+            <p className="mx-auto mt-1 max-w-[320px] text-[13px] leading-relaxed text-ink-muted">{pt('end_text')}</p>
+          </div>
+        )}
+        {RANKS.slice(cur.index + 1, cur.index + 1 + shown).map(section)}
+      </div>
 
-      {/* Текущие показатели по обоим условиям — строками, без цветных квадратов */}
-      <Group className="mx-4 mt-4">
-        <Row
-          icon={<Star size={18} strokeWidth={2} />}
-          title={t('lvlrew.your_level')}
-          value={<span className="text-ink-muted">{lvl.level}</span>}
-        />
-        <Row
-          icon={<Flame size={18} strokeWidth={2} />}
-          title={t('lvlrew.your_days')}
-          value={<span className="text-ink-muted">{t('lvlrew.streak_value', { best: days, now: streakNow })}</span>}
-        />
-      </Group>
-
-      {special.length > 0 && (
-        <Group className="mx-4 mt-6" title={t('lvlrew.special')}>
+      {special.length > 0 && shown > below && (
+        <Group className="mx-4 mt-6" title={pt('special')} footer={pt('special_hint')}>
           {special.map((r) => (
-            <LevelRewardRow key={r.id} reward={r} currentLevel={lvl.level} days={days} />
+            <div key={r.id} className="row">
+              <span className="mr-3 shrink-0">
+                <RewardBadge rewardId={r.id} rarity={r.rarity} size={40} />
+              </span>
+              <div className="row-main">
+                <div className="min-w-0 flex-1">
+                  <div className="text-[15px] font-semibold leading-snug text-ink">{t('reward.' + r.id + '.name')}</div>
+                  <div className="mt-0.5 text-[13px] leading-snug text-ink-muted">{t('reward.' + r.id + '.hint')}</div>
+                </div>
+                <WearButton id={r.id} />
+              </div>
+            </div>
           ))}
         </Group>
       )}
-
-      <Group className="mx-4 mt-6" footer={t('lvlrew.progress', { n: claimed, total: LEVEL_REWARDS.length })}>
-        {LEVEL_REWARDS.map((r) => (
-          <LevelRewardRow key={r.id} reward={r} currentLevel={lvl.level} days={days} />
-        ))}
-      </Group>
     </div>
   )
 }
 
-/** Строка титула: бейдж уровня + название + состояние (забрать / надеть / закрыт). */
-function LevelRewardRow({
-  reward,
-  currentLevel,
-  days,
-}: {
-  reward: RewardDef
-  currentLevel: number
-  days: number
-}) {
+/** Шапка раскрытого ранга: знак материала, имя и сколько до следующего уровня. */
+function RankHead({ rank, path, now, onClose }: { rank: Rank; path: PathState; now: boolean; onClose?: () => void }) {
   const t = useT()
-  const owned = useStore((s) => s.owned.includes(reward.id))
-  const equippedId = useStore((s) => s.equipped.title)
-  const grantReward = useStore((s) => s.grantReward)
-  const equipReward = useStore((s) => s.equipReward)
-
-  const equipped = equippedId === reward.id
-  const needDays = reward.unlockDays ?? 0
-  const levelOk = currentLevel >= reward.unlockLevel
-  const daysOk = days >= needDays
-  const unlocked = levelOk && daysOk
-
-  const onClaim = (from: Element) => {
-    if (!unlocked || owned) return
-    if (grantReward(reward.id)) {
-      hapticNotify('success')
-      // Всплеск в цветах редкости титула — из кнопки, которую нажали.
-      burst(from, { colors: RARITY_FX[reward.rarity], count: 18, spread: 80 })
-      equipReward('title', reward.id) // новый титул сразу надет — как покупка в магазине
-    }
-  }
-
-  const onEquip = () => {
-    if (!owned || equipped) return
-    hapticTap()
-    equipReward('title', reward.id)
-  }
-
-  return (
-    <div className={`row ${unlocked ? '' : 'opacity-55'}`}>
-      {/* Жетон уровня: градиент по редкости + номер уровня в углу */}
-      <span key={owned ? 'own' : 'no'} className={`mr-3 shrink-0 ${owned ? 'pop' : ''}`}>
-        {reward.source === 'level' ? (
-          <RewardBadge level={reward.unlockLevel} rarity={reward.rarity} size={40} dim={!unlocked} />
-        ) : (
-          <RewardBadge rewardId={reward.id} rarity={reward.rarity} size={40} />
-        )}
+  const pt = usePathT()
+  const lvl = levelFor(path.xp)
+  const first = path.steps[rank.from - 1]
+  const lines = !now
+    ? [pt('levels', { from: rank.from, to: rank.to }), first.xpLeft ? pt('from_xp', { n: first.minXp }) : null]
+    : lvl.isMax
+      ? [pt('max', { n: MAX_LEVEL })]
+      : [pt('to_next', { n: lvl.toNext, level: pt.toLevel(lvl.level + 1) }), pt('records', { n: recordsFor(lvl.toNext) })]
+  const body = (
+    <>
+      {/* У первых двух рангов общего знака нет — жетон своей ступени. */}
+      <RankSign level={rank.index < 2 ? (now ? path.level : rank.to) : rank.from} size={64} bare />
+      <span className="min-w-0 flex-1 text-left">
+        <span className="block text-[20px] font-extrabold leading-tight">{t('rank.' + rank.id)}</span>
+        {lines.map((l) => l && <span key={l} className="mt-0.5 block text-[13px] leading-snug text-white/75">{l}</span>)}
       </span>
-
-      <div className="row-main">
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[15px] font-semibold text-ink">{t('reward.' + reward.id + '.name')}</div>
-          {owned ? (
-            <div className="caption mt-0.5 truncate text-ink-subtle">{t('reward.' + reward.id + '.hint')}</div>
-          ) : (
-            /* Пока не забрано — вместо описания показываем оба условия с прогрессом */
-            <div className="caption-sm mt-1 flex items-center gap-2">
-              <span className={levelOk ? 'font-semibold text-ink' : 'text-ink-subtle'}>
-                {levelOk && <Check size={12} strokeWidth={3} className="-mt-px mr-0.5 inline" aria-hidden />}
-                {t('lb.level_short')} {reward.unlockLevel}
-              </span>
-              {needDays > 0 && (
-                <span className={daysOk ? 'font-semibold text-ink' : 'text-ink-subtle'}>
-                  {daysOk && <Check size={12} strokeWidth={3} className="-mt-px mr-0.5 inline" aria-hidden />}
-                  {t('lvlrew.days_progress', { n: Math.min(days, needDays), need: needDays })}
-                </span>
-              )}
-            </div>
-          )}
-        </div>
-
-        {!unlocked ? (
-          <span className="caption flex shrink-0 items-center gap-1 font-semibold text-ink-subtle">
-            <Lock size={13} strokeWidth={2.5} />
-            {!levelOk ? t('lvlrew.locked', { n: reward.unlockLevel }) : t('lvlrew.locked_days', { n: needDays })}
-          </span>
-        ) : !owned ? (
-          <button
-            onClick={(e) => onClaim(e.currentTarget)}
-            className="press sheen shrink-0 rounded-full bg-brand-500 px-3.5 py-1.5 text-[13px] font-bold text-white"
-          >
-            {t('lvlrew.claim')}
-          </button>
-        ) : equipped ? (
-          <span className="caption flex shrink-0 items-center gap-1 font-semibold text-ink-muted">
-            <Check size={15} strokeWidth={2.8} className="pop" /> {t('roadpass.equipped')}
-          </span>
-        ) : (
-          <button
-            onClick={onEquip}
-            className="press shrink-0 rounded-full bg-surface-sunken px-3.5 py-1.5 text-[13px] font-bold text-ink"
-          >
-            {t('roadpass.equip')}
-          </button>
-        )}
+    </>
+  )
+  const cls = 'pth-velvet relative z-[1] flex w-full items-center gap-3.5 rounded-3xl p-4'
+  if (!onClose)
+    return (
+      <div className={cls} data-v={rank.id}>
+        {body}
       </div>
-    </div>
+    )
+  return (
+    <button type="button" className={`press-soft ${cls}`} data-v={rank.id} aria-expanded aria-label={`${t('rank.' + rank.id)}. ${pt('hide', { from: rank.from, to: rank.to })}`} onClick={onClose}>
+      {body}
+      <ChevronUp size={18} strokeWidth={2.4} className="shrink-0 text-white/70" aria-hidden />
+    </button>
+  )
+}
+
+/** Кнопка во всю карточку под содержимым: карточка раскрывается, а «Забрать» в ней — своя кнопка. */
+function OpenArea({ rank, onOpen }: { rank: Rank; onOpen: () => void }) {
+  const t = useT()
+  const pt = usePathT()
+  return (
+    <button
+      type="button"
+      className="absolute inset-0 rounded-[inherit]"
+      aria-expanded={false}
+      aria-label={`${t('rank.' + rank.id)}. ${pt('back_to', { from: rank.from, to: rank.to })}`}
+      onClick={onOpen}
+    />
+  )
+}
+
+/** Пройденный ранг — одной строкой: знаки стопкой и галочка либо «Забрать». */
+function PastRank({ rank, steps, onOpen, onClaim }: { rank: Rank; steps: PathStep[]; onOpen: () => void; onClaim: Claim }) {
+  const t = useT()
+  const pt = usePathT()
+  const ready = steps.filter((s) => s.state === 'ready').map((s) => s.key)
+  const wait = steps.find((s) => s.state === 'days')
+  return (
+    <section className="pth-velvet press-soft relative flex min-h-[60px] items-center gap-3 rounded-[20px] py-2.5 pl-4 pr-3" data-v={rank.id} data-rank={rank.id}>
+      <OpenArea rank={rank} onOpen={onOpen} />
+      <div className="pointer-events-none relative min-w-0 flex-1">
+        <div className="text-[16px] font-bold leading-snug">{t('rank.' + rank.id)}</div>
+        <div className="text-[13px] leading-snug text-white/75">
+          {ready.length ? pt('waiting', { n: ready.length }) : wait ? pt('days_left', { n: wait.daysLeft }) : pt('levels', { from: rank.from, to: rank.to })}
+        </div>
+      </div>
+      {ready.length ? (
+        <button type="button" className="press sheen pth-btn relative bg-white text-[#14181c]" onClick={(e) => onClaim(ready, e.currentTarget)}>
+          {pt('claim')}
+        </button>
+      ) : (
+        <>
+          <span className="pth-stack pointer-events-none relative flex">
+            {steps.map((s) => (
+              <RankSign key={s.key} level={s.level} size={30} />
+            ))}
+          </span>
+          {wait ? (
+            <ChevronDown size={18} strokeWidth={2.4} className="pointer-events-none relative shrink-0 text-white/70" aria-hidden />
+          ) : (
+            <Check size={18} strokeWidth={2.6} className="pointer-events-none relative shrink-0" aria-hidden />
+          )}
+        </>
+      )}
+    </section>
+  )
+}
+
+/** Будущий ранг — планшет: пять пустых гнёзд и вещи, ради которых идёшь. */
+function Tray({ rank, steps, onOpen }: { rank: Rank; steps: PathStep[]; onOpen: () => void }) {
+  const t = useT()
+  const pt = usePathT()
+  const of = (kind: string) => [...steps].reverse().find((s) => getReward(s.reward)?.kind === kind)?.reward
+  const card = of('card')
+  const title = getReward(of('title'))
+  const frame = of('frame')
+  return (
+    <section className="pth-velvet press-soft relative rounded-3xl px-4 pb-4 pt-3.5" data-v={rank.id} data-rank={rank.id}>
+      <OpenArea rank={rank} onOpen={onOpen} />
+      <div className="pointer-events-none relative">
+        <div className="flex flex-wrap items-baseline gap-x-2">
+          <span className="text-[16px] font-bold">{t('rank.' + rank.id)}</span>
+          <span className="text-[13px] text-white/70">
+            {rank.from}–{rank.to}
+          </span>
+          <span className="ml-auto text-[13px] font-semibold text-white/80">{pt('from_xp', { n: steps[0].minXp })}</span>
+        </div>
+        <div className="pth-wells mt-3" aria-hidden>
+          {steps.map((s) => (
+            <RankSign key={s.key} level={s.level} size={56} slot />
+          ))}
+        </div>
+        <div className="mt-3.5 flex items-center gap-3">
+          {card && <PathThumb reward={card} rank={rank.id} big />}
+          {title && <Plaque reward={title} className="min-w-0 flex-1" />}
+          {frame && <FrameThumb id={frame} size={42} />}
+        </div>
+      </div>
+    </section>
   )
 }

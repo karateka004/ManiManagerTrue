@@ -189,7 +189,8 @@ export function floatText(at: Point | Element | null | undefined, text: string, 
  */
 export function flyCoins(from: Point | Element | null | undefined, n = 6, onArrive?: () => void) {
   const a = toPoint(from)
-  const target = document.querySelector('[data-coin-target]')
+  // Счётчиков бывает два: хаб под вложенным экраном спрятан, но не размонтирован.
+  const target = [...document.querySelectorAll('[data-coin-target]')].find((el) => !el.closest('[data-off]')) ?? null
   const b = centerOf(target)
   if (!a) return
   if (!b || prefersReducedMotion() || isLowEnd()) {
