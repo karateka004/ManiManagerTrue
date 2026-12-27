@@ -219,6 +219,17 @@ process.env.TZ = 'Europe/Berlin'
     eq(`два телефона ${name}: одна награда`, [merged.coins, merged.bonusXp, [...merged.prizes].sort()], [150, 520, ['l:1', 'l:2', 'w:2027-01-18:3']])
     eq(`два телефона ${name}: вещи все`, [...merged.owned].sort(), ['a', 'title_lvl1', 'title_lvl2'])
   }
+  // Разные награды одной цены: числа на телефонах совпали, но забрано два разных.
+  const only = (key, coins, xp, extra) => ({ ...old, prizes: [key], coins: 100 + coins, bonusXp: 500 + xp, ...extra })
+  const two = (L, C) => {
+    const m = mergeStates(L, C, makeBase(old, 1), (t) => t.id, R).merged
+    return [m.coins, m.bonusXp, m.prizes.length]
+  }
+  eq('два разных уровня по 20 монет — сорок', two(only('l:1', 20, 0), only('l:2', 20, 0)), [140, 500, 2])
+  eq('вся неделя и испытание — по 40 опыта каждое', two(only('w:2027-01-18:7', 20, 40), only('w:2027-01-18:c', 25, 40)), [145, 580, 2])
+  eq('одно и то же на обоих — один раз', two(only('l:1', 20, 0), only('l:1', 20, 0)), [120, 500, 1])
+  // На одном забрали и тут же потратили ровно столько же: монеты «не изменились».
+  eq('забрали на обоих, там ещё и потратили — награда одна', two(only('l:12', 80, 0), only('l:12', 0, 0)), [100, 500, 1])
   eq('в основе уже есть — не вычитаем', doubledRewards(a, a, a, R), { xp: 0, coins: 0 })
   // Старый клиент записал трату и отправил снимок: prizes он хранит как есть.
   const stale = { ...a, transactions: [rec(at(2027, 1, 19))] }

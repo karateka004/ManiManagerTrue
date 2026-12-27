@@ -35,24 +35,37 @@ useStore.subscribe((s, p) => {
 export function LevelUpWatcher() {
   const { level } = useLevel()
   const [shown, setShown] = useState<{ level: number; from: number } | null>(null)
-  // Уровень, который ждёт показа: запись в localStorage уже сделана, а сам
-  // праздник откладывается, пока доиграют монетки.
-  const pending = useRef<{ level: number; from: number } | null>(null)
+  // С какого уровня поднялись, пока праздник ждёт показа. «Отпраздновано» пишем только
+  // при показе: «Отменить» под тостом снимает его, и настоящий уровень потом не теряется.
+  const from = useRef<number | null>(null)
 
   useEffect(() => {
     const stored = seenLevel()
     if (stored === null) return
-    if (level > stored) {
+    const since = from.current ?? stored
+    if (!since || level <= since || (from.current === null && document.visibilityState !== 'visible')) {
+      from.current = null
       rememberLevel(level)
-      if (stored && document.visibilityState === 'visible') pending.current = { level, from: pending.current?.from ?? stored }
+      return
     }
-    if (pending.current === null) return
+    from.current = since
     // Уровень обычно приходит вместе с наградой (монетки летят к счётчику,
-    // закрывается шторка операции) — даём им доиграть, потом праздник.
-    const id = setTimeout(() => {
-      setShown(pending.current)
-      pending.current = null
-    }, 900)
+    // закрывается шторка операции) — даём им доиграть, потом праздник. Идёт
+    // обучение или человек уже открыл другую шторку — ждём, пока закончит.
+    let id = 0
+    const show = () => {
+      if (document.body.hasAttribute('data-touring') || document.querySelector('[aria-modal="true"]')) {
+        id = window.setTimeout(show, 500)
+        return
+      }
+      from.current = null
+      // Пока ждали, пришла облачная копия (она запомнила уровень) и в ней его награда
+      // уже забрана — отпраздновали на другом телефоне.
+      if ((seenLevel() ?? 0) >= level && useStore.getState().prizes.includes(`l:${level}`)) return
+      rememberLevel(level)
+      setShown({ level, from: since })
+    }
+    id = window.setTimeout(show, 900)
     return () => clearTimeout(id)
   }, [level])
 

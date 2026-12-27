@@ -414,6 +414,16 @@ export function doubledRewards(local: Data, cloud: Data, base: Data, r: OnceRewa
   return { xp, coins }
 }
 
+/** Есть ли разовая награда (задание, окошко, «Путь», «Неделя»), полученная только здесь. */
+function claimedOnlyHere(local: Data, cloud: Data, base: Data): boolean {
+  return ['claimedQuests', 'advent', 'prizes'].some((k) => {
+    const mine = local[k]
+    if (!Array.isArray(mine)) return false
+    const has = (list: unknown, id: unknown) => Array.isArray(list) && list.includes(id)
+    return mine.some((id) => !has(base[k], id) && !has(cloud[k], id))
+  })
+}
+
 /** Массив без дырок: у такого canonical — ровно столько значений, сколько элементов. */
 function dense(x: unknown[]): boolean {
   for (let j = 0; j < x.length; j++) if (!(j in x)) return false
@@ -472,16 +482,21 @@ export function mergeStates(
   }
   if (rewards) {
     const dup = doubledRewards(local, cloud, base.scalars, rewards)
-    // Только где счётчик и правда сложил обе стороны; пришли к одному числу —
-    // награда уже одна.
-    const summed = (k: string) => {
+    // Приращения обеих сторон минус задвоенное. Числа совпали — обычно это одна и та
+    // же награда, и трогать нечего. Но разные награды бывают одной цены («Путь» — по
+    // 20 монет за уровень, «Неделя» — по 40 опыта): здесь забрали то, чего в облаке
+    // нет, — складываем и тогда, иначе одна из них пропала бы.
+    const fresh = claimedOnlyHere(local, cloud, base.scalars)
+    const sum = (k: string, dup: number) => {
       const [l, c, b] = [local[k], cloud[k], base.scalars[k]]
-      return num(l) && num(c) && num(b) && l !== c && l !== b && c !== b
+      // Обе стороны на месте (забрал и потратил поровну) — изменений не видно, не гадаем.
+      if (!num(l) || !num(c) || !num(b) || (l === c && (!fresh || l === b))) return
+      merged[k] = Math.max(0, l + c - b - dup)
     }
-    if (dup.xp > 0 && summed('bonusXp')) merged.bonusXp = Math.max(0, (merged.bonusXp as number) - dup.xp)
+    sum('bonusXp', dup.xp)
     // Монеты — в обе стороны: задвоенный подарок вычитаем, задвоенную оплату
     // пропущенного окошка возвращаем.
-    if (dup.coins !== 0 && summed('coins')) merged.coins = Math.max(0, (merged.coins as number) - dup.coins)
+    sum('coins', dup.coins)
   }
   return { merged, differs: !sameData(merged, cloud) }
 }
