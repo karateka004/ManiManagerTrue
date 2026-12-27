@@ -35,6 +35,49 @@ export interface ReleaseNote {
 /** Новые записи — сверху. */
 export const RELEASES: ReleaseNote[] = [
   {
+    version: '3.0.0',
+    date: '2027-01-18',
+    title: { ru: 'Новый «Прогресс»: 30 уровней', en: 'New Progress: 30 levels' },
+    items: [
+      {
+        text: {
+          ru: 'Было 10 уровней, стало 30. За Императором начинается небо: Луна, Солнце, Созвездие и Галактика. Твой опыт и всё заработанное на месте.',
+          en: '10 levels became 30. The sky starts after Emperor: Moon, Sun, Constellation and Galaxy. Your XP and everything you earned stay with you.',
+        },
+      },
+      {
+        text: {
+          ru: '«Путь»: все уровни и награды видно заранее. Есть новые обложки, рамки и титулы, которых нет в Магазине.',
+          en: '“Path”: see every level and reward in advance, including covers, frames and titles you can’t buy in the Shop.',
+        },
+      },
+      {
+        text: {
+          ru: '«Неделя»: награды за 3, 5 и 7 дней с записями и небольшое испытание. Каждый понедельник заново.',
+          en: '“Week”: rewards for 3, 5 and 7 days with entries, plus a small challenge. Starts fresh every Monday.',
+        },
+      },
+      {
+        text: {
+          ru: 'В рейтинге появилась доска недели. Все начинают с нуля, а ещё видно, кто рядом с тобой и сколько записей до него.',
+          en: 'The leaderboard now has a weekly board. Everyone starts from zero, and you see who’s next to you and how many entries away.',
+        },
+      },
+      {
+        text: {
+          ru: 'Магазин стал витриной: вещи стоят на полках, а перед покупкой видно, как они смотрятся на тебе. Шесть новинок. Скидка «Витрины дня» действует везде, где видно вещь.',
+          en: 'The Shop is now a real showcase: items on shelves, with a preview on you before you buy. Six new items. The daily discount applies wherever you see the item.',
+        },
+      },
+      {
+        text: {
+          ru: 'Импорт файла больше не добавляет опыт: уровни растут от записей. Всё, что начислено раньше, остаётся.',
+          en: 'Importing a file no longer adds XP: levels grow from your own entries. Anything earned before stays.',
+        },
+      },
+    ],
+  },
+  {
     version: '2.18.0',
     date: '2026-12-21',
     title: { ru: 'Бюджет с обязательными платежами', en: 'Budget with bills' },
