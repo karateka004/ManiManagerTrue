@@ -14,7 +14,6 @@ import {
   type Dispatch,
   type SetStateAction,
 } from 'react'
-import { Coins } from 'lucide-react'
 import {
   useStore,
   selectCategoriesUsed,
@@ -34,7 +33,6 @@ import {
   type ReferralFriend,
 } from '../lib/api'
 import { useLevel } from '../components/LevelBar'
-import { LEVELS } from '../lib/levels'
 import {
   QUESTS,
   questBoard,
@@ -42,38 +40,38 @@ import {
   limitedQuest,
   openLimited,
   boardCooling,
-  BOARD_SIZE,
+  type QuestDef,
   type QuestProgress,
 } from '../lib/quests'
 import { useT } from '../lib/i18n'
-import '../lib/dict/items'
 import '../lib/dict/progress'
-import { Group } from '../components/ui/Group'
 import { StreakTile } from '../components/rewards/StreakTile'
-import { Tile, TileBadge } from '../components/ui/Tile'
+import { Tile } from '../components/ui/Tile'
 import { QuestRows } from '../components/rewards/QuestRow'
 import { LimitedQuestCard } from '../components/rewards/LimitedQuest'
 import { showToast } from '../lib/toast'
 import { ReferralBlock } from '../components/rewards/ReferralBlock'
 import { ShopScreen } from './Shop'
 import { LevelRewardsScreen } from './LevelRewards'
-import { DAILY_DISCOUNT_PCT, LEVEL_REWARDS } from '../lib/rewards'
-import { RewardBadge } from '../components/rewards/RewardBadge'
-import { Odometer } from '../components/ui/Odometer'
-import { flyCoins, floatText, replay } from '../lib/fx'
+import { LevelHero } from '../components/progress/LevelHero'
+import { WeekCard } from '../components/progress/WeekCard'
+import { WelcomeBack } from '../components/progress/WelcomeBack'
+import { PathTile, ShopTile } from '../components/progress/Tiles'
+import { useHubT } from '../components/progress/text'
+import { celebrate } from '../components/progress/bits'
 import { useBackButton } from '../lib/useBackButton'
 import { onRewardsReset, requestAdventFocus, rewardsNav, type RewardsScreen } from '../lib/rewardsNav'
-import { useHeroSkin } from '../lib/useHeroSkin'
 import { TabActiveContext, useTabActive } from '../lib/tabActive'
 import { festive, daysToNewYear } from '../lib/season'
 import { useSeason } from '../components/advent/useSeason'
 import { AdventTile } from '../components/advent/AdventHub'
-import { Bullfinch, FestiveSky, Garland } from '../components/advent/Festive'
+import { Bullfinch, FestiveSky } from '../components/advent/Festive'
 import { useAdventT } from '../components/advent/text'
 import { TreePine } from 'lucide-react'
 // Плитки, блик, жетон, особое задание — CSS вкладки (раньше в стартовом); до advent.css, как и было.
 import '../styles/progress.css'
 import '../styles/advent.css'
+import '../styles/pg-hub.css'
 
 // Таблица лидеров — отдельным чанком, грузится по первому открытию.
 const LeaderboardSheet = lazy(() => import('../components/LeaderboardSheet').then((m) => ({ default: m.LeaderboardSheet })))
@@ -105,6 +103,8 @@ const TabShownContext = createContext(true)
  */
 export function RewardsPage({ onAdd, onAsk }: HostProps = {}) {
   const tabShown = useTabActive()
+  const shownNow = useRef(tabShown)
+  shownNow.current = tabShown
   // Вложенный экран вкладки: Магазин или Титулы. `enter` — как он появился:
   // вглубь (справа), назад на хаб (слева, как в нативной навигации) или без
   // своей анимации — когда вкладка просто открылась заново.
@@ -121,7 +121,11 @@ export function RewardsPage({ onAdd, onAsk }: HostProps = {}) {
   useEffect(
     () =>
       onRewardsReset((next) =>
-        setView((v) => (v.screen === next ? v : { screen: next, enter: next === 'hub' ? 'back' : 'deep' })),
+        setView((v) => {
+          if (v.screen === next) return v
+          if (v.screen === 'hub' && shownNow.current) rewardsNav.hubScroll = window.scrollY
+          return { screen: next, enter: next === 'hub' ? 'back' : 'deep' }
+        }),
       ),
     [],
   )
@@ -179,23 +183,25 @@ export function RewardsPage({ onAdd, onAsk }: HostProps = {}) {
 }
 
 /**
- * Хаб «Прогресса»: уровень, серия, магазин, рейтинг, задания, друзья.
+ * Хаб «Прогресса» (3.0): уровень → «Неделя» → четыре плитки → задания → друзья.
  * memo: переход в Магазин и обратно меняет только видимость — хаб не перерисовывается.
  *
- * 2.0: вместо бенто-плиток 2×2 с нарисованными обложками — одна группа строк, и
- * у каждой строки справа данные: сколько монет, какое место, сколько титулов.
- * Картинка на плитке ничего не сообщала, а за цифрой приходили — и её как раз
- * не было видно.
+ * Уровень, «Неделя» и плитки с монетами подписаны на стор сами (components/progress):
+ * страницу перерисовывают только задания, друзья и сезон.
+ *
+ * До первой записи экран простой: уровень, одно задание с кнопкой и плитки.
+ * «Неделя», друзья и остальные задания приходят вместе с первой записью —
+ * новичку с нулями они только закрывали то единственное, что стоит сделать.
  */
 const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps & { onOpen: (screen: RewardsScreen) => void }) {
   const t = useT()
   const at = useAdventT()
+  const h = useHubT()
   // Новогодний сезон: праздничный вид, а в декабре окошко адвента вместо «Серии дня».
   const { s: sea, now: seaNow } = useSeason()
   const fest = festive(sea)
   // Число записей, а не сам список: правка записи заданиям и уровню не важна.
   const txCount = useStore((s) => s.transactions.length)
-  const coins = useStore((s) => s.coins)
   const claimedQuests = useStore((s) => s.claimedQuests)
   const claimQuest = useStore((s) => s.claimQuest)
   const track = useStore((s) => s.track)
@@ -207,8 +213,6 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
   const logDays = useStore(selectLogDayStreak)
   const goalsReached = useStore(selectGoalsReached)
   const budgetKept = useStore(selectBudgetMonthKept)
-  const lvl = useLevel()
-  const skin = useHeroSkin()
   const reconcileReferralRewards = useStore((s) => s.reconcileReferralRewards)
 
   // Вкладка может быть отрисована скрытой рядом с открытой (свайп, см. App):
@@ -237,7 +241,6 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
       .then((r) => { if (r && seq === subSeq.current) setSub((p) => (sameSub(p, r) ? p : r)) })
       .catch(() => {})
   }
-  const equipped = useStore((s) => s.equipped)
   const metrics = {
     transactions: txCount,
     referrals: referral?.count ?? 0,
@@ -256,34 +259,28 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
   // на борде есть перезаряжающийся слот (без тика таймер замер бы).
   const [now, setNow] = useState(() => Date.now())
   const cooling = boardCooling(questClaims, now)
-  const mainSlots = questBoard(metrics, claimedQuests, questClaims, 'main', now)
-  const specialSlots = questBoard(metrics, claimedQuests, questClaims, 'special', now)
-  const mainLeft = questsLeft(claimedQuests, 'main')
-  const claimable = mainSlots.filter((s) => s.kind === 'quest' && s.quest.claimable).length
-  const claimableSpecial = specialSlots.filter((s) => s.kind === 'quest' && s.quest.claimable).length
-  // Готовых два и больше — одна брендовая «Забрать всё», у строк кнопки тихие.
-  const manyReady = claimable + claimableSpecial >= 2
+  const fresh = txCount === 0
+  const board = questBoard(metrics, claimedQuests, questClaims, 'main', now)
+  // Новичку — готовое (терять заработанное нельзя) и одно ближайшее: первая запись.
+  const mainSlots = fresh
+    ? board.filter((s, i, all) => s.kind === 'quest' && (s.quest.claimable || i === all.findIndex((x) => x.kind === 'quest' && !x.quest.claimable)))
+    : board
+  const ready = mainSlots.filter((s) => s.kind === 'quest' && s.quest.claimable).length
+  // Сколько ещё впереди, кроме показанных: пул конечный, это честно сказать.
+  const more = questsLeft(claimedQuests, 'main') - mainSlots.length
 
-  // Награда — с полётом монеток к счётчику «Магазина» и всплывающим «+XP».
-  // Опыт вырос (забрал задание или серию) — жетон уровня подпрыгивает.
-  const badgeRef = useRef<HTMLDivElement>(null)
-  const prevXp = useRef(lvl.xp)
-  useEffect(() => {
-    if (lvl.xp > prevXp.current) replay(badgeRef.current, 'badge-bump')
-    prevXp.current = lvl.xp
-  }, [lvl.xp])
-
-  const celebrate = (from: Element | null, xp: number, coins: number) => {
-    if (!from) return
-    floatText(from, `+${xp} XP`)
-    if (coins > 0) flyCoins(from, Math.min(9, 3 + Math.round(coins / 5)))
-  }
-
-  const onClaim = (q: QuestProgress, from: Element | null = null) => {
-    if (!q.claimable) return
+  const onClaim = (list: QuestProgress[], from: Element) => {
+    const got = list.filter((q) => q.claimable)
+    if (got.length === 0) return
     hapticNotify('success')
-    celebrate(from, q.def.xp, q.def.coins)
-    claimQuest(q.def.id, q.def.xp, q.def.coins)
+    celebrate(from, got.reduce((n, q) => n + q.def.xp, 0), got.reduce((n, q) => n + q.def.coins, 0))
+    for (const q of got) claimQuest(q.def.id, q.def.xp, q.def.coins)
+  }
+  const onFriendClaim = (q: QuestDef, from: Element) => {
+    if ((referral?.count ?? 0) < q.goal) return
+    hapticNotify('success')
+    celebrate(from, q.xp, q.coins)
+    claimQuest(q.id, q.xp, q.coins)
   }
 
   // Подписка: открыть канал и через момент перепроверить членство.
@@ -319,26 +316,11 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
       })
   }
 
-  // Всё готовое к получению — одним нажатием: восемь одинаковых зелёных
-  // «Забрать» подряд превращали список в стену кнопок.
-  const claimAllRef = useRef<HTMLButtonElement>(null)
-  const claimAll = () => {
-    const ready = [...mainSlots, ...specialSlots]
-      .filter((s): s is Extract<typeof s, { kind: 'quest' }> => s.kind === 'quest' && s.quest.claimable)
-      .map((s) => s.quest)
-    if (ready.length === 0) return
-    hapticNotify('success')
-    const xp = ready.reduce((sum, q) => sum + q.def.xp, 0)
-    const coinsSum = ready.reduce((sum, q) => sum + q.def.coins, 0)
-    celebrate(claimAllRef.current, xp, coinsSum)
-    for (const q of ready) claimQuest(q.def.id, q.def.xp, q.def.coins)
-  }
-
-  const openShop = () => {
+  const openShop = useCallback(() => {
     track('open_achievements')
     onOpen('shop')
-  }
-  const openTitles = () => onOpen('titles')
+  }, [track, onOpen])
+  const openPath = useCallback(() => onOpen('titles'), [onOpen])
   // Плитка «Адвент» — к календарю ниже на этом же экране.
   const openAdvent = () => {
     track('open_advent')
@@ -347,17 +329,21 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
 
   const openLeaderboard = () => { track('open_leaderboard'); setLeaderboardOpen(true) }
 
-  // Титулы уровня: сколько получено и сколько можно забрать прямо сейчас. Условий
-  // два — уровень и рекорд серии; раньше счётчик смотрел только на уровень и
-  // обещал новичку «+1», который на экране титулов оказывался закрытым.
-  const owned = useStore((s) => s.owned)
-  const titlesOwned = LEVEL_REWARDS.filter((r) => owned.includes(r.id)).length
-  const titlesReady = LEVEL_REWARDS.filter(
-    (r) => !owned.includes(r.id) && lvl.level >= r.unlockLevel && streak.best >= (r.unlockDays ?? 0),
-  ).length
-
   // Отсчёт до Нового года — до 31 декабря; в январе шапка просто поздравляет.
   const nyDays = sea.phase === 'teaser' || sea.phase === 'live' ? daysToNewYear(seaNow) : 0
+
+  // Всё выполнено — блока нет вовсе.
+  const quests = mainSlots.length > 0 && (
+    <section className="card mx-4 mt-4 overflow-hidden" data-quests>
+      <div className="flex items-baseline justify-between gap-3 px-4 pb-1 pt-3.5">
+        <h2 className="text-[16px] font-bold leading-tight text-ink">{t('profile.quests')}</h2>
+        {!fresh && more > 0 && ready < 2 && <span className="caption text-ink-muted">{t('quest.left', { n: more })}</span>}
+      </div>
+      <div>
+        <QuestRows slots={mainSlots} now={now} t={t} onClaim={onClaim} onAction={onSubscribe} onAdd={onAdd} />
+      </div>
+    </section>
+  )
 
   return (
     <div className="relative isolate pb-28">
@@ -365,16 +351,8 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
         recheckSub={recheckSub}
         setReferral={setReferral}
         reconcileReferralRewards={reconcileReferralRewards}
-        profile={{
-          xp: lvl.xp,
-          level: lvl.level,
-          ops: txCount,
-          coins,
-          streakBest: streak.best,
-          title: equipped.title,
-          frame: equipped.frame,
-          accent: equipped.accent,
-        }}
+        ops={txCount}
+        streakBest={streak.best}
         cooling={cooling}
         questClaims={questClaims}
         setNow={setNow}
@@ -403,83 +381,25 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
         )}
       </div>
 
-      {/* Уровень. Монеты и серия отсюда ушли в строки ниже — там у них есть
-          действие, а в герое они были третьим и четвёртым числом на плашке.
-          В новогодний сезон по верхнему краю висит гирлянда. */}
+      {!fresh && <WelcomeBack onAdd={onAdd} />}
+
       {/* Снегирь сидит на краю карты, у крючка гирлянды: у карты overflow
           hidden (обложки), поэтому он снаружи — в обёртке. */}
       <div className="relative">
-      {fest && <Bullfinch className="hub-bullfinch" />}
-      <div
-        data-tour="level"
-        className={`hero-surface mx-4 overflow-hidden rounded-4xl p-5 ${fest ? 'mt-5 pt-8' : 'mt-3'} ${skin}`}
-      >
-        {fest && <Garland />}
-        <div className="flex items-center justify-between gap-3">
-          <div className="flex min-w-0 items-center gap-3">
-            {/* Жетон цветной (как в 2.0 — «стеклянный» из первой сборки 2.1 читался
-                как выключенный). При открытии «приземляется», при начислении опыта
-                подпрыгивает, и по нему пробегает блик (перемонтаж по key). */}
-            <div ref={badgeRef} className="badge-land shrink-0">
-              <RewardBadge key={lvl.xp} level={lvl.level} size={44} shine />
-            </div>
-            <div className="min-w-0 leading-tight">
-              <div className="truncate text-lg font-extrabold">{t('level.t' + lvl.level)}</div>
-              <div className="caption mt-0.5 whitespace-nowrap text-white/60">
-                {t('profile.level', { level: lvl.level, max: LEVELS.length })}
-              </div>
-            </div>
-          </div>
-          <div className="flex shrink-0 items-baseline gap-1">
-            <span className="text-[28px] font-extrabold leading-none tabular-nums max-[359px]:text-[24px]">
-              <Odometer text={lvl.xp.toLocaleString('ru-RU')} />
-            </span>
-            <span className="caption text-white/60">XP</span>
-          </div>
-        </div>
-
-        {/* Полоса — обычный div с CSS-переходом: число на ней — данные, и
-            застрять на нулевой ширине из-за остановленного rAF она не должна. */}
-        <div className="mt-5 h-1.5 w-full overflow-hidden rounded-full bg-white/15">
-          <div
-            className="grow-x h-full rounded-full bg-white transition-[width] duration-700"
-            style={{ width: `${Math.round(lvl.ratio * 100)}%` }}
-          />
-        </div>
-        <div className="caption mt-2 tabular-nums text-white/70">
-          {lvl.isMax
-            ? t('profile.max_level')
-            : t('profile.xp_progress', { into: lvl.xpIntoLevel, need: lvl.xpForLevel, toNext: lvl.toNext })}
-        </div>
-      </div>
+        {fest && <Bullfinch className="hub-bullfinch" />}
+        <LevelHero fest={fest} onOpen={openPath} />
       </div>
 
-      {/* Плитки 2×2: Магазин · Рейтинг · Серия · Титулы. В 2.0 их заменили
-          строками, в 2.1 вернули — с живыми сценами и с данными на каждой. */}
+      {fresh ? quests : <WeekCard onAdd={onAdd} />}
+
+      {/* Плитки 2×2: Магазин · Рейтинг · Серия · Путь — с живыми сценами и данными. */}
       <div className="stagger mx-4 mt-4 grid grid-cols-2 gap-3">
-        <Tile
-          scene="coins"
-          festive={fest}
-          accent="amber"
-          title={t('shop.title')}
-          // Неразрывные пробелы: на 320 px «−30%» не отрывается от «Витрина дня».
-          subtitle={t('shop.featured') + '\u00a0·\u00a0−' + DAILY_DISCOUNT_PCT + '%'}
-          badge={
-            <TileBadge>
-              {/* Сюда прилетают монетки после «Забрать» (data-coin-target). */}
-              <span data-coin-target className="inline-flex items-center gap-1">
-                <Coins size={12} strokeWidth={2.6} />
-                <Odometer text={coins.toLocaleString('ru-RU')} />
-              </span>
-            </TileBadge>
-          }
-          onClick={openShop}
-        />
+        <ShopTile festive={fest} onOpen={openShop} />
         <Tile
           scene="podium"
           festive={fest}
           accent="sky"
-          title={t('profile.leaderboard')}
+          title={h('tile.rating')}
           subtitle={
             rank
               ? rank.total >= rank.rank
@@ -491,19 +411,7 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
         />
         {/* В декабре — окошко адвента: оно засчитывает и день серии. */}
         {sea.phase === 'live' ? <AdventTile onOpen={openAdvent} /> : <StreakTile festive={fest} />}
-        <Tile
-          scene="crown"
-          festive={fest}
-          accent="violet"
-          title={t('lvlrew.title')}
-          subtitle={t('progress.of', { n: titlesOwned, total: LEVEL_REWARDS.length })}
-          badge={
-            titlesReady > 0 ? (
-              <TileBadge className="text-brand-600 dark:text-brand-300">+{titlesReady}</TileBadge>
-            ) : undefined
-          }
-          onClick={openTitles}
-        />
+        <PathTile festive={fest} onOpen={openPath} />
       </div>
 
       {/* Адвент-календарь: с 24 ноября (окошки закрыты) по 14 января. */}
@@ -523,40 +431,9 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
         />
       )}
 
-      <Group
-        className="mx-4 mt-6"
-        title={t('profile.quests')}
-        action={
-          manyReady ? (
-            <button
-              ref={claimAllRef}
-              type="button"
-              onClick={claimAll}
-              className="press sheen -my-1 rounded-full bg-brand-500 px-3 py-1 text-[13px] font-bold text-white"
-            >
-              {t('quest.claim_all', { n: claimable + claimableSpecial })}
-            </button>
-          ) : claimable > 0 ? (
-            <span className="font-semibold text-brand-600 dark:text-brand-300">
-              {t('profile.claimable', { n: claimable })}
-            </span>
-          ) : mainLeft > BOARD_SIZE ? (
-            t('quest.left', { n: Math.max(0, mainLeft - mainSlots.length) })
-          ) : undefined
-        }
-      >
-        <QuestRows slots={mainSlots} now={now} t={t} onClaim={onClaim} onAction={onSubscribe} quiet={manyReady} />
-      </Group>
+      {!fresh && quests}
 
-      {/* Друзья: задания за приглашения, ссылка и кто уже пришёл. Пустой борд
-          приглашений не показываем — под заголовком «Друзья» фраза «все задания
-          выполнены» читалась бы как ошибка. */}
-      <ReferralBlock
-        count={referral?.count ?? null}
-        friends={referral?.friends ?? []}
-        quests={specialSlots.length > 0 && <QuestRows slots={specialSlots} now={now} t={t} onClaim={onClaim} quiet={manyReady} />}
-        t={t}
-      />
+      {!fresh && <ReferralBlock count={referral?.count ?? null} friends={referral?.friends ?? []} onClaim={onFriendClaim} />}
 
       <Suspense fallback={null}>
         {seenLeaderboard.current && <LeaderboardSheet open={leaderboardOpen} onClose={() => setLeaderboardOpen(false)} />}
@@ -591,8 +468,6 @@ function useMyRank() {
   return rank
 }
 
-type ProfileStats = Parameters<typeof submitProfile>[0]
-
 /**
  * То, что «Прогресс» делает, только пока он на экране (хаб или его под-экран):
  * проверка подписок, друзья, профиль в рейтинге, тик перезарядки заданий.
@@ -607,7 +482,8 @@ function RewardsWhenShown({
   recheckSub,
   setReferral,
   reconcileReferralRewards,
-  profile,
+  ops,
+  streakBest,
   cooling,
   questClaims,
   setNow,
@@ -615,7 +491,8 @@ function RewardsWhenShown({
   recheckSub: () => void
   setReferral: Dispatch<SetStateAction<{ count: number; friends: ReferralFriend[] } | null>>
   reconcileReferralRewards: (count: number) => void
-  profile: ProfileStats
+  ops: number
+  streakBest: number
   cooling: boolean
   questClaims: Record<string, number>
   setNow: Dispatch<SetStateAction<number>>
@@ -649,7 +526,9 @@ function RewardsWhenShown({
   }, [active, setReferral, reconcileReferralRewards])
 
   // Закрепляем статистику участника в таблице лидеров (только геймификация, без сумм).
-  const { xp, level, ops, coins, streakBest, title, frame, accent } = profile
+  const { xp, level } = useLevel()
+  const coins = useStore((s) => s.coins)
+  const { title, frame, accent } = useStore((s) => s.equipped)
   useEffect(() => {
     if (!active || !isBackendConfigured() || !tg.isInTelegram) return
     submitProfile({ xp, level, ops, coins, streakBest, title, frame, accent }).catch(() => {})

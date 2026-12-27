@@ -1,108 +1,176 @@
-import { useState, type ReactNode } from 'react'
-import { copyText } from '../../lib/clipboard'
-import { Send } from 'lucide-react'
-import { buildReferralLink, type ReferralFriend } from '../../lib/api'
-import { REF_REWARD } from '../../store/transactions'
-import { openTelegramLink, hapticTap, hapticSelect } from '../../lib/telegram'
-import { dayjs } from '../../lib/format'
+import { useState } from 'react'
+import { Check, ChevronDown, Link2, Send } from 'lucide-react'
+import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
-import type { TFunc } from '../../lib/i18n'
+import { copyText } from '../../lib/clipboard'
+import { buildReferralLink, type ReferralFriend } from '../../lib/api'
+import { REF_REWARD, useStore } from '../../store/transactions'
+import { openTelegramLink, hapticTap, hapticSelect } from '../../lib/telegram'
+import { useT } from '../../lib/i18n'
 import '../../lib/dict/progress'
-import { Group, Row } from '../ui/Group'
+import { QUESTS, type QuestDef } from '../../lib/quests'
+import { Row } from '../ui/Group'
 import { showToast } from '../../lib/toast'
 import { MASK } from '../../lib/clarity'
+import { friendsWord, useHubT } from '../progress/text'
 
 // «2 дня назад» у друга — единственное место с fromNow: плагин едет с «Прогрессом»,
 // а не в стартовом чанке (раньше расширялся в lib/format).
 dayjs.extend(relativeTime)
 
+/** Отметки 1 · 3 · 5 друзей — те же задания-приглашения, просто на одной линии. */
+const MARKS = QUESTS.filter((q) => q.group === 'special').sort((a, b) => a.goal - b.goal)
+const TOP = MARKS[MARKS.length - 1].goal
+
+/** Доля нити: между отметками — пропорционально числу друзей. */
+function threadOf(count: number): number {
+  let i = MARKS.findIndex((m) => m.goal > count)
+  if (i < 0) i = MARKS.length
+  if (i === 0) return 0
+  if (i === MARKS.length) return 1
+  const a = MARKS[i - 1].goal
+  return (i - 1 + (count - a) / (MARKS[i].goal - a)) / (MARKS.length - 1)
+}
+
 /**
- * Друзья: задания за приглашения, ссылка и список присоединившихся — одной
- * группой.
- *
- * 2.0: раньше это были два раздела подряд — «Спешел» с тремя карточками
- * заданий и «Пригласить друзей» с кнопками. По сути одно и то же действие,
- * разнесённое на два заголовка, причём «Спешел» не объяснял, что внутри.
- * Задания приходят сюда готовыми строками (`quests`), чтобы логика борда
- * осталась на странице.
+ * Друзья: три отметки, одна кнопка и список пришедших складкой. Раньше это были
+ * три отдельных задания, абзац и две кнопки — самый длинный блок экрана для
+ * того, чем пользуются раз в месяц.
  */
 export function ReferralBlock({
-  count,
+  count: loaded,
   friends,
-  quests,
-  t,
+  onClaim,
 }: {
+  /** Засчитанные друзья; null — ещё не знаем (нет сети, не в Telegram). */
   count: number | null
   friends: ReferralFriend[]
-  quests: ReactNode
-  t: TFunc
+  onClaim: (q: QuestDef, from: Element) => void
 }) {
-  const [copied, setCopied] = useState(false)
+  const t = useT()
+  const h = useHubT()
+  const lang = useStore((s) => s.lang)
+  const claimed = useStore((s) => s.claimedQuests)
+  const [open, setOpen] = useState(false)
+  // Забранная отметка — точно достигнутая, даже если ответа сервера ещё нет.
+  const count = Math.max(loaded ?? 0, ...MARKS.filter((m) => claimed.includes(m.id)).map((m) => m.goal))
   const link = buildReferralLink()
 
   const share = () => {
     hapticTap()
-    const text = t('share.text')
-    openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(text)}`)
+    openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(t('share.text'))}`)
   }
-
   const copy = async () => {
     hapticSelect()
-    if (await copyText(link)) {
-      setCopied(true)
-      setTimeout(() => setCopied(false), 1500)
-      showToast({ icon: 'link', text: t('toast.link_copied'), sub: link.replace(/^https?:\/\//, '') })
-    } else {
-      // Не вышло ни одним способом — говорим об этом и подсказываем выход.
-      showToast({ icon: 'link', text: t('toast.copy_failed'), sub: t('toast.copy_failed_sub') })
-    }
+    if (await copyText(link)) showToast({ icon: 'link', text: t('toast.link_copied'), sub: link.replace(/^https?:\/\//, '') })
+    // Не вышло ни одним способом — говорим об этом и подсказываем выход.
+    else showToast({ icon: 'link', text: t('toast.copy_failed'), sub: t('toast.copy_failed_sub') })
   }
 
   return (
-    <Group
-      className="mx-4 mt-6"
-      title={t('profile.invite_friends')}
-      action={count !== null && count > 0 ? t('profile.invited', { n: count }) : undefined}
-    >
-      {quests}
+    <section className="card mx-4 mt-4 overflow-hidden" data-friends>
+      <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 pt-3.5">
+        <h2 className="text-[16px] font-bold leading-tight text-ink">{h('fr.title')}</h2>
+        <span className="caption tabular-nums text-ink-muted">
+          {count > TOP ? h('fr.mark', { n: count, word: friendsWord(lang, count) }) : h('fr.of', { n: count, total: TOP })}
+        </span>
+      </div>
 
-      <div className="row">
-        <div className="row-main flex-col items-stretch gap-3">
-          <p className="caption leading-snug text-ink-muted">{t('profile.invite_text')}</p>
-          <div className="flex gap-2">
-            <button
-              type="button"
-              onClick={share}
-              className="press flex flex-1 items-center justify-center gap-2 rounded-full bg-brand-500 px-4 py-2.5 text-[14px] font-bold text-white"
-            >
-              <Send size={16} strokeWidth={2.2} />
-              {t('profile.share')}
-            </button>
-            <button
-              type="button"
-              onClick={copy}
-              className="press rounded-full bg-surface-sunken px-4 py-2.5 text-[14px] font-bold text-ink"
-            >
-              {copied ? t('profile.copied') : t('profile.copy')}
-            </button>
-          </div>
+      <div className="relative px-4 pt-3">
+        <div className="relative grid grid-cols-3">
+          <span className="pgh-strap" aria-hidden>
+            <i style={{ transform: `scaleX(${threadOf(count)})` }} />
+          </span>
+          {MARKS.map((m) => {
+            const taken = claimed.includes(m.id)
+            const ready = !taken && count >= m.goal
+            return (
+              <div key={m.id} className="flex min-w-0 flex-col items-center gap-1 text-center" data-friend-mark={taken ? 'taken' : ready ? 'ready' : 'ahead'}>
+                <span
+                  className={`relative flex h-11 w-11 items-center justify-center rounded-full text-[15px] font-bold ${
+                    taken ? 'bg-brand-600 text-white' : ready ? 'pgh-node-ready bg-surface-raised text-ink' : 'pgh-node bg-surface-raised text-ink-muted'
+                  }`}
+                  aria-hidden
+                >
+                  {taken ? <Check size={18} strokeWidth={2.8} /> : m.goal}
+                </span>
+                <span className="caption-sm font-semibold text-ink">{h('fr.mark', { n: m.goal, word: friendsWord(lang, m.goal) })}</span>
+                {ready ? (
+                  <button
+                    type="button"
+                    onClick={(e) => onClaim(m, e.currentTarget)}
+                    className="press sheen rounded-full bg-brand-600 px-3 py-1.5 text-[13px] font-bold text-white"
+                  >
+                    {h('claim')}
+                  </button>
+                ) : (
+                  <span className="caption-sm tabular-nums text-ink-muted">{taken ? h('fr.got') : `+${m.xp} XP`}</span>
+                )}
+              </div>
+            )
+          })}
+        </div>
+        <p className="caption mt-3 leading-snug text-ink-muted">{h('fr.each', { xp: REF_REWARD.xp, coins: REF_REWARD.coins })}</p>
+        <div className="mb-3.5 mt-3 flex gap-2">
+          <button
+            type="button"
+            onClick={share}
+            className="press flex min-w-0 flex-1 items-center justify-center gap-2 rounded-full bg-surface-sunken px-4 py-2.5 text-[14px] font-bold text-ink"
+          >
+            <Send size={16} strokeWidth={2.2} aria-hidden />
+            {h('fr.call')}
+          </button>
+          <button
+            type="button"
+            onClick={copy}
+            aria-label={h('fr.copy')}
+            className="press flex w-11 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-ink"
+          >
+            <Link2 size={18} strokeWidth={2.2} aria-hidden />
+          </button>
         </div>
       </div>
 
-      {friends.map((f) => (
-        <Row
-          key={f.id}
-          lead={
-            <span className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-[14px] font-bold text-ink-muted">
-              {(f.name?.[0] ?? '?').toUpperCase()}
-            </span>
-          }
-          title={<span {...MASK}>{f.name}</span>}
-          subtitle={f.username ? <span {...MASK}>@{f.username}</span> : undefined}
-          value={f.pending ? <span className="text-[12px] text-ink-subtle">{t('profile.friend_pending')}</span> : <span className="text-ink-muted">+{REF_REWARD.xp} XP</span>}
-          valueSub={dayjs(f.at).fromNow()}
-        />
-      ))}
-    </Group>
+      {friends.length > 0 && (
+        <>
+          <button
+            type="button"
+            aria-expanded={open}
+            onClick={() => {
+              hapticTap()
+              setOpen((v) => !v)
+            }}
+            className="press-soft flex w-full items-center justify-between gap-3 border-t border-hairline px-4 py-3 text-left text-[14px] font-semibold text-ink"
+          >
+            {h('fr.show', { n: friends.length })}
+            <ChevronDown size={17} strokeWidth={2.4} className={`shrink-0 text-ink-subtle transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+          </button>
+          {open && (
+            <div className="grouped border-t border-hairline">
+              {friends.map((f) => (
+                <Row
+                  key={f.id}
+                  lead={
+                    <span className="mr-3 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-[14px] font-bold text-ink-muted">
+                      {(f.name?.[0] ?? '?').toUpperCase()}
+                    </span>
+                  }
+                  title={<span {...MASK}>{f.name}</span>}
+                  subtitle={f.username ? <span {...MASK}>@{f.username}</span> : undefined}
+                  value={
+                    f.pending ? (
+                      <span className="text-[12px] text-ink-subtle">{t('profile.friend_pending')}</span>
+                    ) : (
+                      <span className="text-ink-muted">+{REF_REWARD.xp} XP</span>
+                    )
+                  }
+                  valueSub={dayjs(f.at).fromNow()}
+                />
+              ))}
+            </div>
+          )}
+        </>
+      )}
+    </section>
   )
 }

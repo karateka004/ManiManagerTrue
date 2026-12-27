@@ -34,6 +34,12 @@ export function resetRewardsNav(top: boolean) {
   for (const l of listeners) l('hub')
 }
 
+/** Открыть «Путь» из хаба (тост «Получено вещей: 3 · Посмотреть»). */
+export function requestPath() {
+  rewardsNav.screen = 'titles'
+  for (const l of listeners) l('titles')
+}
+
 const focusListeners = new Set<() => void>()
 
 /**

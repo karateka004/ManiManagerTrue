@@ -1,7 +1,7 @@
-import { useEffect, useId, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useRef, useState, type CSSProperties } from 'react'
 import { useTabActive } from '../../lib/tabActive'
 
-export type Scene = 'coins' | 'podium' | 'flame' | 'crown' | 'advent'
+export type Scene = 'coins' | 'podium' | 'flame' | 'path' | 'advent'
 
 /**
  * Обложка плитки хаба «Прогресс»: небольшая живая векторная сцена.
@@ -12,12 +12,11 @@ export type Scene = 'coins' | 'podium' | 'flame' | 'crown' | 'advent'
  *
  * Цвет берётся из `--tile-a`, которую задаёт плитка, поэтому обложка следует за
  * темой и за акцентом. Движение — CSS (`.ts-*` в styles/motion.css): при
- * появлении монеты падают стопкой, пьедестал вырастает, корона опускается; дальше
- * тихо живут блёстки, верхняя монета, пламя и сияние. Анимации висят только на
+ * появлении монеты падают стопкой, пьедестал вырастает, знак садится на ремень; дальше
+ * тихо живут блёстки, верхняя монета и пламя. Анимации висят только на
  * обёртках `<g>`: CSS-transform заменил бы собственный transform фигуры.
  */
 export function TileScene({ scene, festive }: { scene: Scene; festive?: boolean }) {
-  const id = useId()
   // Ушли с вкладки — сцена замирает навсегда (новые элементы без анимаций). Иначе
   // её конечные SVG-анимации, оставшись в скрытой вкладке (content-visibility:
   // hidden), держали главный поток в цикле пустых кадров — 120 кадров за 2 с
@@ -41,7 +40,7 @@ export function TileScene({ scene, festive }: { scene: Scene; festive?: boolean 
       {scene === 'coins' && <Coins />}
       {scene === 'podium' && <Podium />}
       {scene === 'flame' && <Flame />}
-      {scene === 'crown' && <Crown id={id} />}
+      {scene === 'path' && <Path />}
       {scene === 'advent' && <Advent />}
       {festive && <Snow />}
     </svg>
@@ -206,32 +205,34 @@ function Snow() {
   )
 }
 
-function Crown({ id }: { id: string }) {
-  // useId отдаёт «:r0:» — двоеточия ломают ссылку url(#…), чистим до буквенно-цифрового
-  const halo = `crown-halo-${id.replace(/[^a-zA-Z0-9]/g, '')}`
+/**
+ * «Путь»: ремень со строчкой, пройденные отверстия и знак ранга на текущем.
+ * Знак — звезда-солнце, золотая при любом акценте, как звезда пьедестала.
+ */
+function Path() {
   return (
     <>
-      <defs>
-        <radialGradient id={halo}>
-          <stop offset="0" stopColor="rgb(var(--tile-a) / 0.36)" />
-          <stop offset="1" stopColor="rgb(var(--tile-a) / 0)" />
-        </radialGradient>
-      </defs>
-      <g className="ts-halo">
-        <circle cx="60" cy="46" r="46" fill={`url(#${halo})`} />
+      <g className="ts-rise" style={d(0)}>
+        <path d="M-6 74 C 22 74, 26 52, 52 52 S 88 30, 130 30" stroke="rgb(var(--tile-a) / 0.42)" strokeWidth="21" />
+        <path d="M-6 66.5 C 20 66.5, 24 44.5, 52 44.5 S 88 22.5, 130 22.5" stroke="rgb(var(--tile-a) / 0.7)" strokeWidth="1.6" strokeDasharray="5 4" />
+        <path d="M-6 81.5 C 24 81.5, 28 59.5, 52 59.5 S 88 37.5, 130 37.5" stroke="rgb(var(--tile-a) / 0.7)" strokeWidth="1.6" strokeDasharray="5 4" />
+        <circle cx="8" cy="72.4" r="4.4" fill="rgb(var(--tile-a) / 0.95)" />
+        <circle cx="27" cy="62" r="4.4" fill="rgb(var(--tile-a) / 0.95)" />
+        <circle cx="84" cy="40.4" r="3.6" fill="rgb(var(--tile-a) / 0.95)" fillOpacity="0.4" />
+        <circle cx="106" cy="32.2" r="3.6" fill="rgb(var(--tile-a) / 0.95)" fillOpacity="0.4" />
       </g>
-      <g className="ts-drop" style={d(60)}>
-        <path d="M16 74 L24 32 L42 52 L60 20 L78 52 L96 32 L104 74 Z" fill="rgb(var(--tile-a) / 0.92)" />
-        <rect x="16" y="72" width="88" height="12" rx="5" fill="rgb(var(--tile-a) / 0.5)" />
-        <g className="ts-twinkle" style={d(700)}>
-          <circle cx="60" cy="62" r="6" fill="rgb(255 255 255 / 0.55)" />
+      <g className="ts-drop" style={d(200)}>
+        <circle cx="54" cy="48" r="17" fill="rgb(var(--tile-a) / 0.95)" />
+        <circle cx="54" cy="48" r="13.4" stroke="rgb(255 255 255 / 0.4)" strokeWidth="1.2" />
+        <g className="ts-twinkle" style={d(1100)}>
+          <path
+            d="M54 38.4 L56.6 44.6 L63.3 45.1 L58.2 49.5 L59.8 56 L54 52.5 L48.2 56 L49.8 49.5 L44.7 45.1 L51.4 44.6 Z"
+            fill="rgb(250 204 21 / 0.95)"
+          />
         </g>
-        <g className="ts-twinkle" style={d(1300)}>
-          <circle cx="38" cy="66" r="4.5" fill="rgb(255 255 255 / 0.45)" />
-        </g>
-        <g className="ts-twinkle" style={d(1900)}>
-          <circle cx="82" cy="66" r="4.5" fill="rgb(255 255 255 / 0.45)" />
-        </g>
+      </g>
+      <g className="ts-twinkle" style={d(500)}>
+        <path d={'M22 24 ' + SPARK_SMALL} fill="rgb(var(--tile-a) / 0.6)" />
       </g>
     </>
   )
