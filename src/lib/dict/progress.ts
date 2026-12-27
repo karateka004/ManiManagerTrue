@@ -9,83 +9,36 @@ import { addDict } from '../i18n'
 addDict({
   /* Навигация / вкладки */
   'rewards.kicker': { ru: 'Уровень и награды', en: 'Level & rewards' },
-  'shop.kicker': { ru: 'Кастомизация', en: 'Customization' },
   'shop.title': { ru: 'Магазин', en: 'Shop' },
   'shop.featured': { ru: 'Витрина дня', en: 'Deal of the day' },
-  'shop.deal_refresh': { ru: 'новая через {time}', en: 'new in {time}' },
-  'shop.kind_card': { ru: 'Обложки', en: 'Cards' },
-  'shop.kind_accent': { ru: 'Палитры', en: 'Palettes' },
-  'shop.kind_frame': { ru: 'Рамки', en: 'Frames' },
-  'shop.kind_title': { ru: 'Титулы', en: 'Titles' },
-  'shop.kind_effect': { ru: 'Эффекты', en: 'Effects' },
-  'shop.new': { ru: 'Новое', en: 'New' },
   'shop.effect_try': {
     ru: 'Играет на первой записи дня и на доходе. Нажми — покажу ещё раз',
     en: 'Plays on your first entry of the day and on income. Tap to replay',
   },
-  'shop.earn': {
-    ru: 'Монеты дают за серию записей, задания и приглашения, а ещё +{n} {word} за первую запись каждого дня.',
-    en: 'Coins come from the logging streak, tasks and invites\u00A0— plus {n} {word} for your first entry each day.',
-  },
   'streak.title': { ru: 'Серия дня', en: 'Daily streak' },
-  'lvlrew.kicker': { ru: 'Награды', en: 'Rewards' },
-  'lvlrew.title': { ru: 'Титулы уровня', en: 'Level titles' },
-  'lvlrew.special': { ru: 'Особые', en: 'Special' },
-  'lvlrew.hint': {
-    ru: 'Титул открывается за уровень И за рекорд серии записей\u00A0— записывай хотя бы одну трату в день. Надень титул в профиль, и его увидят все в таблице лидеров.',
-    en: 'A title unlocks for your level AND your best logging streak\u00A0— log at least one expense a day. Equip a title and everyone will see it on the leaderboard.',
-  },
-  'lvlrew.claim': { ru: 'Забрать', en: 'Claim' },
-  'lvlrew.locked': { ru: 'с {n} ур.', en: 'lvl {n}+' },
-  'lvlrew.locked_days': { ru: 'серия {n}', en: 'streak {n}' },
-  'lvlrew.progress': { ru: 'Получено {n} из {total}', en: 'Claimed {n} of {total}' },
-  'lvlrew.your_level': { ru: 'Твой уровень', en: 'Your level' },
-  'lvlrew.your_days': { ru: 'Рекорд серии', en: 'Best streak' },
-  'lvlrew.streak_value': { ru: '{best} · сейчас {now}', en: '{best} · now {now}' },
-  'lvlrew.days_progress': { ru: 'серия {n}/{need}', en: 'streak {n}/{need}' },
 
   /* Профиль */
-  'profile.max_level': { ru: 'Максимальный уровень — ты легенда', en: 'Max level — you are a legend' },
-  'profile.xp_progress': { ru: '{into} / {need} XP · до след. {toNext}', en: '{into} / {need} XP · {toNext} to next' },
-  'profile.leaderboard': { ru: 'Таблица лидеров', en: 'Leaderboard' },
   'profile.quests': { ru: 'Задания', en: 'Quests' },
-  'profile.claimable': { ru: 'к получению: {n}', en: 'to claim: {n}' },
-  'profile.invite_friends': { ru: 'Пригласить друзей', en: 'Invite friends' },
-  'profile.invited': { ru: 'приглашено: {n}', en: 'invited: {n}' },
-  'profile.invite_text': {
-    ru: 'Делись ссылкой: друг засчитается, когда сделает первую запись, — и тебе XP и бонусы.',
-    en: 'Share your link: a friend counts after their first entry — and you get XP and bonuses.',
-  },
-  'profile.share': { ru: 'Поделиться', en: 'Share' },
-  'profile.copy': { ru: 'Копировать', en: 'Copy' },
-  'profile.copied': { ru: 'Скопировано', en: 'Copied' },
 
   /* Квесты */
   'quest.received': { ru: 'Получено', en: 'Claimed' },
   'quest.claim': { ru: 'Забрать', en: 'Claim' },
   'quest.subscribe': { ru: 'Подписаться', en: 'Subscribe' },
-  'quest.locked_title': { ru: 'Следующее задание', en: 'Next quest' },
-  'quest.locked_desc': { ru: 'Откроется через {time}', en: 'Unlocks in {time}' },
-  'quest.locked_many': { ru: 'Следующие задания · {n}', en: 'Next quests · {n}' },
-  'quest.locked_many_desc': { ru: 'Откроются через {time}', en: 'Unlock in {time}' },
 
   /* Обратный отсчёт до открытия слота */
   'time.hm': { ru: '{h} ч {m} мин', en: '{h} h {m} min' },
   'time.m': { ru: '{m} мин', en: '{m} min' },
   'time.soon': { ru: 'меньше минуты', en: 'less than a minute' },
   'time.dh': { ru: '{d} д {h} ч', en: '{d} d {h} h' },
-  'quest.empty': { ru: 'Все задания выполнены. Новые появятся с обновлениями — загляни позже!', en: 'All quests done. New ones arrive with updates — check back later!' },
   'quest.left': { ru: 'ещё {n} впереди', en: '{n} more ahead' },
   'progress.rank': { ru: '{rank}-е из {total}', en: '#{rank} of {total}' },
   'progress.rank_only': { ru: '{rank}-е место', en: '#{rank}' },
-  'progress.of': { ru: '{n} из {total}', en: '{n} of {total}' },
   'streak.in_row': { ru: '{n} {word} подряд', en: '{n} {word} in a row' },
   'streak.none': { ru: 'Забери день или запиши трату', en: 'Claim today or log an expense' },
   'streak.gift': { ru: 'Подарок за {n} дней подряд', en: 'A gift for a {n}-day streak' },
   'streak.gift_hint': { ru: '{n} из {of} до подарка', en: '{n} of {of} to a gift' },
 
   /* Уведомления внизу экрана */
-  'quest.claim_all': { ru: 'Забрать всё · {n}', en: 'Claim all · {n}' },
 
   /* Новый уровень */
   'toast.link_copied': { ru: 'Ссылка скопирована', en: 'Link copied' },
@@ -152,7 +105,6 @@ addDict({
   'quest.invite_5.desc': { ru: 'Позови пятерых по своей ссылке', en: 'Bring five people via your link' },
 
   /* Шторка «Достижения» (RoadpassSheet) */
-  'roadpass.owned_count': { ru: 'Куплено {n} из {total} наград', en: 'Owned {n} of {total} rewards' },
   'roadpass.streak_record': { ru: 'рекорд {best}', en: 'best {best}' },
 
   /* Остаток на сегодня (дневной лимит из месячного бюджета) */

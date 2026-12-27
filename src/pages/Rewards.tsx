@@ -436,7 +436,7 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
       {!fresh && <ReferralBlock count={referral?.count ?? null} friends={referral?.friends ?? []} onClaim={onFriendClaim} />}
 
       <Suspense fallback={null}>
-        {seenLeaderboard.current && <LeaderboardSheet open={leaderboardOpen} onClose={() => setLeaderboardOpen(false)} />}
+        {seenLeaderboard.current && <LeaderboardSheet open={leaderboardOpen} onClose={() => setLeaderboardOpen(false)} onAdd={onAdd} />}
       </Suspense>
     </div>
   )

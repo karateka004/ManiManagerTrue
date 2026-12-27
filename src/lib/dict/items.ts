@@ -8,17 +8,9 @@ import { addDict } from '../i18n'
 
 addDict({
   /* Навигация / вкладки */
-  'shop.buy': { ru: 'Купить за', en: 'Buy for' },
-  'shop.not_enough_btn': { ru: 'Не хватает {n} {word}', en: '{n} {word} short' },
-  'shop.left_of': { ru: 'останется {left} из {all}', en: '{left} of {all} left after' },
-  'shop.bought': { ru: 'Куплено и надето', en: 'Bought and equipped' },
   'shop.balance': { ru: 'У тебя', en: 'You have' },
 
   /* Новый уровень */
-  'lvlup.kicker_n': { ru: 'Новый уровень · {level}', en: 'Level up · {level}' },
-  'lvlup.title_ready': { ru: 'Титул «{name}» ждёт тебя на «Прогрессе»', en: 'The “{name}” title is waiting for you in Progress' },
-  'lvlup.title_days': { ru: 'Титул «{name}» откроется при серии {n} дней', en: 'The “{name}” title unlocks with a {n}-day streak' },
-  'lvlup.cta': { ru: 'Продолжить', en: 'Continue' },
 
   /* Названия уровней (levels.ts) */
   'level.t1': { ru: 'Новичок', en: 'Novice' },
@@ -233,5 +225,4 @@ addDict({
   /* Имя и уровень рядом с вещами: Профиль, рейтинг, примерка */
   'profile.guest': { ru: 'Гость', en: 'Guest' },
   'profile.level': { ru: 'Уровень {level} из {max}', en: 'Level {level} of {max}' },
-  'lb.level_short': { ru: 'ур.', en: 'lvl' },
 })

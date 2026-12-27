@@ -75,21 +75,6 @@ addDict({
   'profile.top_short': { ru: 'Больше всего', en: 'Top spend' },
 
   /* Лидерборд */
-  'lb.title': { ru: 'Таблица лидеров', en: 'Leaderboard' },
-  'lb.participants': { ru: 'Участников: {n}', en: 'Players: {n}' },
-  'lb.subtitle': { ru: 'Рейтинг участников', en: 'Players ranking' },
-  'lb.by_xp': { ru: 'По XP', en: 'By XP' },
-  'lb.by_refs': { ru: 'По рефералам', en: 'By referrals' },
-  'lb.error': { ru: 'Не удалось загрузить рейтинг. Попробуй позже.', en: 'Could not load ranking. Try later.' },
-  'lb.error_tg': { ru: 'Открой приложение в Telegram, чтобы попасть в рейтинг.', en: 'Open the app in Telegram to join the ranking.' },
-  'lb.empty_xp': { ru: 'Пока пусто — стань первым в рейтинге!', en: 'Empty so far — be the first!' },
-  'lb.empty_refs': { ru: 'Пока никто не приглашал друзей — стань первым!', en: 'Nobody invited friends yet — be the first!' },
-  'lb.me': { ru: 'ты', en: 'you' },
-  'lb.friends': { ru: 'друзей', en: 'friends' },
-  'lb.privacy': {
-    ru: 'В рейтинге — только XP, уровень, монеты и число приглашённых. Суммы доходов и расходов остаются приватными и никуда не отправляются.',
-    en: 'Only XP, level, coins and invite count are ranked. Your income and expense amounts stay private and are never sent.',
-  },
 
   /* История обновлений (раздел в Профиле) */
   'changelog.title': { ru: 'Обновления', en: 'What’s new' },
