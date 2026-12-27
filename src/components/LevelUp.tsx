@@ -59,6 +59,9 @@ export function LevelUpWatcher() {
         return
       }
       from.current = null
+      // Пока ждали, пришла облачная копия (она запомнила уровень) и в ней его награда
+      // уже забрана — отпраздновали на другом телефоне.
+      if ((seenLevel() ?? 0) >= level && useStore.getState().prizes.includes(`l:${level}`)) return
       rememberLevel(level)
       setShown({ level, from: since })
     }
