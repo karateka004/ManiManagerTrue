@@ -141,6 +141,25 @@ const shot = async (page, name) => { if (process.env.SHOTS) await page.screensho
     ok(await d.count() === 0, '320×568: до кнопок вход в ранг прокручивается'); await ctx.close()
   }
   {
+    // Запись подняла до 10-го. Отменили сразу — праздновать нечего; потом настоящий — ждёт открытую шторку.
+    const { ctx, page } = await app(browser, { xp: 7490, seen: 9 })
+    const add = async () => {
+      await page.locator('[data-tour="plus"]').click(); await page.waitForTimeout(700)
+      await page.locator('[data-tour="keypad"] button', { hasText: /^5$/ }).first().click()
+      await page.locator('[data-tour="categories"] button').first().click()
+      await page.locator('[data-tour="save"]').first().click()
+    }
+    const d = page.locator('[data-levelup="10"]')
+    await add(); await page.getByRole('button', { name: /Отменить/ }).click({ timeout: 4000 }); await page.waitForTimeout(2500)
+    ok(await d.count() === 0, 'запись отменили до праздника — его нет')
+    await add(); await page.waitForTimeout(350); await page.locator('[data-tour="plus"]').click(); await page.waitForTimeout(2500)
+    ok(await d.count() === 0 && await page.locator('[data-amount]').count() > 0, 'открыл следующую запись — праздник не поверх шторки')
+    await page.keyboard.press('Escape'); await d.waitFor({ timeout: 4000 }).catch(() => {})
+    ok(await d.count() === 1, 'закрыл шторку — праздник пришёл')
+    await page.reload(); await page.waitForTimeout(3000)
+    ok(await d.count() === 0, 'перезапуск — второй раз не празднуем'); ok(!page.errs.length, 'ошибок нет', page.errs); await ctx.close()
+  }
+  {
     const { ctx, page } = await app(browser, { xp: 10460 })
     await page.locator('[data-tour="tab-profile"]').click(); await page.waitForTimeout(900)
     ok(/Луна · 12-й уровень/.test(await page.locator('.tab-panel:not([data-off])').innerText()), 'Профиль: ранг и уровень'); await shot(page, 'profile'); await ctx.close()
