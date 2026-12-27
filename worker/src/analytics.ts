@@ -32,6 +32,9 @@ import {
 } from './days'
 import { INBOX_PREFIX, type InboxMeta } from './inbox'
 import { BOT_ID_PREFIX, IMPORT_ID_PREFIX, createdAtOf } from '../../shared/stamp'
+import { recordedAt, weekNo, weekStart } from '../../shared/week'
+import { xpRecords } from '../../shared/xp'
+import { levelForXp } from './leaderboard'
 import { SRC_PREFIX, type SourceMeta } from './sources'
 
 /* ------------------------------------------------------------------ */
@@ -114,6 +117,20 @@ export interface UserCard {
   wn?: number
   /** Самый ранний момент создания операции, epoch ms: время от прихода до первой записи. */
   f1?: number
+  /** Операций без опыта: импорт, созданный с WEEK_FROM (shared/xp.ts). Нет поля — ноль. */
+  ix?: number
+  /**
+   * Неделя «Прогресса» для рейтинга (shared/week.ts): номер идущей у человека недели
+   * и записей в каждый её день с понедельника — семь цифр, больше пяти очков не
+   * прибавляют. Записи бота здесь считаются. Нет поля — на этой неделе не записывал.
+   */
+  wk?: number
+  wc?: string
+  /**
+   * Момент последней записи боту в блобе, если она не старше двух недель: у таких
+   * рейтинг досчитывает ещё и очередь бота — только то, что новее.
+   */
+  bt?: number
 }
 
 export interface DataMeta {
@@ -132,6 +149,10 @@ export interface DataMeta {
 
 /** Потолок метаданных KV — 1024 байта. Держимся ниже с запасом. */
 export const META_BUDGET = 950
+
+const utf8 = new TextEncoder()
+/** Размер метаданных так, как его считает KV, — в байтах: кириллица в имени занимает вдвое больше длины строки. */
+export const metaBytes = (x: unknown): number => utf8.encode(JSON.stringify(x)).length
 
 const EPOCH_DAY = 86_400_000
 
@@ -208,6 +229,11 @@ export function buildUserCard(
   const currencies = new Set<string>()
   const days = new Set<number>()
   const writeDays = new Set<number>()
+  // Идущая неделя рейтинга: по записи в каждый день, вместе с записями бота.
+  const week = weekNo(writeLocalDay(now, tz))
+  const monday = weekStart(week)
+  const weekly = [0, 0, 0, 0, 0, 0, 0]
+  let lastBot = 0
   for (const t of txs) {
     const ms = typeof t?.date === 'string' ? Date.parse(t.date) : NaN
     if (Number.isFinite(ms)) {
@@ -221,19 +247,16 @@ export function buildUserCard(
     // 2.16+) — тоже: их дни даёт маска очереди бота, иначе одна запись боту вечером
     // и слив на следующее утро — два дня. У блобов до 2.16 записи бота без
     // приставки и с хвостом момента слива — там такой двойной день возможен.
-    if (
-      t &&
-      t.adjust !== true &&
-      typeof t.id === 'string' &&
-      !t.id.startsWith(IMPORT_ID_PREFIX) &&
-      !t.id.startsWith(BOT_ID_PREFIX)
-    ) {
-      const made = createdAtOfId(t.id, now)
-      if (made !== null) {
-        if (made < firstMade) firstMade = made
-        if (writeDays.size < 4000) writeDays.add(writeLocalDay(made, tz))
-      }
+    const made = recordedAt(t, now)
+    if (made === null) continue
+    const day = writeLocalDay(made, tz)
+    if (day >= monday && day < monday + 7) weekly[day - monday]++
+    if ((t.id as string).startsWith(BOT_ID_PREFIX)) {
+      if (made > lastBot) lastBot = made
+      continue
     }
+    if (made < firstMade) firstMade = made
+    if (writeDays.size < 4000) writeDays.add(day)
   }
 
   const budgets = (state.budgets ?? {}) as Record<string, unknown>
@@ -285,6 +308,16 @@ export function buildUserCard(
     card.wd = mask!.d
     card.f1 = firstMade
   }
+  if (week >= 0) {
+    const valid = txs.filter((t): t is { id: string } => typeof t?.id === 'string')
+    const free = valid.length - xpRecords(valid)
+    if (free > 0) card.ix = free
+    if (weekly.some((n) => n > 0)) {
+      card.wk = week
+      card.wc = weekly.map((n) => Math.min(n, 5)).join('')
+    }
+    if (now - lastBot < 14 * DAY_MS) card.bt = lastBot
+  }
   return card
 }
 
@@ -294,20 +327,20 @@ export function buildUserCard(
  * рассылка напоминаний.
  */
 export function fitMeta(meta: DataMeta): DataMeta {
-  if (JSON.stringify(meta).length <= META_BUDGET) return meta
+  if (metaBytes(meta) <= META_BUDGET) return meta
   if (meta.c?.ev) {
     const trimmed: DataMeta = { ...meta, c: { ...meta.c } }
     delete trimmed.c!.ev
-    if (JSON.stringify(trimmed).length <= META_BUDGET) return trimmed
+    if (metaBytes(trimmed) <= META_BUDGET) return trimmed
   }
   // Последний шаг перед голыми метаданными: счёт операций и дни записи (2.16) —
   // на них держатся удержание и северная метрика.
   if (meta.c) {
     const c = meta.c
     const core: UserCard = { ops: c.ops }
-    for (const k of ['ft', 'lt', 'dd', 'v', 'wn', 'wm', 'wd', 'f1'] as const) if (c[k] !== undefined) (core as unknown as Record<string, unknown>)[k] = c[k]
+    for (const k of ['ft', 'lt', 'dd', 'v', 'wn', 'wm', 'wd', 'f1', 'ix'] as const) if (c[k] !== undefined) (core as unknown as Record<string, unknown>)[k] = c[k]
     const slim: DataMeta = { ...meta, c: core }
-    if (JSON.stringify(slim).length <= META_BUDGET) return slim
+    if (metaBytes(slim) <= META_BUDGET) return slim
   }
   const bare: DataMeta = { updatedAt: meta.updatedAt, firstSeen: meta.firstSeen }
   if (meta.tz !== undefined) bare.tz = meta.tz
@@ -581,7 +614,8 @@ export function mergePerson(
     ops: card ? card.ops : (e?.ops ?? 0),
     botOps: b?.n ?? 0,
     xp: e?.xp ?? 0,
-    level: e?.level ?? 1,
+    // По опыту, а не из карточки: записанная до 30 уровней хранит прежний десятый.
+    level: levelForXp(e?.xp ?? 0),
     refs: e?.refs ?? 0,
     coins: e?.coins ?? 0,
     streakBest: e?.streakBest ?? card?.sb ?? 0,
@@ -1437,12 +1471,12 @@ export function computeDashboard(
   const entries = Object.values(c.lb)
   const sumXp = entries.reduce((s, e) => s + (e.xp || 0), 0)
   const sumCoins = entries.reduce((s, e) => s + (e.coins || 0), 0)
-  const sumLevel = entries.reduce((s, e) => s + (e.level || 0), 0)
+  const sumLevel = entries.reduce((s, e) => s + levelForXp(e.xp || 0), 0)
   const totalRefs = entries.reduce((s, e) => s + (e.refs || 0), 0)
   const topXp = [...entries]
     .sort((a, b) => b.xp - a.xp)
     .slice(0, 10)
-    .map((e) => ({ i: String(e.id), n: e.name, u: e.username, level: e.level, xp: e.xp, ops: e.ops }))
+    .map((e) => ({ i: String(e.id), n: e.name, u: e.username, level: levelForXp(e.xp), xp: e.xp, ops: e.ops }))
   const topRefs = [...entries]
     .filter((e) => (e.refs || 0) > 0)
     .sort((a, b) => (b.refs || 0) - (a.refs || 0))

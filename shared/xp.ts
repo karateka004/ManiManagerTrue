@@ -9,6 +9,8 @@
  * scripts/test-xp.mjs на каждый lint. Поменял награды — поправь число здесь,
  * иначе честные игроки упрутся в потолок.
  */
+import { createdAtOf, isImportedId } from './stamp'
+
 export const XP_PER_TRANSACTION = 12
 export const XP_PER_REFERRAL = 25
 /** Сумма опыта всех заданий, с особым fan_channel. */
@@ -37,3 +39,18 @@ export const LEVEL_MIN_XP: readonly number[] = [
 export const WEEK_FROM = '2027-01-18'
 /** Весь опыт одной недели: 3 дня 20 + 5 дней 30 + 7 дней 40 + испытание 40. */
 export const XP_WEEK = 130
+
+/**
+ * Сколько операций дают опыт. Не дают только записи из файла, загруженные с
+ * WEEK_FROM: выписка на тысячу строк — не тысяча записей. Граница — один момент
+ * (полночь UTC) на все пояса: приложение, второй телефон и потолок воркера
+ * считают одно и то же число (поэтому и «сейчас» здесь не участвует).
+ */
+const IMPORT_XP_UNTIL = Date.parse(WEEK_FROM)
+export function xpRecords(list: readonly { id: string }[]): number {
+  let n = list.length
+  for (const t of list) {
+    if (isImportedId(t.id) && (createdAtOf(t.id, Infinity) ?? 0) >= IMPORT_XP_UNTIL) n--
+  }
+  return n
+}

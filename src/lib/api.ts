@@ -110,9 +110,13 @@ export async function getReferralStats(): Promise<{
 export interface LeaderEntry {
   id: number
   name: string
-  username?: string
   xp: number
   level: number
+  /**
+   * Место; при равном счёте — общее (1, 1, 3), а не порядковый номер строки.
+   * Старый воркер поля не шлёт — тогда место = номер строки в `top`.
+   */
+  rank?: number
   /** ID надетого косметического титула (rewards.ts) — «флекс» в рейтинге. */
   title?: string
   /** ID надетой рамки аватара — рисуем ободок вокруг кружка игрока. */
@@ -124,13 +128,26 @@ export interface LeaderEntry {
   streakBest: number
   /** Сколько друзей пригласил (для рейтинга по рефералам). */
   refs: number
-  at: number
+  /** Очки недели, 0…70 (только в строках доски «Неделя»). */
+  wp?: number
 }
 
 /** Одна доска рейтинга: топ + позиция текущего пользователя. */
 export interface LeaderBoard {
+  /** До ста строк. */
   top: LeaderEntry[]
-  me: (LeaderEntry & { rank: number }) | null
+  /** Своя строка; `same` — сколько человек делят это место, считая тебя (старый воркер не шлёт). */
+  me: (LeaderEntry & { rank: number; same?: number }) | null
+  /** «Рядом с тобой»: ты и по двое выше и ниже. Есть, только если ты не попал в `top`. */
+  near?: LeaderEntry[]
+}
+
+/** Доска недели: очки за дни с записью, с нуля каждый понедельник. */
+export interface WeekBoard extends LeaderBoard {
+  /** Понедельник этой недели, 'YYYY-MM-DD'. */
+  from: string
+  /** Сколько человек уже записывали на этой неделе. */
+  total: number
 }
 
 /** Закрепить статистику текущего участника на сервере (для рейтинга). */
@@ -173,19 +190,25 @@ export async function submitProfile(stats: {
 const PROFILE_SENT_KEY = 'koshel:profileSent'
 
 /**
- * Получить таблицы лидеров: две доски — по XP и по рефералам. Каждая содержит
- * топ участников + позицию текущего пользователя.
+ * Получить таблицы лидеров: по XP, по рефералам и за неделю. Каждая содержит топ
+ * участников + позицию текущего пользователя.
+ *
+ * `week` может не быть: старый воркер или «Неделя» ещё не началась (WEEK_FROM) —
+ * тогда этой доски нет. Идёт неделя по поясу телефона (`tz`) — та же, что в
+ * карточке «Неделя»; `me === null` в ней — на этой неделе ещё не записывал (или
+ * сервер пока не видел записей: свои очки приложение считает и само).
  */
 export async function getLeaderboard(): Promise<{
   ok: boolean
   total: number
   xp: LeaderBoard
   refs: LeaderBoard
+  week?: WeekBoard
 }> {
   const empty: LeaderBoard = { top: [], me: null }
   if (!isBackendConfigured() || !tg.initData) return { ok: false, total: 0, xp: empty, refs: empty }
   // POST с телом: подписанный initData НЕ попадает в URL/логи/Referer.
-  return post('/leaderboard', { initData: tg.initData })
+  return post('/leaderboard', { initData: tg.initData, tz: -new Date().getTimezoneOffset() })
 }
 
 /* ---------- Облачная синхронизация данных (привязка к TG-аккаунту) ---------- */
