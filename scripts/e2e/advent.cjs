@@ -326,7 +326,7 @@ const days = (n, skip = []) => {
     await page.locator('text=Магазин').first().click()
     await page.waitForTimeout(1200)
     ok((await page.locator('body').innerText()).includes('Новогодняя коллекция'), 'Магазин: группа «Новогодняя коллекция»')
-    await page.locator('.row', { hasText: 'Гирлянда' }).first().click()
+    await page.locator('[data-item="frame_garland"]').click()
     await page.waitForTimeout(1200)
     const txt = await page.locator('[aria-modal=true]').evaluateAll((els) => els.map((e) => e.innerText).join('\n')).catch(() => '')
     ok(txt.includes('Только из адвент-календаря') && !txt.includes('Купить'), 'Магазин: «Гирлянду» не купить — только из адвента', txt.slice(0, 160))

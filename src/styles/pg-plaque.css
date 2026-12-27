@@ -1,0 +1,45 @@
+/* Табличка титула (components/shop/Plaque): Магазин и «Путь». */
+.plq {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 46px;
+  padding: 10px 14px;
+  border-radius: 9px 9px 3px 3px;
+  font-size: 13.5px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  text-align: center;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.55), inset 0 -1px 0 rgb(0 0 0 / 0.25);
+}
+.plq::before,
+.plq::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 4px;
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 50%;
+  background: rgb(0 0 0 / 0.34);
+}
+.plq::before { left: 6px; }
+.plq::after { right: 6px; }
+.plq-steel { background: linear-gradient(165deg, #aab1b3, #7f888b 60%, #959d9f); color: #15191a; }
+.plq-silver { background: linear-gradient(165deg, #e6eaed, #a9b2ba 60%, #c6cdd3); color: #2b333b; }
+.plq-copper { background: linear-gradient(165deg, #e8bd93, #b27a47 60%, #d09a68); color: #3a1f0a; }
+.plq-gold { background: linear-gradient(165deg, #ffe7a3, #cf9930 60%, #eac064); color: #4a2c02; }
+.plq-enamel { background: linear-gradient(165deg, #4d7fe0, #16316f 60%, #25499c); color: #fff; }
+.plq-lacquer {
+  background: linear-gradient(165deg, #3b3d43, #121316 60%, #26282c);
+  color: #ffe0a0;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.3), inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+.plq-lacquer::before,
+.plq-lacquer::after { background: rgb(255 224 160 / 0.45); }
+@media (max-width: 359px) {
+  .plq { padding-inline: 4px; font-size: 13px; letter-spacing: -0.03em; }
+  .plq::before, .plq::after { display: none; }
+}

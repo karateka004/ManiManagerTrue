@@ -1,0 +1,183 @@
+/* Магазин: бархатная витрина, полки, баночки. Ленивый CSS экрана.
+   Бесконечных анимаций здесь нет: экран длинный, вещей полсотни. */
+:root {
+  --shelf-top: #fff;
+  --shelf: #dedcd3;
+  --shelf-lo: #c9c6ba;
+  --shelf-shade: 0 9px 16px -6px rgb(0 0 0 / 0.42);
+  --gold-ink: #8a5b06;
+}
+.dark {
+  --shelf-top: #74746a;
+  --shelf: #3b3c36;
+  --shelf-lo: #22231f;
+  --shelf-shade: 0 10px 18px -4px rgb(0 0 0 / 0.8);
+  --gold-ink: #f0c667;
+}
+.shop-gold { color: var(--gold-ink); }
+
+/* ---------- Бархат: витрина дня и сцена карточки ---------- */
+.shop-velvet {
+  position: relative;
+  overflow: hidden;
+  border-radius: 24px;
+  color: #fff;
+  background-image:
+    var(--hero-noise),
+    radial-gradient(80% 90% at 50% -10%, rgb(255 255 255 / 0.1), transparent 70%),
+    linear-gradient(170deg, rgb(54 32 38), rgb(22 13 16));
+  background-blend-mode: overlay, normal, normal;
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.1);
+}
+.shop-spot {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  width: 330px;
+  height: 250px;
+  margin-left: -165px;
+  background: radial-gradient(50% 60% at 50% 42%, rgb(255 236 200 / 0.24), transparent);
+  pointer-events: none;
+}
+.shop-deal-main { position: relative; display: block; width: 100%; }
+.shop-obj { position: relative; display: flex; height: 172px; align-items: center; justify-content: center; padding: 0 16px; }
+.shop-obj::after,
+.shop-stage::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: 6px;
+  width: 190px;
+  height: 18px;
+  margin-left: -95px;
+  background: radial-gradient(50% 50% at 50% 50%, rgb(0 0 0 / 0.55), transparent);
+}
+.shop-obj > *,
+.shop-stage > * { position: relative; z-index: 1; }
+.shop-deal-main:active .shop-obj > *,
+.shop-cell:active .shop-art > * { transform: scale(0.96); }
+.shop-obj > *,
+.shop-art > * { transition: transform 200ms var(--ease-out); }
+.shop-deal-buy {
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: #fff;
+  color: #1a1214;
+  padding: 10px 14px;
+  font-size: 15px;
+  font-weight: 800;
+}
+.shop-deal-buy s { color: rgb(0 0 0 / 0.6); }
+.shop-deal-on { display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px; font-size: 14px; font-weight: 700; color: #f0d9a0; }
+.shop-deal-rest { position: relative; display: flex; border-top: 1px solid rgb(255 255 255 / 0.1); }
+.shop-deal-rest > button { display: flex; flex: 1 1 0; min-width: 0; align-items: center; gap: 10px; padding: 12px; }
+.shop-deal-rest > button + button { border-left: 1px solid rgb(255 255 255 / 0.1); }
+.shop-deal-rest > button:active { background: rgb(255 255 255 / 0.05); }
+
+.shop-price { display: inline-flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 4px; font-variant-numeric: tabular-nums; }
+.shop-price > svg { flex-shrink: 0; }
+.shop-price s { font-size: 0.9em; font-weight: 500; opacity: 0.62; }
+.shop-velvet .shop-price s { opacity: 0.8; }
+
+/* ---------- Чипы-якоря ---------- */
+.shop-chips { position: sticky; top: var(--safe-top, 0px); z-index: 10; margin-top: 14px; background: rgb(var(--c-surface)); }
+.shop-chip {
+  flex-shrink: 0;
+  border-radius: 999px;
+  padding: 9px 14px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.2;
+  color: rgb(var(--c-ink-muted));
+  background: rgb(var(--c-surface-raised));
+  box-shadow: inset 0 0 0 1px var(--hairline);
+}
+.shop-chip[aria-current='true'] { background: rgb(var(--c-ink)); color: rgb(var(--c-surface)); box-shadow: none; }
+
+/* ---------- Полки ---------- */
+.shop-section { padding-top: 16px; }
+.shop-row { --ah: 108px; position: relative; display: grid; column-gap: 14px; padding: 12px 16px 0; margin-bottom: 12px; }
+.shop-row-frame { --ah: 92px; }
+.shop-row-title { --ah: 54px; }
+.shop-row-accent { --ah: 68px; column-gap: 8px; }
+.shop-row-effect { --ah: 70px; }
+.shop-row-ny,
+.shop-row-mine { --ah: 80px; column-gap: 12px; }
+/* Ряд из одних табличек в смешанном разделе — без пустого места над ними. */
+.shop-row.is-flat { --ah: 54px; }
+.shop-edge {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: calc(var(--ah) + 12px);
+  height: 11px;
+  background: linear-gradient(var(--shelf-top) 0 1px, var(--shelf) 1px 7px, var(--shelf-lo) 7px);
+  box-shadow: var(--shelf-shade);
+}
+.shop-cell { position: relative; display: flex; min-width: 0; flex-direction: column; -webkit-tap-highlight-color: transparent; }
+.shop-art { display: flex; width: 100%; height: var(--ah); align-items: flex-end; justify-content: center; }
+.shop-label { display: flex; width: 100%; flex-direction: column; align-items: center; gap: 4px; padding-top: 20px; text-align: center; }
+.shop-name { width: calc(100% + 10px); margin: 0 -5px; font-size: 14px; font-weight: 600; line-height: 1.2; color: rgb(var(--c-ink)); overflow-wrap: anywhere; }
+.shop-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 5px; font-size: 13px; font-weight: 500; line-height: 1.25; color: rgb(var(--c-ink-subtle)); }
+.shop-line .shop-price { font-size: 14px; font-weight: 700; color: rgb(var(--c-ink)); }
+.shop-line .shop-price > svg { color: var(--gold-ink); }
+.shop-line .shop-price.is-far { color: rgb(var(--c-ink-subtle)); }
+.shop-line .shop-price.is-far > svg { color: inherit; }
+.shop-new { font-size: 12px; font-weight: 700; color: rgb(var(--brand-600)); }
+.shop-on { display: inline-flex; align-items: center; gap: 3px; font-weight: 700; color: rgb(var(--brand-600)); }
+.dark .shop-new,
+.dark .shop-on { color: rgb(var(--brand-400)); }
+
+/* ---------- Вещи ---------- */
+.shop-cover { display: block; width: 100%; height: calc(var(--ah) - 2px); border-radius: 16px 16px 5px 5px; }
+.shop-row-ny .shop-cover,
+.shop-row-mine .shop-cover { border-radius: 12px 12px 4px 4px; }
+.shop-cover-deal { width: 212px; height: 131px; border-radius: 18px; box-shadow: 0 18px 30px -14px rgb(0 0 0 / 0.8); }
+.shop-cover u,
+.shop-cover i { position: absolute; left: 14px; border-radius: 3px; }
+.shop-cover u { top: 15px; width: 30%; height: 3px; background: rgb(255 255 255 / 0.28); }
+.shop-cover i { bottom: 13px; width: 44%; height: 5px; background: rgb(255 255 255 / 0.4); }
+.shop-face {
+  display: flex;
+  width: 100%;
+  height: 100%;
+  align-items: center;
+  justify-content: center;
+  border-radius: 999px;
+  background: rgb(var(--c-surface-sunken));
+  color: rgb(var(--c-ink-muted));
+  box-shadow: inset 0 0 0 1px var(--hairline);
+  font-weight: 700;
+}
+.shop-velvet .shop-face { background: #2a2023; color: rgb(255 255 255 / 0.8); }
+.shop-glass { fill: rgb(120 140 150 / 0.16); stroke: rgb(90 105 112 / 0.6); }
+.dark .shop-glass,
+.shop-velvet .shop-glass { fill: rgb(220 235 245 / 0.1); stroke: rgb(220 235 245 / 0.42); }
+.plq.shop-plq-big { min-height: 72px; font-size: 20px; border-radius: 12px; }
+.plq.shop-plq-mini { min-height: 26px; padding: 0; font-size: 0; border-radius: 6px; }
+.shop-pips { display: inline-flex; gap: 4px; padding: 5px 0; }
+.shop-pips i { width: 6px; height: 6px; transform: rotate(45deg); border-radius: 1px; background: currentColor; opacity: 0.25; }
+.shop-pips i.on { opacity: 1; }
+
+/* ---------- Карточка вещи ---------- */
+.shop-stage { position: relative; display: flex; height: 214px; align-items: center; justify-content: center; border-radius: 22px; }
+
+@media (max-width: 359px) {
+  .shop-row { --ah: 88px; column-gap: 10px; }
+  .shop-row-title { --ah: 58px; }
+  .shop-row.is-flat { --ah: 58px; }
+  .shop-row-frame { --ah: 76px; }
+  .shop-row-accent { --ah: 68px; }
+  .shop-row-effect { --ah: 70px; }
+  .shop-row-ny,
+  .shop-row-mine { --ah: 86px; }
+  .shop-row-accent .shop-price > svg,
+  .shop-deal-buy .shop-price > svg,
+  .shop-deal-rest s { display: none; }
+  .shop-deal-rest > button { gap: 8px; padding: 12px 8px; }
+  .shop-stage { height: 180px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shop-obj > *,
+  .shop-art > * { transition: none; }
+}
