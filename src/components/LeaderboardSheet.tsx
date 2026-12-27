@@ -116,7 +116,7 @@ function Content({ onClose, onAdd }: Omit<Props, 'open'>) {
         <div className="shrink-0 px-4 pb-3">
           <SegTrack active={tab}>
             {(['xp', ...(data.week ? (['week'] as const) : []), 'refs'] as BoardKind[]).map((k) => (
-              <button key={k} onClick={() => pick(k)} aria-pressed={tab === k} className={`seg-item !px-1 py-1.5 ${tab === k ? 'seg-on' : ''}`}>
+              <button key={k} onClick={() => pick(k)} aria-pressed={tab === k} className={`seg-item relative !px-1 py-1.5 after:absolute after:inset-x-0 after:-inset-y-1.5 ${tab === k ? 'seg-on' : ''}`}>
                 {bt(`tab.${k}`)}
               </button>
             ))}
@@ -203,7 +203,7 @@ function BoardBody({ view, bt, days, sunday, record, note }: {
   return (
     <div className="relative min-h-0 flex-1">
       <div ref={scroller} data-board={kind} className="h-full overflow-y-auto overscroll-contain px-4 pt-3" style={{ paddingBottom: `calc(var(--safe-bottom, 0px) + ${me ? 92 : 24}px)` }}>
-        {note && <p className="caption-sm mb-3 text-center text-ink-subtle">{note}</p>}
+        {note && <p className="caption-sm mb-3 text-center text-ink-muted">{note}</p>}
         <Podium view={view} bt={bt} free={free} />
         {empty ? (
           <div className="card pgb-goal">
@@ -243,7 +243,7 @@ function BoardBody({ view, bt, days, sunday, record, note }: {
             </div>
           </>
         )}
-        <p className="mt-4 px-2 text-center text-[12px] leading-relaxed text-ink-subtle">{bt('privacy')}</p>
+        <p className="mt-4 px-2 text-center text-[12px] leading-relaxed text-ink-muted">{bt('privacy')}</p>
       </div>
       {me && <Pinned scroller={scroller} view={view} rows={Math.min(shown, list.length)} bt={bt} days={mine} />}
     </div>
@@ -301,7 +301,7 @@ function Pinned({ scroller, view, rows, bt, days }: {
 function Notice({ icon: Icon, title, text, children }: { icon: LucideIcon; title: string; text: string; children?: React.ReactNode }) {
   return (
     <div className="flex flex-1 flex-col items-center justify-center px-8 pb-24 text-center">
-      <Icon size={34} strokeWidth={1.8} className="text-ink-subtle" />
+      <Icon size={34} strokeWidth={1.8} className="text-ink-muted" />
       <div className="mt-4 text-[17px] font-bold text-ink">{title}</div>
       <p className="mt-1.5 text-[14px] leading-snug text-ink-muted">{text}</p>
       {children}

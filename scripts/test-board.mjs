@@ -28,7 +28,7 @@ const truth = (all, v) => 1 + all.filter((e) => e.id !== ME && e.xp > v).length
 /* Места */
 let v = buildBoard('xp', xpBoard([card(1, 50), card(2, 50), card(3, 30), card(4, 30), card(5, 10)], String(ME)), null)
 eq(v.steps.map((s) => [s.place, s.players.length]), [[1, 2], [3, 2]], 'двое первых: ступени 1 и 3')
-eq(v.list.map((p) => p.rank), [1, 1, 3, 3, 5], 'делят место — в списке все с первого')
+eq(v.list.map((p) => p.rank), [5], 'по двое на ступени: оба названы на подиуме — список с пятого')
 eq([v.me, v.goal.t], [null, 'out'], 'меня нет')
 v = buildBoard('xp', xpBoard([card(1, 50), card(2, 40), card(3, 30), card(4, 20)], '4'), null)
 eq([v.list.map((p) => p.rank), v.me.rank, v.goal.t, v.goal.diff], [[4], 4, 'chase', 10], 'трое по одному — список с четвёртого')

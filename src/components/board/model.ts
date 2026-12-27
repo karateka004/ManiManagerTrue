@@ -39,7 +39,7 @@ export interface BoardView {
   kind: BoardKind
   /** Ступени подиума: место → кто на нём стоит (общие места — стопкой). */
   steps: { place: 1 | 2 | 3; players: Player[] }[]
-  /** Список под подиумом: без тех, кто уже виден на нём целиком. */
+  /** Список под подиумом: без тех, кто на нём назван (до двоих на ступени; больше — «и ещё 3», тогда все). */
   list: Player[]
   /** «Рядом с тобой» — если своя строка не видна сразу. */
   near: Player[]
@@ -130,7 +130,7 @@ export function buildBoard(kind: BoardKind, board: LeaderBoard, self: Self | nul
     if (s && s.place === p.rank) s.players.push(p)
     else steps.push({ place: p.rank as 1 | 2 | 3, players: [p] })
   }
-  const list = steps.every((s) => s.players.length === 1) ? rows.slice(steps.length) : rows
+  const list = steps.every((s) => s.players.length <= 2) ? rows.slice(steps.reduce((n, s) => n + s.players.length, 0)) : rows
 
   let near: Player[] = []
   if (me && inTop) {
