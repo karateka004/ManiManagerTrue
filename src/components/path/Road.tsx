@@ -7,6 +7,7 @@ import '../../lib/dict/items'
 import { hapticTap } from '../../lib/telegram'
 import { DEFAULT_EQUIPPED, getReward } from '../../lib/rewards'
 import type { PathStep } from '../../lib/usePrizes'
+import { ClaimButton } from '../ui/ClaimButton'
 import { RankSign } from '../rewards/RankSign'
 import { PathThumb } from './PathThumb'
 import { usePathT } from './text'
@@ -121,14 +122,9 @@ function RoadRow({
           {step.state === 'locked' && <div className="mt-px text-[13px] leading-snug text-ink-muted">{pt('xp', { n: step.minXp })}</div>}
         </div>
         {step.state === 'ready' ? (
-          <button
-            type="button"
-            className="press sheen pth-btn bg-brand-600 text-white"
-            aria-label={pt('claim_level', { level: pt('level', { n: step.level }) })}
-            onClick={(e) => onClaim([step.key], e.currentTarget)}
-          >
+          <ClaimButton aria-label={pt('claim_level', { level: pt('level', { n: step.level }) })} onClick={(e) => onClaim([step.key], e.currentTarget)}>
             {pt('claim')}
-          </button>
+          </ClaimButton>
         ) : step.state === 'taken' ? (
           step.reward ? (
             <WearButton id={step.reward} />
@@ -156,7 +152,7 @@ export function WearButton({ id }: { id: string }) {
       type="button"
       aria-pressed={on}
       aria-label={pt(on ? 'take_off' : 'put_on', { name: pt.item(id) })}
-      className={clsx('press pth-btn', on ? 'pth-thread-ink pr-1' : 'bg-surface-sunken text-ink')}
+      className="press -my-1 flex min-h-[44px] shrink-0 items-center"
       onClick={(e) => {
         // «Забрать» только что стояла на этом месте: второе касание подряд — ещё про неё.
         if (e.detail > 1) return
@@ -164,8 +160,10 @@ export function WearButton({ id }: { id: string }) {
         equipReward(kind, on ? DEFAULT_EQUIPPED[kind] : id)
       }}
     >
-      {on && <Check size={16} strokeWidth={2.8} className="pop" aria-hidden />}
-      {pt(on ? 'equipped' : 'equip')}
+      <span className={clsx('pth-btn', on ? 'pth-thread-ink pr-1' : 'bg-surface-sunken text-ink')}>
+        {on && <Check size={16} strokeWidth={2.8} className="pop" aria-hidden />}
+        {pt(on ? 'equipped' : 'equip')}
+      </span>
     </button>
   )
 }

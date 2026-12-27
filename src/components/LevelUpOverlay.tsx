@@ -125,7 +125,6 @@ function Entry({ level, rank, gain, onClose }: Body) {
     >
       <div
         className="mx-auto flex min-h-full w-full max-w-[420px] flex-col items-center px-5 text-center"
-        style={{ paddingBottom: 'calc(var(--safe-bottom, 0px) + 20px)' }}
       >
         <span className="pth-stitch pth-grow h-9" aria-hidden />
         <RankSign level={rank.from - 1} size={52} />
@@ -144,7 +143,7 @@ function Entry({ level, rank, gain, onClose }: Body) {
           {pt(`up.${rank.id}` as PathKey, { name: t('level.t' + level) })}
         </p>
         <Gains gain={gain} level={level} />
-        <div className="mt-auto w-full">
+        <div className="pth-foot">
           <Actions gain={gain} onClose={onClose} />
         </div>
       </div>

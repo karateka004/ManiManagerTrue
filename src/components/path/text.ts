@@ -10,7 +10,7 @@ import '../../lib/dict/items'
  */
 const RU = {
   'title': 'Путь',
-  'kicker': '{n} {days} учёта',
+  'kicker': '{n} {days} с\u00A0записью',
   'back_to': 'Открыть уровни {from}–{to}',
   'hide': 'Свернуть уровни {from}–{to}',
 
@@ -24,15 +24,15 @@ const RU = {
   'take_off': 'Снять: {name}',
   'put_on': 'Надеть: {name}',
 
-  'coins': '{n} {coins}',
-  'and': '{a} и {b}',
+  'coins': '{n}\u00A0{coins}',
+  'and': '{a} и\u00A0{b}',
   'card': 'Обложка «{name}»',
   'title_of': 'Титул «{name}»',
   'frame': 'Рамка «{name}»',
 
   'levels': 'Уровни {from}–{to}',
   'waiting': '{n} {prizes} {wait}',
-  'days_left': 'Ещё {n} {days} с записью',
+  'days_left': 'Ещё {n} {days} с\u00A0записью',
   'xp': '{n} XP',
   'from_xp': 'с {n} XP',
   'to_next': 'До {level} {n} XP',
@@ -55,7 +55,7 @@ const RU = {
   'up.title_sub': 'Увидят все в рейтинге',
   'up.frame_sub': 'Вокруг твоего аватара',
   'up.coins_sub': 'Уже в кошельке',
-  'up.later_days': '{what} откроется позже: ещё {n} {days} с записью',
+  'up.later_days': '{what} откроется позже: ещё {n} {days} с\u00A0записью',
   'up.wear_card': 'Надеть обложку',
   'up.wear_title': 'Надеть титул',
   'up.wear_frame': 'Надеть рамку',
@@ -66,7 +66,7 @@ const RU = {
 
 const EN: Record<keyof typeof RU, string> = {
   'title': 'Path',
-  'kicker': '{n} tracked {days}',
+  'kicker': '{n} {days} with an entry',
   'back_to': 'Open levels {from}–{to}',
   'hide': 'Collapse levels {from}–{to}',
 
@@ -75,13 +75,13 @@ const EN: Record<keyof typeof RU, string> = {
   'claim': 'Claim',
   'claim_level': 'Claim the reward for {level}',
   'claimed': 'Claimed: {what}',
-  'equip': 'Wear',
-  'equipped': 'Worn',
+  'equip': 'Equip',
+  'equipped': 'Equipped',
   'take_off': 'Take off: {name}',
-  'put_on': 'Wear: {name}',
+  'put_on': 'Equip: {name}',
 
-  'coins': '{n} {coins}',
-  'and': '{a} and {b}',
+  'coins': '{n}\u00A0{coins}',
+  'and': '{a} and\u00A0{b}',
   'card': '“{name}” cover',
   'title_of': '“{name}” title',
   'frame': '“{name}” frame',
@@ -112,10 +112,10 @@ const EN: Record<keyof typeof RU, string> = {
   'up.frame_sub': 'Around your avatar',
   'up.coins_sub': 'Already in your wallet',
   'up.later_days': '{what} opens later: {n} more {days} with an entry',
-  'up.wear_card': 'Use the cover',
-  'up.wear_title': 'Wear the title',
-  'up.wear_frame': 'Wear the frame',
-  'up.wear_all': 'Wear everything',
+  'up.wear_card': 'Equip the cover',
+  'up.wear_title': 'Equip the title',
+  'up.wear_frame': 'Equip the frame',
+  'up.wear_all': 'Equip all',
   'up.later': 'Later',
   'up.ok': 'Continue',
 }

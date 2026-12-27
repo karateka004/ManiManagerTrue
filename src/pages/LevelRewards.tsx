@@ -1,5 +1,5 @@
 import { startTransition, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Check, ChevronDown, ChevronUp, Coins } from 'lucide-react'
+import { Check, ChevronDown, ChevronUp } from 'lucide-react'
 import '../styles/pg-path.css'
 import { useStore } from '../store/transactions'
 import { useT } from '../lib/i18n'
@@ -11,10 +11,11 @@ import { levelFor, MAX_LEVEL, recordsFor } from '../lib/levels'
 import { getReward, REWARDS } from '../lib/rewards'
 import { RANKS, rankOf, type Rank } from '../lib/ranks'
 import { claimPrizes, usePath, type PathState, type PathStep, type PrizeGain } from '../lib/usePrizes'
-import { burst, flyCoins, RARITY_FX } from '../lib/fx'
+import { burst, centerOf, flyCoins, RARITY_FX } from '../lib/fx'
 import { showToast } from '../lib/toast'
 import { Group } from '../components/ui/Group'
-import { Odometer } from '../components/ui/Odometer'
+import { ClaimButton } from '../components/ui/ClaimButton'
+import { CoinChip } from '../components/ui/CoinChip'
 import { ScreenHeader } from '../components/ui/ScreenHeader'
 import { RankSign } from '../components/rewards/RankSign'
 import { RewardBadge } from '../components/rewards/RewardBadge'
@@ -49,7 +50,6 @@ export function LevelRewardsScreen({ onBack }: { onBack: () => void }) {
   const t = useT()
   const pt = usePathT()
   const path = usePath()
-  const coins = useStore((s) => s.coins)
   const owned = useStore((s) => s.owned)
   const special = REWARDS.filter((r) => r.kind === 'title' && (r.source === 'quest' || r.source === 'gift' || r.source === 'advent') && owned.includes(r.id))
   const cur = rankOf(path.level)
@@ -59,23 +59,30 @@ export function LevelRewardsScreen({ onBack }: { onBack: () => void }) {
     setOpen((o) => (o.includes(id) ? o.filter((x) => x !== id) : [...o, id]))
   }
 
+  // Тремя кадрами, а не одной задачей: отклик кнопки → новые строки → частицы и
+  // тост. Повторное касание между ними безвредно: выдача награду дважды не даёт.
   const claim: Claim = (keys, from) => {
-    const gain = claimPrizes(keys)
-    if (!gain) return
-    hapticNotify('success')
-    flyCoins(from, 3 + Math.round(gain.coins / 40))
-    if (gain.rewards.length) burst(from, { colors: RARITY_FX[getReward(gain.rewards[gain.rewards.length - 1])?.rarity ?? 'rare'], count: 18, spread: 80 })
-    // Одну награду видно на её же строке; несколько — в свёрнутых рангах, поэтому словами.
-    if (keys.length > 1) {
+    const at = centerOf(from)
+    hapticTap()
+    afterFrame(() => {
+      const gain = claimPrizes(keys)
+      if (!gain) return
+      hapticNotify('success')
       const last = getReward(gain.rewards[gain.rewards.length - 1])
-      showToast({
-        icon: 'gift',
-        text: pt('claimed', { what: gainText(pt, gain) }),
-        // «Надеть» — про старшую из полученных вещей: она названа второй строкой.
-        sub: last && gain.rewards.length > 1 ? pt.item(last.id) : undefined,
-        action: last && { label: pt('equip'), run: () => useStore.getState().equipReward(last.kind, last.id) },
+      afterFrame(() => {
+        if (at) flyCoins(at, 3 + Math.round(gain.coins / 40))
+        if (at && last) burst(at, { colors: RARITY_FX[last.rarity], count: 18, spread: 80 })
+        // Одну награду видно на её же строке; несколько — в свёрнутых рангах, поэтому словами.
+        if (keys.length > 1)
+          showToast({
+            icon: 'gift',
+            text: pt('claimed', { what: gainText(pt, gain) }),
+            // «Надеть» — про старшую из полученных вещей: она названа второй строкой.
+            sub: last && gain.rewards.length > 1 ? pt.item(last.id) : undefined,
+            action: last && { label: pt('equip'), run: () => useStore.getState().equipReward(last.kind, last.id) },
+          })
       })
-    }
+    })
   }
 
   // Ниже своего ранга — следом, по одному планшету за кадр: они под краем экрана.
@@ -105,7 +112,7 @@ export function LevelRewardsScreen({ onBack }: { onBack: () => void }) {
     const now = r.index === cur.index
     if (!now && !open.includes(r.id))
       return r.index < cur.index ? (
-        <PastRank key={r.id} rank={r} steps={steps} onOpen={() => toggle(r.id)} onClaim={claim} />
+        <PastRank key={r.id} rank={r} steps={steps} single={path.ready.length === 1} onOpen={() => toggle(r.id)} onClaim={claim} />
       ) : (
         <Tray key={r.id} rank={r} steps={steps} onOpen={() => toggle(r.id)} />
       )
@@ -124,13 +131,7 @@ export function LevelRewardsScreen({ onBack }: { onBack: () => void }) {
         title={pt('title')}
         onBack={onBack}
         trailing={
-          <span
-            data-coin-target
-            className="flex shrink-0 items-center gap-1 rounded-full bg-surface-sunken px-3 py-1.5 text-[13px] font-bold tabular-nums text-ink"
-          >
-            <Coins size={14} strokeWidth={2.4} aria-hidden />
-            <Odometer text={pt.num(coins)} />
-          </span>
+          <CoinChip />
         }
       />
       <div className="mx-4 mt-3 flex flex-col gap-2">
@@ -140,9 +141,7 @@ export function LevelRewardsScreen({ onBack }: { onBack: () => void }) {
               <div className="text-[15px] font-bold leading-snug text-ink">{pt('all.title', { n: path.ready.length })}</div>
               <div className="text-[13px] leading-snug text-ink-muted">{pt.count(path.readyCoins, 'coins')}</div>
             </div>
-            <button type="button" className="press sheen pth-btn bg-brand-600 text-white" onClick={(e) => claim(path.ready, e.currentTarget)}>
-              {pt('all.cta')}
-            </button>
+            <ClaimButton onClick={(e) => claim(path.ready, e.currentTarget)}>{pt('all.cta')}</ClaimButton>
           </div>
         )}
 
@@ -230,7 +229,7 @@ function OpenArea({ rank, onOpen }: { rank: Rank; onOpen: () => void }) {
 }
 
 /** Пройденный ранг — одной строкой: знаки стопкой и галочка либо «Забрать». */
-function PastRank({ rank, steps, onOpen, onClaim }: { rank: Rank; steps: PathStep[]; onOpen: () => void; onClaim: Claim }) {
+function PastRank({ rank, steps, single, onOpen, onClaim }: { rank: Rank; steps: PathStep[]; /** Ждёт одна награда на весь «Путь». */ single: boolean; onOpen: () => void; onClaim: Claim }) {
   const t = useT()
   const pt = usePathT()
   const ready = steps.filter((s) => s.state === 'ready').map((s) => s.key)
@@ -244,10 +243,11 @@ function PastRank({ rank, steps, onOpen, onClaim }: { rank: Rank; steps: PathSte
           {ready.length ? pt('waiting', { n: ready.length }) : wait ? pt('days_left', { n: wait.daysLeft }) : pt('levels', { from: rank.from, to: rank.to })}
         </div>
       </div>
-      {ready.length ? (
-        <button type="button" className="press sheen pth-btn relative bg-white text-[#14181c]" onClick={(e) => onClaim(ready, e.currentTarget)}>
+      {/* Над списком уже есть «Забрать всё» — вторая такая же кнопка здесь лишняя. */}
+      {ready.length && single ? (
+        <ClaimButton tone="white" className="relative" onClick={(e) => onClaim(ready, e.currentTarget)}>
           {pt('claim')}
-        </button>
+        </ClaimButton>
       ) : (
         <>
           <span className="pth-stack pointer-events-none relative flex">
@@ -255,7 +255,7 @@ function PastRank({ rank, steps, onOpen, onClaim }: { rank: Rank; steps: PathSte
               <RankSign key={s.key} level={s.level} size={30} />
             ))}
           </span>
-          {wait ? (
+          {wait || ready.length ? (
             <ChevronDown size={18} strokeWidth={2.4} className="pointer-events-none relative shrink-0 text-white/70" aria-hidden />
           ) : (
             <Check size={18} strokeWidth={2.6} className="pointer-events-none relative shrink-0" aria-hidden />
