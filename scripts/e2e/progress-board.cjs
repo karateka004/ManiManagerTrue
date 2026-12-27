@@ -244,7 +244,7 @@ async function open(browser, o = {}) {
   a = await open(browser, { lang: 'en', lb: answer(w), tx: { '2027-01-18': 5, '2027-01-19': 5 } })
   await a.tab(/Week/)
   const en = await a.sheet.innerText()
-  ok(/A record today gives 6 points/.test(en.replace(/\u00a0/g, ' ')) && !/[а-я]{2}/i.test(en.replace(new RegExp(NAMES.concat('Женя').join('|'), 'g'), '')), 'по-английски без русских слов')
+  ok(/An entry today gives 6 points/.test(en.replace(/\u00a0/g, ' ')) && !/[а-я]{2}/i.test(en.replace(new RegExp(NAMES.concat('Женя').join('|'), 'g'), '')), 'по-английски без русских слов')
   await a.shot('en')
   await a.done('en')
 
