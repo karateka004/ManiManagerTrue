@@ -44,6 +44,8 @@ let bright = 0
       const r = el.getBoundingClientRect()
       if (r.width * r.height < 3000 || r.bottom < 0 || r.top > innerHeight || r.right < 0 || r.left > innerWidth) continue
       if (el.closest('[data-off]')) continue
+      // Белая кнопка цены на бархате и выбранный раздел Магазина — так задумано
+      if (el.matches('.shop-deal-buy, .shop-chip')) continue
       const l = lum(cs.backgroundColor)
       if (l > 0.82) out.push({ tag: el.tagName, cls: String(el.className).slice(0, 90), l: Math.round(l * 100) / 100, w: Math.round(r.width), h: Math.round(r.height), txt: (el.textContent || '').trim().slice(0, 30) })
     }
