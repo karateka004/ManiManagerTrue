@@ -85,7 +85,7 @@ async function open(browser, o = {}) {
   if (o.font) await page.addStyleTag({ content: `html{-webkit-text-size-adjust:${o.font}%;text-size-adjust:${o.font}%}` })
   await page.locator('[data-tour="tab-rewards"]').click()
   await page.waitForTimeout(700)
-  await page.locator('.tab-panel:not([data-off])').getByRole('button', { name: /Рейтинг|Таблица лидеров|Leaderboard/ }).first().click()
+  await page.locator('.tab-panel:not([data-off])').getByRole('button', { name: /Рейтинг|Таблица лидеров|Leaderboard|Ranking/ }).first().click()
   await page.waitForSelector('.pgb-sheet')
   await page.waitForTimeout(900)
   const sheet = page.locator('.pgb-sheet')
