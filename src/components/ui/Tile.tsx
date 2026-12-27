@@ -57,7 +57,7 @@ export function Tile({ scene, title, subtitle, badge, accent = 'brand', festive,
       </div>
       <div className="px-4 pb-4 pt-3">
         <div className="text-[16px] font-bold leading-tight text-ink">{title}</div>
-        {subtitle && <div className="mt-1 text-[12px] leading-snug text-ink-subtle">{subtitle}</div>}
+        {subtitle && <div className="mt-1 text-[12px] leading-snug text-ink-muted">{subtitle}</div>}
       </div>
     </button>
   )
