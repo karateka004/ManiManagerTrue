@@ -67,6 +67,7 @@ import {
   digestText,
   fitMeta,
   localToday,
+  metaBytes,
   parseBlob,
   type ParsedBlob,
   parseUpdatedAt,
@@ -75,15 +76,28 @@ import {
   sectionsOf,
   snapshotRow,
   writeDaysIn,
+  writeLocalDay,
   writeStrip,
+  writeTz,
   type Collected,
   type DataMeta,
+  type UserCard,
   type WebhookHealth,
 } from './analytics'
 import { markDay, mskDateStr, mskDay, mskDayStart, startOfTodayMskMs } from './days'
 import { SRC_PREFIX, campaignTag, startParamOf, type SourceMeta } from './sources'
 import type { InboxMeta } from './inbox'
-import { XP_ADVENT, XP_ALL_QUESTS, XP_PER_REFERRAL, XP_PER_TRANSACTION } from '../../shared/xp'
+import {
+  levelForXp,
+  pointsIn,
+  refsBoard,
+  weekBoard,
+  weekSlice,
+  xpBoard,
+  xpCeiling,
+  type LeaderEntry,
+} from './leaderboard'
+import { weekKey, weekNo } from '../../shared/week'
 import {
   escapeHtml,
   getWebhookInfo,
@@ -103,51 +117,6 @@ interface TgUser {
   username?: string
 }
 
-/** Запись о приглашённом друге (хранится в KV под `refs:<refId>`). */
-
-/**
- * Публичная карточка участника для таблицы лидеров.
- * Хранится в одном ключе KV `leaderboard` как map `{ [id]: LeaderEntry }`.
- * Финансовые данные сюда НЕ попадают — только геймификация (XP/уровень и т.п.).
- */
-interface LeaderEntry {
-  id: number
-  name: string
-  username?: string
-  xp: number
-  level: number
-  /** ID надетой косметики (каталог на клиенте; здесь — просто строки). */
-  title?: string
-  frame?: string
-  accent?: string
-  ops: number
-  coins: number
-  streakBest: number
-  /** Сколько друзей пригласил (для рейтинга по рефералам). */
-  refs: number
-  /** epoch ms последнего обновления */
-  at: number
-  /**
-   * epoch ms первого запуска. Профиль уходит при КАЖДОМ старте, поэтому здесь
-   * дата регистрации точнее, чем в метаданных `data:` (те появляются только
-   * после первой синхронизации). Проставляется один раз и больше не меняется.
-   */
-  firstSeen?: number
-  /** firstSeen — оценка (запись существовала до появления поля). */
-  fsx?: 1
-  /**
-   * Метка рекламной ссылки, по которой человек впервые открыл приложение
-   * (sources.ts). Только для аналитики — в публичный рейтинг не уходит.
-   */
-  src?: string
-  /**
-   * Дни запусков приложения: маска и день её нулевого бита (days.ts). По ним
-   * считается честное удержание D1…D30. Только для аналитики.
-   */
-  vm?: string
-  vd?: number
-}
-
 /** Ключ и лимит размера таблицы лидеров в KV. */
 const LB_KEY = 'leaderboard'
 const LB_MAX = 500
@@ -160,30 +129,9 @@ const LB_MAX = 500
  * место. Теперь значение режется потолком, выведенным из данных, которые сервер
  * знает сам: числа операций в облачном блобе и своего счётчика рефералов.
  *
- * Константы начисления — общие с приложением (shared/xp.ts).
+ * Сама формула — xpCeiling в leaderboard.ts, константы начисления — общие с
+ * приложением (shared/xp.ts).
  */
-// Опыт за операцию, друга, все задания и адвент — общие с приложением числа
-// (shared/xp.ts; с таблицами приложения их сверяет scripts/test-xp.mjs). Серия,
-// которую в декабре засчитывают окошки адвента, — в запасе на серию ниже.
-/**
- * Запас на XP от ежедневной серии (src/lib/streak.ts: 2 XP в день плюс 20/40/100
- * на рубежах 7/14/30). Величина не фиксированная — она копится со временем,
- * поэтому считаем от рекорда серии из блоба самого игрока.
- *
- * Множитель 4 — на то, что серию можно набирать заново много раз, а рекорд при
- * этом не растёт. Слагаемое 600 — запас на рубежи и на игрока, у которого рекорд
- * ещё нулевой. Потолок обязан быть щедрым: заниженный отнимает прогресс у
- * честного человека, а это хуже, чем оставить накрутчику немного простора.
- */
-const XP_PER_STREAK_DAY = 2
-const STREAK_REBUILD_FACTOR = 4
-const XP_STREAK_BASE = 600
-/**
- * Запас на операции, записанные ПОСЛЕ последней выгрузки в облако: профиль
- * уходит при запуске, а блоб мог отстать на несколько записей. Потолок не должен
- * задевать честного человека, поэтому небольшой люфт закладываем намеренно.
- */
-const XP_GRACE = 30 * XP_PER_TRANSACTION
 /** Сколько операций принимаем на веру, если облачного блоба ещё нет (первый запуск).
  * Небольшое: без блоба это ничем не подтверждённое число от клиента, и давать по
  * нему заметный XP «с нуля» — щель для накрутки рейтинга. Реальные операции
@@ -200,16 +148,6 @@ const OPS_WITHOUT_BLOB = 50
  */
 const HARD_MAX_XP = 200_000
 const HARD_MAX_COINS = 200_000
-
-/** Пороги уровней — копия LEVELS из src/lib/levels.ts. */
-const LEVEL_MIN_XP = [0, 60, 180, 400, 750, 1300, 2200, 3500, 5200, 7500]
-
-/** Уровень считаем из XP сами, а не берём из тела запроса. */
-function levelForXp(xp: number): number {
-  let level = 1
-  for (let i = 0; i < LEVEL_MIN_XP.length; i++) if (xp >= LEVEL_MIN_XP[i]) level = i + 1
-  return level
-}
 
 /** Безопасное неотрицательное целое из недоверенного ввода. */
 function clampInt(x: unknown): number {
@@ -613,35 +551,38 @@ async function handleProfile(req: Request, env: Env, origin: string | null): Pro
   // эндпоинтом и служит здесь независимым источником правды. Блоба может не быть
   // при самом первом запуске — тогда принимаем присланное, но с жёстким лимитом.
   const { value: blobRaw, metadata: dataMeta } = await env.REFERRALS.getWithMetadata<DataMeta>(`${DATA_PREFIX}${user.id}`)
-  let blobOps = -1
-  let streakBest = 0
+  const now = Date.now()
+  const tz = writeTz(dataMeta?.tz)
   // Счёт операций и рекорд серии уже лежат в карточке метаданных той же записи
   // KV: buildUserCard считает их по этому самому блобу при каждой синхронизации.
-  // Профиль уходит на каждом запуске приложения, и разбирать ради двух чисел
+  // Профиль уходит на каждом запуске приложения, и разбирать ради нескольких чисел
   // блоб в мегабайт (раньше — дважды) незачем. Карточка не 2.16 (нет `wn`),
   // урезанная или с нулём — по самому блобу, как раньше.
-  const card = blobRaw ? dataMeta?.c : undefined
-  if (card && typeof card.wn === 'number' && typeof card.ops === 'number' && card.ops > 0 && typeof card.sb === 'number' && card.sb > 0) {
-    blobOps = card.ops
-    streakBest = card.sb
+  let card: UserCard | undefined
+  const stored = blobRaw ? dataMeta?.c : undefined
+  if (stored && typeof stored.wn === 'number' && typeof stored.ops === 'number' && stored.ops > 0 && typeof stored.sb === 'number' && stored.sb > 0) {
+    card = stored
   } else if (blobRaw) {
     try {
-      const stored = JSON.parse(blobRaw) as { blob?: unknown }
-      if (typeof stored?.blob === 'string') {
-        const parsed = parseBlob(stored.blob)
-        blobOps = blobTxCount(parsed)
-        streakBest = Math.max(0, blobStreakBest(parsed))
-      }
+      const raw = JSON.parse(blobRaw) as { blob?: unknown }
+      const parsed = typeof raw?.blob === 'string' ? parseBlob(raw.blob) : null
+      if (blobTxCount(parsed) >= 0) card = buildUserCard(parsed, { tz, now }) ?? undefined
     } catch {
       /* битая запись — считаем, что блоба нет */
     }
   }
-  const ops = blobOps >= 0 ? blobOps : Math.min(clampInt(body.ops), OPS_WITHOUT_BLOB)
-  const streakXp = streakBest * XP_PER_STREAK_DAY * STREAK_REBUILD_FACTOR + XP_STREAK_BASE
+  const ops = card ? card.ops : Math.min(clampInt(body.ops), OPS_WITHOUT_BLOB)
 
-  // Потолок: операции + рефералы + все задания + адвент + серия + запас на несинхронизированное.
-  const maxXp =
-    ops * XP_PER_TRANSACTION + refs * XP_PER_REFERRAL + XP_ALL_QUESTS + XP_ADVENT + streakXp + XP_GRACE
+  const maxXp = xpCeiling({
+    // Импорт с WEEK_FROM опыта не даёт (`ix`); в карточке старого вида поля нет —
+    // такой человек считается по всем операциям, как раньше.
+    xpOps: Math.max(0, ops - clampInt(card?.ix)),
+    refs,
+    streakBest: clampInt(card?.sb),
+    // Недели считаем по самому раннему поясу: у кого-то понедельник уже начался.
+    // Без облака недельному опыту взяться неоткуда.
+    weeks: card ? weekNo(writeLocalDay(now, 840)) + 1 : 0,
+  })
   const capped = Math.min(clampInt(body.xp), maxXp, HARD_MAX_XP)
 
   // Косметика — недоверенные строки: только кап длины, клиент валидирует id по каталогу.
@@ -658,7 +599,11 @@ async function handleProfile(req: Request, env: Env, origin: string | null): Pro
   const previousXp = clampInt(previousEntry?.xp)
   const xp = Math.max(capped, previousXp)
 
-  const now = Date.now()
+  // Очередь бота читаем только у тех, кто недавно писал боту (`bt`), — остальным
+  // лишнего чтения KV нет. Сбой чтения не повод ронять профиль.
+  const queue = card?.bt ? await readInbox(env, user.id).then((x) => x.items, () => []) : []
+  const week = weekSlice(card, queue, previousEntry, (ms) => writeLocalDay(ms, tz), now)
+
   // День запуска — в маску дней. Новой записи в KV это не стоит: карточка и так
   // переписывается при первом за сутки запуске (см. проверку ниже).
   const visits = markDay(
@@ -691,6 +636,7 @@ async function handleProfile(req: Request, env: Env, origin: string | null): Pro
     ...(src ? { src } : {}),
     vm: visits.m,
     vd: visits.d,
+    ...week,
   }
 
   // Профиль уходит при каждом запуске приложения, а меняется редко. Писать
@@ -748,7 +694,7 @@ function fitLeaderEntry(e: LeaderEntry): LeaderEntry {
     name: e.name.slice(0, 64),
     username: e.username?.slice(0, 32),
   }
-  if (JSON.stringify(out).length <= LB_META_BUDGET) return out
+  if (metaBytes(out) <= LB_META_BUDGET) return out
   return { ...out, name: out.name.slice(0, 24), title: undefined, frame: undefined, accent: undefined }
 }
 
@@ -792,8 +738,8 @@ async function readAllLeaderEntries(env: Env, base?: Record<string, LeaderEntry>
 /**
  * Собрать общий ключ рейтинга (крон раз в пять минут).
  *
- * В общий ключ идут топ по XP и топ по приглашениям — объединением, чтобы
- * доска рефералов не теряла людей с малым XP. Общее число участников кладём в
+ * В общий ключ идут топ по XP, топ по приглашениям и топ недели — объединением,
+ * чтобы доски рефералов и недели не теряли людей с малым XP. Общее число участников кладём в
  * метаданные ключа: в самом ключе людей не больше топа, а «из скольких»
  * считается по всем.
  */
@@ -808,8 +754,14 @@ async function rebuildLeaderboard(env: Env): Promise<void> {
     .sort((a, b) => (b.refs ?? 0) - (a.refs ?? 0))
     .slice(0, LB_MAX)
 
+  // Доска недели — тоже отдельным топом: новичок с малым XP вправе быть на ней
+  // первым. Берём все недели, которые где-то ещё идут (позже всех кончается UTC−12).
+  const oldest = weekNo(writeLocalDay(Date.now(), -720))
+  const best = (e: LeaderEntry) => Math.max(pointsIn(e, oldest), pointsIn(e, oldest + 1))
+  const byWeek = oldest < -1 ? [] : all.filter((e) => best(e) > 0).sort((a, b) => best(b) - best(a)).slice(0, LB_MAX)
+
   const map: Record<string, LeaderEntry> = {}
-  for (const e of [...byXp, ...byRefs]) map[String(e.id)] = e
+  for (const e of [...byXp, ...byRefs, ...byWeek]) map[String(e.id)] = e
 
   const next = JSON.stringify(map)
   // Ничего не поменялось — не пишем: запись в KV стоит денег, а чтение почти нет.
@@ -817,58 +769,47 @@ async function rebuildLeaderboard(env: Env): Promise<void> {
   await env.REFERRALS.put(LB_KEY, next, { metadata: { total: all.length } })
 }
 
-/** Сколько всего участников (не только тех, кто попал в общий ключ). */
-async function readLeaderboardTotal(env: Env, fallback: number): Promise<number> {
-  const { metadata } = await env.REFERRALS.getWithMetadata<{ total?: number }>(LB_KEY)
-  return typeof metadata?.total === 'number' ? Math.max(metadata.total, fallback) : fallback
-}
-
 /**
- * Карточка для чужих глаз. Метка источника, дни визитов и дата прихода нужны
- * только аналитике владельца: рейтинг видят все участники, и показывать им, когда
- * и как часто заходит каждый, незачем.
+ * Доски рейтинга: опыт, приглашения и неделя — топ, своё место (общее при равных
+ * очках) и соседи у тех, кто ниже топа. Правила — в leaderboard.ts.
+ *
+ * Приложение до 30 уровней читает только `total`, `xp`, `refs` и в них `top`/`me`:
+ * остальное — новые поля рядом. `week` есть с WEEK_FROM; `tz` присылает новое
+ * приложение, у старого доску недели всё равно никто не рисует.
  */
-function publicEntry(e: LeaderEntry): Omit<LeaderEntry, 'src' | 'vm' | 'vd' | 'firstSeen' | 'fsx' | 'username' | 'at'> {
-  // `username` и `at` (время последнего захода) рейтингу чужих глаз не нужны —
-  // клиент их не рисует, а по @username человека можно найти в Telegram напрямую.
-  // `id` оставляем: клиент по нему помечает строку «· ты».
-  const { src: _src, vm: _vm, vd: _vd, firstSeen: _fs, fsx: _fsx, username: _u, at: _at, ...rest } = e
-  return rest
-}
-
-/** Отдать топ участников + позицию вызывающего (по XP и по рефералам). */
 async function handleLeaderboard(req: Request, env: Env, origin: string | null): Promise<Response> {
-  const initData = await readInitData(req)
-  const user = await verifyInitData(initData, env.BOT_TOKEN)
+  const body: { initData?: unknown; tz?: unknown } =
+    req.method === 'POST' ? await readBody(req) : { initData: new URL(req.url).searchParams.get('initData') }
+  const user = await verifyInitData(typeof body.initData === 'string' ? body.initData : '', env.BOT_TOKEN)
   if (!user) return json({ ok: false, error: 'bad_init_data' }, { status: 401 }, env, origin)
 
-  const map = await readLeaderboard(env)
   const myId = String(user.id)
-  // Свою карточку берём из личного ключа: общий собирается кроном раз в пять
-  // минут, и без этого человек не видел бы себя сразу после первого запуска.
-  const own = await env.REFERRALS.getWithMetadata<LeaderEntry>(`${LB_USER_PREFIX}${myId}`)
+  const [shared, own] = await Promise.all([
+    env.REFERRALS.getWithMetadata<{ total?: number }>(LB_KEY),
+    // Свою карточку берём из личного ключа: общий собирается кроном раз в пять
+    // минут, и без этого человек не видел бы себя сразу после первого запуска.
+    env.REFERRALS.getWithMetadata<LeaderEntry>(`${LB_USER_PREFIX}${myId}`),
+  ])
+  const map = parseLeaderboard(shared.value)
   if (own.metadata && typeof own.metadata.id === 'number') map[myId] = own.metadata
   const all = Object.values(map)
-  // Топ, отдаваемый клиенту. 100 — чтобы при нынешней базе (<100 активных)
-  // в списке были видны все, а не только первые 50.
-  const TOP = 100
 
-  // Собирает доску для заданной сортировки: топ + позиция вызывающего.
-  const board = (sorted: LeaderEntry[]) => {
-    const rankIdx = sorted.findIndex((e) => String(e.id) === myId)
-    return {
-      top: sorted.slice(0, TOP).map(publicEntry),
-      me: rankIdx >= 0 ? { rank: rankIdx + 1, ...publicEntry(sorted[rankIdx]) } : null,
-    }
-  }
-
-  const byXp = [...all].sort((a, b) => b.xp - a.xp || b.ops - a.ops || (a.at ?? 0) - (b.at ?? 0))
-  const byRefs = [...all].sort(
-    (a, b) => (b.refs ?? 0) - (a.refs ?? 0) || b.xp - a.xp || (a.at ?? 0) - (b.at ?? 0),
+  // Участников всего — из метаданных: в общем ключе только верх досок.
+  const known = shared.metadata?.total
+  const total = typeof known === 'number' ? Math.max(known, all.length) : all.length
+  const week = weekNo(writeLocalDay(Date.now(), writeTz(body.tz)))
+  return json(
+    {
+      ok: true,
+      total,
+      xp: xpBoard(all, myId),
+      refs: refsBoard(all, myId),
+      ...(week >= 0 ? { week: { from: weekKey(week), ...weekBoard(all, myId, week) } } : {}),
+    },
+    { status: 200 },
+    env,
+    origin,
   )
-
-  const total = await readLeaderboardTotal(env, all.length)
-  return json({ ok: true, total, xp: board(byXp), refs: board(byRefs) }, { status: 200 }, env, origin)
 }
 
 /* ------------------------------------------------------------------ */
@@ -903,18 +844,6 @@ function blobTxCount(blob: string | ParsedBlob): number {
   const parsed = typeof blob === 'string' ? parseBlob(blob) : blob
   const list = (parsed?.state as { transactions?: unknown } | null | undefined)?.transactions
   return Array.isArray(list) ? list.length : -1
-}
-
-/**
- * Рекорд ежедневной серии из блоба. Нужен для потолка XP: за серию тоже даётся
- * опыт, и без этого слагаемого потолок со временем задушил бы честного игрока.
- * -1 — блоб не разобрать.
- */
-function blobStreakBest(blob: string | ParsedBlob): number {
-  const parsed = typeof blob === 'string' ? parseBlob(blob) : blob
-  if (!parsed) return -1
-  const best = Number((parsed.state as { streak?: { best?: unknown } } | null | undefined)?.streak?.best)
-  return Number.isFinite(best) && best >= 0 ? Math.min(Math.floor(best), 3650) : 0
 }
 
 /* Аналитическая карточка (buildUserCard, fitMeta, DataMeta) — в analytics.ts. */

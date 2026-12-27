@@ -87,7 +87,7 @@ function build(now) {
       name: nm,
       ...(username ? { username } : {}),
       xp: ops * 12 + Math.floor(r() * 200),
-      level: 1 + Math.min(9, Math.floor(ops / 15)),
+      level: 1, // уровень админка выводит из опыта сама
       ops,
       coins: Math.floor(r() * 300),
       streakBest: Math.floor(r() * Math.min(30, days.length + 1)),
