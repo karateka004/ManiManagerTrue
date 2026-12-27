@@ -23,6 +23,9 @@ import { getCurrency } from './lib/currencies'
 import { resetDayCacheIfZoneChanged } from './lib/day'
 import { isBaseIcon, loadMoreIcons } from './components/icons/CategoryIcon'
 import { whenIdle } from './lib/idle'
+import { getReward } from './lib/rewards'
+import { heroSkinClass } from './lib/useHeroSkin'
+import { loadRankSkins } from './lib/rankSkins'
 
 // Тема и акцент — до первого кадра и до `ready()`: Telegram показывает
 // приложение сразу после него, и первый кадр должен быть уже в своих цветах.
@@ -60,6 +63,13 @@ try {
   if (useStore.getState().customCategories.some((c) => !isBaseIcon(c.icon))) void loadMoreIcons()
 } catch {
   /* грузятся по требованию */
+}
+
+// Надеты обложка или рамка «Пути» — их CSS сразу, а не когда отрисуется Главная.
+{
+  const { card, frame } = useStore.getState().equipped
+  heroSkinClass(card)
+  if (getReward(frame)?.frame?.ring[0] === 'v') loadRankSkins()
 }
 
 // Даты операций кэшируются как локальные полуночи (lib/day) — после перелёта

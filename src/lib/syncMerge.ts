@@ -214,6 +214,8 @@ const BOTH_CHANGED: Record<string, (l: unknown, c: unknown, b: unknown) => unkno
   claimedQuests: (l, c, b) => strings(l, c, b),
   // Окошки адвента (2.12) — открытые на любом устройстве остаются открытыми.
   advent: (l, c, b) => strings(l, c, b),
+  // Награды «Пути» и «Недели»: забранное на любом устройстве — забрано.
+  prizes: (l, c, b) => strings(l, c, b),
   // Сколько друзей уже вознаграждено — не прибавляется, а догоняется.
   rewardedReferrals: later,
   // Когда получены награды заданий — по ключам, поздняя метка.
@@ -333,6 +335,8 @@ export interface OnceRewards {
   referral: { xp: number; coins: number }
   /** Окошко адвента по ключу без ':late' (lib/advent: adventKeyGift); price — цена пропущенного. */
   advent?: (key: string) => { xp: number; coins: number; price: number } | undefined
+  /** Награда «Пути» или «Недели» по ключу (lib/prizes: prizeGift). */
+  prize?: (key: string) => { xp: number; coins: number } | undefined
 }
 
 /** Окошко, открытое позже своего дня (за монеты): ключ с этим хвостом. */
@@ -398,6 +402,14 @@ export function doubledRewards(local: Data, cloud: Data, base: Data, r: OnceRewa
       xp += g.xp
       coins += g.coins - (lateHere || theirs.get(door) ? g.price : 0)
     }
+  }
+  // «Путь» и «Неделя». В отличие от адвента, основа без поля — пустой список, а
+  // не «не знаем»: сразу после обновления основа ещё старая, и именно тогда оба
+  // телефона забирают накопленное за десять уровней.
+  if (r.prize) {
+    const was = new Set(ids(base.prizes))
+    const there = new Set(ids(cloud.prizes))
+    for (const k of new Set(ids(local.prizes))) if (!was.has(k) && there.has(k)) add(r.prize(k))
   }
   return { xp, coins }
 }

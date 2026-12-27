@@ -36,6 +36,7 @@ import {
   type SyncBase,
 } from './syncMerge'
 import { streakReward } from './streak'
+import { rememberLevel } from './levelSeen'
 import { dedupeKey } from '../../shared/dedupe'
 import { translate } from './i18n'
 import { showToast } from './toast'
@@ -350,18 +351,19 @@ async function resolveConflict(snap: CloudSnapshot): Promise<void> {
  */
 /**
  * Таблицы разовых наград для слияния: одно задание (окошко адвента), забранное
- * на двух устройствах, — одна награда. Задания и адвент — ленивыми чанками (в
+ * на двух устройствах, — одна награда. Задания, адвент и «Путь» — ленивыми чанками (в
  * стартовом их нет); не загрузились — сливаем без поправки, как раньше.
  */
 function onceRewards(): Promise<OnceRewards | undefined> {
-  return Promise.all([import('./quests'), import('./advent')])
-    .then(([{ QUESTS }, { adventKeyGift }]) => {
+  return Promise.all([import('./quests'), import('./advent'), import('./prizes')])
+    .then(([{ QUESTS }, { adventKeyGift }, { prizeGift }]) => {
       const byId = new Map(QUESTS.map((q) => [q.id, { xp: q.xp, coins: q.coins }]))
       return {
         quest: (id: string) => byId.get(id),
         streak: (n: number) => streakReward(n),
         referral: REF_REWARD,
         advent: adventKeyGift,
+        prize: prizeGift,
       }
     })
     .catch(() => undefined)
@@ -393,6 +395,8 @@ function mergeCloud(
           : legacyMerge(local, cloud, legacyLocalAt())
       if (differs) {
         useStore.setState(merged)
+        // Уровень из слияния — загрузка, а не рост: запоминаем без праздника.
+        rememberLevel()
         // Записи с другого телефона могли продлить серию записей.
         void useStore.getState().refreshStreak().catch(() => {})
       }

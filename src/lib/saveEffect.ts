@@ -30,6 +30,9 @@ export function playSaveEffect(from: Parameters<typeof burst>[0], preview?: Save
       // Снегопад (адвент 2.12): хлопья поднимаются над кнопкой и медленно оседают.
       burst(from, { colors: ['#FFFFFF', '#E0F2FE', '#BAE6FD'], count: 22, spread: 120, shape: 'snow' })
       break
+    case 'coins':
+      burst(from, { colors: ['#FFD45C', '#F4B731', '#FFE79C'], count: 16, spread: 100, shape: 'coin' })
+      break
     default:
       break
   }

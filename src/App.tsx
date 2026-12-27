@@ -15,14 +15,14 @@ import {
 import { flushSync } from 'react-dom'
 import { LiquidBottomBar, type Tab } from './components/navigation/LiquidBottomBar'
 import { HomePage } from './pages/Home'
-import { useStore, type Transaction } from './store/transactions'
+import { useStore, selectXp, type Transaction } from './store/transactions'
 import { useTheme, useAccent } from './lib/useTheme'
 import { translate, useFormatLocale, useT } from './lib/i18n'
 import { showToast } from './lib/toast'
 import { tg, hapticSelect, hapticTap, lockVerticalSwipes } from './lib/telegram'
 import { isBackendConfigured, notifyGift, parseRefParam, registerReferral, submitProfile } from './lib/api'
 import { initCloudSync } from './lib/cloud'
-import { computeXp, levelFor } from './lib/levels'
+import { levelFor } from './lib/levels'
 import { giftsFor } from './lib/rewards'
 import { lazyRetry } from './lib/lazyRetry'
 import { whenIdle } from './lib/idle'
@@ -182,7 +182,7 @@ function useRegisterOnLaunch() {
   useEffect(() => {
     if (!isBackendConfigured() || !tg.isInTelegram) return
     const s = useStore.getState()
-    const xp = computeXp(s.transactions.length, s.bonusXp)
+    const xp = selectXp(s)
     submitProfile({
       xp,
       level: levelFor(xp).level,

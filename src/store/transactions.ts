@@ -8,7 +8,7 @@ import { type StreakState, effectiveStreak } from '../lib/streak'
 import { freezesLeft } from '../lib/season'
 import { type StreakCredit, type StreakPatch, type StreakSlice, creditToday } from '../lib/streakCredit'
 import { BOT_ID_PREFIX, IMPORT_ID_PREFIX } from '../../shared/stamp'
-import { XP_PER_REFERRAL } from '../../shared/xp'
+import { XP_PER_REFERRAL, xpRecords } from '../../shared/xp'
 import {
   DEFAULT_EQUIPPED,
   DEFAULT_OWNED,
@@ -209,6 +209,12 @@ export interface State {
    * '2026-12-05:late', главный подарок — '2026-final'. См. lib/season.ts.
    */
   advent: string[]
+  /**
+   * Забранные награды «Пути» и «Недели» (v24): 'l:11' — за уровень,
+   * 'w:2027-01-18:5' — отметка недели, ':c' — её испытание. Строками — облако
+   * сливает объединением; выдаёт lib/prizes одним патчем, повтор по ключу — ничего.
+   */
+  prizes: string[]
   /** Надетые косметические награды: акцент, титул, рамка аватара, обложка карты, эффект записи. */
   equipped: { accent: string; title: string; frame: string; card: string; effect: string }
   /** Купленные (доступные к надеванию) награды. */
@@ -601,11 +607,12 @@ function sanitizePersisted(raw: unknown): Record<string, unknown> {
   }
 
   // Контейнеры: если тип не тот, приложение упадёт на первом же .map/.filter.
-  for (const key of ['customCategories', 'goals', 'investments', 'debts', 'recurringManual', 'owned', 'quickCurrencies', 'claimedQuests', 'advent', 'categoryOrder']) {
+  for (const key of ['customCategories', 'goals', 'investments', 'debts', 'recurringManual', 'owned', 'quickCurrencies', 'claimedQuests', 'advent', 'prizes', 'categoryOrder']) {
     if (s[key] !== undefined && !Array.isArray(s[key])) s[key] = []
   }
   // Окошки адвента — только строки: число или объект в списке ломали бы подсчёт.
   if (Array.isArray(s.advent)) s.advent = (s.advent as unknown[]).filter((x) => typeof x === 'string')
+  if (Array.isArray(s.prizes)) s.prizes = (s.prizes as unknown[]).filter((x) => typeof x === 'string')
   if (Array.isArray(s.categoryOrder)) s.categoryOrder = (s.categoryOrder as unknown[]).filter((x) => typeof x === 'string')
   for (const key of ['budgets', 'events', 'questClaims']) {
     const v = s[key]
@@ -923,6 +930,7 @@ export const useStore = withLane(create<State & Actions>()(
       claimedQuests: [],
       streak: { count: 0, best: 0, lastClaim: null },
       advent: [],
+      prizes: [],
       equipped: { ...DEFAULT_EQUIPPED },
       owned: [...DEFAULT_OWNED],
       demoMode: false,
@@ -1464,12 +1472,12 @@ export const useStore = withLane(create<State & Actions>()(
         if (s.owned.includes(id)) return false
         const r = getReward(id)
         // Награда особого задания приходит только с ним самим (claimQuest), вещь
-        // адвента — только из окошка (lib/advent).
-        if (!r || !r.source || r.source === 'quest' || r.source === 'advent') return false
+        // адвента — только из окошка (lib/advent), вещь «Пути» — из lib/prizes.
+        if (!r || !r.source || r.source === 'quest' || r.source === 'advent' || r.source === 'path') return false
         // Титул за уровень — только если выполнены оба условия: уровень и рекорд
         // серии записей (streak.best) — та же «Серия записей», что на хабе наград.
         if (r.source === 'level') {
-          const lvl = levelFor(computeXp(s.transactions.length, s.bonusXp)).level
+          const lvl = levelFor(selectXp(s)).level
           if (lvl < r.unlockLevel) return false
           if (r.unlockDays && s.streak.best < r.unlockDays) return false
         }
@@ -1495,7 +1503,7 @@ export const useStore = withLane(create<State & Actions>()(
     }),
     {
       name: 'finance-mini-app:v1',
-      version: 23,
+      version: 24,
       storage: throttledStorage as PersistStorage<State & Actions>,
       // Нормализуем снимок ПОСЛЕ миграций и перед тем, как он станет состоянием.
       merge: (persisted, current) => ({ ...current, ...sanitizePersisted(persisted) }),
@@ -1611,6 +1619,10 @@ export const useStore = withLane(create<State & Actions>()(
         // v23 (2.18): служебное бюджета (перенос остатка, закрытый месяц).
         if (persisted && version < 23) {
           if (!persisted.budgetMeta || typeof persisted.budgetMeta !== 'object') persisted.budgetMeta = {}
+        }
+        // v24 («Прогресс» 3.0): забранные награды «Пути» и «Недели».
+        if (persisted && version < 24) {
+          if (!Array.isArray(persisted.prizes)) persisted.prizes = []
         }
         return persisted
       },
@@ -1853,6 +1865,15 @@ const todayKey = () => localDayKey(Date.now())
 export const activeTransactions: (s: State) => Transaction[] = memo1(
   (s) => (s.demoMode ? demoTransactions() : s.transactions),
   (s) => [s.demoMode, s.transactions],
+)
+
+/**
+ * Опыт — единственный источник: уровень, рейтинг, история и «Путь» берут его
+ * отсюда. Записи из файла, загруженного с WEEK_FROM, не в счёт (shared/xp).
+ */
+export const selectXp: (s: State) => number = memo1(
+  (s) => computeXp(xpRecords(s.transactions), s.bonusXp),
+  (s) => [s.transactions, s.bonusXp],
 )
 
 /** Все категории: встроенные + пользовательские. */
@@ -2399,24 +2420,25 @@ export const selectGoalsReached: (s: State) => number = memo1(
 )
 
 /**
- * 1, если задан общий месячный бюджет и расход текущего календарного месяца
- * (по реальным операциям) больше нуля и укладывается в бюджет; иначе 0.
- * Для задания «удержи месяц в пределах бюджета».
+ * 1, если прошлый месяц закончен в пределах бюджета: бюджет уже стоял (не позже
+ * 10-го того месяца, как у итога месяца в Планировании) и траты были. Идущий
+ * месяц не в счёт — иначе задание «удержи месяц» выполнялось 2-го числа.
  */
 export const selectBudgetMonthKept: (s: State) => number = memo1(
   (s) => {
     if (s.monthlyBudget <= 0) return 0
-    const start = +dayjs().startOf('month')
-    const end = +dayjs().startOf('month').add(1, 'month')
+    const now = dayjs().startOf('month')
+    const prev = now.subtract(1, 'month')
+    if ((s.budgetMeta.from ?? '') > prev.format('YYYY-MM') + '-10') return 0
     let spent = 0
     for (const t of s.transactions) {
       if (t.type !== 'expense' || t.adjust) continue
       const x = parseDay(t.date)
-      if (x >= start && x < end) spent += t.amount
+      if (x >= +prev && x < +now) spent += t.amount
     }
-    return spent > 0 && spent <= s.monthlyBudget ? 1 : 0
+    return spent > 0 && spent <= effectiveBudget(s, +prev) ? 1 : 0
   },
-  (s) => [s.transactions, s.monthlyBudget, todayKey()],
+  (s) => [s.transactions, s.monthlyBudget, s.budgetMeta, todayKey()],
 )
 
 /** Глубина истории для поиска регулярных платежей. */

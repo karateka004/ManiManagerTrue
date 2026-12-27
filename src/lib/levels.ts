@@ -1,38 +1,27 @@
 /**
- * Система уровней («геймификация»).
+ * Уровни: 30, шесть рангов по пять (lib/ranks). Пороги — shared/xp.ts, одни на
+ * приложение и воркер. Имена — `level.t<n>` в lib/dict/items.
  *
- * XP пока начисляется за активность (количество операций) + бонусы
- * (рефералы, будущие задания — поле bonusXp в сторе). Когда появятся
- * задания, они будут добавлять bonusXp через addXp().
+ * XP — записи (12 за каждую) + бонусы (`bonusXp`: задания, серия, неделя, адвент,
+ * друзья). Готовое число даёт только `selectXp` стора: что не каждая запись даёт
+ * опыт (импорт файла), знает он.
  */
+import { LEVEL_MIN_XP, XP_PER_TRANSACTION } from '../../shared/xp'
 
 export interface LevelDef {
   level: number
-  title: string
   /** Минимальный XP, с которого начинается уровень. */
   minXp: number
 }
 
-export const LEVELS: LevelDef[] = [
-  { level: 1, title: 'Новичок', minXp: 0 },
-  { level: 2, title: 'Счетовод', minXp: 60 },
-  { level: 3, title: 'Бережливый', minXp: 180 },
-  { level: 4, title: 'Финансист', minXp: 400 },
-  { level: 5, title: 'Капиталист', minXp: 750 },
-  { level: 6, title: 'Магнат', minXp: 1300 },
-  { level: 7, title: 'Легенда', minXp: 2200 },
-  { level: 8, title: 'Магистр финансов', minXp: 3500 },
-  { level: 9, title: 'Олигарх', minXp: 5200 },
-  { level: 10, title: 'Император', minXp: 7500 },
-]
+export const LEVELS: LevelDef[] = LEVEL_MIN_XP.map((minXp, i) => ({ level: i + 1, minXp }))
+export const MAX_LEVEL = LEVELS.length
 
 /** XP за одну операцию. */
-export { XP_PER_TRANSACTION } from '../../shared/xp'
-import { XP_PER_TRANSACTION } from '../../shared/xp'
+export { XP_PER_TRANSACTION }
 
 export interface LevelProgress {
   level: number
-  title: string
   xp: number
   /** XP, набранный внутри текущего уровня. */
   xpIntoLevel: number
@@ -45,43 +34,28 @@ export interface LevelProgress {
   isMax: boolean
 }
 
-/** Вычисляет суммарный XP из активности и бонусов. */
-export function computeXp(transactionCount: number, bonusXp = 0): number {
-  return transactionCount * XP_PER_TRANSACTION + Math.max(0, bonusXp)
+/** Суммарный XP: `records` — сколько операций дают опыт (shared/xp: xpRecords). */
+export function computeXp(records: number, bonusXp = 0): number {
+  return records * XP_PER_TRANSACTION + Math.max(0, bonusXp)
 }
 
+/** «Около N записей»: сколько записей закроют столько опыта. */
+export const recordsFor = (xp: number): number => Math.ceil(Math.max(0, xp) / XP_PER_TRANSACTION)
+
 export function levelFor(xp: number): LevelProgress {
-  let idx = 0
-  for (let i = 0; i < LEVELS.length; i++) {
-    if (xp >= LEVELS[i].minXp) idx = i
-  }
-  const cur = LEVELS[idx]
-  const next = LEVELS[idx + 1]
-  const isMax = !next
-
-  if (isMax) {
-    return {
-      level: cur.level,
-      title: cur.title,
-      xp,
-      xpIntoLevel: xp - cur.minXp,
-      xpForLevel: xp - cur.minXp || 1,
-      ratio: 1,
-      toNext: 0,
-      isMax: true,
-    }
-  }
-
-  const xpForLevel = next.minXp - cur.minXp
-  const xpIntoLevel = xp - cur.minXp
+  let level = 1
+  while (level < MAX_LEVEL && xp >= LEVEL_MIN_XP[level]) level++
+  const min = LEVEL_MIN_XP[level - 1]
+  const isMax = level === MAX_LEVEL
+  const into = xp - min
+  const size = isMax ? into || 1 : LEVEL_MIN_XP[level] - min
   return {
-    level: cur.level,
-    title: cur.title,
+    level,
     xp,
-    xpIntoLevel,
-    xpForLevel,
-    ratio: Math.min(1, xpIntoLevel / xpForLevel),
-    toNext: Math.max(0, next.minXp - xp),
-    isMax: false,
+    xpIntoLevel: into,
+    xpForLevel: size,
+    ratio: isMax ? 1 : Math.min(1, into / size),
+    toNext: isMax ? 0 : Math.max(0, size - into),
+    isMax,
   }
 }

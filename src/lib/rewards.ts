@@ -28,7 +28,7 @@ export type RewardKind = 'accent' | 'title' | 'frame' | 'card' | 'effect'
 export type FrameAnim = 'spin' | 'pulse' | 'week' | 'garland'
 
 /** Эффект записи операции (см. lib/saveEffect.ts). */
-export type SaveEffect = 'none' | 'sparks' | 'confetti' | 'stars' | 'snow'
+export type SaveEffect = 'none' | 'sparks' | 'confetti' | 'stars' | 'snow' | 'coins'
 
 export interface RarityMeta {
   label: string
@@ -62,9 +62,9 @@ export interface RewardDef {
   /** Уровень, с которого награда разблокирована. */
   unlockLevel: number
   /**
-   * Для титулов за уровень — какой нужен рекорд ежедневной серии (`streak.best`),
+   * Для титулов за уровень — сколько нужно дней учёта (lib/prizes: trackedDays),
    * второе условие вдобавок к уровню. XP набивается пачкой операций за вечер,
-   * а серия — нет: её можно набрать только заходя изо дня в день.
+   * а дни — нет.
    */
   unlockDays?: number
   /** Короткое описание для витрины (см. name). */
@@ -74,9 +74,10 @@ export interface RewardDef {
    * 'level' — выдаётся бесплатно по достижении unlockLevel (экран «Титулы уровня»);
    * 'gift' — персональный подарок от команды (PERSONAL_GIFTS), в магазине не виден;
    * 'quest' — награда особого задания (QuestDef.reward), выдаётся вместе с его XP;
-   * 'advent' — новогодняя коллекция: только из окошек адвент-календаря (lib/advent).
+   * 'advent' — новогодняя коллекция: только из окошек адвент-календаря (lib/advent);
+   * 'path' — вещь «Пути»: награда за уровень 11–30 (lib/prizes).
    */
-  source?: 'level' | 'gift' | 'quest' | 'advent'
+  source?: 'level' | 'gift' | 'quest' | 'advent' | 'path'
   /**
    * Для title — текст титула: только у новогодней коллекции (длину сверяет
    * test-advent). У остальных титул на экране — название из словаря (см. name).
@@ -90,6 +91,8 @@ export interface RewardDef {
   card?: string
   /** Для effect — что проигрывается при записи операции. */
   effect?: SaveEffect
+  /** Своя цена в монетах; нет — по редкости (RARITY_PRICE). Читать через rewardPrice. */
+  price?: number
   /** Новинка релиза: в магазине помечается «Новое». */
   fresh?: boolean
   /**
@@ -185,6 +188,19 @@ function garlandRing(colors: string[], shift: number): string {
 }
 const GARLAND = ['#FF5A5F', '#FFD166', '#3DDC97', '#4CC9F0']
 
+/**
+ * Рамка, чьё кольцо и свечение — CSS-переменные ленивого styles/skins-ranks.css
+ * (его зовёт FrameRing, lib/rankSkins); пока он едет — ровное кольцо `base`.
+ */
+const cssFrame = (id: string, base: string, anim?: FrameAnim) => ({ ring: `var(--ring-${id},${base})`, glow: `var(--glow-${id},0 0 #0000)`, anim })
+
+/** Три вещи ранга на «Пути»: обложка, титул, рамка. */
+const rankItems = (id: string, unlockLevel: number, card: Rarity, frame: Rarity, base: string, anim?: FrameAnim): RewardDef[] => [
+  { id: 'card_' + id, kind: 'card', rarity: card, unlockLevel, source: 'path', card: id },
+  { id: 'title_' + id, kind: 'title', rarity: card, unlockLevel: unlockLevel + 2, source: 'path' },
+  { id: 'frame_' + id, kind: 'frame', rarity: frame, unlockLevel: unlockLevel + 4, source: 'path', frame: cssFrame(id, base, anim) },
+]
+
 /* ---------- Каталог наград ---------- */
 
 export const REWARDS: RewardDef[] = [
@@ -208,9 +224,9 @@ export const REWARDS: RewardDef[] = [
   { id: 'title_shark', kind: 'title', rarity: 'epic', unlockLevel: 6 },
   { id: 'title_crypto', kind: 'title', rarity: 'legendary', unlockLevel: 9 },
   // 2.1 — короткие (до 14 знаков): длинный титул под именем режется многоточием.
-  { id: 'title_minimal', kind: 'title', rarity: 'rare', unlockLevel: 1, fresh: true },
-  { id: 'title_treasurer', kind: 'title', rarity: 'rare', unlockLevel: 1, fresh: true },
-  { id: 'title_stoic', kind: 'title', rarity: 'epic', unlockLevel: 1, fresh: true },
+  { id: 'title_minimal', kind: 'title', rarity: 'rare', unlockLevel: 1 },
+  { id: 'title_treasurer', kind: 'title', rarity: 'rare', unlockLevel: 1 },
+  { id: 'title_stoic', kind: 'title', rarity: 'epic', unlockLevel: 1 },
 
   // Рамки аватара
   { id: 'frame_none', kind: 'frame', rarity: 'common', unlockLevel: 1, frame: { ring: 'transparent' } },
@@ -223,30 +239,44 @@ export const REWARDS: RewardDef[] = [
   { id: 'frame_emerald', kind: 'frame', rarity: 'epic', unlockLevel: 5, frame: { ring: 'linear-gradient(135deg,#10B981,#6EE7B7)', glow: '0 0 12px rgba(16,185,129,0.5)' } },
   { id: 'frame_neon', kind: 'frame', rarity: 'legendary', unlockLevel: 8, frame: { ring: 'linear-gradient(135deg,#22D3EE,#E879F9)', glow: '0 0 14px rgba(34,211,238,0.55)' } },
   // 2.1 — особые рамки (CSS, только transform/opacity; анимация — от 56 px).
-  { id: 'frame_ice', kind: 'frame', rarity: 'rare', unlockLevel: 1, frame: { ring: 'conic-gradient(from 200deg,#7DD3FC,#F0F9FF,#38BDF8,#E0F2FE,#7DD3FC,#BAE6FD,#7DD3FC)', glow: '0 0 10px rgba(56,189,248,0.35)' }, fresh: true },
-  { id: 'frame_week', kind: 'frame', rarity: 'epic', unlockLevel: 1, frame: { ring: 'rgb(var(--brand-500))', anim: 'week' }, fresh: true },
-  { id: 'frame_pulse', kind: 'frame', rarity: 'epic', unlockLevel: 1, frame: { ring: 'conic-gradient(from 210deg, rgb(var(--brand-300)), rgb(var(--brand-600)), rgb(var(--brand-300)))', anim: 'pulse' }, fresh: true },
-  { id: 'frame_vortex', kind: 'frame', rarity: 'legendary', unlockLevel: 1, frame: { ring: 'conic-gradient(from 0deg,#22D3EE,#818CF8,#E879F9,#FB7185,#FBBF24,#22D3EE)', glow: '0 0 14px rgba(129,140,248,0.45)', anim: 'spin' }, fresh: true },
+  { id: 'frame_ice', kind: 'frame', rarity: 'rare', unlockLevel: 1, frame: { ring: 'conic-gradient(from 200deg,#7DD3FC,#F0F9FF,#38BDF8,#E0F2FE,#7DD3FC,#BAE6FD,#7DD3FC)', glow: '0 0 10px rgba(56,189,248,0.35)' } },
+  { id: 'frame_week', kind: 'frame', rarity: 'epic', unlockLevel: 1, frame: { ring: 'rgb(var(--brand-500))', anim: 'week' } },
+  { id: 'frame_pulse', kind: 'frame', rarity: 'epic', unlockLevel: 1, frame: { ring: 'conic-gradient(from 210deg, rgb(var(--brand-300)), rgb(var(--brand-600)), rgb(var(--brand-300)))', anim: 'pulse' } },
+  { id: 'frame_vortex', kind: 'frame', rarity: 'legendary', unlockLevel: 1, frame: { ring: 'conic-gradient(from 0deg,#22D3EE,#818CF8,#E879F9,#FB7185,#FBBF24,#22D3EE)', glow: '0 0 14px rgba(129,140,248,0.45)', anim: 'spin' } },
 
   // Обложки карты-героя (2.1). Все тёмные: светлота фона под текстом не выше
   // 0,08, подписи white/70 читаются на худшем участке (контраст от 4,5).
   { id: 'card_classic', kind: 'card', rarity: 'common', unlockLevel: 1, card: '' },
-  { id: 'card_midnight', kind: 'card', rarity: 'rare', unlockLevel: 1, card: 'midnight', fresh: true },
-  { id: 'card_titan', kind: 'card', rarity: 'rare', unlockLevel: 1, card: 'titan', fresh: true },
-  { id: 'card_dawn', kind: 'card', rarity: 'rare', unlockLevel: 1, card: 'dawn', fresh: true },
-  { id: 'card_onyx', kind: 'card', rarity: 'epic', unlockLevel: 1, card: 'onyx', fresh: true },
-  { id: 'card_blackgold', kind: 'card', rarity: 'epic', unlockLevel: 1, card: 'blackgold', fresh: true },
-  { id: 'card_aurora', kind: 'card', rarity: 'legendary', unlockLevel: 1, card: 'aurora', fresh: true },
-  { id: 'card_holo', kind: 'card', rarity: 'legendary', unlockLevel: 1, card: 'holo', fresh: true },
+  { id: 'card_midnight', kind: 'card', rarity: 'rare', unlockLevel: 1, card: 'midnight' },
+  { id: 'card_titan', kind: 'card', rarity: 'rare', unlockLevel: 1, card: 'titan' },
+  { id: 'card_dawn', kind: 'card', rarity: 'rare', unlockLevel: 1, card: 'dawn' },
+  { id: 'card_onyx', kind: 'card', rarity: 'epic', unlockLevel: 1, card: 'onyx' },
+  { id: 'card_blackgold', kind: 'card', rarity: 'epic', unlockLevel: 1, card: 'blackgold' },
+  { id: 'card_aurora', kind: 'card', rarity: 'legendary', unlockLevel: 1, card: 'aurora' },
+  { id: 'card_holo', kind: 'card', rarity: 'legendary', unlockLevel: 1, card: 'holo' },
 
   // Эффекты записи операции (2.1).
   { id: 'effect_none', kind: 'effect', rarity: 'common', unlockLevel: 1, effect: 'none' },
-  { id: 'effect_sparks', kind: 'effect', rarity: 'rare', unlockLevel: 1, effect: 'sparks', fresh: true },
-  { id: 'effect_confetti', kind: 'effect', rarity: 'epic', unlockLevel: 1, effect: 'confetti', fresh: true },
-  { id: 'effect_stars', kind: 'effect', rarity: 'legendary', unlockLevel: 1, effect: 'stars', fresh: true },
+  { id: 'effect_sparks', kind: 'effect', rarity: 'rare', unlockLevel: 1, effect: 'sparks' },
+  { id: 'effect_confetti', kind: 'effect', rarity: 'epic', unlockLevel: 1, effect: 'confetti' },
+  { id: 'effect_stars', kind: 'effect', rarity: 'legendary', unlockLevel: 1, effect: 'stars' },
+
+  // Новое в «Прогрессе» 3.0 — со своей ценой; рисунок — styles/skins-ranks.css.
+  { id: 'card_leather', kind: 'card', rarity: 'rare', price: 200, unlockLevel: 1, card: 'leather', fresh: true },
+  { id: 'card_velvet', kind: 'card', rarity: 'epic', price: 300, unlockLevel: 1, card: 'velvet', fresh: true },
+  { id: 'card_guilloche', kind: 'card', rarity: 'legendary', price: 900, unlockLevel: 1, card: 'guilloche', fresh: true },
+  { id: 'frame_stitch', kind: 'frame', rarity: 'rare', price: 200, unlockLevel: 1, frame: cssFrame('stitch', '#7A4526'), fresh: true },
+  { id: 'frame_milled', kind: 'frame', rarity: 'epic', price: 350, unlockLevel: 1, frame: cssFrame('milled', '#8D98A3'), fresh: true },
+  { id: 'effect_coins', kind: 'effect', rarity: 'epic', price: 300, unlockLevel: 1, effect: 'coins', fresh: true },
+
+  // Вещи «Пути» (source: 'path') — за уровни 11–30, в Магазине не продаются.
+  ...rankItems('moon', 11, 'epic', 'epic', '#8896A5'),
+  ...rankItems('sun', 16, 'epic', 'legendary', '#E08E14'),
+  ...rankItems('stars', 21, 'legendary', 'legendary', '#3A4FA8'),
+  ...rankItems('galaxy', 26, 'legendary', 'legendary', '#F0B54A', 'spin'),
 
   // Титулы за уровень (source: 'level') — бесплатные, открываются прогрессом.
-  // Два условия сразу: уровень И рекорд ежедневной серии (5/10/15/20, дальше шаг 10).
+  // Два условия сразу: уровень И дни учёта (5/10/15/20, дальше шаг 10; lib/prizes).
   // Основной «флекс»: надетый титул виден другим в таблице лидеров.
   { id: 'title_lvl1', kind: 'title', rarity: 'common', unlockLevel: 1, unlockDays: 5, source: 'level' },
   { id: 'title_lvl2', kind: 'title', rarity: 'common', unlockLevel: 2, unlockDays: 10, source: 'level' },
@@ -288,6 +318,9 @@ export const REWARDS: RewardDef[] = [
 
 /** Новогодняя коллекция — вещи адвент-календаря (Магазин показывает их отдельной группой). */
 export const ADVENT_REWARDS: RewardDef[] = REWARDS.filter((r) => r.source === 'advent')
+
+/** Вещи «Пути» — по возрастанию уровня. */
+export const PATH_REWARDS: RewardDef[] = REWARDS.filter((r) => r.source === 'path')
 
 /* ---------- Хелперы ---------- */
 
@@ -347,7 +380,7 @@ export const RARITY_PRICE: Record<Rarity, number> = {
   legendary: 600,
 }
 
-export const rewardPrice = (r: RewardDef): number => RARITY_PRICE[r.rarity]
+export const rewardPrice = (r: RewardDef): number => r.price ?? RARITY_PRICE[r.rarity]
 
 /** Награды, которыми владеешь сразу (бесплатные common из магазина; уровневые и подарочные — нет). */
 export const DEFAULT_OWNED: string[] = SHOP_REWARDS.filter((r) => RARITY_PRICE[r.rarity] === 0).map((r) => r.id)

@@ -194,7 +194,7 @@ const daily = Array.from({ length: 21 }, (_, i) => spend('d' + i, i + 1, 1000))
     flushPersist()
     return localStorage.getItem(KEY)
   }
-  const expected = () => JSON.stringify({ state: useStore.getState(), version: 23 })
+  const expected = () => JSON.stringify({ state: useStore.getState(), version: useStore.persist.getOptions().version })
   const tricky = [
     spend('p1', 3, 100, { note: 'Ушло "300" на кофе 😀\u2028', tags: ['работа', 'x\\y'] }),
     spend('p2', 4, 0.1, { note: undefined }),

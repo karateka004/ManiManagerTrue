@@ -203,6 +203,18 @@ check('чужой формат id — неизвестно', createdAtOf('t1', N
 }
 
 {
+  // Награды «Прогресса» 3.0: основа ещё без поля prizes (сразу после обновления).
+  const R = { quest: () => undefined, streak: () => ({ xp: 0, coins: 0 }), referral: { xp: 0, coins: 0 }, prize: (k) => (k === 'w:3' ? { xp: 20, coins: 10 } : { xp: 0, coins: 20 }) }
+  const B5 = { bonusXp: 100, coins: 50 }
+  const L = { ...B5, bonusXp: 120, coins: 80, prizes: ['w:3', 'l:1'] }
+  const C = { ...B5, bonusXp: 120, coins: 100, prizes: ['l:2', 'l:1', 'w:3'] }
+  const m = mergeStates(L, C, makeBase(B5, 1), undefined, R).merged
+  check('награды «Пути» и «Недели» на двух телефонах — по одной', m.coins === 100 && m.bonusXp === 120 && m.prizes.length === 3, m)
+  const only = mergeStates(L, B5, makeBase(B5, 1), undefined, R).merged
+  check('облако без поля prizes: забранное здесь цело', only.prizes.length === 2 && only.coins === 80, only)
+}
+
+{
   // Быстрые пути синка (отпечатки по JSON записи, canonical циклом, сравнение итога
   // по ссылкам) — то же, что простое определение, на случайных данных.
   const refCanonical = (v) => {

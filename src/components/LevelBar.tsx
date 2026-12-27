@@ -1,5 +1,5 @@
-import { useStore } from '../store/transactions'
-import { computeXp, levelFor } from '../lib/levels'
+import { useStore, selectXp } from '../store/transactions'
+import { levelFor } from '../lib/levels'
 
 /**
  * Хук: текущий прогресс уровня из стора (примитивы, без массивов).
@@ -9,7 +9,5 @@ import { computeXp, levelFor } from '../lib/levels'
  * три экрана.
  */
 export function useLevel() {
-  const count = useStore((s) => s.transactions.length)
-  const bonusXp = useStore((s) => s.bonusXp)
-  return levelFor(computeXp(count, bonusXp))
+  return levelFor(useStore(selectXp))
 }

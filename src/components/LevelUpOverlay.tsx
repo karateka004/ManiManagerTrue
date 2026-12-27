@@ -15,7 +15,7 @@ import { hideToast } from '../lib/toast'
  * конфетти — один раз. Без вращающихся лучей: они укачивают и выглядят как
  * выигрыш в автомате. Всё появление — CSS, текст виден и без анимации.
  */
-export function LevelUpOverlay({ level, onClose }: { level: number; onClose: () => void }) {
+export function LevelUpOverlay({ level, onClose }: { level: number; /** С какого уровня поднялись: вход в ранг — rankOf(from) ниже rankOf(level). */ from?: number; onClose: () => void }) {
   const t = useT()
   const best = useStore((s) => s.streak.best)
   const badgeRef = useRef<HTMLDivElement>(null)

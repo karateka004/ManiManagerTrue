@@ -1,6 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import clsx from 'clsx'
 import { getReward } from '../../lib/rewards'
+import { loadRankSkins } from '../../lib/rankSkins'
 
 /** Меньше этого размера рамка не анимируется: движение не разглядеть. */
 export const FRAME_ANIM_MIN = 56
@@ -65,6 +66,8 @@ export function FrameRing({
       </div>
     )
   }
+  // Кольцо из ленивого CSS («Путь» и новые товары) — едет вместе с первой такой рамкой.
+  if (frame.ring[0] === 'v') loadRankSkins()
   const ringW = Math.max(2, Math.round(size * 0.07))
   const live = (animate ?? size >= FRAME_ANIM_MIN) && frame.anim && frame.anim !== 'week'
   const ring = frame.anim === 'week' ? weekRing(week) : frame.ring

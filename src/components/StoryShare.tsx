@@ -1,8 +1,8 @@
 import { useState } from 'react'
 import { Share2 } from 'lucide-react'
-import { useStore, selectAllCategories } from '../store/transactions'
+import { useStore, selectAllCategories, selectXp } from '../store/transactions'
 import { useCatName } from '../lib/i18n'
-import { computeXp, levelFor } from '../lib/levels'
+import { levelFor } from '../lib/levels'
 import { canShareToStory, hapticSelect } from '../lib/telegram'
 import { showToast } from '../lib/toast'
 import { clarityEvent } from '../lib/clarity'
@@ -38,7 +38,7 @@ export function StoryShare({ monthStart, year, className = '', dark }: { monthSt
         currency: s.currency,
         lang,
         bestStreak: Math.max(s.streak.best, s.streak.count),
-        level: levelFor(computeXp(s.transactions.length, s.bonusXp)).level,
+        level: levelFor(selectXp(s)).level,
         catName,
       }
       const data = monthStart !== undefined ? m.monthStory(src, monthStart) : m.yearStory(src, year ?? new Date().getFullYear())

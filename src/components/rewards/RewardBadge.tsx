@@ -6,8 +6,10 @@ import {
   Star, Leaf, Anchor, Grape, Sunset, Flower, TreePalm, Pencil,
   Feather, Vault, Mountain, CircleOff, PartyPopper,
   Snowflake, WandSparkles, Citrus, Gift, Target, CloudSnow, TreePine, Cherry, MountainSnow, ThermometerSnowflake,
+  Moon, Sun, Stars, Orbit,
   type LucideProps,
 } from 'lucide-react'
+import { MAX_LEVEL } from '../../lib/levels'
 import { RARITY, type AccentPalette, type Rarity } from '../../lib/rewards'
 
 /**
@@ -52,6 +54,13 @@ const ICON_BY_ID: Record<string, ComponentType<LucideProps>> = {
   title_lvl8: GraduationCap,
   title_lvl9: Gem,
   title_lvl10: Landmark,
+
+  // «Путь» и новые товары
+  title_moon: Moon,
+  title_sun: Sun,
+  title_stars: Stars,
+  title_galaxy: Orbit,
+  effect_coins: Coins,
 
   // Акцентные палитры — иконка по «характеру» цвета
   accent_mint: Leaf,
@@ -106,7 +115,7 @@ function levelRarity(level: number): Rarity {
 interface Props {
   /** id награды (для титулов) — определяет иконку. */
   rewardId?: string
-  /** Уровень 1..10 — альтернатива rewardId для бейджа уровня. */
+  /** Уровень 1..30 — альтернатива rewardId для бейджа уровня. */
   level?: number
   rarity?: Rarity
   size?: number
@@ -126,8 +135,9 @@ interface Props {
 }
 
 export function RewardBadge({ rewardId, level, rarity, size = 40, dim, palette, shine }: Props) {
-  const lvl = level ? Math.min(Math.max(1, Math.floor(level)), LEVEL_ICONS.length) : null
-  const Icon = rewardId ? ICON_BY_ID[rewardId] : lvl ? LEVEL_ICONS[lvl - 1] : undefined
+  // Выше 10-го значок — от 10-го, число — настоящее (свои знаки рангов — на «Пути»).
+  const lvl = level ? Math.min(Math.max(1, Math.floor(level)), MAX_LEVEL) : null
+  const Icon = rewardId ? ICON_BY_ID[rewardId] : lvl ? LEVEL_ICONS[Math.min(lvl, LEVEL_ICONS.length) - 1] : undefined
   const finalRarity: Rarity = rarity ?? (lvl ? levelRarity(lvl) : 'common')
   // У палитр градиент строится из их же оттенков (400 → 700).
   const [from, to] = palette
