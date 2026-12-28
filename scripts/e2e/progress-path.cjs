@@ -1,7 +1,7 @@
 /**
  * «Путь» и праздник уровня (часы страницы — 20.01.2027): уровни 1, 10, 11, 12 и 30,
- * прежние титулы, «Забрать» по одной и всё сразу, надеть и снять, прокрутка к своей
- * ступени, вход в ранг во весь экран, обычный уровень листом, 320 px со шрифтом 130 %.
+ * экран открывается на карточке «ты», ближайший титул с образцом строки рейтинга,
+ * «Забрать» по одной и всё сразу, надеть и снять, выбор титула, «Показать другу», вход в ранг во весь экран, обычный уровень листом, 320 px со шрифтом 130 %.
  * Запуск: vite preview --port 4180 → node scripts/e2e/progress-path.cjs  (SHOTS=1 — снимки в shots/).
  */
 const { chromium } = require('playwright')
@@ -10,9 +10,13 @@ const BASE = process.env.BASE || 'http://localhost:4180/'
 let fails = 0
 const ok = (c, m, d) => { if (!c) fails++; console.log((c ? 'OK   ' : 'FAIL ') + m + (c || d === undefined ? '' : '  ' + JSON.stringify(d))) }
 
-async function app(browser, { xp, best = 34, owned = [], theme = 'dark', width = 390, height = 844, lang = 'ru', seen = 30, prizes = [] }) {
+const TG = `(()=>{const on=()=>{};const user={id:1,first_name:'Аня'};const base={initData:'user=x&hash=y',initDataUnsafe:{user},version:'8.0',platform:'ios',colorScheme:'dark',themeParams:{},isExpanded:true,viewportHeight:844,viewportStableHeight:844,
+BackButton:{show:on,hide:on,onClick:on,offClick:on},MainButton:{show:on,hide:on,onClick:on,offClick:on,setText:on},HapticFeedback:{impactOccurred:on,notificationOccurred:on,selectionChanged:on},ready:on,expand:on,close:on,isVersionAtLeast:()=>true};
+window.Telegram={WebApp:new Proxy(base,{get:(t,k)=>k in t?t[k]:on})}})()`
+
+async function app(browser, { xp, best = 34, owned = [], theme = 'dark', width = 390, height = 844, lang = 'ru', seen = 30, prizes = [], tg = false }) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, timezoneId: 'Europe/Berlin' })
-  await ctx.route('**/telegram-web-app.js', (r) => r.fulfill({ body: '', contentType: 'text/javascript' }))
+  await ctx.route('**/telegram-web-app.js', (r) => r.fulfill({ body: tg ? TG : '', contentType: 'text/javascript' }))
   await ctx.route('**/koshel-worker**', (r) => r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }))
   await ctx.addInitScript(({ xp, best, owned, theme, lang, seen, prizes }) => {
     const D = Date, off = new D('2027-01-20T12:00:00').getTime() - D.now()
@@ -36,6 +40,8 @@ const openPath = async (page) => {
   await page.locator('.tab-panel:not([data-off])').getByRole('button', { name: /Титулы уровня|Путь|Level titles|Path/ }).first().click()
   await page.waitForSelector(P); await page.waitForTimeout(700)
 }
+// Карточка «ты» целиком между шапкой и нижней панелью.
+const onSelf = (page) => page.evaluate(() => { const r = document.querySelector('[data-you]').getBoundingClientRect(); return r.top > 60 && r.bottom < innerHeight - 80 })
 const store = (page) => page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('pagehide')); return JSON.parse(localStorage.getItem('finance-mini-app:v1')).state })
 const shot = async (page, name) => { if (process.env.SHOTS) await page.screenshot({ path: path.join(__dirname, 'shots', `path-${name}.png`) }) }
 
@@ -45,13 +51,16 @@ const shot = async (page, name) => { if (process.env.SHOTS) await page.screensho
     const { ctx, page } = await app(browser, { xp: 30, best: 0 })
     await openPath(page)
     const txt = await page.locator(P).innerText()
-    ok(/Тропа/.test(txt) && !/Забрать/.test(txt), 'уровень 1: свой ранг раскрыт, забирать нечего')
-    ok(await page.locator(`${P} [data-rank]`).count() === 6 && await page.locator(`${P} [data-level]`).count() === 5, 'шесть рангов, дорогой — только свой')
+    ok(/Тропа · 1-й уровень/.test(await page.locator(`${P} [data-you]`).innerText()) && !/Забрать/.test(txt), 'уровень 1: карточка «ты» говорит, где я; забирать нечего')
+    ok(await page.locator(`${P} [data-rank]`).count() === 6, 'шесть рангов: монета летит от крыш к галактике', await page.locator(`${P} [data-rank]`).count())
+    ok(await page.locator(`${P} [data-rank="trail"] [data-level]`).count() === 5 && await page.locator(`${P} [data-rank="moon"] [data-level]`).count() === 1, 'свой ранг — целиком, будущий — одним титулом')
+    ok(await page.locator(`${P} [data-sample]`).count() === 1 && /Первопроходец/.test(await page.locator(`${P} [data-level]:has([data-sample])`).innerText()), 'ближайший титул — с образцом строки рейтинга')
+    ok(await page.getByRole('button', { name: /Показать другу/ }).count() === 0, 'вне Telegram «Показать другу» нет')
     ok(/Ещё 5 дней с\sзаписью/.test(txt) && !/сери/i.test(txt), 'не хватает дней — «Ещё 5 дней с записью», без «серии»')
-    await page.locator(`${P} [data-rank="moon"] button`).click(); await page.waitForTimeout(400)
-    ok(await page.locator(`${P} [data-rank="moon"] [data-level]`).count() === 5, 'касание планшета раскрывает дорогу ранга')
-    await page.locator(`${P} [data-rank="moon"] > button`).click(); await page.waitForTimeout(300)
-    ok(await page.locator(`${P} [data-rank="moon"] [data-level]`).count() === 0, 'касание шапки сворачивает')
+    await page.locator(`${P} [data-rank="moon"] .pth-head-hit`).click(); await page.waitForTimeout(400)
+    ok(await page.locator(`${P} [data-rank="moon"] [data-level]`).count() === 5, 'касание имени раскрывает ранг')
+    await page.locator(`${P} [data-rank="moon"] .pth-head-hit`).click(); await page.waitForTimeout(300)
+    ok(await page.locator(`${P} [data-rank="moon"] [data-level]`).count() === 1, 'второе касание сворачивает')
     ok(!page.errs.length, 'ошибок нет', page.errs); await ctx.close()
   }
   {
@@ -59,6 +68,7 @@ const shot = async (page, name) => { if (process.env.SHOTS) await page.screensho
     const { ctx, page } = await app(browser, { xp: 8890, best: 90, owned: ['title_lvl1', 'title_lvl2', 'title_lvl3', 'title_fan'] })
     await openPath(page)
     ok(/11 наград ждут/.test(await page.locator(`${P} [data-claim-all]`).innerText()), 'уровень 11: одиннадцать наград ждут', await page.locator(P).innerText())
+    ok(await page.evaluate(() => scrollY) > 300 && await onSelf(page), 'уровень 11: экран открылся посередине пути, на карточке «ты»', await page.evaluate(() => scrollY))
     await shot(page, 'l11')
     await page.locator(`${P} [data-level="11"]`).getByRole('button', { name: 'Забрать' }).click(); await page.waitForTimeout(1500)
     let s = await store(page)
@@ -71,16 +81,22 @@ const shot = async (page, name) => { if (process.env.SHOTS) await page.screensho
     await page.locator(`${P} [data-claim-all] button`).click(); await page.waitForTimeout(1500)
     s = await store(page)
     ok(s.prizes.filter((k) => k.startsWith('l:')).length === 11 && s.coins === 630 && s.owned.includes('title_lvl10'), '«Забрать всё»: 11 ключей, монеты один раз, прежние титулы — монетами', [s.prizes, s.coins])
-    ok(await page.locator(`${P} [data-claim-all]`).count() === 0, 'полоса «ждут» ушла')
-    ok(await page.getByText(/Забрано: 7\sтитулов и\s200/).count() === 1, 'тост говорит, что пришло', await page.locator('body').innerText().then((t) => t.match(/Забрано.*/)?.[0]))
-    ok(await page.locator(P).getByText('Особые титулы').count() === 1, 'особые титулы на месте')
+    ok(await page.locator(`${P} [data-claim-all]`).count() === 0, 'строка «ждут» ушла')
+    ok(await page.getByText('Забрано: 10 наград').count() === 1 && await page.getByText(/7\sтитулов и\s200\sмонет/).count() === 1, 'тост говорит, что пришло', await page.locator('body').innerText().then((t) => t.match(/Забрано[^]{0,60}/)?.[0]))
+    await page.locator('button', { hasText: 'Выбрать титул' }).last().click(); await page.waitForTimeout(800)
+    const mine = page.locator(`${P} [data-mine] button`)
+    ok(await mine.count() === 11 && await mine.filter({ hasText: 'Преданный фанат' }).count() === 1, '«Выбрать титул» в тосте раскрывает твои таблички, особый — среди них', await mine.allInnerTexts())
+    await mine.filter({ hasText: 'Преданный фанат' }).click(); await page.waitForTimeout(400)
+    ok((await store(page)).equipped.title === 'title_fan' && await page.locator(`${P} [data-worn="title_fan"]`).count() === 1, 'касание таблички надевает — титул под ником сразу')
+    await mine.filter({ hasText: 'Преданный фанат' }).click(); await page.waitForTimeout(400)
+    ok((await store(page)).equipped.title === 'title_newbie' && await page.locator(`${P} [data-worn]`).count() === 0, 'второе касание снимает')
     await shot(page, 'l11-done')
     ok(!page.errs.length, 'ошибок нет', page.errs); await ctx.close()
   }
   {
     const { ctx, page } = await app(browser, { xp: 41000, best: 400 })
     await openPath(page)
-    ok(await page.evaluate(() => scrollY) > 0 && await page.evaluate(() => { const r = document.querySelector('.is-now').getBoundingClientRect(); return r.top > 0 && r.bottom < innerHeight }), 'уровень 30: экран открылся на своей ступени')
+    ok(await onSelf(page), 'уровень 30: видна карточка «ты»')
     ok(await page.locator(`${P} [data-path-end]`).count() === 1, 'уровень 30: спокойный финал')
     await page.locator('.tab-panel:not([data-off])').getByRole('button', { name: /Назад/ }).first().click(); await page.waitForTimeout(700)
     ok(await page.locator(P).count() === 0, '«Назад» возвращает к «Прогрессу»')
@@ -93,12 +109,31 @@ const shot = async (page, name) => { if (process.env.SHOTS) await page.screensho
     const bad = await page.evaluate(() => {
       const root = document.querySelector('.tab-panel:not([data-off]) [data-path]'), out = []
       if (document.documentElement.scrollWidth > innerWidth) out.push('страница шире экрана')
-      const rows = [...root.querySelectorAll('.pth-row')].map((r) => [r.getBoundingClientRect(), r.querySelector('.pth-body').getBoundingClientRect(), r.querySelector('.pth-text')])
-      for (const [r, b, t] of rows) { if (b.bottom > r.bottom + 1 || b.right > innerWidth) out.push('вылез текст строки'); if (t.scrollWidth > t.clientWidth + 1) out.push('обрезан: ' + t.textContent) }
+      for (const r of root.querySelectorAll('.pth-step, .pth-you, .pth-head')) {
+        const box = r.getBoundingClientRect()
+        for (const e of r.querySelectorAll('.pth-body, .pth-btn, .pth-title, .pth-sub, .plq, b')) {
+          const b = e.getBoundingClientRect()
+          if (b.width && (b.right > innerWidth + 1 || b.bottom > box.bottom + 1 || e.scrollWidth > e.clientWidth + 1 && getComputedStyle(e).display !== 'inline')) out.push([e.className, e.textContent.slice(0, 40)])
+        }
+      }
       return out
     })
+    ok(await page.evaluate(() => { const y = document.querySelector('[data-you]').getBoundingClientRect(), h = document.querySelector('.pth-top > div').getBoundingClientRect(); return y.top >= h.bottom - 26 }), `${width} px: карточка «ты» не под шапкой`)
     ok(!bad.length, `${width} px, шрифт 130 %, ${theme}, ${lang}: ничего не налезает`, bad)
     await shot(page, `${width}-${lang}`); await ctx.close()
+  }
+  {
+    // Telegram: «Показать другу» шлёт событие с титулом, шторку поднимает App.
+    const { ctx, page } = await app(browser, { xp: 8890, best: 104, tg: true, owned: ['title_lvl10'], prizes: Array.from({ length: 11 }, (_, i) => 'l:' + (i + 1)) })
+    await openPath(page)
+    await page.evaluate(() => { window.sent = []; window.addEventListener('koshel:title-card', (e) => window.sent.push(e.detail ?? null)) })
+    await page.locator(`${P} [data-you]`).getByRole('button', { name: 'Показать другу' }).click()
+    await page.waitForTimeout(1200)
+    if (await page.locator('[role="dialog"][aria-modal="true"]').count()) { await page.keyboard.press('Escape'); await page.waitForTimeout(700) }
+    await page.locator(`${P} [data-rank="summit"] .pth-head-hit`).click(); await page.waitForTimeout(400)
+    await page.locator(`${P} [data-level="10"]`).getByRole('button', { name: /Показать другу/ }).click()
+    ok(JSON.stringify(await page.evaluate(() => window.sent)) === '[null,"title_lvl10"]', '«Показать другу» — свой титул и титул ступени', await page.evaluate(() => window.sent))
+    ok(!page.errs.length, 'ошибок нет', page.errs); await ctx.close()
   }
   {
     const { ctx, page } = await app(browser, { xp: 8890, seen: 10 })
