@@ -99,7 +99,7 @@ async function open(browser, o = {}) {
     /** Что обрезано по ширине (имена и титулы) и вылезает ли доска вбок. */
     cut: () => sheet.evaluate((el) => {
       const box = el.querySelector('[data-board]')
-      const out = [...el.querySelectorAll('.pgb-sub, .pgb-name > bdi, .pgb-podtitle, .pgb-score')].filter((x) => x.scrollWidth > x.clientWidth + 1 && x.clientWidth > 0).map((x) => x.textContent)
+      const out = [...el.querySelectorAll('.pgb-sub, .pgb-name > bdi, .pgb-plq, .pgb-score')].filter((x) => x.scrollWidth > x.clientWidth + 1 && x.clientWidth > 0).map((x) => x.textContent)
       return { out, wide: box.scrollWidth > box.clientWidth + 1 }
     }),
     done: async (label) => { ok(page.errs.length === 0, `${label}: без ошибок`, page.errs); await ctx.close() },

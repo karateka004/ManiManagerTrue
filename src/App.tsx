@@ -111,6 +111,7 @@ const AnalyticsPage = memo(lazyRetry(() => importAnalytics().then((m) => ({ defa
 const RewardsPage = memo(lazyRetry(() => importRewards().then((m) => ({ default: m.RewardsPage }))))
 const ProfilePage = memo(lazyRetry(() => importProfile().then((m) => ({ default: m.ProfilePage }))))
 const SettingsPage = memo(lazyRetry(() => importSettings().then((m) => ({ default: m.SettingsPage }))))
+const TitleCardSheet = lazyRetry(() => import('./components/titlecard/TitleCardSheet').then((m) => ({ default: m.TitleCardSheet })))
 const IntroOverlay = lazyRetry(() => import('./components/Intro').then((m) => ({ default: m.IntroOverlay })))
 // Шторка операции живёт на уровне App, а не Главной: «плюс» в нижней панели
 // доступен с любой вкладки. Отдельный чанк, грузится по первому открытию.
@@ -167,9 +168,26 @@ function useReferralCapture() {
     const KEY = 'koshel:refDone'
     if (localStorage.getItem(KEY)) return
     registerReferral(ref)
-      .then(() => localStorage.setItem(KEY, '1'))
+      // Кто зовёт — для строки над предложением обучения (onboarding/InviteHello).
+      .then((r) => {
+        localStorage.setItem(KEY, JSON.stringify({ ref, ...r.from }))
+        dispatchEvent(new Event(KEY))
+      })
       .catch(() => {})
   }, [])
+}
+
+/**
+ * «Карточка титула» — по событию lib/openTitleCard, поверх любого экрана и праздника.
+ * Имя события строкой: импорт притянул бы тот модуль в стартовый чанк.
+ */
+function TitleCard() {
+  const [ask, setAsk] = useState<Event | null>(null)
+  useEffect(() => {
+    addEventListener('koshel:title-card', setAsk)
+    return () => removeEventListener('koshel:title-card', setAsk)
+  }, [])
+  return ask && <Suspense fallback={null}><TitleCardSheet ask={ask} /></Suspense>
 }
 
 /**
@@ -575,6 +593,7 @@ export default function App() {
       )}
 
       <LevelUpWatcher />
+      <TitleCard />
       <Toaster />
     </div>
   )

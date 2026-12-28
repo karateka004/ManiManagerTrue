@@ -40,13 +40,11 @@ export function buildReferralLink(): string {
   return id ? `${base}?startapp=ref${id}` : base
 }
 
-/** Достаёт числовой id пригласившего из start_param (формат refNNN). */
-export function parseRefParam(param: string | null): string | null {
-  if (!param) return null
-  const digits = param.replace(/[^0-9]/g, '')
-  // Telegram user id — до ~12 цифр; всё длиннее/пустое отбрасываем.
-  return digits.length >= 1 && digits.length <= 12 ? digits : null
-}
+/**
+ * Id пригласившего из start_param: ref123, с карточки титула — ref123_c, из истории —
+ * ref123_s. Рекламная метка с цифрами (tiktok2) приглашением не считается.
+ */
+export const parseRefParam = (param: string | null): string | null => /^ref(\d{1,12})(_[a-z])?$/i.exec(param ?? '')?.[1] ?? null
 
 /**
  * Таймаут запроса к воркеру. Без него на плохой мобильной сети fetch висел
@@ -78,7 +76,7 @@ export async function sendFeedback(text: string): Promise<{ ok: boolean; error?:
 }
 
 /** Зарегистрировать реферала (вызывается один раз при заходе по ссылке). */
-export async function registerReferral(ref: string): Promise<{ ok: boolean; counted?: boolean }> {
+export async function registerReferral(ref: string): Promise<{ ok: boolean; counted?: boolean; from?: { name: string; title?: string } }> {
   return post('/referral', { initData: tg.initData, ref })
 }
 

@@ -138,6 +138,13 @@ html.dark .tour-second { color: rgb(var(--brand-300)); }
 /* Светлая — как у Telegram: серый лист, белая плашка списка. */
 html:not(.dark) .tour-sheet { background: rgb(var(--c-surface)); }
 .tour-sheet-title { font-size: 24px; }
+/* Кто зовёт (InviteHello): две строки имени заняты сразу — ответ сети ничего не двигает. */
+.tour-invite { margin: 0 auto 16px; max-width: 340px; text-align: center; }
+.tour-invite > p:first-child { display: flex; height: 40px; flex-direction: column; align-items: center; justify-content: flex-end; font-size: 15px; line-height: 20px; color: rgb(var(--c-ink)); }
+.tour-invite b { display: flex; max-width: 100%; white-space: pre; font-weight: 700; }
+.tour-invite bdi { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tour-invite em { font-style: normal; font-weight: 600; color: rgb(var(--c-ink-muted)); }
+.tour-invite > p:last-child { margin-top: 2px; font-size: 13px; line-height: 18px; color: rgb(var(--c-ink-muted)); }
 .tour-hero {
   width: 76px;
   height: 76px;

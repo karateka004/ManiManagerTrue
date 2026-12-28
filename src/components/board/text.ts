@@ -26,6 +26,7 @@ const RU = {
   'days.rec': '{n} {days} с записью',
   'days.max': '{n} {days}, максимум',
   mine: 'К своей строке',
+  show: 'Показать титул другу',
 
   'ahead': 'впереди на {n} {unit}',
   'chase.xp': 'Догнать: {about} {n} {recs}',
@@ -94,6 +95,7 @@ const EN: Record<Key, string> = {
   'days.rec': '{n} {days} with an entry',
   'days.max': '{n} {days}, maximum',
   mine: 'Go to my row',
+  show: 'Show my title to a friend',
 
   'ahead': 'is {n} {unit} ahead',
   'chase.xp': 'To catch up: {about} {n} {recs}',

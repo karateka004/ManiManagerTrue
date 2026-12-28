@@ -76,7 +76,7 @@ function call(...args: unknown[]) {
 /** Откуда пришёл: приглашение, канал, рекламная метка или напрямую. */
 function sourceOf(param: string | null): string {
   if (!param) return 'direct'
-  if (/^ref\d+$/.test(param)) return 'ref'
+  if (/^ref\d+(_[a-z])?$/i.test(param)) return 'ref'
   return param.slice(0, 32)
 }
 

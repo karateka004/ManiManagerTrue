@@ -20,6 +20,7 @@ import { REPORT, IN_SHEET, at, STEPS, CHAPTERS, NEXT_TAB, PLAN_ICONS, CHAPTER_CO
 import { TEXT, type Lang } from './tourText'
 import { found, find, isCurrent, TABS, rectOf, MAX_HOLES, DUR, CARD_TAU, SETTLE, spotRect, ringRect, toastRect, sheetShown, foldKeypadIfCramped, newAnim, dot, animate, moving, placeCard, scrollToMakeRoom, type Box, type Side } from './tourGeometry'
 // Стили обучения — с его чанком: стартовый CSS их не несёт (видят только новички).
+import { InviteHello } from './InviteHello'
 import '../../styles/tour.css'
 
 
@@ -931,6 +932,7 @@ export function Tour({ onDone, reason = 'new' }: { onDone: () => void; reason?: 
             <div key={step} className="tour-swap relative" aria-live="polite">
               {step === 'offer' && (
                 <>
+                  {reason === 'new' && <InviteHello lang={lang} />}
                   <div className="tour-hero mx-auto flex items-center justify-center rounded-full text-white" aria-hidden>
                     <Wallet size={40} strokeWidth={2.1} />
                   </div>

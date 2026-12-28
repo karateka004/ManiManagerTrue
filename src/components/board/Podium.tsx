@@ -1,8 +1,8 @@
 import { MASK } from '../../lib/clarity'
-import { useT } from '../../lib/i18n'
-import '../../lib/dict/items'
 import { RankSign } from '../rewards/RankSign'
-import { Avatar, flexTitle, safeLevel } from './PlayerRow'
+import { canOpenTitleCard } from '../../lib/openTitleCard'
+import { Plaque } from '../shop/Plaque'
+import { Avatar, flexTitle, safeLevel, TitleTap } from './PlayerRow'
 import { shownName, type BoardKind, type BoardView, type Player } from './model'
 import type { BoardText } from './text'
 
@@ -31,7 +31,6 @@ export function Podium({ view, bt, free }: { view: BoardView; bt: BoardText; fre
 }
 
 function Step({ place, players, kind, bt, k }: { place: 1 | 2 | 3; players: Player[]; kind: BoardKind; bt: BoardText; k: number }) {
-  const t = useT()
   const v = players[0].v
   const solo = players.length === 1 ? players[0] : null
   const title = solo && flexTitle(solo.e)
@@ -60,13 +59,14 @@ function Step({ place, players, kind, bt, k }: { place: 1 | 2 | 3; players: Play
         )}
         {players.length > 2 && <span className="whitespace-nowrap"> {bt('more', { n: players.length - 1 })}</span>}
       </div>
-      {title && <div className="pgb-podtitle">«{t('reward.' + title.id + '.name')}»</div>}
+      {title && <Plaque reward={title} className="pgb-plq" />}
       <div className="pgb-score">
         {bt.n(v)} {kind === 'xp' ? 'XP' : bt.w(kind === 'week' ? 'points' : 'friends', v)}
       </div>
       <div className={`pgb-block pgb-b${place}`}>
         <span>{place}</span>
       </div>
+      {players.some((p) => p.me) && canOpenTitleCard() && <TitleTap label={bt('show')} />}
     </div>
   )
 }

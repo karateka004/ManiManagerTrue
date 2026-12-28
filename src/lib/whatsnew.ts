@@ -53,6 +53,12 @@ export const RELEASES: ReleaseNote[] = [
       },
       {
         text: {
+          ru: 'Титул можно показать другу: карточка с именем и уровнем, без сумм.',
+          en: 'Show your title to a friend: a card with your name and level, no amounts.',
+        },
+      },
+      {
+        text: {
           ru: '«Неделя»: награды за 3, 5 и 7 дней с записями и небольшое испытание. Каждый понедельник заново.',
           en: '“Week”: rewards for 3, 5 and 7 days with entries, plus a small challenge. Starts fresh every Monday.',
         },
