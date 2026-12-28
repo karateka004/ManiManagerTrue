@@ -12,7 +12,7 @@ const XP = { 11: 8890, 16: 16200, 21: 24300, 26: 33000 }
 let fails = 0
 const ok = (c, m, d) => { if (!c) fails++; console.log((c ? 'OK   ' : 'FAIL ') + m + (c || d === undefined ? '' : '  ' + JSON.stringify(d))) }
 
-async function app(browser, level, { width = 390, height = 844, lang = 'ru', theme = 'dark', reduced = false, font, signed = false } = {}) {
+async function app(browser, level, { width = 390, height = 844, lang = 'ru', theme = 'dark', reduced = false, font, signed = false, slow = 0, early = -1 } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, timezoneId: 'Europe/Berlin', reducedMotion: reduced ? 'reduce' : 'no-preference' })
   await ctx.route('**/telegram-web-app.js', (r) => r.fulfill({ body: '', contentType: 'text/javascript' }))
   await ctx.route('**/koshel-worker**', (r) => r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }))
@@ -31,8 +31,16 @@ async function app(browser, level, { width = 390, height = 844, lang = 'ru', the
     const tx = Array.from({ length: n }, (_, i) => { const d = new Date(Date.now() - (Math.floor(i / 3) + 1) * 864e5); return { id: 'e' + d.getTime().toString(36) + i, type: 'expense', amount: 200 + i, categoryId: 'food', date: d.toISOString(), currency: 'RUB' } })
     localStorage.setItem('finance-mini-app:v1', JSON.stringify({ version: 24, state: { transactions: tx, currency: 'RUB', lang, themeMode: theme, coins: 400, bonusXp: xp - n * 12, streak: { count: 0, best: 200, lastClaim: '2026-12-20' }, owned: [], prizes: [], advent: [], questStatus: {} } }))
   }, { xp: XP[level], level, lang, theme, font, signed })
+  // Медленная сеть: сцена (отдельный файл) приходит через slow мс.
+  if (slow) await ctx.route(/assets\/scene-/, async (r) => { await new Promise((q) => setTimeout(q, slow)); await r.continue().catch(() => {}) })
+  // «Пропустить» через early мс после появления кнопки, на медленном процессоре.
+  if (early >= 0) await ctx.addInitScript((ms) => {
+    const mo = new MutationObserver(() => { const k = document.querySelector('.rs-skip'); if (k) { mo.disconnect(); setTimeout(() => k.click(), ms) } })
+    mo.observe(document, { childList: true, subtree: true })
+  }, early)
   const page = await ctx.newPage()
   page.errs = []
+  if (early >= 0) await (await ctx.newCDPSession(page)).send('Emulation.setCPUThrottlingRate', { rate: 6 })
   page.on('pageerror', (e) => page.errs.push(e.message))
   await page.goto(BASE)
   await page.waitForSelector('.rs', { timeout: 15000 })
@@ -141,6 +149,23 @@ const settled = (page) => page.evaluate(() => {
     ok(new RegExp(name).test(await page.locator('#lvlup-title').innerText()), `${name}: имя`)
     await page.evaluate(() => window.__back?.()); await page.waitForTimeout(400)
     ok(await now(page) === null, `${name}: «Назад» Telegram закрывает`)
+    ok(!page.errs.length, 'ошибок нет', page.errs); await ctx.close()
+  }
+  { // сцену не дождались: итог на 4-й секунде, поздно пришедшая сцена его не прерывает
+    const { ctx, page } = await app(browser, 11, { slow: 6000 })
+    ok(await phase(page, 'done', 6000), 'сцена не пришла — итог через 4 секунды')
+    await page.waitForTimeout(4000)
+    ok(await now(page) === 'done' && !await page.locator('.rs-toss').count(), 'сцена пришла после итога — итог на месте', await now(page)); await ctx.close()
+  }
+  { // «Пропустить», пока сцена не пришла
+    const { ctx, page } = await app(browser, 11, { slow: 6000 })
+    await page.locator('.rs-skip').click()
+    ok(await phase(page, 'done', 1000), '«Пропустить» до прихода сцены — сразу итог'); await ctx.close()
+  }
+  for (const [level, early] of [[11, 0], [11, 200], [16, 0], [21, 60], [26, 0]]) { // …и пока её слои ещё рисуются
+    const { ctx, page } = await app(browser, level, { early })
+    await page.waitForTimeout(3500)
+    ok(await now(page) === 'done' && await settled(page), `${level}: «Пропустить» через ${early} мс — итог, сцена не продолжается`, await now(page))
     ok(!page.errs.length, 'ошибок нет', page.errs); await ctx.close()
   }
   for (const level of [11, 21]) {
