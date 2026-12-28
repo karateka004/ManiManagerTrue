@@ -13,8 +13,9 @@
  * подписанном initData. Учитываем ПЕРВОЕ касание: метка ставится один раз, и
  * старый пользователь, нажавший на рекламу, не записывается в её улов.
  *
- * Приглашения друзей (`ref<id>`) метками не считаются — у них свой учёт
- * (`claimed:<id>`), и в дашборде они идут отдельной строкой.
+ * Приглашения друзей (`ref<id>`, с карточки титула `ref<id>_c`, из истории
+ * `ref<id>_s`) метками не считаются — у них свой учёт (`claimed:<id>`), и в
+ * дашборде они идут отдельной строкой.
  */
 import type { Env } from './env'
 
@@ -40,8 +41,19 @@ export interface SourceMeta {
 export function campaignTag(raw: string | null | undefined): string | null {
   const v = (raw ?? '').trim()
   if (!/^[A-Za-z0-9_-]{1,32}$/.test(v)) return null
-  if (/^ref\d+$/i.test(v)) return null
+  if (/^ref\d+(_[a-z])?$/i.test(v)) return null
   return v.toLowerCase()
+}
+
+/** Каким приглашением пришёл: `c` — карточка титула, `s` — история, `l` — обычная ссылка. */
+export type RefVia = 'c' | 's' | 'l'
+
+/** Вид приглашения `refId` из подписанного start_param; чужой или пустой параметр — неизвестно. */
+export function viaOf(startParam: string | null, refId: string): RefVia | undefined {
+  const m = /^ref(\d+)(?:_([a-z]))?$/i.exec(startParam ?? '')
+  if (!m || m[1] !== refId) return undefined
+  const v = m[2]?.toLowerCase()
+  return v === 'c' || v === 's' ? v : 'l'
 }
 
 /** start_param из подписанной строки initData (подпись проверяется отдельно). */

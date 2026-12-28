@@ -5,7 +5,7 @@ import { useStore } from '../../store/transactions'
 import '../../styles/pg-plaque.css'
 
 /** Металл таблички: у титулов «Пути» — материал ранга, у остальных — по редкости. */
-function metal(r: RewardDef): string {
+export function metal(r: RewardDef): string {
   switch (r.id) {
     case 'title_moon':
       return 'silver'

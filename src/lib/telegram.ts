@@ -16,8 +16,8 @@ interface TelegramWebApp {
   setBackgroundColor: (color: string) => void
   /** Bot API 7.10+: цвет нижней полосы Telegram под приложением. */
   setBottomBarColor?: (color: string) => void
-  onEvent: (event: string, cb: () => void) => void
-  offEvent: (event: string, cb: () => void) => void
+  onEvent: (event: string, cb: (data?: { error?: string }) => void) => void
+  offEvent: (event: string, cb: (data?: { error?: string }) => void) => void
   HapticFeedback: {
     impactOccurred: (style: HapticStyle) => void
     notificationOccurred: (type: NotificationType) => void
@@ -76,6 +76,8 @@ interface TelegramWebApp {
   checkHomeScreenStatus?: (callback?: (status: HomeScreenStatus) => void) => void
   /** Bot API 7.8+: открыть редактор историй с готовой картинкой. */
   shareToStory?: (mediaUrl: string, params?: { text?: string; widget_link?: { url: string; name?: string } }) => void
+  /** Bot API 8.0+: окно выбора чата для подготовленного ботом сообщения. */
+  shareMessage?: (id: string, callback?: (sent: boolean) => void) => void
 }
 
 export type HomeScreenStatus = 'unsupported' | 'unknown' | 'added' | 'missed'

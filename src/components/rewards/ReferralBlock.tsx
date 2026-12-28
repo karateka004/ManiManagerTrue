@@ -3,6 +3,7 @@ import { Check, ChevronDown, Link2, Send } from 'lucide-react'
 import dayjs from 'dayjs'
 import relativeTime from 'dayjs/plugin/relativeTime'
 import { copyText } from '../../lib/clipboard'
+import { canOpenTitleCard, openTitleCard } from '../../lib/openTitleCard'
 import { buildReferralLink, type ReferralFriend } from '../../lib/api'
 import { REF_REWARD, useStore } from '../../store/transactions'
 import { openTelegramLink, hapticTap, hapticSelect } from '../../lib/telegram'
@@ -59,6 +60,8 @@ export function ReferralBlock({
 
   const share = () => {
     hapticTap()
+    // С картинкой и титулом зовёт лучше, чем голая ссылка; записей ещё нет — ссылка.
+    if (canOpenTitleCard()) return openTitleCard()
     openTelegramLink(`https://t.me/share/url?url=${encodeURIComponent(link)}&text=${encodeURIComponent(t('share.text'))}`)
   }
   const copy = async () => {

@@ -66,7 +66,7 @@ async function app(browser, { version = '8.0', lang = 'ru' } = {}) {
     ok(posted[0]?.initData === 'signed' && Object.keys(posted[0]).length === 2, `${lang}: в запросе только подпись и картинка`)
     if (img) fs.writeFileSync(path.join(OUT, `story-${lang}.jpg`), img)
     const call = (await page.evaluate(() => window.__story))[0]
-    ok(call?.url.includes('/story/') && /startapp=story/.test(call.params.text) && call.params.widget_link.url.includes('TrueManiManager_Bot'), `${lang}: shareToStory с адресом и ссылкой на бота`, call)
+    ok(call?.url.includes('/story/') && /startapp=ref7_s\b/.test(call.params.text) && call.params.widget_link.url.includes('TrueManiManager_Bot'), `${lang}: shareToStory с адресом и ссылкой на бота`, call)
     ok(!/77\s?777|\d{5,}/.test(call?.params.text ?? ''), `${lang}: в подписи нет сумм`, call?.params.text)
     ok(page.errs.length === 0, `${lang}: ошибок нет`, page.errs)
     await ctx.close()

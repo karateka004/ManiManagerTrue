@@ -9,8 +9,9 @@
 import type { Transaction } from '../store/transactions'
 import type { Category } from '../store/categories'
 import { parseDay } from './day'
-import { BOT_USERNAME, WORKER_URL, isBackendConfigured } from './api'
-import { canShareToStory, tg } from './telegram'
+import { BOT_USERNAME, isBackendConfigured } from './api'
+import { openStory } from './openStory'
+import { canShareToStory } from './telegram'
 
 export interface StoryData {
   title: string
@@ -273,13 +274,6 @@ export async function renderStory(data: StoryData): Promise<Blob> {
   )
 }
 
-async function toBase64(blob: Blob): Promise<string> {
-  const bytes = new Uint8Array(await blob.arrayBuffer())
-  let bin = ''
-  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000))
-  return btoa(bin)
-}
-
 /**
  * Нарисовать, отдать воркеру (адрес на час) и открыть редактор историй.
  * false — не получилось (сеть, старый клиент): вызывающий скажет тостом.
@@ -287,23 +281,7 @@ async function toBase64(blob: Blob): Promise<string> {
 export async function shareStory(data: StoryData, lang: Lang): Promise<boolean> {
   if (!canShareToStory() || !isBackendConfigured()) return false
   try {
-    const image = await toBase64(await renderStory(data))
-    const ctrl = new AbortController()
-    const timer = setTimeout(() => ctrl.abort(), 20_000)
-    const res = await fetch(`${WORKER_URL}/story`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ initData: tg.initData, image }),
-      signal: ctrl.signal,
-    }).finally(() => clearTimeout(timer))
-    const body = (await res.json().catch(() => null)) as { ok?: boolean; url?: string } | null
-    if (!res.ok || !body?.ok || typeof body.url !== 'string' || !body.url.startsWith('https://')) return false
-    const link = `https://t.me/${BOT_USERNAME}?startapp=story`
-    tg.webApp!.shareToStory!(body.url, {
-      text: `${data.title} — ${lang === 'en' ? 'tracked in Koshel' : 'веду бюджет в Кошеле'} ${link}`,
-      widget_link: { url: link, name: lang === 'en' ? 'Open Koshel' : 'Открыть Кошель' },
-    })
-    return true
+    return await openStory(await renderStory(data), `${data.title}\u00A0— ${lang === 'en' ? 'tracked in Koshel' : 'веду бюджет в Кошеле'}`, lang === 'en' ? 'Open Koshel' : 'Открыть Кошель')
   } catch {
     return false
   }

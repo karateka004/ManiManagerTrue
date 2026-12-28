@@ -30,6 +30,7 @@ import { sendPromoOnce } from './promo'
 import { readWeeklyChoice, runWeeklyDigest, setWeeklyChoice } from './weekly'
 import { checkLimitAlerts } from './limitAlerts'
 import { putStory, serveStory } from './story'
+import { prepareCard } from './card'
 import { getRates } from './rates'
 import { runRecurringPrompts } from './recurringPrompt'
 import { runDebtReminders } from './debts'
@@ -85,7 +86,7 @@ import {
   type WebhookHealth,
 } from './analytics'
 import { markDay, mskDateStr, mskDay, mskDayStart, startOfTodayMskMs } from './days'
-import { SRC_PREFIX, campaignTag, startParamOf, type SourceMeta } from './sources'
+import { SRC_PREFIX, campaignTag, startParamOf, viaOf, type SourceMeta } from './sources'
 import type { InboxMeta } from './inbox'
 import {
   levelForXp,
@@ -359,6 +360,9 @@ export default {
       if (url.pathname === '/story' && req.method === 'POST') {
         return await handleStoryPut(req, env, origin)
       }
+      if (url.pathname === '/card' && req.method === 'POST') {
+        return await handleCard(req, env, origin)
+      }
       if (url.pathname.startsWith('/story/') && req.method === 'GET') {
         return await serveStory(env, url.pathname)
       }
@@ -493,7 +497,8 @@ async function handleReferral(req: Request, env: Env, origin: string | null): Pr
   if (!user) return json({ ok: false, error: 'bad_init_data' }, { status: 401 }, env, origin)
   if (await isRateLimited(env, 'ref', user.id, 10, 60)) return tooMany(env, origin)
   // Друг засчитывается после первой записи (referrals.ts), сейчас — только ожидание.
-  const r = await claimReferral(env, user, body.ref)
+  const startParam = startParamOf(body.initData ?? '')
+  const r = await claimReferral(env, user, body.ref, Date.now(), (refId) => viaOf(startParam, refId))
   return json({ ok: true, ...r }, { status: 200 }, env, origin)
 }
 
@@ -1282,6 +1287,20 @@ async function handleStoryPut(req: Request, env: Env, origin: string | null): Pr
   const r = await putStory(env, body.image)
   if ('error' in r) return json({ ok: false, error: r.error }, { status: r.error === 'too_large' ? 413 : 400 }, env, origin)
   return json({ ok: true, url: `${new URL(req.url).origin}/story/${r.id}.jpg` }, { status: 200 }, env, origin)
+}
+
+/** «Карточка титула»: подготовить сообщение, которое человек сам отправит другу. */
+async function handleCard(req: Request, env: Env, origin: string | null): Promise<Response> {
+  const body = (await readBody(req)) as { initData?: string; image?: unknown; title?: unknown; lang?: unknown }
+  const user = await verifyInitData(body.initData ?? '', env.BOT_TOKEN)
+  if (!user) return json({ ok: false, error: 'bad_init_data' }, { status: 401 }, env, origin)
+  if (await isRateLimited(env, 'card', user.id, 6, 60)) return tooMany(env, origin)
+  if (await isRateLimited(env, 'card-day', user.id, 30, 86_400)) return tooMany(env, origin)
+  const r = await prepareCard(env, user.id, body, new URL(req.url).origin, async () =>
+    levelForXp((await readOwnLeaderEntry(env, user.id))?.xp ?? 0),
+  )
+  const status = r.ok ? 200 : r.error === 'too_large' ? 413 : r.error === 'bad_image' ? 400 : 502
+  return json(r, { status }, env, origin)
 }
 
 async function handleCheckSub(req: Request, env: Env, origin: string | null): Promise<Response> {

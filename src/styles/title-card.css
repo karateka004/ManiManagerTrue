@@ -1,0 +1,30 @@
+/* «Карточка титула» (components/titlecard) — едет со шторкой. */
+.tcard { display: flex; flex-direction: column; align-items: center; }
+/* Знак уровня для полотна: раскладка нужна (по ней рисуем), показывать не надо. */
+.tcard-sign { position: absolute; left: -9999px; top: 0; width: 260px; height: 260px; visibility: hidden; }
+.tcard-frame {
+  position: relative;
+  width: min(256px, 67.5vw, 36vh);
+  aspect-ratio: 4 / 5;
+  overflow: hidden;
+  border-radius: 20px;
+  box-shadow: 0 14px 34px rgb(0 0 0 / 0.28), 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+/* Пока рисуем — небо того же ранга, без пустого места. */
+.tcard-frame[data-rank='trail'] { background: linear-gradient(#0b1626, #3b3c63 50%, #f0a067); }
+.tcard-frame[data-rank='summit'] { background: linear-gradient(#110f2c, #4b3a86 50%, #ea94b4); }
+.tcard-frame[data-rank='moon'] { background: linear-gradient(#05080d, #17222f 50%, #4b6076); }
+.tcard-frame[data-rank='sun'] { background: linear-gradient(#1c0803, #8f310a 50%, #ffb23e); }
+.tcard-frame[data-rank='stars'] { background: linear-gradient(#040818, #0f2560 50%, #3f78dc); }
+.tcard-frame[data-rank='galaxy'] { background: linear-gradient(#050409, #17112b 50%, #3a2350); }
+.tcard-img { position: absolute; inset: 0; width: 100%; height: 100%; animation: tcard-in 260ms ease-out; }
+@keyframes tcard-in { from { opacity: 0; } }
+.tcard-hint { margin: 14px 0 14px; text-align: center; white-space: pre-line; font-size: 14px; line-height: 1.4; color: rgb(var(--c-ink-muted)); }
+.tcard-main, .tcard-quiet, .tcard-link { display: flex; width: 100%; min-height: 44px; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; font-weight: 700; }
+.tcard-main { min-height: 52px; background: rgb(var(--brand-600)); font-size: 16px; color: #fff; }
+.tcard-quiet { margin-top: 8px; min-height: 48px; background: rgb(var(--c-surface-sunken)); font-size: 15px; color: rgb(var(--c-ink)); }
+.tcard-link { margin-top: 2px; font-size: 14px; font-weight: 600; color: rgb(var(--c-ink-muted)); }
+.tcard [aria-busy] { opacity: 0.7; }
+@media (max-height: 560px) {
+  .tcard-frame { width: min(200px, 50vh); }
+}

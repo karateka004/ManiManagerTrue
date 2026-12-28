@@ -1620,7 +1620,19 @@
         +'<div class="facts"><span>по кнопке за неделю <b>'+nf(f.joined7)+'</b></span><span>подписались сами <b>'+nf(f.self||0)+'</b></span><span>уже были подписаны <b>'+nf(f.had)+'</b></span></div>'
         +'</div><p class="note cap">Видели — не будучи подписанными; кто уже был в канале, считается отдельно: задание у него сразу готово.</p>';
     }
-    return fanBlock+botBlock+sheetBlock+sectionBlock
+    // «Карточка титула» (3.0): воронка по людям и кого привели приглашения разных видов.
+    var tc=pr.card, cardBlock='';
+    if(tc&&(tc.open||tc.story||tc.came.some(function(r){ return r.n; }))){
+      var VIA={ c:'По карточке', s:'Из истории', l:'По ссылке' };
+      cardBlock=sec('Карточка титула','показать другу')
+        +'<div class="card">'+funnelHtml([tc.open,tc.send,tc.sent],['Открыли карточку','Нажали «Отправить»','Отправили'],'Карточку пока никто не открывал')
+        +'<div class="facts"><span>открыли редактор истории <b>'+nf(tc.story)+'</b></span></div></div>'
+        +'<div class="card" style="margin-top:10px"><div class="cardhead"><h3>Кого привели</h3></div><div class="cl-tbl"><table><thead><tr><th>Откуда</th><th class="r">Пришли</th><th class="r">Записали</th><th class="r">Дни 7–13</th></tr></thead><tbody>'
+        +tc.came.map(function(r){ return '<tr><td>'+VIA[r.via]+'</td><td class="r">'+nf(r.n)+'</td><td class="r">'+nf(r.act)+'</td><td class="r">'+(r.base?nf(r.back)+' из '+nf(r.base):'—')+'</td></tr>'; }).join('')
+        +'</tbody></table></div></div>'
+        +'<p class="note cap">«Дни 7–13» — вернулись через неделю после прихода; прочерк — срок ещё не прошёл. Из истории без Premium друг приходит без ссылки&nbsp;— здесь его не видно.</p>';
+    }
+    return fanBlock+cardBlock+botBlock+sheetBlock+sectionBlock
       +sec('Глубина использования','')+'<div class="grid g2 start">'+planBlock+opsBlock+daysBlock+setBlock+'</div>'
       +sec('Игра','средний уровень '+esc(String(g.avgLevel)))
       +'<p class="note" style="margin:-4px 4px 10px">Опыта у всех <b>'+nf(g.sumXp)+'</b> · монет <b>'+nf(g.sumCoins)+'</b></p>'

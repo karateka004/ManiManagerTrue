@@ -291,7 +291,7 @@ function Pinned({ scroller, view, rows, bt, days }: {
   return (
     <div className="pgb-pin" data-hid={hidden ? '' : undefined} aria-hidden={hidden || undefined}>
       <button type="button" onClick={go} className="press-soft block w-full text-left">
-        <PlayerRow p={view.me!} kind={view.kind} bt={bt} days={days} still />
+        <PlayerRow p={view.me!} kind={view.kind} bt={bt} days={days} still pinned />
         <span className="sr-only">{bt('mine')}</span>
       </button>
     </div>

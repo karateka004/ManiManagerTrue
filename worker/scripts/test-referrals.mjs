@@ -3,6 +3,7 @@
  * Запуск: `node --import ./scripts/ts-resolve.mjs scripts/test-referrals.mjs`
  */
 import { claimReferral, settleReferral, readFriends } from '../src/referrals.ts'
+import { startParamOf, viaOf } from '../src/sources.ts'
 
 let failed = 0, passed = 0
 const check = (name, ok, detail) => { if (ok) passed++; else { failed++; console.error('✗ ' + name + (detail !== undefined ? ' — ' + JSON.stringify(detail) : '')) } }
@@ -58,5 +59,45 @@ await kv.put('lb:100', '1', { metadata: { id: 100 } })
   check('битый список друзей читается пустым', readFriends('{oops').length === 0 && readFriends('{"a":1}').length === 0)
 }
 
-console.log(failed ? `test-referrals: упало ${failed}` : `test-referrals: ${passed} проверок — первая запись, ожидание, старые пользователи`)
+/* ---------- 3.0: кто зовёт и каким приглашением ---------- */
+{
+  const card = { id: 300, name: 'Олег', username: 'oleg_secret', xp: 12_000, level: 13, title: 'title_moon', coins: 5, ops: 9, at: 1 }
+  await kv.put('lb:300', '1', { metadata: card })
+  const claim = (id, ref, param) => claimReferral(env, { id, first_name: 'Д' }, ref, 1000, (r) => viaOf(startParamOf(new URLSearchParams(param ? { start_param: param } : {}).toString()), r))
+  const meta = (id) => kv.m.get('claimed:' + id)?.metadata
+  const c = await claim(601, '300_c', 'ref300_c')
+  check('друг видит имя, титул и уровень — и ничего больше', JSON.stringify(c.from) === JSON.stringify({ name: 'Олег', level: 13, title: 'title_moon' }), c)
+  check('по карточке — v: c', meta(601).v === 'c' && meta(601).at === 1000 && (await kv.get('claimed:601')) === '300', meta(601))
+  await claim(602, '300_s', 'ref300_s')
+  await claim(603, '300', 'ref300')
+  check('из истории — s, обычная — l', meta(602).v === 's' && meta(603).v === 'l')
+  await claim(604, '300_c', null)
+  await claim(605, '300_c', 'ref999_c')
+  check('в подписи параметра нет или он чужой — вид неизвестен, засчёт как обычно', !('v' in meta(604)) && !('v' in meta(605)) && (await kv.get('refp:604')) === '300', [meta(604), meta(605)])
+  const before = sent.length
+  const again = await claim(601, '300', 'ref300')
+  check('та же ссылка ещё раз — приветствие то же, засчёт и сообщение одни', again.reason === 'already' && again.from?.name === 'Олег' && sent.length === before && meta(601).v === 'c', again)
+  await kv.put('lb:400', '1', { metadata: { id: 400, name: 'Другой', xp: 0 } })
+  check('чужая ссылка после первой — без приветствия', (await claim(601, '400', 'ref400')).from === undefined)
+  await settleReferral(env, '601', 1, 5000)
+  check('первая запись — f в метаданных, значение прежнее', meta(601).f === 5000 && meta(601).v === 'c' && (await kv.get('claimed:601')) === '300', meta(601))
+  check('после первой записи приветствия нет', (await claim(601, '300', 'ref300')).from === undefined)
+  await kv.put('data:606', '{}', { metadata: { c: { ops: 4 } } })
+  const old = await claim(606, '300', 'ref300')
+  const self = await claim(300, '300', 'ref300')
+  const ghost = await claim(607, '123456', 'ref123456')
+  check('ведёт учёт, своя ссылка, призрак — без приветствия', !old.from && !self.from && !ghost.from && old.reason === 'existing')
+  // Титул не по уровню, имя-реклама со служебными знаками, без имени.
+  await kv.put('lb:301', '1', { metadata: { id: 301, name: 'a\u202Eб\n' + '👨‍👩‍👧'.repeat(30), xp: 10, title: 'title_moon' } })
+  const f = (await claim(608, '301', 'ref301')).from
+  check('титул выше уровня не показываем; имя — до 40 знаков, без управляющих', f.title === undefined && [...f.name].length <= 40 && !/[\u202E\n]/.test(f.name) && f.name.includes('\u200D'), f)
+  await kv.put('lb:302', '1', { metadata: { id: 302, name: 'Без имени', xp: 10 } })
+  check('имени нет — нет и приветствия с именем', (await claim(609, '302', 'ref302')).from === undefined)
+  await kv.put('claimed:610', '300')
+  await kv.put('refp:610', '300')
+  await settleReferral(env, '610', 1)
+  check('пришедшим до 3.0 метаданные не выдумываем', !kv.m.get('claimed:610').metadata)
+}
+
+console.log(failed ? `test-referrals: упало ${failed}` : `test-referrals: ${passed} проверок — первая запись, ожидание, старые пользователи, кто зовёт`)
 if (failed) process.exit(1)

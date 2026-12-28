@@ -101,6 +101,8 @@ function build(now) {
     if (ops > 0 || r() < 0.6) {
       const lt = Math.floor((mskDayStart(lastDay) + 12 * 3600000) / 86400000)
       const ev = {}
+      // «Карточка титула»: открыли → нажали → отправили, часть — в историю.
+      if (r() < 0.2) { ev.t = 1 + Math.floor(r() * 4); if (r() < 0.6) { ev.u = 1; if (r() < 0.7) ev.v = 1 } if (r() < 0.3) ev.y = 1 }
       for (const code of EV) if (r() < 0.35) ev[code] = 1 + Math.floor(r() * 20)
       // Шторка записи (2.16): открывали чаще, чем записывали.
       if (r() < 0.8) {
@@ -181,7 +183,8 @@ function build(now) {
     })
   }
 
-  return { c: assemble(data, lb, inbox, srcs, claimed, blocked), history }
+  const claims = new Map(claimed.map((x, i) => [x, { v: ['c', 'l', 's', 'c'][i % 4], at: now }]))
+  return { c: assemble(data, lb, inbox, srcs, claimed, blocked, [], now, claims), history }
 }
 
 /* ---------- Clarity: выдуманная выгрузка через настоящий код clarity.ts ----------
