@@ -287,6 +287,7 @@ async function open(browser, { user = 7, theme = 'dark', width = 390, height = 8
     await p.getByRole('button', { name: 'Закрыть мастерскую' }).click()
     await p.waitForTimeout(300)
     ok((await p.locator('[data-motion-lab]').count()) === 0, `${width}: закрылась`)
+    ok((await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--mo-deep').trim())) === '420ms', `${width}: накрученное осталось в приложении`)
     await p.reload()
     await p.waitForTimeout(2500)
     ok((await p.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--mo-deep').trim())) === '420ms', `${width}: после перезапуска настройки на месте`)

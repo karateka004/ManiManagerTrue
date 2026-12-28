@@ -66,7 +66,8 @@
 @media (max-width: 359px) {
   .mlab-title { font-size: 13.5px; }
   .mlab-grid { column-gap: 14px; }
-  .mlab-slider, .mlab-fps { font-size: 11px; }
-  .mlab-seg button, .mlab-actions .mlab-go { padding: 0 8px; }
+  .mlab-slider { font-size: 11px; }
+  .mlab-fps { font-size: 10px; }
+  .mlab-seg button, .mlab-actions .mlab-go { padding: 0 6px; }
 }
 @media (max-height: 620px) { .mlab-curve { display: none; } }

@@ -44,6 +44,8 @@ export function patch(id: MoveId, m: Move, p: Partial<Move>): Move {
 /** Поставить таблицу живому приложению: код читает MOTION, CSS — переменные. */
 export function apply(table: Table, rate = speed.rate) {
   speed.rate = rate
+  // Копия: в таблице могут лежать сами движения приложения.
+  table = structuredClone(table)
   for (const id of IDS) {
     for (const f of Object.keys(MOTION[id])) delete MOTION[id][f as keyof Move]
     Object.assign(MOTION[id], table[id])

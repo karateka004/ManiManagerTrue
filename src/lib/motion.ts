@@ -155,41 +155,49 @@ const DOWN = 90
 const WAIT = 50
 const SCROLLS = '.tab-panel,.overflow-y-auto'
 const DEPTH = { 'press-soft': 0.5, 'press-icon': 2.3, press: 1 }
-const pressed = new WeakSet<Element>()
+/** Кнопки, которые сейчас ведёт анимация: где они в эту минуту. */
+const pressed = new WeakMap<Element, { a: Animation; now: () => number }>()
 
-/** Продавить кнопку. Возвращает «отпустить» (true — без пружины: жест оказался прокруткой). */
+/**
+ * Продавить кнопку. Возвращает «отпустить» (true — без пружины: жест оказался прокруткой).
+ *
+ * Дно и пружина — одна анимация: короткое касание проигрывает её целиком, без единой
+ * правки по дороге (каждый её запуск — новая сборка слоёв). Держат дольше — ставим на
+ * паузу на дне. Второй анимации рядом быть не должно: две на одном свойстве Chromium
+ * ведёт главным потоком.
+ */
 export function pressIn(el: Element): (cancelled?: boolean) => void {
   const m = MOTION.press
   let k = 1
   for (const [cls, v] of Object.entries(DEPTH)) if (el.classList.contains(cls)) k = v
   const low = 1 - (m.d ?? 0) * k
-  // Нажали снова, пока отпружинивала, — от того места, где она сейчас.
-  const from = pressed.has(el) ? Number.parseFloat(getComputedStyle(el).scale) || 1 : 1
-  pressed.add(el)
-  const down = el.animate(
-    { scale: [from, low] },
-    { duration: DOWN, easing: `cubic-bezier(${OUT})`, fill: 'forwards' },
-  )
-  down.playbackRate = speed.rate
-  const t0 = performance.now()
-  const over = () => {
-    down.cancel()
-    pressed.delete(el)
+  const back = spring(m)
+  /** Ход `at(мс)` длиной `ms`; прежний ход этой кнопки снимается. */
+  const ride = (at: (ms: number) => number, ms: number) => {
+    const n = Math.ceil(ms / STEP)
+    const a = el.animate({ scale: Array.from({ length: n + 1 }, (_, i) => at((ms * i) / n)) }, { duration: ms })
+    a.playbackRate = speed.rate
+    pressed.get(el)?.a.cancel()
+    pressed.set(el, { a, now: () => at(Number(a.currentTime ?? 0)) })
+    a.onfinish = () => pressed.get(el)?.a === a && pressed.delete(el)
+    return a
   }
+  // Нажали снова, пока отпружинивала, — от того места, где она сейчас.
+  const from = pressed.get(el)?.now() ?? 1
+  const a = ride(
+    (ms) => (ms < DOWN ? from + (low - from) * (1 - (1 - ms / DOWN) ** 3) : low + (1 - low) * back((ms - DOWN) / m.ms)),
+    DOWN + m.ms,
+  )
+  const hold = setTimeout(() => {
+    a.pause()
+    a.currentTime = DOWN
+  }, (DOWN - 5) / speed.rate)
   return (cancelled) => {
+    clearTimeout(hold)
     if (cancelled) {
-      down.reverse()
-      down.onfinish = over
-      return
-    }
-    const at = spring(m)
-    const n = Math.ceil(m.ms / STEP)
-    const up = el.animate(
-      { scale: Array.from({ length: n + 1 }, (_, i) => low + (1 - low) * at(i / n)) },
-      { duration: m.ms, delay: Math.max(0, DOWN - (performance.now() - t0) * speed.rate) },
-    )
-    up.playbackRate = speed.rate
-    up.onfinish = over
+      const x = pressed.get(el)?.now() ?? 1
+      ride((ms) => x + ((1 - x) * ms) / DOWN, DOWN)
+    } else if (a.playState === 'paused') a.play()
   }
 }
 

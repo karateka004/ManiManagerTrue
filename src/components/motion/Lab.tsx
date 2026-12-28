@@ -48,14 +48,19 @@ const nap = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 let host: HTMLElement | null = null
 let show: ((open: boolean) => void) | null = null
+/** Какой набор сейчас стоит в приложении. */
+let current = 'Как было'
 
 /** Поднять мастерскую: сохранённые настройки — сразу, кнопка — в предпросмотре. */
 export function startLab() {
   if (host) return
   const saved = read()
-  if (saved) apply(saved.moves)
+  if (saved) {
+    apply(saved.moves)
+    current = saved.preset
+  }
   host = document.body.appendChild(document.createElement('div'))
-  createRoot(host).render(<Lab saved={saved} />)
+  createRoot(host).render(<Lab />)
 }
 
 export function openLab() {
@@ -64,17 +69,12 @@ export function openLab() {
   setTimeout(() => show?.(true), show ? 0 : 60)
 }
 
-function Lab({ saved }: { saved: Saved | null }) {
+function Lab() {
   const [open, setOpen] = useState(false)
   useEffect(() => {
     show = setOpen
     return () => { show = null }
   }, [])
-  // Закрыли — замедление с приложения снимаем, настройки остаются.
-  const close = () => {
-    apply({ ...MOTION }, 1)
-    setOpen(false)
-  }
   return (
     <>
       {PREVIEW && !open && (
@@ -82,14 +82,14 @@ function Lab({ saved }: { saved: Saved | null }) {
           <SlidersHorizontal size={20} />
         </button>
       )}
-      {open && <Panel saved={saved} onClose={close} />}
+      {open && <Panel onClose={() => setOpen(false)} />}
     </>
   )
 }
 
-function Panel({ saved, onClose }: { saved: Saved | null; onClose: () => void }) {
+function Panel({ onClose }: { onClose: () => void }) {
   const [mine, setMine] = useState<Table>(() => structuredClone(MOTION))
-  const [preset, setPreset] = useState(saved?.preset ?? 'Как было')
+  const [preset, setPreset] = useState(current)
   const [was, setWas] = useState(false)
   const [id, setId] = useState<MoveId>('sheetIn')
   const [rate, setRate] = useState(1)
@@ -108,6 +108,7 @@ function Panel({ saved, onClose }: { saved: Saved | null; onClose: () => void })
   const put = (t: Table, name: string, hush = false) => {
     setMine(t)
     setPreset(name)
+    current = name
     setWas(false)
     apply(t, 1 / rate)
     if (!hush) setNote('')
@@ -176,6 +177,11 @@ function Panel({ saved, onClose }: { saved: Saved | null; onClose: () => void })
     setId(next)
     setTimeout(() => void playRef.current(next), 30)
   }
+  // Закрыли — замедление и «Было» снимаем, накрученное остаётся.
+  const shut = () => {
+    apply(mine, 1)
+    onClose()
+  }
   const again = () => setTimeout(() => void playRef.current(), 30)
 
   const out = (): Saved => ({ v: 1, preset, moves: mine })
@@ -241,7 +247,7 @@ function Panel({ saved, onClose }: { saved: Saved | null; onClose: () => void })
           <button className="mlab-round" onClick={() => setSmall(!small)} aria-label={small ? 'Развернуть' : 'Свернуть'}>
             {small !== top ? <ChevronUp size={19} /> : <ChevronDown size={19} />}
           </button>
-          <button className="mlab-round" onClick={onClose} aria-label="Закрыть мастерскую">
+          <button className="mlab-round" onClick={shut} aria-label="Закрыть мастерскую">
             <X size={18} />
           </button>
         </div>

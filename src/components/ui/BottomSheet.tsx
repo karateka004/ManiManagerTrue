@@ -404,6 +404,8 @@ function dragByContent(
     if (!t) return
     const dy = t.clientY - y0
     if (!ours) {
+      // Палец дрогнул — решать рано.
+      if (Math.abs(dy) < 4 && Math.abs(t.clientX - x0) < 4) return
       if (!e.cancelable || e.defaultPrevented || document.body.hasAttribute('data-touring') || dy <= Math.abs(t.clientX - x0) || !atTop(e.target as Element, el)) {
         id = -1
         return
