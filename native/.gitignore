@@ -1,0 +1,13 @@
+node_modules
+www
+# Ключи и готовые сборки — никогда не в git
+*.ipa
+*.apk
+*.aab
+*.keystore
+*.jks
+*.p8
+*.p12
+*.mobileprovision
+# Ссылку на node_modules заново ставит cap sync
+ios/App/CapApp-SPM/symlinks

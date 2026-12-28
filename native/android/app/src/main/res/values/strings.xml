@@ -1,0 +1,4 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- app_name приходит из native/app.config.json (app/build.gradle, resValue). -->
+<resources>
+</resources>

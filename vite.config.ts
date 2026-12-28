@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
+import { homeScreenTags } from './scripts/pwa-head.mjs'
 
 /**
  * Шрифт — предзагрузкой прямо из index.html. Без неё браузер узнаёт о Manrope
@@ -30,9 +31,12 @@ function preloadFonts(): Plugin {
   }
 }
 
+/** «На экран „Домой“»: теги — scripts/pwa-head.mjs. */
+const homeScreen = (): Plugin => ({ name: 'koshel-home-screen', transformIndexHtml: homeScreenTags })
+
 // https://vitejs.dev/config/
 export default defineConfig({
-  plugins: [react(), preloadFonts()],
+  plugins: [react(), preloadFonts(), homeScreen()],
   base: './',
   server: {
     port: 5173,

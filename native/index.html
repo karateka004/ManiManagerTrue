@@ -1,0 +1,21 @@
+<!doctype html>
+<!-- Страница приложения из магазина. От корневого index.html отличается тем, чего
+     здесь нет: скрипта Telegram, Clarity и предзагрузок для сети — всё лежит в самом
+     приложении. Меняешь там viewport или разметку — поправь и тут. -->
+<html lang="ru" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self' capacitor://localhost https://localhost; script-src 'self' capacitor://localhost https://localhost; style-src 'self' 'unsafe-inline' capacitor://localhost https://localhost; font-src 'self' capacitor://localhost https://localhost; img-src 'self' data: blob: https: capacitor://localhost; connect-src 'self' capacitor://localhost https://localhost https://koshel-worker.karateka004.workers.dev; base-uri 'self'; object-src 'none'; form-action 'self'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#0E0F0E" />
+    <meta name="format-detection" content="telephone=no" />
+    <title>Кошель</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./src/boot.ts"></script>
+  </body>
+</html>

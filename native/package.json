@@ -1,0 +1,32 @@
+{
+  "name": "koshel-native",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "description": "Кошель как приложение для iPhone и Android: оболочка Capacitor вокруг той же сборки. Подробно — docs/native.md",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "lint": "tsc -p tsconfig.json && node --import ../worker/scripts/ts-resolve.mjs test/mirror.mjs && node --import ../worker/scripts/ts-resolve.mjs test/plan.mjs && node scripts/apply.mjs --check",
+    "build": "cd .. && node node_modules/vite/bin/vite.js build --config native/vite.config.ts",
+    "apply": "node scripts/apply.mjs",
+    "sync": "npm run build && npm run apply && cap sync",
+    "sync:android": "npm run build && npm run apply && cap sync android",
+    "sync:ios": "npm run build && npm run apply && cap sync ios"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/filesystem": "^9.0.0",
+    "@capacitor/haptics": "^9.0.0",
+    "@capacitor/ios": "^9.2.1",
+    "@capacitor/local-notifications": "^9.0.1",
+    "@capacitor/share": "^9.0.3",
+    "@capacitor/splash-screen": "^9.0.3"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.1"
+  }
+}

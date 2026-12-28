@@ -1,0 +1,19 @@
+/* Своё окно без шапки Telegram: «На экран „Домой“» и приложение из магазина.
+   Полоса под часами — цвета шапки Telegram (syncTelegramChrome): без неё страница
+   при прокрутке уезжала бы под часы и батарею. Стартовый CSS этого не везёт:
+   веб-версии стиль вписывает vite.config.ts (media display-mode), приложению —
+   native/src/boot.ts. Ниже панели вкладок (30) и шторок (40). */
+body::before {
+  content: '';
+  position: fixed;
+  z-index: 29;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: var(--safe-top, 0px);
+  background: #3ca37b;
+  pointer-events: none;
+}
+.dark body::before {
+  background: rgb(var(--c-surface));
+}

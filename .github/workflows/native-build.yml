@@ -1,0 +1,126 @@
+# Сборка приложения для телефона (папка native/). Только вручную:
+# Actions → «Сборка приложения» → Run workflow → внизу прогона «Artifacts».
+#
+# Android — отладочный APK, ставится сразу. iPhone — .ipa БЕЗ подписи: сам по себе он
+# не установится, подпись ставит Sideloadly/AltStore на компьютере (docs/native.md).
+# Секретов здесь нет, на сайт и в воркер прогон ничего не выкладывает.
+# Кнопка появляется, когда файл попал в main: такое правило у GitHub.
+name: Сборка приложения
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Что собрать
+        type: choice
+        default: both
+        options: [both, ios, android]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: native-build
+  cancel-in-progress: true
+
+jobs:
+  android:
+    if: inputs.target != 'ios'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      # Capacitor 9 требует Node 24; сайт и воркер остаются на своём.
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            native/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Установить зависимости
+        run: npm ci && npm --prefix native ci
+
+      - name: Проверки
+        run: npm --prefix native run lint
+
+      - name: Собрать страницу и вложить в проект
+        run: npm --prefix native run sync:android
+
+      - name: Собрать APK
+        working-directory: native/android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koshel-android-debug
+          path: native/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
+          retention-days: 14
+
+  ios:
+    if: inputs.target != 'android'
+    # Capacitor 9 нужен Xcode 27; для публичного репозитория обычные раннеры бесплатны.
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            native/package-lock.json
+
+      - name: Установить зависимости
+        run: npm ci && npm --prefix native ci
+
+      - name: Собрать страницу и вложить в проект
+        run: npm --prefix native run sync:ios
+
+      - name: Собрать приложение без подписи
+        working-directory: native/ios/App
+        run: |
+          set -o pipefail
+          xcodebuild -version
+          xcodebuild build \
+            -project App.xcodeproj \
+            -scheme App \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath "$RUNNER_TEMP/dd" \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" \
+            | tee "$RUNNER_TEMP/xcodebuild.log" | tail -n 60
+
+      - name: Упаковать в .ipa
+        run: |
+          # .ipa — это zip с папкой Payload; ссылки внутри .app сохраняем как есть (-y).
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$RUNNER_TEMP/dd/Build/Products/Release-iphoneos/App.app" "$RUNNER_TEMP/ipa/Payload/"
+          test -f "$RUNNER_TEMP/ipa/Payload/App.app/public/index.html"
+          cd "$RUNNER_TEMP/ipa" && zip -qry koshel-unsigned.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: koshel-iphone-unsigned
+          path: ${{ runner.temp }}/ipa/koshel-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Журнал сборки, если не вышло
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: xcodebuild-log
+          path: ${{ runner.temp }}/xcodebuild.log
+          if-no-files-found: ignore
+          retention-days: 3
