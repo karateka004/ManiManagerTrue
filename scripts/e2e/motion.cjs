@@ -174,6 +174,32 @@ async function open(browser, { user = 7, theme = 'dark', width = 390, height = 8
   ok(caught[0] > 20 && Math.abs(caught[0] - caught[1]) < 0.5, 'схватил на лету — лист замер под пальцем', caught)
   await page.waitForTimeout(700)
 
+  // Шапки коснулись без движения, пока лист выезжает, — это не бросок вниз.
+  if (await at()) { await page.keyboard.press('Escape'); await page.waitForTimeout(700) }
+  await page.evaluate(() => {
+    document.querySelector('[data-tour="plus"]').click()
+    const tick = () => {
+      const w = [...document.querySelectorAll('[role=dialog]')].pop()?.parentElement
+      if (!w || new DOMMatrix(getComputedStyle(w).transform).m42 / w.offsetHeight > 0.7) return requestAnimationFrame(tick)
+      const o = { bubbles: true, pointerId: 5, isPrimary: true, pointerType: 'touch', clientX: 100, clientY: 500 }
+      w.querySelector('.cursor-grab').dispatchEvent(new PointerEvent('pointerdown', o))
+      setTimeout(() => window.dispatchEvent(new PointerEvent('pointerup', o)), 60)
+    }
+    tick()
+  })
+  await page.waitForTimeout(900)
+  s = await at()
+  ok(s && s.y === 0, 'касание шапки на выезде лист не закрывает', s)
+  // «Назад», пока палец держит лист: он уходит, а не ждёт пальца.
+  await drag(195, 844 - s.h + 12, 60, 5, 16, 0, false)
+  await page.keyboard.press('Escape')
+  for (let i = 1; i <= 6; i++) { await touch('touchMove', 195, 844 - s.h + 72 - i * 5); await page.waitForTimeout(16) }
+  s = await at()
+  ok(!s || s.y > 120, '«Назад» под пальцем — лист уходит', s)
+  await touch('touchEnd')
+  await page.waitForTimeout(700)
+  ok((await at()) === null, '…и закрыт')
+
   // 7. Нажатие: 30 мс касания — кнопка всё равно доходит до дна и возвращается.
   if (await at()) { await page.keyboard.press('Escape'); await page.waitForTimeout(600) }
   await page.evaluate(() => window.scrollTo(0, 0))

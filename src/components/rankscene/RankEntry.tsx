@@ -35,6 +35,7 @@ export function RankEntry({ level, gains, actions, onClose }: { level: number; g
   const id = rank.id as SceneRank
   const root = useRef<HTMLDivElement>(null)
   const scene = useRef<Scene | null>(null)
+  const skip = useRef(() => {})
   const press = useRef<{ y: number } | null>(null)
   const playedAt = useRef(0)
   const [still] = useState(() => isLowEnd() || !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches || !Element.prototype.animate)
@@ -47,17 +48,21 @@ export function RankEntry({ level, gains, actions, onClose }: { level: number; g
     // Тост «Записано · Отменить» лёг бы поверх (он выше слоем).
     hideToast()
     let off = false
+    // Итог показан (сцена кончилась, её не дождались или пропустили) — она уже не начнётся.
+    let over = still
     const finish = () => {
-      if (off) return
+      if (off || over) return
+      over = true
       setPhase('done')
       setLive(true)
     }
     // Не дождались сцены (сеть) — показываем итог.
     const late = still ? 0 : window.setTimeout(finish, 4000)
+    skip.current = () => (scene.current ? scene.current.skip() : finish())
     import('./scene')
       .then((m) => {
         if (off || !root.current) return
-        if (still) {
+        if (over) {
           m.paintSky(root.current)
           return
         }
@@ -208,7 +213,7 @@ export function RankEntry({ level, gains, actions, onClose }: { level: number; g
         </>
       )}
       {phase !== 'done' && !live && (
-        <button type="button" className="rs-skip" onClick={() => scene.current?.skip()}>
+        <button type="button" className="rs-skip" onClick={() => skip.current()}>
           <span>{st('skip')}</span>
         </button>
       )}

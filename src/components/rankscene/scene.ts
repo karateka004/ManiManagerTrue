@@ -35,9 +35,6 @@ export interface Scene {
 
 const TINT: Record<SceneRank, string> = { moon: '#DCE8F2', sun: '#FFD061', stars: '#9CC3FF', galaxy: '#F6C863' }
 
-/** Следующая задача: между рисунками слоёв браузер успевает показать кадр. */
-const breath = () => new Promise<void>((r) => setTimeout(r, 0))
-
 function layer(parent: Element, w: number, h: number, x: number, y: number, paint: art.Painter | null, css = '', dpr = 2): HTMLElement {
   const el = document.createElement(paint ? 'canvas' : 'div')
   el.className = 'rs-l'
@@ -88,6 +85,8 @@ export function startScene({ rank, root, onReady, onPlay, onSettled, onDone }: S
   let want = false
   let idle = 0
   const temp: Element[] = []
+  /** Следующая задача: между рисунками слоёв браузер успевает показать кадр. Сцену уже закрыли — дальше не рисуем. */
+  const breath = () => new Promise<void>((r) => setTimeout(() => gone || r(), 0))
   const L = (parent: Element, w: number, h: number, x: number, y: number, paint: art.Painter | null, css?: string, dpr?: number) => {
     const el = layer(parent, w, h, x, y, paint, css, dpr)
     temp.push(el)
@@ -101,8 +100,11 @@ export function startScene({ rank, root, onReady, onPlay, onSettled, onDone }: S
 
   const end = () => {
     if (gone) return
+    // Могли пропустить, пока слои ещё рисуются: недособранная сцена не продолжится.
+    gone = true
+    intro?.stop()
     tl?.stop()
-    tl = null
+    intro = tl = null
     for (const el of temp) el.remove()
     onDone()
   }

@@ -216,6 +216,7 @@ function Sheet({
       const size = slide.current?.offsetHeight || 1
       let from: number | null = flying ? x * size : null
       let base = y0
+      let last = y0
       const path = [{ y: x * size, t: t0 }]
       const self = {
         move: (y: number, t: number, moved: number) => {
@@ -224,6 +225,7 @@ function Sheet({
             from = x * size
             base = y
           }
+          last = y
           const d = from + y - base
           lead(d >= 0 ? Math.min(1, d / size) : (-RUBBER * (1 - 1 / ((-d * 0.4) / RUBBER + 1))) / size)
           path.push({ y: x * size, t })
@@ -238,7 +240,8 @@ function Sheet({
           const b = path[path.length - 1]
           const a = path.filter((p) => b.t - p.t > 100).pop()
           const v = a ? ((b.y - a.y) / (b.t - a.t)) * 1000 : 0
-          if (x * size + v * COAST > CLOSE_OFFSET) {
+          // Поймали на лету и не потянули вниз (касание шапки, пока лист выезжает) — не закрытие.
+          if ((last > base || v > 0) && x * size + v * COAST > CLOSE_OFFSET) {
             hapticSelect()
             thrown = v / size
             live.current.onClose()
@@ -264,6 +267,11 @@ function Sheet({
         return v
       },
       setDrop: (fn: (() => void) | null) => { drop = fn },
+      /** Закрыли, пока палец на листе («Назад»): дальше он листа не ведёт. */
+      letGo: () => {
+        drop?.()
+        drop = null
+      },
       stop: () => {
         drop?.()
         halt()
@@ -275,9 +283,9 @@ function Sheet({
   useLayoutEffect(() => {
     if (open) ctl.go(0, MOTION.sheetIn, ctl.halt())
     else {
+      ctl.letGo()
       const flying = ctl.halt()
       const v = ctl.takeThrow() || Math.max(0, flying)
-      ctl.setDrop(null)
       ctl.go(1, MOTION.sheetOut, v, () => live.current.onGone())
     }
   }, [open, ctl])
