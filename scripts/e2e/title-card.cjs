@@ -164,7 +164,7 @@ const jpeg = (b64) => {
     await page.waitForTimeout(500)
     await page.keyboard.press('Escape')
     await page.waitForTimeout(600)
-    ok((await card(page).count()) === 0 && (await page.locator('.pgb-sheet').count()) === 1, '«Назад» закрывает карточку, рейтинг остаётся')
+    ok((await card(page).count()) === 0 && (await page.locator('[role="dialog"].pgb-sheet').count()) === 1, '«Назад» закрывает карточку, рейтинг остаётся')
     await ctx.close()
   }
 

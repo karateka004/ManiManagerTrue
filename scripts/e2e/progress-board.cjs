@@ -86,9 +86,9 @@ async function open(browser, o = {}) {
   await page.locator('[data-tour="tab-rewards"]').click()
   await page.waitForTimeout(700)
   await page.locator('.tab-panel:not([data-off])').getByRole('button', { name: /Рейтинг|Таблица лидеров|Leaderboard|Ranking/ }).first().click()
-  await page.waitForSelector('.pgb-sheet')
+  await page.waitForSelector('[role="dialog"].pgb-sheet')
   await page.waitForTimeout(900)
-  const sheet = page.locator('.pgb-sheet')
+  const sheet = page.locator('[role="dialog"].pgb-sheet')
   return {
     ctx, page, net, sheet,
     tab: async (re) => { await sheet.locator('.seg-item').filter({ hasText: re }).click(); await page.waitForTimeout(500) },
