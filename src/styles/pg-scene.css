@@ -64,6 +64,12 @@
   .rs-ask { top: calc(var(--safe-top, 0px) + 6%); }
   .rs-toss i { will-change: transform, opacity; bottom: 150px; }
   .rs-foot { position: static; }
+  .rs[data-phase='done'] .rs-foot { background: none; }
+}
+/* Планшет: подложка кнопок — во всю ширину, иначе видны её края. */
+@media (min-width: 461px) {
+  .rs[data-phase='done'] .rs-scroll { overflow-x: hidden; }
+  .rs-foot { width: 100vw; margin-inline: calc(50% - 50vw); padding-inline: calc(50vw - 190px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .rs { animation: none; }

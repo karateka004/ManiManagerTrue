@@ -4,6 +4,7 @@ import { useStore } from '../store/transactions'
 import { useT } from '../lib/i18n'
 import '../lib/dict/items'
 import { burst, BRAND_FX } from '../lib/fx'
+import { canOpenTitleCard, openTitleCard } from '../lib/openTitleCard'
 import { hapticNotify, hapticTap } from '../lib/telegram'
 import { hideToast } from '../lib/toast'
 import { getReward, type RewardKind } from '../lib/rewards'
@@ -149,7 +150,9 @@ function Gains({ gain, level }: { gain: PrizeGain | null; level: number }) {
   )
 }
 
-/** Одна белая кнопка: надеть вручённое (или просто дальше), и тихое «Позже». */
+const QUIET = 'press min-h-[44px] flex-1 rounded-full px-1 text-[14px] font-semibold text-white/80'
+
+/** Одна белая кнопка: надеть вручённое (или просто дальше); под ней тихие «Показать другу» и «Позже». */
 function Actions({ gain, onClose }: { gain: PrizeGain | null; onClose: () => void }) {
   const pt = usePathT()
   const equipReward = useStore((s) => s.equipReward)
@@ -159,6 +162,7 @@ function Actions({ gain, onClose }: { gain: PrizeGain | null; onClose: () => voi
     const r = getReward(id)
     if (r) wear.set(r.kind, id)
   }
+  const share = canOpenTitleCard()
   const only = wear.size === 1 ? [...wear.keys()][0] : null
   return (
     <div className="pt-5">
@@ -173,10 +177,26 @@ function Actions({ gain, onClose }: { gain: PrizeGain | null; onClose: () => voi
       >
         {pt(only ? (`up.wear_${only}` as PathKey) : wear.size ? 'up.wear_all' : 'up.ok')}
       </button>
-      {wear.size > 0 && (
-        <button type="button" className="press mt-1.5 w-full rounded-full py-2.5 text-[14px] font-semibold text-white/80" onClick={onClose}>
-          {pt('up.later')}
-        </button>
+      {(share || wear.size > 0) && (
+        <div className="mt-1.5 flex">
+          {share && (
+            <button
+              type="button"
+              className={QUIET}
+              onClick={() => {
+                hapticTap()
+                openTitleCard(wear.get('title'))
+              }}
+            >
+              {pt('up.share')}
+            </button>
+          )}
+          {wear.size > 0 && (
+            <button type="button" className={QUIET} onClick={onClose}>
+              {pt('up.later')}
+            </button>
+          )}
+        </div>
       )}
     </div>
   )

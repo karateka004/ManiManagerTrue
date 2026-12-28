@@ -12,17 +12,17 @@ const XP = { 11: 8890, 16: 16200, 21: 24300, 26: 33000 }
 let fails = 0
 const ok = (c, m, d) => { if (!c) fails++; console.log((c ? 'OK   ' : 'FAIL ') + m + (c || d === undefined ? '' : '  ' + JSON.stringify(d))) }
 
-async function app(browser, level, { width = 390, height = 844, lang = 'ru', theme = 'dark', reduced = false, font } = {}) {
+async function app(browser, level, { width = 390, height = 844, lang = 'ru', theme = 'dark', reduced = false, font, signed = false } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, timezoneId: 'Europe/Berlin', reducedMotion: reduced ? 'reduce' : 'no-preference' })
   await ctx.route('**/telegram-web-app.js', (r) => r.fulfill({ body: '', contentType: 'text/javascript' }))
   await ctx.route('**/koshel-worker**', (r) => r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }))
-  await ctx.addInitScript(({ xp, level, lang, theme, font }) => {
+  await ctx.addInitScript(({ xp, level, lang, theme, font, signed }) => {
     const D = Date, off = new D('2027-01-02T12:00:00').getTime() - D.now()
     globalThis.Date = class extends D { constructor(...a) { super(...(a.length ? a : [D.now() + off])) } static now() { return D.now() + off } }
     const f = () => {}
     window.__h = []
     const h = (k) => (v) => window.__h.push(k + ':' + (v || ''))
-    window.Telegram = { WebApp: { initData: '', initDataUnsafe: { user: { id: 4242, first_name: 'Проба' } }, platform: 'ios', version: '8.0', colorScheme: 'dark', themeParams: {}, isVersionAtLeast: () => true, ready: f, expand: f, close: f, setHeaderColor: f, setBackgroundColor: f, setBottomBarColor: f, disableVerticalSwipes: f, enableVerticalSwipes: f, onEvent: f, offEvent: f, openLink: f, openTelegramLink: f, HapticFeedback: { impactOccurred: h('hit'), notificationOccurred: h('note'), selectionChanged: h('sel') }, BackButton: { show: f, hide: f, onClick: (cb) => { window.__back = cb }, offClick: f } } }
+    window.Telegram = { WebApp: { initData: signed ? 'x=1' : '', initDataUnsafe: { user: { id: 4242, first_name: 'Проба' } }, platform: 'ios', version: '8.0', colorScheme: 'dark', themeParams: {}, isVersionAtLeast: () => true, ready: f, expand: f, close: f, setHeaderColor: f, setBackgroundColor: f, setBottomBarColor: f, disableVerticalSwipes: f, enableVerticalSwipes: f, onEvent: f, offEvent: f, openLink: f, openTelegramLink: f, HapticFeedback: { impactOccurred: h('hit'), notificationOccurred: h('note'), selectionChanged: h('sel') }, BackButton: { show: f, hide: f, onClick: (cb) => { window.__back = cb }, offClick: f } } }
     if (font) document.addEventListener('DOMContentLoaded', () => { document.documentElement.style.fontSize = font })
     if (sessionStorage.getItem('seeded')) return
     sessionStorage.setItem('seeded', '1')
@@ -30,7 +30,7 @@ async function app(browser, level, { width = 390, height = 844, lang = 'ru', the
     const n = 120
     const tx = Array.from({ length: n }, (_, i) => { const d = new Date(Date.now() - (Math.floor(i / 3) + 1) * 864e5); return { id: 'e' + d.getTime().toString(36) + i, type: 'expense', amount: 200 + i, categoryId: 'food', date: d.toISOString(), currency: 'RUB' } })
     localStorage.setItem('finance-mini-app:v1', JSON.stringify({ version: 24, state: { transactions: tx, currency: 'RUB', lang, themeMode: theme, coins: 400, bonusXp: xp - n * 12, streak: { count: 0, best: 200, lastClaim: '2026-12-20' }, owned: [], prizes: [], advent: [], questStatus: {} } }))
-  }, { xp: XP[level], level, lang, theme, font })
+  }, { xp: XP[level], level, lang, theme, font, signed })
   const page = await ctx.newPage()
   page.errs = []
   page.on('pageerror', (e) => page.errs.push(e.message))
@@ -147,6 +147,15 @@ const settled = (page) => page.evaluate(() => {
     const { ctx, page } = await app(browser, level, { reduced: true, theme: 'light' })
     ok(await now(page) === 'done' && !await page.locator('.rs-toss').count(), '«меньше движения» — сразу итог')
     await page.waitForTimeout(500); ok(await settled(page), 'звёзды на месте, движения нет'); await shot(page, `still-${level}`); await ctx.close()
+  }
+  for (const o of [{}, { width: 320, height: 568, font: '130%', lang: 'en' }]) {
+    const { ctx, page } = await app(browser, 11, { ...o, signed: true, reduced: true })
+    const share = page.getByRole('button', { name: /Показать другу|Show a friend/ })
+    await page.evaluate(() => window.addEventListener('koshel:title-card', () => { window.__card = true }))
+    await share.click()
+    ok(await page.evaluate(() => window.__card === true) && await now(page) === 'done', `«Показать другу» зовёт карточку титула, праздник остаётся (${o.width || 390} px)`)
+    ok(await share.evaluate((e) => e.scrollWidth <= e.clientWidth && e.offsetHeight < 60), 'надпись в одну строку'); await shot(page, `share-${o.width || 390}`)
+    ok(!page.errs.length, 'ошибок нет', page.errs); await ctx.close()
   }
   for (const [o, m] of [[{ width: 320, height: 568, font: '130%', lang: 'en' }, '320 px, шрифт 130 %, en'], [{ width: 640, height: 360 }, 'альбомная'], [{ theme: 'light', font: '130%' }, '390 px, светлая, шрифт 130 %']])
     for (const level of [11, 26]) {
