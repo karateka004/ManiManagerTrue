@@ -8,7 +8,7 @@ process.env.TZ = 'Europe/Berlin'
 
 const RealDate = Date
 const at = (y, m, d, h = 12, min = 0) => +new RealDate(y, m - 1, d, h, min)
-let NOW = at(2027, 1, 13)
+let NOW = at(2026, 12, 30)
 globalThis.Date = class extends RealDate {
   constructor(...a) {
     if (a.length === 0) super(NOW)
@@ -98,8 +98,8 @@ eq('новинки — только новые товары', SHOP_REWARDS.filte
 
 /* ---------- Состояние «Пути» ---------- */
 {
-  const days = Array.from({ length: 7 }, (_, i) => rec(at(2027, 1, 1 + i)))
-  const s = slice({ transactions: [...days, rec(at(2027, 1, 9), {}, 'imp_'), rec(at(2027, 1, 10), { adjust: true }), rec(at(2027, 1, 11), {}, 'bot_')], bonusXp: 200 })
+  const days = Array.from({ length: 7 }, (_, i) => rec(at(2026, 12, 18 + i)))
+  const s = slice({ transactions: [...days, rec(at(2026, 12, 26), {}, 'imp_'), rec(at(2026, 12, 27), { adjust: true }), rec(at(2026, 12, 28), {}, 'bot_')], bonusXp: 200 })
   eq('дни учёта: без импорта и сверки, с ботом', P.trackedDays(s), 8)
   eq('дни учёта: рекорд серии больше', P.trackedDays({ ...s, streak: { count: 1, best: 40, lastClaim: null } }), 40)
   const p = P.pathState(s)
@@ -124,59 +124,59 @@ eq('новинки — только новые товары', SHOP_REWARDS.filte
   un()
   eq('повтор — ничего', [again, sets, useStore.getState().coins], [null, 1, 235])
   check('grantReward вещь «Пути» не отдаёт', useStore.getState().grantReward('title_moon') === false)
-  eq('не готовое по ключу — нет', claimPrizes(['l:12', 'l:99', 'w:2027-01-18:3', '__proto__']), null)
+  eq('не готовое по ключу — нет', claimPrizes(['l:12', 'l:99', 'w:2027-01-04:3', '__proto__']), null)
 }
 
 /* ---------- Импорт и опыт ---------- */
-eq('импорт до 18.01 даёт опыт, после — нет, бот даёт', [
-  X.xpRecords([rec(Date.parse('2027-01-17T23:59:59Z'), {}, 'imp_')]),
-  X.xpRecords([rec(Date.parse('2027-01-18T00:00:00Z'), {}, 'imp_')]),
-  X.xpRecords([rec(at(2027, 2, 1), {}, 'bot_'), rec(at(2027, 2, 1))]),
+eq('импорт до 04.01 даёт опыт, после — нет, бот даёт', [
+  X.xpRecords([rec(Date.parse('2027-01-03T23:59:59Z'), {}, 'imp_')]),
+  X.xpRecords([rec(Date.parse('2027-01-04T00:00:00Z'), {}, 'imp_')]),
+  X.xpRecords([rec(at(2027, 1, 18), {}, 'bot_'), rec(at(2027, 1, 18))]),
 ], [1, 0, 2])
 
 /* ---------- «Неделя» ---------- */
 eq('потолок недели = shared XP_WEEK', P.WEEK_TOTAL_XP, X.XP_WEEK)
-eq('до 18.01 недели нет', P.weekState(slice(), new Date(at(2027, 1, 17, 23, 59))), null)
-eq('с полуночи 18-го есть', P.weekState(slice(), new Date(at(2027, 1, 18, 0, 0))).monday, '2027-01-18')
-eq('понедельник: воскресенье, Новый год, 53-я неделя', ['2027-01-24', '2028-01-01', '2027-01-03', '2027-01-18'].map(W.mondayOf), ['2027-01-18', '2027-12-27', '2026-12-28', '2027-01-18'])
-eq('испытания по кругу', [0, 1, 2, 3, 4, 50].map((i) => P.challengeOf(W.addDays('2027-01-18', 7 * i)).id), ['fresh', 'cats', 'notes', 'bot', 'fresh', 'notes'])
+eq('до 04.01 недели нет', P.weekState(slice(), new Date(at(2027, 1, 3, 23, 59))), null)
+eq('с полуночи 4-го есть', P.weekState(slice(), new Date(at(2027, 1, 4, 0, 0))).monday, '2027-01-04')
+eq('понедельник: воскресенье, Новый год, 53-я неделя', ['2027-01-10', '2028-01-01', '2026-12-20', '2027-01-04'].map(W.mondayOf), ['2027-01-04', '2027-12-27', '2026-12-14', '2027-01-04'])
+eq('испытания по кругу', [0, 1, 2, 3, 4, 50].map((i) => P.challengeOf(W.addDays('2027-01-04', 7 * i)).id), ['fresh', 'cats', 'notes', 'bot', 'fresh', 'notes'])
 {
-  NOW = at(2027, 1, 20)
+  NOW = at(2027, 1, 6)
   const tx = [
-    rec(at(2027, 1, 17, 23, 59)), // воскресенье прошлой недели — до старта
-    rec(at(2027, 1, 18, 0, 5)),
-    rec(at(2027, 1, 18, 23, 50), {}, 'bot_'),
-    rec(at(2027, 1, 19), { date: new RealDate(at(2027, 1, 15)).toISOString() }), // трата задним числом
-    rec(at(2027, 1, 20), {}, 'imp_'),
-    rec(at(2027, 1, 20), { adjust: true }),
+    rec(at(2027, 1, 3, 23, 59)), // воскресенье прошлой недели — до старта
+    rec(at(2027, 1, 4, 0, 5)),
+    rec(at(2027, 1, 4, 23, 50), {}, 'bot_'),
+    rec(at(2027, 1, 5), { date: new RealDate(at(2027, 1, 1)).toISOString() }), // трата задним числом
+    rec(at(2027, 1, 6), {}, 'imp_'),
+    rec(at(2027, 1, 6), { adjust: true }),
   ]
-  const s = slice({ transactions: tx, streak: { count: 3, best: 3, lastClaim: '2027-01-20' } })
+  const s = slice({ transactions: tx, streak: { count: 3, best: 3, lastClaim: '2027-01-06' } })
   const w = P.weekState(s, new Date(NOW))
   eq('дни: запись, запись, касание, будущее', w.days.map((d) => d.state), ['record', 'record', 'tap', 'future', 'future', 'future', 'future'])
   eq('записей в понедельник, сегодня', [w.days[0].records, w.days[2].today, w.recorded], [2, true, 2])
   eq('испытание «в тот же день» — задним числом не в счёт', [w.challenge.id, w.challenge.have, w.challenge.need], ['fresh', 1, 4])
   eq('готового нет', w.ready, [])
-  const s2 = { ...s, transactions: [...tx, rec(at(2027, 1, 20, 0, 1))] }
-  eq('три дня — первая отметка', P.weekState(s2, new Date(NOW)).ready, ['w:2027-01-18:3'])
+  const s2 = { ...s, transactions: [...tx, rec(at(2027, 1, 6, 0, 1))] }
+  eq('три дня — первая отметка', P.weekState(s2, new Date(NOW)).ready, ['w:2027-01-04:3'])
   // Неделя закрыта, не забирал; наступила следующая.
-  const full = Array.from({ length: 7 }, (_, i) => rec(at(2027, 1, 18 + i)))
-  const next = P.weekState(slice({ transactions: full }), new Date(at(2027, 1, 25, 0, 1)))
-  eq('прошлое не сгорает', [next.monday, next.past], ['2027-01-25', { keys: ['3', '5', '7', 'c'].map((k) => 'w:2027-01-18:' + k), xp: 130, coins: 70 }])
-  NOW = at(2027, 1, 25)
+  const full = Array.from({ length: 7 }, (_, i) => rec(at(2027, 1, 4 + i)))
+  const next = P.weekState(slice({ transactions: full }), new Date(at(2027, 1, 11, 0, 1)))
+  eq('прошлое не сгорает', [next.monday, next.past], ['2027-01-11', { keys: ['3', '5', '7', 'c'].map((k) => 'w:2027-01-04:' + k), xp: 130, coins: 70 }])
+  NOW = at(2027, 1, 11)
   const r = P.prizePatch(slice({ transactions: full }), undefined, new Date(NOW))
   eq('забрать прошлую неделю', [r.gain.xp, r.patch.bonusXp, r.gain.keys.length], [130, 130, 5])
-  eq('повтор — нет', P.prizePatch(slice({ transactions: full, prizes: r.patch.prizes }), undefined, new Date(at(2027, 1, 25))), null)
-  const half = P.prizePatch(slice({ transactions: full }), ['w:2027-01-18:5'], new Date(at(2027, 1, 24)))
-  eq('по одной: ровно одна', [half.gain.keys, half.gain.xp, half.gain.coins], [['w:2027-01-18:5'], 30, 15])
-  check('всё забрано — closed', P.weekState(slice({ transactions: full, prizes: r.patch.prizes }), new Date(at(2027, 1, 24))).closed)
+  eq('повтор — нет', P.prizePatch(slice({ transactions: full, prizes: r.patch.prizes }), undefined, new Date(at(2027, 1, 11))), null)
+  const half = P.prizePatch(slice({ transactions: full }), ['w:2027-01-04:5'], new Date(at(2027, 1, 10)))
+  eq('по одной: ровно одна', [half.gain.keys, half.gain.xp, half.gain.coins], [['w:2027-01-04:5'], 30, 15])
+  check('всё забрано — closed', P.weekState(slice({ transactions: full, prizes: r.patch.prizes }), new Date(at(2027, 1, 10))).closed)
   // Удалил запись после награды: отметка остаётся забранной.
-  check('забранная отметка не гаснет', P.weekState(slice({ transactions: full.slice(0, 1), prizes: r.patch.prizes }), new Date(at(2027, 1, 24))).marks[2].done)
+  check('забранная отметка не гаснет', P.weekState(slice({ transactions: full.slice(0, 1), prizes: r.patch.prizes }), new Date(at(2027, 1, 10))).marks[2].done)
 }
 {
   // Опыт недели поднял уровень — награда уровня в той же выдаче.
   const need = LEVELS[10].minXp
-  const full = Array.from({ length: 7 }, (_, i) => rec(at(2027, 1, 18 + i)))
-  const r = P.prizePatch(slice({ transactions: full, bonusXp: need - 84 - 100 }), undefined, new Date(at(2027, 1, 25)))
+  const full = Array.from({ length: 7 }, (_, i) => rec(at(2027, 1, 4 + i)))
+  const r = P.prizePatch(slice({ transactions: full, bonusXp: need - 84 - 100 }), undefined, new Date(at(2027, 1, 11)))
   check('неделя подняла до 11-го — «Луна» сразу', r.gain.rewards.includes('card_moon'), r.gain)
 }
 {
@@ -191,18 +191,18 @@ eq('испытания по кругу', [0, 1, 2, 3, 4, 50].map((i) => P.challe
 }
 {
   const run = (monday, txs) => P.weekState(slice({ transactions: txs }), new Date(at(...monday, 23))).challenge
-  const cats = ['food', 'cafe', 'home', 'fun', 'pets'].map((categoryId, i) => rec(at(2027, 1, 25, 8 + i), { categoryId }))
-  eq('пять категорий', [run([2027, 1, 25], cats).done, run([2027, 1, 25], cats.slice(1)).have], [true, 4])
-  const notes = [1, 2, 3].map((d) => rec(at(2027, 2, d), { note: d === 3 ? 'ёж' : 'кофе' }))
-  eq('заметка — от трёх букв, цифры не в счёт', [run([2027, 2, 3], notes).have, run([2027, 2, 3], [rec(at(2027, 2, 3), { note: '12 345' })]).have], [2, 0])
-  eq('две записи боту', run([2027, 2, 8], [rec(at(2027, 2, 8), {}, 'bot_'), rec(at(2027, 2, 8), {}, 'bot_')]).ready, true)
+  const cats = ['food', 'cafe', 'home', 'fun', 'pets'].map((categoryId, i) => rec(at(2027, 1, 11, 8 + i), { categoryId }))
+  eq('пять категорий', [run([2027, 1, 11], cats).done, run([2027, 1, 11], cats.slice(1)).have], [true, 4])
+  const notes = [18, 19, 20].map((d) => rec(at(2027, 1, d), { note: d === 20 ? 'ёж' : 'кофе' }))
+  eq('заметка — от трёх букв, цифры не в счёт', [run([2027, 1, 20], notes).have, run([2027, 1, 20], [rec(at(2027, 1, 20), { note: '12 345' })]).have], [2, 0])
+  eq('две записи боту', run([2027, 1, 25], [rec(at(2027, 1, 25), {}, 'bot_'), rec(at(2027, 1, 25), {}, 'bot_')]).ready, true)
 }
 
 /* ---------- Часовой пояс ---------- */
 for (const tz of ['America/New_York', 'Asia/Tokyo', 'Pacific/Kiritimati']) {
   process.env.TZ = tz
-  const tx = [18, 19, 20].map((d) => rec(at(2027, 1, d, 0, 1)))
-  const w = P.weekState(slice({ transactions: tx }), new Date(at(2027, 1, 20)))
+  const tx = [4, 5, 6].map((d) => rec(at(2027, 1, d, 0, 1)))
+  const w = P.weekState(slice({ transactions: tx }), new Date(at(2027, 1, 6)))
   eq(`${tz}: дни по местным часам`, [w.recorded, w.challenge.have], [3, 3])
   eq(`${tz}: счёт как у рейтинга`, W.weekCounts(tx, 0), w.days.map((d) => d.records))
 }
@@ -212,11 +212,11 @@ process.env.TZ = 'Europe/Berlin'
 {
   const R = { quest: () => undefined, streak: () => ({ xp: 0, coins: 0 }), referral: { xp: 0, coins: 0 }, prize: P.prizeGift }
   const old = { transactions: [], coins: 100, bonusXp: 500, owned: ['a'] } // основа до 3.0 — без prizes
-  const a = { ...old, prizes: ['l:1', 'w:2027-01-18:3'], coins: 130, bonusXp: 520, owned: ['a', 'title_lvl1'] }
-  const b = { ...old, prizes: ['w:2027-01-18:3', 'l:1', 'l:2'], coins: 150, bonusXp: 520, owned: ['a', 'title_lvl1', 'title_lvl2'] }
+  const a = { ...old, prizes: ['l:1', 'w:2027-01-04:3'], coins: 130, bonusXp: 520, owned: ['a', 'title_lvl1'] }
+  const b = { ...old, prizes: ['w:2027-01-04:3', 'l:1', 'l:2'], coins: 150, bonusXp: 520, owned: ['a', 'title_lvl1', 'title_lvl2'] }
   for (const [name, L, C] of [['туда', a, b], ['обратно', b, a]]) {
     const { merged } = mergeStates(L, C, makeBase(old, 1), (t) => t.id, R)
-    eq(`два телефона ${name}: одна награда`, [merged.coins, merged.bonusXp, [...merged.prizes].sort()], [150, 520, ['l:1', 'l:2', 'w:2027-01-18:3']])
+    eq(`два телефона ${name}: одна награда`, [merged.coins, merged.bonusXp, [...merged.prizes].sort()], [150, 520, ['l:1', 'l:2', 'w:2027-01-04:3']])
     eq(`два телефона ${name}: вещи все`, [...merged.owned].sort(), ['a', 'title_lvl1', 'title_lvl2'])
   }
   // Разные награды одной цены: числа на телефонах совпали, но забрано два разных.
@@ -226,15 +226,15 @@ process.env.TZ = 'Europe/Berlin'
     return [m.coins, m.bonusXp, m.prizes.length]
   }
   eq('два разных уровня по 20 монет — сорок', two(only('l:1', 20, 0), only('l:2', 20, 0)), [140, 500, 2])
-  eq('вся неделя и испытание — по 40 опыта каждое', two(only('w:2027-01-18:7', 20, 40), only('w:2027-01-18:c', 25, 40)), [145, 580, 2])
+  eq('вся неделя и испытание — по 40 опыта каждое', two(only('w:2027-01-04:7', 20, 40), only('w:2027-01-04:c', 25, 40)), [145, 580, 2])
   eq('одно и то же на обоих — один раз', two(only('l:1', 20, 0), only('l:1', 20, 0)), [120, 500, 1])
   // На одном забрали и тут же потратили ровно столько же: монеты «не изменились».
   eq('забрали на обоих, там ещё и потратили — награда одна', two(only('l:12', 80, 0), only('l:12', 0, 0)), [100, 500, 1])
   eq('в основе уже есть — не вычитаем', doubledRewards(a, a, a, R), { xp: 0, coins: 0 })
   // Старый клиент записал трату и отправил снимок: prizes он хранит как есть.
-  const stale = { ...a, transactions: [rec(at(2027, 1, 19))] }
-  eq('старый клиент рядом: награды целы', mergeStates({ ...a, prizes: [...a.prizes, 'l:2'], coins: 150 }, stale, makeBase(a, 1), (t) => t.id).merged.prizes, ['l:1', 'w:2027-01-18:3', 'l:2'])
-  eq('чужие ключи ничего не дают', [P.prizeGift('w:2027-01-18:9'), P.prizeGift('l:31'), P.prizeGift('constructor')], [undefined, undefined, undefined])
+  const stale = { ...a, transactions: [rec(at(2027, 1, 5))] }
+  eq('старый клиент рядом: награды целы', mergeStates({ ...a, prizes: [...a.prizes, 'l:2'], coins: 150 }, stale, makeBase(a, 1), (t) => t.id).merged.prizes, ['l:1', 'w:2027-01-04:3', 'l:2'])
+  eq('чужие ключи ничего не дают', [P.prizeGift('w:2027-01-04:9'), P.prizeGift('l:31'), P.prizeGift('constructor')], [undefined, undefined, undefined])
 }
 
 /* ---------- Миграция v24 ---------- */

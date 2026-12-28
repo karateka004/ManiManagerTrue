@@ -251,8 +251,8 @@ const RICH = {
     await run(name, { date: NOW, tx: [T('18', 0), T('20', 2)], ...RICH, ...o, state: { ...RICH.state, bonusXp: 9500, events: {}, equipped: { card: 'card_moon' }, owned: ['card_moon'], claimedQuests: ['first_tx', 'tx_10', 'diversify_5', 'streak_3', 'log_7'], questClaims: { log_7: at('20', 9), streak_3: at('20', 9) }, prizes: Array.from({ length: 12 }, (_, i) => 'l:' + (i + 1)) } }, async (page) => {
       ok((await hub(page, '[data-path-claim]').count()) === 0 && (await hub(page, '[data-quest-cooling]').count()) === 1, `${name}: забирать нечего — ближайшая вещь; перезарядка — подписью`)
     })
-  if (want('before')) await run('before', { date: '2027-01-16T12:00:00', tx: [T('15', 0)], ...RICH }, async (page) => {
-    ok((await hub(page, '[data-week]').count()) === 0, 'до 18 января «Недели» нет')
+  if (want('before')) await run('before', { date: '2027-01-02T12:00:00', tx: [T('01', 0)], ...RICH }, async (page) => {
+    ok((await hub(page, '[data-week]').count()) === 0, 'до 4 января «Недели» нет')
   })
   if (want('season')) for (const [name, date] of [['season-1226', '2026-12-26T12:00:00'], ['season-0105', '2027-01-05T12:00:00']])
     await run(name, { date, ...RICH }, async (page) => {

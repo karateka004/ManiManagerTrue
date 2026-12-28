@@ -7,9 +7,9 @@
  */
 import { createHmac } from 'node:crypto'
 
-// Часы — на выбранный момент: «Неделя» начинается 18 января 2027 года.
+// Часы — на выбранный момент: «Неделя» начинается 4 января 2027 года.
 const RealDate = Date
-let clock = RealDate.UTC(2027, 0, 20, 9)
+let clock = RealDate.UTC(2027, 0, 6, 9)
 globalThis.Date = class extends RealDate {
   constructor(...a) {
     super(...(a.length ? a : [clock]))
@@ -96,8 +96,8 @@ async function rebuild(kv) {
 
 const H = 3_600_000
 const DAY = 24 * H
-/** 12:00 МСК дня «Недели»: d(0) — понедельник 18 января. */
-const d = (n) => RealDate.UTC(2027, 0, 18 + n, 9)
+/** 12:00 МСК дня «Недели»: d(0) — понедельник 4 января. */
+const d = (n) => RealDate.UTC(2027, 0, 4 + n, 9)
 let seq = 0
 const op = (at, prefix = '', extra = {}) => ({
   id: prefix + String(++seq).padStart(12, 'a') + at.toString(36),
@@ -117,8 +117,8 @@ eq('уровень владельца: 8 890 XP — одиннадцатый', l
 eq('уровень: выше последнего порога — тридцатый', levelForXp(199_999), 30)
 
 /* ---------- Неделя: номер, очки ---------- */
-eq('неделя: 18 января 2027 — понедельник номер 0', [new RealDate(WEEK_FROM).getUTCDay(), W.weekNo(W.weekStart(0)), W.weekKey(0), W.weekKey(1)], [1, 0, '2027-01-18', '2027-01-25'])
-eq('неделя: счёт строками и номерами сходится', ['2027-01-17', '2027-01-18', '2027-01-24', '2027-01-25', '2028-02-29'].every((k) => W.weekIndex(W.mondayOf(k)) === W.weekNo(RealDate.parse(k) / DAY)), true)
+eq('неделя: 4 января 2027 — понедельник номер 0', [new RealDate(WEEK_FROM).getUTCDay(), W.weekNo(W.weekStart(0)), W.weekKey(0), W.weekKey(1)], [1, 0, '2027-01-04', '2027-01-11'])
+eq('неделя: счёт строками и номерами сходится', ['2027-01-03', '2027-01-04', '2027-01-10', '2027-01-11', '2028-02-29'].every((k) => W.weekIndex(W.mondayOf(k)) === W.weekNo(RealDate.parse(k) / DAY)), true)
 eq('очки: пусто 0, запись 6, пять и сто — 10, неделя — не больше 70', [W.dayPoints(0), W.dayPoints(1), W.dayPoints(5), W.dayPoints(100), W.weekPoints(Array(7).fill(99))], [0, 6, 10, 10, W.WEEK_POINTS_MAX])
 
 /* ---------- Карточка из блоба ---------- */
@@ -131,15 +131,15 @@ eq('очки: пусто 0, запись 6, пять и сто — 10, неде�
   ]
   const card = buildUserCard(snap(txs), { tz: 180, now: clock })
   eq('карточка: дни недели, пять — потолок дня', [card.wk, card.wc], [0, '2150000'])
-  eq('карточка: импорт с 18 января — без опыта, последняя запись бота', [card.ix, card.bt, card.ops], [1, d(1), 15])
+  eq('карточка: импорт с 4 января — без опыта, последняя запись бота', [card.ix, card.bt, card.ops], [1, d(1), 15])
   eq('карточка: weekCounts приложения даёт те же очки', W.weekPoints(W.weekCounts(txs, 0, (ms) => writeLocalDay(ms, 180), clock)), W.weekPoints([...card.wc].map(Number)))
   const old = buildUserCard(snap([op(d(-30), 'imp_'), op(d(-9))]), { tz: 180, now: clock })
   eq('карточка: прежний импорт опыт сохраняет, на неделе не записывал — полей нет', ['ix' in old, 'wk' in old, 'bt' in old], [false, false, false])
   const before = buildUserCard(snap([op(d(-2)), op(d(-3), 'bot_')]), { tz: 180, now: d(-1) })
-  eq('карточка: до 18 января новых полей нет', ['ix' in before, 'wk' in before, 'bt' in before], [false, false, false])
+  eq('карточка: до 4 января новых полей нет', ['ix' in before, 'wk' in before, 'bt' in before], [false, false, false])
   // 23:30 воскресенья в Нью-Йорке — уже понедельник в Москве.
-  const edge = snap([op(RealDate.UTC(2027, 0, 25, 4, 30))])
-  const at = RealDate.UTC(2027, 0, 25, 4, 40)
+  const edge = snap([op(RealDate.UTC(2027, 0, 11, 4, 30))])
+  const at = RealDate.UTC(2027, 0, 11, 4, 40)
   eq('карточка: неделя — по поясу человека', [buildUserCard(edge, { tz: -300, now: at }), buildUserCard(edge, { tz: 180, now: at })].map((c) => [c.wk, c.wc]), [[0, '0000001'], [1, '1000000']])
   const junk = JSON.stringify({ state: { transactions: [null, 1, 'x', {}, { id: 5 }, { id: 'imp_' }, op(d(0))] }, version: 24 })
   eq('карточка: мусор в операциях не роняет', buildUserCard(junk, { tz: 180, now: clock }).wc, '1000000')
@@ -211,7 +211,7 @@ eq('очки: пусто 0, запись 6, пять и сто — 10, неде�
   const imp = Array.from({ length: 1000 }, () => op(d(1), 'imp_'))
   const oldImp = Array.from({ length: 1000 }, () => op(d(-40), 'imp_'))
   const plain = await cap(own)
-  eq('профиль: импорт с 18 января потолок не поднимает', await cap([...own, ...imp]), plain)
+  eq('профиль: импорт с 4 января потолок не поднимает', await cap([...own, ...imp]), plain)
   eq('профиль: прежний импорт поднимает, как раньше', (await cap([...own, ...oldImp])) - plain, 12_000)
   // Урезанная карточка и карточка с нулевым рекордом — по самому блобу, ответ тот же.
   eq('профиль: без карточки — по блобу, импорт тоже без опыта', await cap([...own, ...imp], (m) => delete m.c), plain)
@@ -243,13 +243,13 @@ eq('очки: пусто 0, запись 6, пять и сто — 10, неде�
   eq('на новой неделе не записывал — прошлая как была', weekSlice({ wk: 0, wc: '1000000' }, [], { wk: 0, wp: 6 }, dayOf, next), { wk: 0, wp: 6 })
   eq('пропустил неделю — чужой wq не тянется', weekSlice({ wk: 3, wc: '1000000' }, [], { wk: 1, wp: 9 }, dayOf, d(22)), { wk: 3, wp: 6 })
   eq('облако отстало — номер недели назад не идёт', weekSlice({ wk: 0, wc: '5500000' }, [], { wk: 1, wp: 6 }, dayOf, next), { wk: 1, wp: 6 })
-  eq('до 18 января — ничего', weekSlice(undefined, [{ at: d(-1) }], undefined, dayOf, d(-1)), {})
+  eq('до 4 января — ничего', weekSlice(undefined, [{ at: d(-1) }], undefined, dayOf, d(-1)), {})
 
   // Сквозь /profile: запись боту ждёт в очереди, слилась — счёт тот же.
   const kv = new KV()
   const first = op(d(0), 'bot_')
   await sync(kv, 11, [first])
-  kv.m.set('inbox:11', { value: JSON.stringify({ items: [{ id: 'a-0', type: 'expense', amount: 1, categoryId: 'food', date: '2027-01-20', at: d(2) }] }), metadata: { n: 2 } })
+  kv.m.set('inbox:11', { value: JSON.stringify({ items: [{ id: 'a-0', type: 'expense', amount: 1, categoryId: 'food', date: '2027-01-06', at: d(2) }] }), metadata: { n: 2 } })
   await post(kv, '/profile', 11, { xp: 24 })
   eq('профиль: очередь бота в очках', kv.meta('lb:11').wp, 12)
   await sync(kv, 11, [first, op(d(2), 'bot_')])
@@ -271,7 +271,7 @@ const put = (kv, e) => kv.m.set('lb:' + e.id, { value: '1', metadata: e })
   eq('опыт: своё место общее, на нём двое', [r.xp.me.rank, r.xp.me.same, 'near' in r.xp], [3, 2, false])
   eq('уровень — по опыту, даже если карточка старая', r.xp.top[0].level, 11)
   eq('неделя: общее первое место; кто уже в следующей — с очками этой', r.week.top.map((e) => [e.id, e.wp, e.rank]), [[1, 70, 1], [2, 70, 1], [4, 40, 3], [3, 12, 4]])
-  eq('неделя: с какого числа и сколько записывали', [r.week.from, r.week.total, r.week.me.rank], ['2027-01-18', 4, 4])
+  eq('неделя: с какого числа и сколько записывали', [r.week.from, r.week.total, r.week.me.rank], ['2027-01-04', 4, 4])
   eq('неделя: не записывал — своей строки нет', (await post(kv, '/leaderboard', 5, { tz: 180 })).week.me, null)
   const keys = [...new Set(['xp', 'refs', 'week'].flatMap((b) => [...r[b].top, r[b].me]).flatMap((e) => Object.keys(e)))].sort()
   eq('чужим — только игра: без username, at, дней визитов и метки', keys, ['coins', 'id', 'level', 'name', 'ops', 'rank', 'refs', 'same', 'streakBest', 'wp', 'xp'])
@@ -284,12 +284,12 @@ const put = (kv, e) => kv.m.set('lb:' + e.id, { value: '1', metadata: e })
   eq('без подписи — отказ', (await worker.fetch(new Request('https://w/leaderboard', { method: 'POST', body: 'null' }), envOf(kv))).status, 401)
 
   // Чья неделя: понедельник 25-го наступил во Владивостоке (+10), в Москве — ещё воскресенье.
-  clock = RealDate.UTC(2027, 0, 24, 15)
+  clock = RealDate.UTC(2027, 0, 10, 15)
   const vl = await post(kv, '/leaderboard', 3, { tz: 600 })
   const msk = await post(kv, '/leaderboard', 3, { tz: 180 })
-  eq('неделя смотрящего: Владивосток видит новую, Москва — старую', [vl.week.from, vl.week.top.map((e) => [e.id, e.wp]), msk.week.from, msk.week.top.length], ['2027-01-25', [[4, 6]], '2027-01-18', 4])
+  eq('неделя смотрящего: Владивосток видит новую, Москва — старую', [vl.week.from, vl.week.top.map((e) => [e.id, e.wp]), msk.week.from, msk.week.top.length], ['2027-01-11', [[4, 6]], '2027-01-04', 4])
   clock = d(-1)
-  check('до 18 января доски недели нет', !('week' in (await post(kv, '/leaderboard', 3, { tz: 180 }))))
+  check('до 4 января доски недели нет', !('week' in (await post(kv, '/leaderboard', 3, { tz: 180 }))))
   eq('мусорный пояс — как МСК', 'week' in (await post(kv, '/leaderboard', 3, { tz: 'x' })), false)
   clock = d(2)
 }
