@@ -1,14 +1,12 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import clsx from 'clsx'
-
-/** Сколько едет высота (совпадает с transition у .reveal в styles/motion.css). */
-const DURATION = 360
+import { MOTION, speed } from '../../lib/motion'
 
 /**
  * Плавное раскрытие блока по высоте.
  *
  * Высота едет через grid-template-rows 0fr → 1fr (.reveal): без измерений в JS
- * и без framer. Содержимое монтируется при открытии и размонтируется после
+ * и без JS по кадрам. Содержимое монтируется при открытии и размонтируется после
  * того, как блок схлопнулся, — так раскрытая строка со своим селектором не
  * считает ничего, пока закрыта.
  *
@@ -35,7 +33,7 @@ export function Reveal({ open, children, className }: { open: boolean; children:
     }
     if (!el) return
     el.dataset.open = 'false'
-    const t = setTimeout(() => setMounted(false), DURATION)
+    const t = setTimeout(() => setMounted(false), MOTION.fold.ms / speed.rate)
     return () => clearTimeout(t)
   }, [open, mounted])
 

@@ -1,0 +1,28 @@
+/* Собрано из src/lib/motion.ts: node --import ./worker/scripts/ts-resolve.mjs scripts/motion-css.mjs — руками не править. */
+:root {
+  --mo-tab: 200ms;
+  --mo-tab-e: cubic-bezier(0.16, 1, 0.3, 1);
+  --mo-tab-d: 12px;
+  --mo-deep: 260ms;
+  --mo-deep-e: cubic-bezier(0.16, 1, 0.3, 1);
+  --mo-deep-d: 20px;
+  --mo-back: 240ms;
+  --mo-back-e: cubic-bezier(0.16, 1, 0.3, 1);
+  --mo-back-d: 16px;
+  --mo-rise: 360ms;
+  --mo-rise-e: cubic-bezier(0.16, 1, 0.3, 1);
+  --mo-rise-d: 8px;
+  --mo-rise-step: 24ms;
+  --mo-toast: 240ms;
+  --mo-toast-e: cubic-bezier(0.16, 1, 0.3, 1);
+  --mo-toast-d: 16px;
+  --mo-odo: 450ms;
+  --mo-odo-e: cubic-bezier(0.16, 1, 0.3, 1);
+  --mo-odo-step: 25ms;
+  --mo-capsule: 360ms;
+  --mo-capsule-e: cubic-bezier(0.25, 0.1, 0.35, 1);
+  --mo-fold: 360ms;
+  --mo-fold-e: cubic-bezier(0.16, 1, 0.3, 1);
+  --mo-pill: 240ms;
+  --mo-pill-e: cubic-bezier(0.16, 1, 0.3, 1);
+}

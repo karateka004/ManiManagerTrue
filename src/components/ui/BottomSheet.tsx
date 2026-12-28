@@ -4,24 +4,17 @@ import {
   useEffect,
   useLayoutEffect,
   useRef,
+  useState,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react'
-import {
-  AnimatePresence,
-  animate,
-  m,
-  useMotionValue,
-  useReducedMotion,
-  useTransform,
-  type MotionStyle,
-} from 'framer-motion'
 import { X } from 'lucide-react'
 import clsx from 'clsx'
 import { hapticSelect, lockVerticalSwipes } from '../../lib/telegram'
 import { useT } from '../../lib/i18n'
 import { useBackButton } from '../../lib/useBackButton'
 import { hideToast } from '../../lib/toast'
+import { MOTION, glide, reducedMotion, type Glide, type Move } from '../../lib/motion'
 
 interface Props {
   open: boolean
@@ -48,44 +41,76 @@ interface Props {
   padBottom?: number | null
 }
 
-/** Пружина выезда: быстро и почти без перелёта — лист «встаёт», а не болтается. */
-const OPEN = { type: 'spring', stiffness: 420, damping: 40, mass: 0.9 } as const
-/** Уход — короче и с разгоном: закрытие не должно задерживать человека. */
-const CLOSE = { duration: 0.24, ease: [0.4, 0, 1, 1] } as const
-/** «Меньше движения» в системе: лист появляется и исчезает без выезда. */
-const INSTANT = { duration: 0 } as const
-
-/** Сдвиг, после которого отпущенный лист закрывается, px. */
+/**
+ * Отпустили лист: закрываем, если он ушёл бы вниз дальше CLOSE_OFFSET, проехав ещё
+ * COAST секунд с той же скоростью. Медленно утянул на 110 px — закрылся; коротко бросил
+ * со 650 px/с — тоже; утянул далеко, но бросил обратно вверх — передумал.
+ */
 const CLOSE_OFFSET = 110
-/** …или скорость броска вниз, px/с. */
-const CLOSE_VELOCITY = 650
+const COAST = 0.15
+/** Насколько лист поддаётся вверх (резина), px: к этому пределу он только стремится. */
+const RUBBER = 90
 
-const DragCtx = createContext<((e: ReactPointerEvent) => void) | null>(null)
+/**
+ * Лист под пальцем ведём приостановленной анимацией: инлайновый `transform` Chromium
+ * встречает пересборкой слоёв на каждом кадре (1,5–5 мс под CPU ×4), а у анимации
+ * меняется одно число. WebKit анимацию на паузе пересоздаёт при каждой перемотке —
+ * ему остаётся стиль (так же устроено листание вкладок, lib/swipeEngine).
+ */
+const SCRUB = /Chrome\/\d/.test(navigator.userAgent)
+/** Ход этой анимации: положения от −0,25 до 1. */
+const LO = -0.25
+const HALF = 1000
+
+type Drag = (e: ReactPointerEvent) => void
+const DragCtx = createContext<Drag | null>(null)
 
 /**
  * Начать перетаскивание листа с этого элемента — для собственных шапок
  * шторок (`onPointerDown={useSheetDrag()}`). Вне шторки — undefined.
  */
-export function useSheetDrag(): ((e: ReactPointerEvent) => void) | undefined {
+export function useSheetDrag(): Drag | undefined {
   return useContext(DragCtx) ?? undefined
 }
 
 /**
  * Общая нижняя шторка: затемнение + лист снизу с «ручкой».
  *
- * 2.1: одна на всё приложение (раньше у восьми шторок была своя копия
- * разметки и свои кривые), выезжает на пружине и закрывается свайпом вниз —
- * за ручку или за шапку. Затемнение светлеет вслед за пальцем, так что видно,
- * что шторка вот-вот закроется. Тянуть можно только за верх: за содержимым
- * остаётся обычная прокрутка.
+ * Одна на всё приложение. Положение листа — одно число: 0 — открыт, 1 — ушёл за
+ * нижний край. Затемнение всегда считается из него же, поэтому оно вместе с листом
+ * едет при открытии, под пальцем и при уходе.
  *
- * Только `m.*` (LazyMotion strict). Шторка открывается действием человека —
- * rAF в этот момент работает, и framer здесь уместен (в отличие от появления
- * вкладок и данных — там CSS).
+ * Лист можно схватить в любой момент, в том числе на лету: он останавливается под
+ * пальцем там, где был. Отпустил — дальше едет с той скоростью, с какой вёл палец
+ * (lib/motion, пружина с начальной скоростью), без остановки на полпути. Вверх лист
+ * тянется резиной. Тянуть можно за ручку, шапку и за само содержимое, когда оно
+ * прокручено доверху (касанием); где жест вниз — свой, стоит `data-sheet-nodrag`.
+ *
+ * Движение — WAAPI готовыми кадрами, transform и opacity: идёт на композиторе и не
+ * стоит, пока главный поток занят монтажом содержимого или записью операции. Стиль
+ * элемента при этом сразу конечный: анимация снялась или не запустилась (свёрнутый
+ * webview) — лист всё равно на месте.
  */
-export function BottomSheet({
+export function BottomSheet(props: Props) {
+  const { open } = props
+  // Закрытая шторка живёт, пока не уедет, — с тем содержимым, с каким закрывалась:
+  // вызывающий к этому времени уже мог убрать свои данные.
+  const [present, setPresent] = useState(open)
+  if (open && !present) setPresent(true)
+  const last = useRef(props)
+  if (open) last.current = props
+  if (!open && !present) return null
+  return <Sheet {...(open ? props : last.current)} open={open} onClose={props.onClose} onGone={() => setPresent(false)} />
+}
+
+/** Положение → стили листа и затемнения. */
+const place = (x: number) => `translateY(${+(x * 100).toFixed(3)}%)`
+const dim = (x: number) => +Math.min(1, Math.max(0, 1 - x)).toFixed(4)
+
+function Sheet({
   open,
   onClose,
+  onGone,
   children,
   className,
   layout = 'scroll',
@@ -95,21 +120,171 @@ export function BottomSheet({
   title,
   subtitle,
   padBottom = 16,
-}: Props) {
-  const reduceMotion = useReducedMotion()
-  const slideRef = useRef<HTMLDivElement>(null)
-  const dragY = useMotionValue(0)
-  // Затемнение уходит вслед за листом: к 360 px сдвига — почти прозрачное.
-  const shade = useTransform(dragY, [0, 360], [1, 0.1])
+}: Props & { onGone: () => void }) {
+  const slide = useRef<HTMLDivElement>(null)
+  const shade = useRef<HTMLDivElement>(null)
+  // За время жеста вызывающий мог перерисоваться — закрываем его свежим onClose.
+  const live = useRef({ onClose, onGone, open })
+  useLayoutEffect(() => { live.current = { onClose, onGone, open } })
+
+  // Движение листа — вне состояния React: ни кадр, ни касание его не перерисовывают.
+  const [ctl] = useState(() => {
+    /** Где лист стоит (когда не едет) и что его ведёт. */
+    let x = 1
+    let run: Glide | null = null
+    let held: Animation[] = []
+    let drop: (() => void) | null = null
+
+    const rest = (at: number) => {
+      x = at
+      if (slide.current) slide.current.style.transform = place(at)
+      if (shade.current) shade.current.style.opacity = String(dim(at))
+    }
+    const free = () => {
+      for (const a of held) a.cancel()
+      held = []
+    }
+    /** Остановить на месте. Возвращает скорость, с какой ехал. */
+    const halt = () => {
+      if (!run) return 0
+      const { x: at, v } = run.now()
+      run.stop()
+      run = null
+      rest(at)
+      return v
+    }
+    const go = (to: 0 | 1, m: Move, v: number, done?: () => void) => {
+      const el = slide.current
+      if (!el) return
+      const from = x
+      rest(to)
+      free()
+      el.style.willChange = ''
+      if (reducedMotion() || !el.animate) {
+        // «Меньше движения»: лист встаёт сразу, проявляется и гаснет только затемнение.
+        const a = shade.current?.animate?.({ opacity: [dim(from), dim(to)] }, { duration: 200 })
+        if (a && done) a.onfinish = done
+        else done?.()
+        return
+      }
+      const finish = () => {
+        run = null
+        done?.()
+      }
+      run = glide(
+        [
+          [el, (p) => ({ transform: place(p) })],
+          [shade.current!, (p) => ({ opacity: dim(p) })],
+        ],
+        from,
+        to,
+        m,
+        v,
+        to === 1,
+        finish,
+      )
+    }
+    /** Под палец. */
+    const lead = (at: number) => {
+      const el = slide.current
+      if (!el || !shade.current) return
+      if (!SCRUB || !el.animate) {
+        el.style.willChange = 'transform'
+        rest(at)
+        return
+      }
+      x = at
+      if (!held.length) {
+        const zero = -LO / (1 - LO)
+        held = [
+          el.animate({ transform: [place(LO), place(1)] }, { duration: HALF * 2, fill: 'both' }),
+          shade.current.animate({ opacity: [1, 1, 0], offset: [0, zero, 1] }, { duration: HALF * 2, fill: 'both' }),
+        ]
+        for (const a of held) a.pause()
+      }
+      for (const a of held) a.currentTime = (HALF * 2 * (at - LO)) / (1 - LO)
+    }
+
+    /**
+     * Палец взялся за лист в точке y (экранные px). `move`/`end` — его путь.
+     * `slop` — сколько пройти, прежде чем лист тронется.
+     */
+    const grab = (y0: number, t0: number, slop: number) => {
+      drop?.()
+      const flying = run !== null
+      halt()
+      const size = slide.current?.offsetHeight || 1
+      let from: number | null = flying ? x * size : null
+      let base = y0
+      const path = [{ y: x * size, t: t0 }]
+      const self = {
+        move: (y: number, t: number, moved: number) => {
+          if (from === null) {
+            if (moved < slop) return
+            from = x * size
+            base = y
+          }
+          const d = from + y - base
+          lead(d >= 0 ? Math.min(1, d / size) : (-RUBBER * (1 - 1 / ((-d * 0.4) / RUBBER + 1))) / size)
+          path.push({ y: x * size, t })
+        },
+        end: (t: number) => {
+          drop = null
+          if (from === null) return
+          // Скорость листа — по последним 100 мс пути. Жест короче — не бросок: дрогнувшее
+          // касание вкладки «Доход» на шапке — это 5 px за 8 мс, те же 650 px/с.
+          // Палец остановился и подождал — передумал: пауза тоже в пути.
+          path.push({ y: x * size, t })
+          const b = path[path.length - 1]
+          const a = path.filter((p) => b.t - p.t > 100).pop()
+          const v = a ? ((b.y - a.y) / (b.t - a.t)) * 1000 : 0
+          if (x * size + v * COAST > CLOSE_OFFSET) {
+            hapticSelect()
+            thrown = v / size
+            live.current.onClose()
+            // Вызывающий оставил шторку открытой — лист возвращается сам.
+            requestAnimationFrame(() => {
+              if (live.current.open && !run && x > 0) go(0, MOTION.sheetBack, 0)
+            })
+          } else go(0, MOTION.sheetBack, v / size)
+        },
+      }
+      return self
+    }
+    /** Скорость броска, которым закрыли, — её продолжит уход. */
+    let thrown = 0
+
+    return {
+      go,
+      halt,
+      grab,
+      takeThrow: () => {
+        const v = thrown
+        thrown = 0
+        return v
+      },
+      setDrop: (fn: (() => void) | null) => { drop = fn },
+      stop: () => {
+        drop?.()
+        halt()
+        free()
+      },
+    }
+  })
+
+  useLayoutEffect(() => {
+    if (open) ctl.go(0, MOTION.sheetIn, ctl.halt())
+    else {
+      const flying = ctl.halt()
+      const v = ctl.takeThrow() || Math.max(0, flying)
+      ctl.setDrop(null)
+      ctl.go(1, MOTION.sheetOut, v, () => live.current.onGone())
+    }
+  }, [open, ctl])
+  useEffect(() => () => ctl.stop(), [ctl])
 
   // Системная «Назад» Telegram закрывает верхнюю шторку.
   useBackButton(open, onClose, true)
-
-  // Новое открытие начинается с несдвинутого листа (после закрытия свайпом
-  // сдвиг остался бы в motion value). До отрисовки — без прыжка в первом кадре.
-  useLayoutEffect(() => {
-    if (open) dragY.set(0)
-  }, [open, dragY])
 
   // Пока шторка открыта, вертикальный свайп Telegram (сворачивание мини-аппа)
   // выключен: иначе жест «закрыть шторку» сворачивал бы всё приложение.
@@ -124,135 +299,146 @@ export function BottomSheet({
     return lockVerticalSwipes()
   }, [open])
 
-  // Перетаскивание — своё, не `drag` framer: тот при открытии мерит лист (стиль и
-  // раскладка всей новой шторки посреди задачи React) и перемеряет его на каждую
-  // перерисовку. Снимает слушателей — отпускание пальца или размонтирование.
-  const stopDrag = useRef<(() => void) | null>(null)
-  useEffect(() => () => stopDrag.current?.(), [])
-  // За время жеста вызывающий мог перерисоваться — закрываем его свежим onClose.
-  const close = useRef(onClose)
-  useEffect(() => { close.current = onClose })
-
-  const startDrag = (e: ReactPointerEvent) => {
-    if (e.pointerType === 'mouse' ? e.button !== 0 : !e.isPrimary) return
-    stopDrag.current?.()
-    dragY.stop()
+  // За ручку и шапку: указателем, мышью тоже.
+  const startDrag: Drag = (e) => {
+    if (!open || (e.pointerType === 'mouse' ? e.button !== 0 : !e.isPrimary)) return
     const id = e.pointerId
     const x0 = e.clientX
     const y0 = e.clientY
-    // Где стоял лист, когда палец прошёл 3 px; до того это ещё касание.
-    let from: number | null = null
-    let last = y0
-    const path = [{ y: y0, t: e.timeStamp }]
+    const g = ctl.grab(y0, e.timeStamp, 3)
     const move = (ev: PointerEvent) => {
-      if (ev.pointerId !== id) return
-      last = ev.clientY
-      if (from === null) {
-        if (Math.hypot(ev.clientX - x0, last - y0) < 3) return
-        from = dragY.get()
-      }
-      path.push({ y: last, t: ev.timeStamp })
-      dragY.set(Math.max(0, from + last - y0))
+      if (ev.pointerId === id) g.move(ev.clientY, ev.timeStamp, Math.hypot(ev.clientX - x0, ev.clientY - y0))
     }
-    const end = (ev: PointerEvent) => {
-      if (ev.pointerId !== id) return
-      stopDrag.current?.()
-      if (from === null) return
-      // Скорость — по последним 100 мс пути. Жест короче — не бросок: дрогнувшее
-      // касание вкладки «Доход» на шапке — это 5 px за 8 мс, те же 650 px/с.
-      // Палец остановился и подождал — передумал: пауза тоже в пути.
-      path.push({ y: last, t: ev.timeStamp })
-      const b = path[path.length - 1]
-      const a = path.filter((p) => b.t - p.t > 100).pop()
-      if (last - y0 > CLOSE_OFFSET || (a && ((b.y - a.y) / (b.t - a.t)) * 1000 > CLOSE_VELOCITY)) {
-        hapticSelect()
-        close.current()
-      } else {
-        animate(dragY, 0, { type: 'spring', stiffness: 520, damping: 42 })
-      }
-    }
-    window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', end)
-    window.addEventListener('pointercancel', end)
-    stopDrag.current = () => {
-      stopDrag.current = null
+    const off = () => {
+      ctl.setDrop(null)
       window.removeEventListener('pointermove', move)
       window.removeEventListener('pointerup', end)
       window.removeEventListener('pointercancel', end)
     }
+    const end = (ev: PointerEvent) => {
+      if (ev.pointerId !== id) return
+      off()
+      g.end(ev.timeStamp)
+    }
+    window.addEventListener('pointermove', move)
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
+    ctl.setDrop(off)
   }
 
-  const sheetStyle: MotionStyle = {
-    y: dragY,
-    maxHeight,
-    height,
-    paddingBottom: padBottom === null ? undefined : `calc(var(--safe-bottom, 0px) + ${padBottom}px)`,
-  }
+  // За содержимое: палец ведёт вниз, а прокручивать уже нечего — это про лист.
+  const panel = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = panel.current
+    if (!el || !open) return
+    return dragByContent(el, ctl.grab, ctl.setDrop)
+  }, [open, ctl])
 
   return (
-    <AnimatePresence>
-      {open && (
-        <m.div
-          key="shade"
-          initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0 }}
-          transition={{ duration: 0.22 }}
-          className="fixed inset-0"
-          style={{ zIndex: z }}
-        >
-          {/* Без backdrop-blur: прозрачность затемнения идёт за пальцем, и
-              размытие всего экрана пересчитывалось бы на каждом кадре —
-              на Android это рывки. */}
-          <m.div onClick={onClose} style={{ opacity: shade }} className="absolute inset-0 bg-black/40" />
-        </m.div>
-      )}
-      {open && (
-        <m.div
-          key="sheet"
-          // Выезд и уход — сырым transform, а не `y`: такую анимацию framer
-          // отдаёт браузеру (WAAPI, пружину заранее раскладывает в кадры), и она
-          // идёт на композиторе — не стоит, пока главный поток занят монтажом
-          // содержимого или записью операции. `y` framer двигает сам, кадр за
-          // кадром на главном потоке. «Меньше движения» MotionConfig у сырого
-          // transform не гасит — гасим сами.
-          initial={{ transform: 'translateY(100%)' }}
-          animate={{ transform: 'translateY(0%)', transition: reduceMotion ? INSTANT : OPEN }}
-          exit={{ transform: 'translateY(100%)', transition: reduceMotion ? INSTANT : CLOSE }}
-          // framer снимает законченную WAAPI-анимацию раньше, чем пишет итог в
-          // стиль (запись — кадром позже), и один кадр лист стоял внизу: через
-          // полсекунды после открытия шторка «мигала». Итог — в стиль сразу,
-          // в том же обработчике конца анимации, до отрисовки.
-          ref={slideRef}
-          onAnimationComplete={() => {
-            if (open && slideRef.current) slideRef.current.style.transform = 'translateY(0%)'
+    <>
+      {/* Без backdrop-blur: прозрачность затемнения идёт за пальцем, и размытие всего
+          экрана пересчитывалось бы на каждом кадре — на Android это рывки. */}
+      <div ref={shade} onClick={onClose} className="fixed inset-0 bg-black/40" style={{ zIndex: z }} />
+      <div ref={slide} className="fixed inset-x-0 bottom-0" style={{ zIndex: z + 1 }}>
+        <div
+          ref={panel}
+          role="dialog"
+          // Уходящая шторка уже не держит ни диктора, ни листание вкладок под ней.
+          aria-modal={open || undefined}
+          style={{
+            maxHeight,
+            height,
+            paddingBottom: padBottom === null ? undefined : `calc(var(--safe-bottom, 0px) + ${padBottom}px)`,
           }}
-          className="fixed inset-x-0 bottom-0"
-          style={{ zIndex: z + 1 }}
+          className={clsx(
+            'mx-auto w-full max-w-xl rounded-t-5xl bg-surface-raised shadow-raised dark:shadow-raised-dark',
+            layout === 'flex' ? 'flex flex-col' : 'overflow-y-auto overscroll-contain',
+            className,
+          )}
         >
-          <m.div
-            role="dialog"
-            aria-modal="true"
-            style={sheetStyle}
-            className={clsx(
-              'mx-auto w-full max-w-xl rounded-t-5xl bg-surface-raised shadow-raised dark:shadow-raised-dark',
-              layout === 'flex' ? 'flex flex-col' : 'overflow-y-auto overscroll-contain',
-              className,
-            )}
-          >
-            {/* Ручка — зона захвата во всю ширину и повыше самой полоски. */}
-            <div onPointerDown={startDrag} className="flex shrink-0 cursor-grab touch-none justify-center pb-2 pt-3">
-              <div className="h-[5px] w-10 rounded-full bg-ink/15" />
-            </div>
-            <DragCtx.Provider value={startDrag}>
-              {title !== undefined && <SheetHeader title={title} subtitle={subtitle} onClose={onClose} />}
-              {children}
-            </DragCtx.Provider>
-          </m.div>
-        </m.div>
-      )}
-    </AnimatePresence>
+          {/* Ручка — зона захвата во всю ширину и повыше самой полоски. */}
+          <div onPointerDown={startDrag} className="flex shrink-0 cursor-grab touch-none justify-center pb-2 pt-3">
+            <div className="h-[5px] w-10 rounded-full bg-ink/15" />
+          </div>
+          <DragCtx.Provider value={startDrag}>
+            {title !== undefined && <SheetHeader title={title} subtitle={subtitle} onClose={onClose} />}
+            {children}
+          </DragCtx.Provider>
+        </div>
+        {/* Продолжение листа под краем экрана: потянул вверх — снизу лист, а не дыра.
+            Классы вызывающего — ради его фона. */}
+        <div aria-hidden className={clsx('absolute inset-x-0 top-full mx-auto h-40 max-w-xl bg-surface-raised', className)} />
+      </div>
+    </>
   )
+}
+
+/** Где у касания своё дело: набор текста, ленты вбок, свои жесты вниз. */
+const OWN_GESTURE = 'input:focus,textarea:focus,select,[data-sheet-nodrag],[data-swipe-ignore],.touch-none'
+
+/**
+ * Тянуть лист за содержимое. Решаем по первому же движению пальца: стоит пропустить
+ * одно, и iOS начнёт свою прокрутку, которую уже не отменить. Палец пошёл вниз, а
+ * прокрутка вверху — жест наш; вверх, вбок или есть что прокручивать — не трогаем.
+ */
+function dragByContent(
+  el: HTMLElement,
+  grab: (y: number, t: number, slop: number) => { move: (y: number, t: number, moved: number) => void; end: (t: number) => void },
+  setDrop: (fn: (() => void) | null) => void,
+): () => void {
+  let id = -1
+  let x0 = 0
+  let y0 = 0
+  let ours: ReturnType<typeof grab> | null = null
+
+  const start = (e: TouchEvent) => {
+    if (e.touches.length !== 1) return cancel(e)
+    const t = e.touches[0]
+    id = (e.target as Element).closest?.(OWN_GESTURE) ? -1 : t.identifier
+    x0 = t.clientX
+    y0 = t.clientY
+  }
+  const find = (e: TouchEvent) => [...e.changedTouches].find((t) => t.identifier === id)
+  const move = (e: TouchEvent) => {
+    const t = id < 0 ? null : find(e)
+    if (!t) return
+    const dy = t.clientY - y0
+    if (!ours) {
+      if (!e.cancelable || e.defaultPrevented || document.body.hasAttribute('data-touring') || dy <= Math.abs(t.clientX - x0) || !atTop(e.target as Element, el)) {
+        id = -1
+        return
+      }
+      ours = grab(y0, e.timeStamp, 8)
+      setDrop(() => { ours = null; id = -1 })
+    }
+    e.preventDefault()
+    ours.move(t.clientY, e.timeStamp, Math.abs(dy))
+  }
+  const cancel = (e: TouchEvent) => {
+    if (e.type !== 'touchstart' && !find(e)) return
+    const g = ours
+    ours = null
+    id = -1
+    if (!g) return
+    setDrop(null)
+    g.end(e.timeStamp)
+  }
+  el.addEventListener('touchstart', start, { passive: true })
+  el.addEventListener('touchmove', move, { passive: false })
+  el.addEventListener('touchend', cancel)
+  el.addEventListener('touchcancel', cancel)
+  return () => {
+    el.removeEventListener('touchstart', start)
+    el.removeEventListener('touchmove', move)
+    el.removeEventListener('touchend', cancel)
+    el.removeEventListener('touchcancel', cancel)
+  }
+}
+
+/** От пальца до листа ничего не прокручено вниз. */
+function atTop(from: Element, sheet: Element): boolean {
+  for (let n: Element | null = from; n; n = n === sheet ? null : n.parentElement) if (n.scrollTop > 0) return false
+  return true
 }
 
 /** Своя шапка шторки, за которую можно тянуть лист (шторка операции). */

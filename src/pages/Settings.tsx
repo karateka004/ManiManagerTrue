@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
-import { Plus, BookOpen, ChevronDown, Check, Compass, Target } from 'lucide-react'
+import { Plus, BookOpen, ChevronDown, Check, Compass, SlidersHorizontal, Target } from 'lucide-react'
 import { TOUR_EVENT } from '../lib/introKeys'
 import {
   useStore,
@@ -24,6 +24,7 @@ import {
 import { setReminders, exportTransactions, BOT_USERNAME } from '../lib/api'
 import { setWeekly, setWeeklyMark, fetchReminders, hourMark, setHourMark, setReminderHour } from '../lib/remindersApi'
 import { showToast } from '../lib/toast'
+import { OWNER_ID, PREVIEW } from '../lib/owner'
 import { markHomeNudgeDone } from '../lib/homeNudge'
 import { weeklyMark } from '../lib/notifyNudge'
 import { buildCsv } from '../lib/csv'
@@ -545,6 +546,18 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
           }
         />
       </Group>
+
+      {/* Пульт плавности: только владелец и сборка предпросмотра. */}
+      {(PREVIEW || tg.user?.id === OWNER_ID) && (
+        <Group className="mx-4 mt-6">
+          <Row
+            icon={<SlidersHorizontal size={18} strokeWidth={2} />}
+            title="Мастерская движения"
+            chevron
+            onClick={() => { hapticTap(); void import('../components/motion/Lab').then((m) => m.openLab()).catch(() => {}) }}
+          />
+        </Group>
+      )}
 
       {seenEditor.current && (
         <Suspense fallback={null}>

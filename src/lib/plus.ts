@@ -1,3 +1,4 @@
+import { OWNER_ID } from './owner'
 import { tg } from './telegram'
 import { useStore } from '../store/transactions'
 
@@ -10,9 +11,7 @@ import { useStore } from '../store/transactions'
  * видят затемнённую плашку «Скоро». Список — id Telegram; проверка на
  * клиенте, потому что открывает она только описание, а не сами функции.
  */
-const PLUS_TESTERS: readonly number[] = [
-  439944083, // владелец
-]
+const PLUS_TESTERS: readonly number[] = [OWNER_ID]
 
 export function isPlusTester(): boolean {
   const id = tg.user?.id

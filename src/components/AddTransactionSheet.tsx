@@ -24,6 +24,7 @@ import { cardPaint, categoryUsage, orderCategories } from '../lib/categoryOrder'
 import { centerOf, replay } from '../lib/fx'
 import { showToast } from '../lib/toast'
 import { showRecordToast } from '../lib/recordToast'
+import { MOTION, speed } from '../lib/motion'
 import { markTouched } from '../lib/touched'
 import { playSaveEffect } from '../lib/saveEffect'
 import { clarityEvent, clarityKeep } from '../lib/clarity'
@@ -159,7 +160,7 @@ export function AddTransactionSheet({ open, kind: kindProp, onClose, editing, fr
           закреплены, между ними прокручивается остальное. Раньше прокручивался
           весь лист, и на экране 390×844 кнопка «Записать» оказывалась за краем.
           Состояние формы живёт в AddForm, а не здесь: перерисовка того, кто
-          рисует BottomSheet, заставляет framer перемерять перетаскиваемый лист,
+          рисует BottomSheet, — это перерисовка всей шторки,
           а клавиши жмут часто. */}
       <BottomSheet open={open} onClose={onClose} z={50} layout="flex" padBottom={null}>
         <AddForm
@@ -1001,6 +1002,7 @@ function AddForm({
         <div
           ref={keypadRef}
           data-tour="keypad"
+          data-sheet-nodrag={keypadOpen || undefined}
           className={`keypad-fold ${keypadOpen ? '' : 'is-folded'}`}
           onPointerDown={onPadDown}
           onPointerMove={onPadMove}
@@ -1050,7 +1052,7 @@ function AddForm({
 /**
  * Клавиатура свёрнута или развёрнута — и плавный переход между ними. Раскладка
  * сразу конечная; лист и низ с клавишами стартуют с прежних мест и доезжают
- * сдвигом. `translate`, а не `transform`: тот у листа ведёт framer (выезд, уход).
+ * сдвигом. `translate`, а не `transform`: тот у листа ведёт BottomSheet (выезд, уход, палец).
  * Прежнее место — по рамкам на экране, поэтому можно передумать на полпути.
  */
 function useFold() {
@@ -1080,7 +1082,7 @@ function useFold() {
     const moves: Animation[] = []
     const slide = (node: Element | null | undefined, y: number) => {
       if (!node?.animate || Math.abs(y) < 0.5) return
-      moves.push(node.animate({ translate: [`0 ${y}px`, '0 0'] }, { duration: 300, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }))
+      moves.push(node.animate({ translate: [`0 ${y}px`, '0 0'] }, { duration: MOTION.fold.ms / speed.rate, easing: 'cubic-bezier(0.16, 1, 0.3, 1)' }))
     }
     slide(el.closest('[role="dialog"]')?.parentElement, sheet)
     slide(el, inner)
