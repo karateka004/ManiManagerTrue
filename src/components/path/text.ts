@@ -57,10 +57,6 @@ const RU = {
   'level': '{n}-й уровень',
   'level_rank': '{rank} · {n}-й уровень',
 
-  'up.moon': 'За\u00A0Императором начинается небо. Теперь\u00A0ты {name}.',
-  'up.sun': 'Луна пройдена, впереди свет. Теперь\u00A0ты {name}.',
-  'up.stars': 'Отсюда видны целые созвездия. Теперь\u00A0ты {name}.',
-  'up.galaxy': 'Последний ранг пути. Теперь\u00A0ты {name}.',
   'up.card_sub': 'Для карты баланса',
   'up.title_sub': 'Увидят все в рейтинге',
   'up.frame_sub': 'Вокруг твоего аватара',
@@ -71,6 +67,7 @@ const RU = {
   'up.wear_frame': 'Надеть рамку',
   'up.wear_all': 'Надеть всё',
   'up.later': 'Позже',
+  'up.share': 'Показать другу',
   'up.ok': 'Продолжить',
 }
 
@@ -123,10 +120,6 @@ const EN: Record<keyof typeof RU, string> = {
   'level': 'Level {n}',
   'level_rank': '{rank} · level {n}',
 
-  'up.moon': 'Beyond the Emperor the sky begins. You are now: {name}.',
-  'up.sun': 'The Moon is behind you, light ahead. You are now: {name}.',
-  'up.stars': 'Whole constellations are in sight. You are now: {name}.',
-  'up.galaxy': 'The last rank of the path. You are now: {name}.',
   'up.card_sub': 'For your balance card',
   'up.title_sub': 'Everyone sees it on the leaderboard',
   'up.frame_sub': 'Around your avatar',
@@ -137,6 +130,7 @@ const EN: Record<keyof typeof RU, string> = {
   'up.wear_frame': 'Equip the frame',
   'up.wear_all': 'Equip all',
   'up.later': 'Later',
+  'up.share': 'Show a friend',
   'up.ok': 'Continue',
 }
 

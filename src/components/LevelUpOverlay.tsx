@@ -4,21 +4,22 @@ import { useStore } from '../store/transactions'
 import { useT } from '../lib/i18n'
 import '../lib/dict/items'
 import { burst, BRAND_FX } from '../lib/fx'
+import { canOpenTitleCard, openTitleCard } from '../lib/openTitleCard'
 import { hapticNotify, hapticTap } from '../lib/telegram'
-import { useBackButton } from '../lib/useBackButton'
 import { hideToast } from '../lib/toast'
 import { getReward, type RewardKind } from '../lib/rewards'
 import { rankOf, rankStep, type Rank } from '../lib/ranks'
 import { claimPrizes, selectPath, type PrizeGain } from '../lib/usePrizes'
 import { BottomSheet } from './ui/BottomSheet'
 import { RankSign } from './rewards/RankSign'
+import { RankEntry } from './rankscene/RankEntry'
 import { PathThumb } from './path/PathThumb'
 import { Plaque } from './shop/Plaque'
 import { usePathT, type PathKey } from './path/text'
 
 /**
  * Новый уровень. Вход в ранг выше прежних десяти (Луна, Солнце, Созвездие,
- * Галактика) — во весь экран: ремень дотягивается до нового знака. Остальные
+ * Галактика) — во весь экран, с катсценой (rankscene/RankEntry). Остальные
  * уровни — нижний лист, как шторки приложения.
  *
  * Награды взятых уровней вручаются здесь же, если условие выполнено: праздник
@@ -44,7 +45,9 @@ export function LevelUpOverlay({ level, from = level - 1, onClose }: { level: nu
     else onClose()
   }
   const props = { level, rank, gain, onClose: close }
-  if (entry) return <Entry {...props} />
+  if (entry) {
+    return <RankEntry level={level} gains={<Gains gain={gain} level={level} />} actions={<Actions gain={gain} onClose={close} />} onClose={close} />
+  }
   return (
     <BottomSheet open={open} onClose={close} z={84} padBottom={20} maxHeight="94dvh" className={`pth-velvet pth-sheet pth-v-${rank.id}`}>
       <div data-v={rank.id} data-levelup={level}>
@@ -108,49 +111,6 @@ function Sheet({ level, rank, gain, onClose }: Body) {
   )
 }
 
-function Entry({ level, rank, gain, onClose }: Body) {
-  const t = useT()
-  const pt = usePathT()
-  const sign = useCelebrate(RANK_FX[rank.id])
-  // «Назад» Telegram и Escape — через общую стопку (закрывает только этот слой).
-  useBackButton(true, onClose, true)
-  return (
-    <div
-      className="pth-velvet overlay-in fixed inset-0 z-[85] overflow-y-auto overscroll-contain bg-[#101214]"
-      data-v={rank.id}
-      data-levelup={level}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="lvlup-title"
-    >
-      <div
-        className="mx-auto flex min-h-full w-full max-w-[420px] flex-col items-center px-5 text-center"
-      >
-        <span className="pth-stitch pth-grow h-9" aria-hidden />
-        <RankSign level={rank.from - 1} size={52} />
-        <span className="pth-stitch pth-grow h-[72px]" style={{ animationDelay: '120ms' }} aria-hidden />
-        <div className="relative">
-          <span className="pth-glow" aria-hidden />
-          <div ref={sign} className="pth-drop relative">
-            <RankSign level={level} size={148} />
-          </div>
-        </div>
-        <div className="relative mt-6 text-[14px] font-semibold text-white/75">{pt('level', { n: level })}</div>
-        <div id="lvlup-title" className="relative mt-1 text-[40px] font-extrabold leading-none tracking-tight">
-          {t('rank.' + rank.id)}
-        </div>
-        <p className="relative mt-3 max-w-[290px] text-[15px] leading-relaxed text-white/80 [text-wrap:balance]">
-          {pt(`up.${rank.id}` as PathKey, { name: t('level.t' + level) })}
-        </p>
-        <Gains gain={gain} level={level} />
-        <div className="pth-foot">
-          <Actions gain={gain} onClose={onClose} />
-        </div>
-      </div>
-    </div>
-  )
-}
-
 /** Что вручено: вещи и монеты строками. Награда, которой не хватает дней учёта, — одной тихой строкой. */
 function Gains({ gain, level }: { gain: PrizeGain | null; level: number }) {
   const pt = usePathT()
@@ -190,7 +150,9 @@ function Gains({ gain, level }: { gain: PrizeGain | null; level: number }) {
   )
 }
 
-/** Одна белая кнопка: надеть вручённое (или просто дальше), и тихое «Позже». */
+const QUIET = 'press min-h-[44px] flex-1 rounded-full px-1 text-[14px] font-semibold text-white/80'
+
+/** Одна белая кнопка: надеть вручённое (или просто дальше); под ней тихие «Показать другу» и «Позже». */
 function Actions({ gain, onClose }: { gain: PrizeGain | null; onClose: () => void }) {
   const pt = usePathT()
   const equipReward = useStore((s) => s.equipReward)
@@ -200,6 +162,7 @@ function Actions({ gain, onClose }: { gain: PrizeGain | null; onClose: () => voi
     const r = getReward(id)
     if (r) wear.set(r.kind, id)
   }
+  const share = canOpenTitleCard()
   const only = wear.size === 1 ? [...wear.keys()][0] : null
   return (
     <div className="pt-5">
@@ -214,10 +177,26 @@ function Actions({ gain, onClose }: { gain: PrizeGain | null; onClose: () => voi
       >
         {pt(only ? (`up.wear_${only}` as PathKey) : wear.size ? 'up.wear_all' : 'up.ok')}
       </button>
-      {wear.size > 0 && (
-        <button type="button" className="press mt-1.5 w-full rounded-full py-2.5 text-[14px] font-semibold text-white/80" onClick={onClose}>
-          {pt('up.later')}
-        </button>
+      {(share || wear.size > 0) && (
+        <div className="mt-1.5 flex">
+          {share && (
+            <button
+              type="button"
+              className={QUIET}
+              onClick={() => {
+                hapticTap()
+                openTitleCard(wear.get('title'))
+              }}
+            >
+              {pt('up.share')}
+            </button>
+          )}
+          {wear.size > 0 && (
+            <button type="button" className={QUIET} onClick={onClose}>
+              {pt('up.later')}
+            </button>
+          )}
+        </div>
       )}
     </div>
   )
