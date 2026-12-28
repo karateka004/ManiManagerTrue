@@ -107,6 +107,15 @@ export function startScene({ rank, root, onReady, onPlay, onSettled, onDone }: S
     onDone()
   }
 
+  // Анимация, застрявшая в скрытой вкладке, рисовала бы пустые кадры всю сцену (lib/panelRest).
+  for (const a of document.getAnimations())
+    if ((a.effect as KeyframeEffect | null)?.target?.closest('.tab-panel[data-off]') && a.playState !== 'paused')
+      try {
+        a.finish()
+      } catch {
+        /* бесконечная — стоит на паузе своими правилами */
+      }
+
   /** Затемнение поверх всего: начало сцены и склейка при пропуске. */
   const veil = (ms: number) => L(front, W, H, 0, 0, null, 'background:#05080c;opacity:0').animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-out', fill: 'backwards' })
 
@@ -167,7 +176,7 @@ export function startScene({ rank, root, onReady, onPlay, onSettled, onDone }: S
 
     const z0 = 0.66
     const wy = Y(H - purse - 2)
-    intro = new Timeline(1250)
+    intro = new Timeline(ASK)
     const turn = (d: number) => `perspective(900px) rotateY(${d}deg)`
     // Знак Императора поворачивается — и это уже монета.
     intro.go(body, [[0, { y: wy - H * 0.13, s: z0 }], [760, {}], [1010, { y: wy + 8 }, 'in'], [1100, { y: wy - 7 }, 'soft'], [1200, { y: wy }, 'soft']])
@@ -179,6 +188,15 @@ export function startScene({ rank, root, onReady, onPlay, onSettled, onDone }: S
     intro.go($('.rs-face'), [[0, { o: 0 }]])
     intro.go($('.rs-glow'), [[0, { o: 0 }]])
     intro.go(sky, [[0, { o: 0 }]])
+    // Три шеврона над монетой — «вверх», четыре раза.
+    root.querySelectorAll('.rs-toss i').forEach((el, i) => {
+      const keys: Key[] = [[1300, { o: 0, y: 12, r: 45 }]]
+      for (let n = 0; n < 4; n++) {
+        const t = 1300 + n * 1600 + i * 140
+        keys.push([t, { o: 0, y: 12 }], [t + 480, { o: 0.9, y: 0 }, 'soft'], [t + 1150, { o: 0, y: -12 }, 'soft'])
+      }
+      intro!.go(el, keys)
+    })
     intro.at(1000, () => hapticTap('light'))
     intro.play()
     veil(420)
@@ -267,7 +285,7 @@ export function startScene({ rank, root, onReady, onPlay, onSettled, onDone }: S
       if (document.visibilityState === 'hidden') idle = window.setTimeout(auto, 1500)
       else api.toss()
     }
-    idle = window.setTimeout(auto, 8000)
+    idle = window.setTimeout(auto, ASK)
   }
 
   /* ---------- Солнце: затмение ---------- */
@@ -403,6 +421,8 @@ export function startScene({ rank, root, onReady, onPlay, onSettled, onDone }: S
   return api
 }
 
+/** Столько приглашение ждёт палец, дальше монета летит сама. */
+const ASK = 8000
 /** От удара числа до конца: знак сел, табличка встала, кнопки на месте. */
 const FINALE = 1850
 const NIGHT = 'rgb(9 14 21/.88)'

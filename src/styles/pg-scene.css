@@ -49,15 +49,9 @@
 /* ---------- Приглашение ---------- */
 .rs-ask { position: absolute; inset-inline: 24px; top: calc(var(--safe-top, 0px) + 13%); text-align: center; pointer-events: none; }
 .rs-toss { position: absolute; inset: 0; width: 100%; outline-offset: -6px; }
-/* Три шеврона над монетой: «вверх». Конечные — вечной анимации тут не нужно. */
-.rs-toss i { position: absolute; left: 50%; bottom: 238px; width: 18px; height: 18px; margin-left: -9px; border: solid #fff; border-width: 3px 0 0 3px; border-radius: 3px 0 0; opacity: 0; animation: rs-up 1500ms ease-out 1300ms 4 backwards; }
-.rs-toss i:nth-child(2) { margin-bottom: 15px; animation-delay: 1440ms; }
-.rs-toss i:nth-child(3) { margin-bottom: 30px; animation-delay: 1580ms; }
-@keyframes rs-up {
-  0% { opacity: 0; transform: translate3d(0, 12px, 0) rotate(45deg); }
-  35% { opacity: .9; }
-  80%, 100% { opacity: 0; transform: translate3d(0, -12px, 0) rotate(45deg); }
-}
+.rs-toss i { will-change: transform, opacity; position: absolute; left: 50%; bottom: 238px; width: 18px; height: 18px; margin-left: -9px; border: solid #fff; border-width: 3px 0 0 3px; border-radius: 3px 0 0; opacity: 0; }
+.rs-toss i:nth-child(2) { margin-bottom: 15px; }
+.rs-toss i:nth-child(3) { margin-bottom: 30px; }
 .rs-skip { position: absolute; right: 8px; top: calc(var(--safe-top, 0px) + 4px); z-index: 3; min-height: 44px; padding: 0 12px; font-size: 14px; font-weight: 600; color: rgb(255 255 255 / .8); text-shadow: 0 1px 6px rgb(0 0 0 / .45); }
 
 @media (max-width: 359px), (max-height: 700px) {
@@ -68,9 +62,9 @@
 @media (max-height: 480px) {
   .rs-seat { --s: 104px; }
   .rs-ask { top: calc(var(--safe-top, 0px) + 6%); }
-  .rs-toss i { bottom: 150px; }
+  .rs-toss i { will-change: transform, opacity; bottom: 150px; }
   .rs-foot { position: static; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .rs, .rs-toss i { animation: none; }
+  .rs { animation: none; }
 }

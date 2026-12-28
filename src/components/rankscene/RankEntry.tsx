@@ -6,7 +6,6 @@ import '../../lib/dict/items'
 import { useStore } from '../../store/transactions'
 import { useT } from '../../lib/i18n'
 import { MASK } from '../../lib/clarity'
-import { getReward } from '../../lib/rewards'
 import { rankOf } from '../../lib/ranks'
 import { isLowEnd } from '../../lib/perf'
 import { hapticNotify, syncTelegramChrome, tg } from '../../lib/telegram'
@@ -14,7 +13,6 @@ import { useBackButton } from '../../lib/useBackButton'
 import { hideToast } from '../../lib/toast'
 import { FrameRing, hasFrameRing } from '../rewards/FrameRing'
 import { RankSign } from '../rewards/RankSign'
-import { Plaque } from '../shop/Plaque'
 import type { Scene, SceneRank } from './scene'
 import { useSceneT, type SceneKey } from './text'
 
@@ -23,14 +21,14 @@ const METAL: Record<SceneRank, string> = { moon: 'silver', sun: 'gold', stars: '
 
 /**
  * Вход в ранг выше прежних десяти (Луна, Солнце, Созвездие, Галактика) — во весь
- * экран. Здесь — готовый итог: знак, имя, табличка под ником, вещи. Катсцена
+ * экран. Здесь — готовый итог: знак, имя, табличка с именем уровня под ником, вещи. Катсцена
  * (scene.ts, ленивая) разыгрывается поверх и приходит ровно к нему: не загрузилась,
  * «меньше движения» или слабый телефон — итог просто стоит.
  *
  * Фазы: load — собираем слои; ask — ждём броска монеты (Луна); play — полёт;
  * done — обычный экран с прокруткой и кнопками.
  */
-export function RankEntry({ level, title, gains, actions, onClose }: { level: number; /** Вручённый титул — он и встанет под ник. */ title?: string; gains?: ReactNode; actions: ReactNode; onClose: () => void }) {
+export function RankEntry({ level, gains, actions, onClose }: { level: number; gains?: ReactNode; actions: ReactNode; onClose: () => void }) {
   const t = useT()
   const st = useSceneT()
   const rank = rankOf(level)
@@ -182,7 +180,7 @@ export function RankEntry({ level, title, gains, actions, onClose }: { level: nu
           <p id="lvlup-text" className="rs-in mt-2.5 max-w-[300px] text-[15px] leading-relaxed text-white/80 [text-wrap:balance]">
             {st(id as SceneKey)}
           </p>
-          <Me level={level} title={title} metal={METAL[id]} />
+          <Me level={level} metal={METAL[id]} />
           <div className="rs-in rs-gains w-full">{gains}</div>
           {/* Пока кнопок не видно, клавиатура до них не доходит. */}
           <div className="rs-in rs-foot" {...(live ? null : { inert: '' })}>
@@ -191,14 +189,15 @@ export function RankEntry({ level, title, gains, actions, onClose }: { level: nu
         </div>
       </div>
       <div className="rs-front" aria-hidden />
-      {(phase === 'load' || phase === 'ask') && id === 'moon' && (
+      {phase !== 'done' && id === 'moon' && (
         <>
+          {/* Стоит до конца сцены: снятая посреди своей анимации, надпись будила бы главный поток каждый кадр. */}
           <div className="rs-ask" aria-hidden>
             <div className="text-[14px] font-semibold text-white/75">{st('ask.kicker')}</div>
             <div className="mt-1 text-[32px] font-extrabold leading-tight tracking-tight">{st('ask.title')}</div>
             <div className="mt-2 text-[15px] text-white/80">{st('ask.hint')}</div>
           </div>
-          {phase === 'ask' && (
+          {phase !== 'play' && (
             // Палец ведёт весь экран (onPointerDown выше); кнопка — клавиатуре и диктору.
             <button type="button" className="rs-toss" aria-label={st('ask.label')} onClick={(e) => e.detail === 0 && scene.current?.toss()}>
               <i aria-hidden />
@@ -221,16 +220,15 @@ export function RankEntry({ level, title, gains, actions, onClose }: { level: nu
 const EDGE: Record<SceneRank, [string, string]> = { moon: ['#070b11', '#1c3046'], sun: ['#120a04', '#4a2d0e'], stars: ['#050a18', '#1a2f66'], galaxy: ['#050409', '#2a2140'] }
 
 /** Твоя строка: под ником — табличка с новым именем. */
-function Me({ level, title, metal }: { level: number; title?: string; metal: string }) {
+function Me({ level, metal }: { level: number; metal: string }) {
   const t = useT()
   const st = useSceneT()
   const frame = useStore((s) => s.equipped.frame)
   const worn = useStore((s) => s.equipped.title)
   const name = tg.user?.first_name
   const letter = name?.[0]?.toUpperCase()
-  const reward = title ? getReward(title) : undefined
   // Надетый титул в рейтинге сильнее имени уровня — тогда не обещаем.
-  const plain = !reward && (!worn || worn === 'title_newbie')
+  const plain = !worn || worn === 'title_newbie'
   const face = (
     <span className="flex h-full w-full items-center justify-center rounded-full bg-white/15 text-[18px] font-bold" aria-hidden {...MASK}>
       {letter ?? <User size={22} strokeWidth={2.2} />}
@@ -250,7 +248,7 @@ function Me({ level, title, metal }: { level: number; title?: string; metal: str
           {name || st('you')}
         </span>
         <span className="rs-plate mt-1.5 block w-fit max-w-full">
-          {reward ? <Plaque reward={reward} className="rs-plq" /> : <span className={`plq plq-${metal} rs-plq`}>{t('level.t' + level)}</span>}
+          <span className={`plq plq-${metal} rs-plq`}>{t('level.t' + level)}</span>
         </span>
         <span className="mt-1.5 block text-[13px] leading-snug text-white/70">{st(plain ? 'seen' : 'name')}</span>
       </span>

@@ -45,8 +45,7 @@ export function LevelUpOverlay({ level, from = level - 1, onClose }: { level: nu
   }
   const props = { level, rank, gain, onClose: close }
   if (entry) {
-    const title = gain?.rewards.filter((r) => getReward(r)?.kind === 'title').pop()
-    return <RankEntry level={level} title={title} gains={<Gains gain={gain} level={level} />} actions={<Actions gain={gain} onClose={close} />} onClose={close} />
+    return <RankEntry level={level} gains={<Gains gain={gain} level={level} />} actions={<Actions gain={gain} onClose={close} />} onClose={close} />
   }
   return (
     <BottomSheet open={open} onClose={close} z={84} padBottom={20} maxHeight="94dvh" className={`pth-velvet pth-sheet pth-v-${rank.id}`}>
