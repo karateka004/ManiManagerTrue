@@ -31,7 +31,7 @@ export function FrameThumb({ id, size }: { id: string; size: number }) {
   const letter = tg.user?.first_name?.[0]?.toUpperCase()
   return (
     <FrameRing frameId={id} size={size} animate={false}>
-      <span className="flex h-full w-full items-center justify-center rounded-full bg-surface-sunken text-[15px] font-bold text-ink" aria-hidden {...MASK}>
+      <span className="flex h-full w-full items-center justify-center rounded-full bg-surface-sunken font-bold text-ink" style={{ fontSize: Math.round(size * 0.36) }} aria-hidden {...MASK}>
         {letter ?? <User size={17} strokeWidth={2.2} />}
       </span>
     </FrameRing>

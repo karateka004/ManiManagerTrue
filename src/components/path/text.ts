@@ -19,6 +19,7 @@ const RU = {
   'claim': 'Забрать',
   'claim_level': 'Забрать награду за {level}',
   'claimed': 'Забрано: {what}',
+  'claimed_n': 'Забрано: {n} {prizes}',
   'equip': 'Надеть',
   'equipped': 'Надето',
   'take_off': 'Снять: {name}',
@@ -34,15 +35,24 @@ const RU = {
   'waiting': '{n} {prizes} {wait}',
   'days_left': 'Ещё {n} {days} с\u00A0записью',
   'xp': '{n} XP',
-  'from_xp': 'с {n} XP',
   'to_next': 'До {level} {n} XP',
-  'records': 'Около {n} {records}',
+  'you': 'Ты',
+  'next_title': 'Следующий титул',
+  'title_word': 'Титул',
+  'need_xp': 'Ещё {n} XP',
+  'need_records': 'около {n} {records}',
+  'sample': 'так увидят в\u00A0рейтинге',
+  'change': 'Сменить титул',
+  'pick': 'Выбрать титул',
+  'close': 'Свернуть',
+  'mine': 'Твои титулы',
+  'show': 'Показать другу',
+  'show_item': 'Показать другу: {name}',
+  'range': '{from}–{to} · с\u00A0{n}\u00A0XP',
+  'more': 'И ещё {what}',
   'max': 'Все {n} уровней пройдены',
   'end_title': 'Дальше карт пока нет',
   'end_text': 'Опыт копится и после 30-го уровня: он виден в рейтинге. А новые монеты приносят записи и карточка «Неделя».',
-
-  'special': 'Особые титулы',
-  'special_hint': 'Подарки, задания и адвент. За уровень их не получить.',
 
   'level': '{n}-й уровень',
   'level_rank': '{rank} · {n}-й уровень',
@@ -75,6 +85,7 @@ const EN: Record<keyof typeof RU, string> = {
   'claim': 'Claim',
   'claim_level': 'Claim the reward for {level}',
   'claimed': 'Claimed: {what}',
+  'claimed_n': 'Claimed: {n} {prizes}',
   'equip': 'Equip',
   'equipped': 'Equipped',
   'take_off': 'Take off: {name}',
@@ -90,15 +101,24 @@ const EN: Record<keyof typeof RU, string> = {
   'waiting': '{n} {prizes} {wait}',
   'days_left': '{n} more {days} with an entry',
   'xp': '{n} XP',
-  'from_xp': 'from {n} XP',
   'to_next': '{n} XP to {level}',
-  'records': 'About {n} {records}',
+  'you': 'You',
+  'next_title': 'Next title',
+  'title_word': 'Title',
+  'need_xp': '{n} XP to go',
+  'need_records': 'about {n} {records}',
+  'sample': 'as seen on the leaderboard',
+  'change': 'Change title',
+  'pick': 'Choose a title',
+  'close': 'Close',
+  'mine': 'Your titles',
+  'show': 'Show a friend',
+  'show_item': 'Show a friend: {name}',
+  'range': '{from}–{to} · from\u00A0{n}\u00A0XP',
+  'more': 'Plus {what}',
   'max': 'All {n} levels complete',
   'end_title': 'No maps beyond this point yet',
   'end_text': 'XP keeps adding up after level 30: it shows on the leaderboard. Entries and the Week card keep bringing coins.',
-
-  'special': 'Special titles',
-  'special_hint': 'Gifts, quests and the advent. Levels don’t give these.',
 
   'level': 'Level {n}',
   'level_rank': '{rank} · level {n}',
@@ -148,6 +168,8 @@ export interface PathT {
   num: (n: number) => string
   /** «3 титула», «200 монет». */
   count: (n: number, what: Form) => string
+  /** «обложка», «титул» — одна вещь без числа. */
+  one: (what: Form) => string
   /** «Обложка «Луна»» — вещь с её видом. */
   item: (rewardId: string) => string
   /** «До 13-го»: уровень в нужной форме для to_next. */
@@ -170,6 +192,7 @@ export function usePathT(): PathT {
     })) as PathT
   t.num = num
   t.count = (n, what) => `${num(n)}\u00A0${form(en, what, n)}`
+  t.one = (what) => (en ? `a ${form(en, what, 1)}` : form(en, what, 1))
   t.item = (id) => {
     const kind: RewardKind | undefined = getReward(id)?.kind
     const name = translate(lang, `reward.${id}.name`)
