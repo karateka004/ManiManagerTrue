@@ -67,7 +67,8 @@ const size = (b) => b.readUInt32BE(16) + 'x' + b.readUInt32BE(20)
           await b.close().catch(() => {})
           proc.kill()
           await gone
-          rmSync(dir, { recursive: true, force: true, maxRetries: 5 })
+          // Chromium дописывает профиль и после выхода главного процесса — остаток не ошибка.
+          try { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }) } catch { /* временная папка */ }
         } }
         await b.close()
       } catch (e) {
