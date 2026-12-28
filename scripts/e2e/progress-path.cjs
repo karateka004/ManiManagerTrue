@@ -37,6 +37,13 @@ const openPath = async (page) => {
   await page.waitForSelector(P); await page.waitForTimeout(700)
 }
 const store = (page) => page.evaluate(() => { document.dispatchEvent(new Event('visibilitychange')); window.dispatchEvent(new Event('pagehide')); return JSON.parse(localStorage.getItem('finance-mini-app:v1')).state })
+// Вход в ранг начинается катсценой (её проверяет rank-scene.cjs) — здесь сразу к итогу.
+const skipScene = async (page) => {
+  const skip = page.locator('.rs-skip')
+  await page.waitForSelector('.rs[data-phase="ask"], .rs[data-phase="play"], .rs[data-phase="done"]')
+  if (await skip.count()) await skip.click()
+  await page.waitForSelector('.rs[data-phase="done"]')
+}
 const shot = async (page, name) => { if (process.env.SHOTS) await page.screenshot({ path: path.join(__dirname, 'shots', `path-${name}.png`) }) }
 
 ;(async () => {
@@ -103,7 +110,7 @@ const shot = async (page, name) => { if (process.env.SHOTS) await page.screensho
   {
     const { ctx, page } = await app(browser, { xp: 8890, seen: 10 })
     const d = page.locator('[role="dialog"][data-levelup="11"]')
-    await d.waitFor({ timeout: 6000 }); await page.waitForTimeout(1400)
+    await d.waitFor({ timeout: 6000 }); await skipScene(page)
     const txt = await d.innerText()
     ok(/Луна/.test(txt) && /Звездочёт/.test(txt) && /Обложка «Луна»/.test(txt) && !/сери/i.test(txt), 'вход в ранг — во весь экран, вещь вручена', txt)
     await shot(page, 'entry')
@@ -116,7 +123,7 @@ const shot = async (page, name) => { if (process.env.SHOTS) await page.screensho
     // Прыжок 9 → 12: ранг новый, вручено то, на что хватает дней; монеты 12-го ждут дней.
     const { ctx, page } = await app(browser, { xp: 10460, best: 80, seen: 9 })
     const d = page.locator('[role="dialog"][data-levelup="12"]')
-    await d.waitFor({ timeout: 6000 }); await page.waitForTimeout(1200)
+    await d.waitFor({ timeout: 6000 }); await skipScene(page)
     ok(/Штурман/.test(await d.innerText()) && await d.getByRole('button', { name: 'Надеть всё' }).count() === 1, 'прыжок через уровни: «Надеть всё»', await d.innerText())
     await shot(page, 'jump')
     await page.keyboard.press('Escape'); await page.waitForTimeout(400)
@@ -135,7 +142,7 @@ const shot = async (page, name) => { if (process.env.SHOTS) await page.screensho
   {
     const { ctx, page } = await app(browser, { xp: 25000, seen: 20, width: 320, height: 568, theme: 'light' })
     const d = page.locator('[role="dialog"][data-levelup="21"]')
-    await d.waitFor({ timeout: 6000 }); await page.waitForTimeout(1200)
+    await d.waitFor({ timeout: 6000 }); await skipScene(page)
     await d.getByRole('button', { name: 'Позже' }).scrollIntoViewIfNeeded(); await shot(page, 'entry-320')
     await d.getByRole('button', { name: 'Позже' }).click(); await page.waitForTimeout(400)
     ok(await d.count() === 0, '320×568: до кнопок вход в ранг прокручивается'); await ctx.close()

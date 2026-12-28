@@ -5,20 +5,20 @@ import { useT } from '../lib/i18n'
 import '../lib/dict/items'
 import { burst, BRAND_FX } from '../lib/fx'
 import { hapticNotify, hapticTap } from '../lib/telegram'
-import { useBackButton } from '../lib/useBackButton'
 import { hideToast } from '../lib/toast'
 import { getReward, type RewardKind } from '../lib/rewards'
 import { rankOf, rankStep, type Rank } from '../lib/ranks'
 import { claimPrizes, selectPath, type PrizeGain } from '../lib/usePrizes'
 import { BottomSheet } from './ui/BottomSheet'
 import { RankSign } from './rewards/RankSign'
+import { RankEntry } from './rankscene/RankEntry'
 import { PathThumb } from './path/PathThumb'
 import { Plaque } from './shop/Plaque'
 import { usePathT, type PathKey } from './path/text'
 
 /**
  * Новый уровень. Вход в ранг выше прежних десяти (Луна, Солнце, Созвездие,
- * Галактика) — во весь экран: ремень дотягивается до нового знака. Остальные
+ * Галактика) — во весь экран, с катсценой (rankscene/RankEntry). Остальные
  * уровни — нижний лист, как шторки приложения.
  *
  * Награды взятых уровней вручаются здесь же, если условие выполнено: праздник
@@ -44,7 +44,10 @@ export function LevelUpOverlay({ level, from = level - 1, onClose }: { level: nu
     else onClose()
   }
   const props = { level, rank, gain, onClose: close }
-  if (entry) return <Entry {...props} />
+  if (entry) {
+    const title = gain?.rewards.filter((r) => getReward(r)?.kind === 'title').pop()
+    return <RankEntry level={level} title={title} gains={<Gains gain={gain} level={level} />} actions={<Actions gain={gain} onClose={close} />} onClose={close} />
+  }
   return (
     <BottomSheet open={open} onClose={close} z={84} padBottom={20} maxHeight="94dvh" className={`pth-velvet pth-sheet pth-v-${rank.id}`}>
       <div data-v={rank.id} data-levelup={level}>
@@ -104,49 +107,6 @@ function Sheet({ level, rank, gain, onClose }: Body) {
       </div>
       <Gains gain={gain} level={level} />
       <Actions gain={gain} onClose={onClose} />
-    </div>
-  )
-}
-
-function Entry({ level, rank, gain, onClose }: Body) {
-  const t = useT()
-  const pt = usePathT()
-  const sign = useCelebrate(RANK_FX[rank.id])
-  // «Назад» Telegram и Escape — через общую стопку (закрывает только этот слой).
-  useBackButton(true, onClose, true)
-  return (
-    <div
-      className="pth-velvet overlay-in fixed inset-0 z-[85] overflow-y-auto overscroll-contain bg-[#101214]"
-      data-v={rank.id}
-      data-levelup={level}
-      role="dialog"
-      aria-modal="true"
-      aria-labelledby="lvlup-title"
-    >
-      <div
-        className="mx-auto flex min-h-full w-full max-w-[420px] flex-col items-center px-5 text-center"
-      >
-        <span className="pth-stitch pth-grow h-9" aria-hidden />
-        <RankSign level={rank.from - 1} size={52} />
-        <span className="pth-stitch pth-grow h-[72px]" style={{ animationDelay: '120ms' }} aria-hidden />
-        <div className="relative">
-          <span className="pth-glow" aria-hidden />
-          <div ref={sign} className="pth-drop relative">
-            <RankSign level={level} size={148} />
-          </div>
-        </div>
-        <div className="relative mt-6 text-[14px] font-semibold text-white/75">{pt('level', { n: level })}</div>
-        <div id="lvlup-title" className="relative mt-1 text-[40px] font-extrabold leading-none tracking-tight">
-          {t('rank.' + rank.id)}
-        </div>
-        <p className="relative mt-3 max-w-[290px] text-[15px] leading-relaxed text-white/80 [text-wrap:balance]">
-          {pt(`up.${rank.id}` as PathKey, { name: t('level.t' + level) })}
-        </p>
-        <Gains gain={gain} level={level} />
-        <div className="pth-foot">
-          <Actions gain={gain} onClose={onClose} />
-        </div>
-      </div>
     </div>
   )
 }
