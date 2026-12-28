@@ -54,6 +54,8 @@
 .pth-swirl { right: -58px; bottom: 74px; width: 236px; height: 88px; border-radius: 50%; transform: rotate(-20deg); background: radial-gradient(closest-side, rgb(255 236 190 / .95), rgb(233 180 92 / .55) 14%, rgb(122 91 208 / .4) 46%, rgb(80 60 170 / 0)); }
 /* Пройденный свёрнут в полоску: светило в неё не помещается, знаков рангов достаточно. */
 .is-short :is(.pth-moon, .pth-sun, .pth-figure, .pth-swirl) { display: none; }
+/* Раскрытый пройденный: справа кнопки, рисунок им уступает. */
+.is-past :is(.pth-moon, .pth-sun, .pth-figure, .pth-swirl) { opacity: .28; }
 .pth-peaks { inset: auto 0 0; width: 100%; height: 118px; fill: rgb(120 128 156 / .3); -webkit-mask-image: linear-gradient(#000 45%, transparent 96%); mask-image: linear-gradient(#000 45%, transparent 96%); }
 .dark .pth-peaks { fill: rgb(16 22 36 / .42); }
 .pth-peaks .pth-snow { fill: rgb(255 255 255 / .5); }
@@ -78,9 +80,10 @@
 .pth-step.is-next .pth-lane { padding-top: 36px; }
 .pth-body { min-width: 0; flex: 1; padding: 8px 0; }
 .pth-line { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; }
-.pth-title { width: fit-content; min-width: 148px; max-width: 232px; min-height: 40px; padding-inline: 18px; font-size: 15px; }
+/* .pth впереди: порядок файлов стилей в сборке не задан, а у .plq ширина своя. */
+.pth .pth-title { width: 100%; min-width: 148px; max-width: 232px; min-height: 40px; padding-inline: 18px; font-size: 15px; }
 .pth-title + .pth-line { margin-top: 3px; }
-.is-next .pth-title { min-width: 200px; min-height: 50px; font-size: 18px; font-weight: 800; }
+.pth .is-next .pth-title { min-width: 200px; min-height: 50px; font-size: 18px; font-weight: 800; }
 .pth-kicker { margin-bottom: 5px; font-size: 13px; font-weight: 700; line-height: 1.35; }
 .pth-sub { font-size: 13px; line-height: 1.4; color: rgb(var(--c-ink) / .74); }
 .is-next .pth-line { margin-top: 6px; }
@@ -95,6 +98,8 @@
 .pth-more { display: inline-block; margin: -1px 0 0 5px; vertical-align: middle; opacity: .65; }
 .pth-stack { display: flex; flex: none; }
 .pth-stack > * { margin-left: -9px; }
+/* Поверх кнопки-ранга (.pth-head-hit), цвет — от неба: кнопка катсцены сама белая. */
+.pth .pth-again { position: relative; min-height: 44px; max-width: 48%; color: rgb(var(--c-ink) / .78); text-align: left; }
 .pth-good { color: rgb(var(--brand-700)); }
 .dark .pth-good { color: rgb(var(--brand-300)); }
 
@@ -121,7 +126,7 @@
 .dark .pth-coin circle.pth-coin-off { fill: rgb(15 19 25); stroke: rgb(62 66 72); }
 .pth-coin-on { stroke: rgb(214 150 32); }
 .dark .pth-coin-on { stroke: rgb(240 198 103); }
-.pth-you .pth-title { width: 100%; max-width: 260px; }
+.pth .pth-you .pth-title { max-width: 260px; }
 .pth-ready { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--hairline); }
 .pth-mine { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-top: 12px; }
 .pth-mine .plq { padding-inline: 10px; }
@@ -184,8 +189,8 @@
   .pth-rank { padding-inline: 12px; }
   .pth-step, .pth-head, .pth-rest { gap: 9px; }
   .pth-lane { width: 38px; }
-  .is-next .pth-title { min-width: 0; font-size: 17px; }
-  .pth-title { min-width: 0; padding-inline: 10px; font-size: 14px; }
+  .pth .is-next .pth-title { min-width: 0; font-size: 17px; }
+  .pth .pth-title { min-width: 0; padding-inline: 10px; font-size: 14px; }
   .pth-stack > * { margin-left: -14px; }
   .pth-you { padding-inline: 12px; }
 }

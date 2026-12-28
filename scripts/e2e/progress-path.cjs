@@ -128,6 +128,8 @@ const shot = async (page, name) => { if (process.env.SHOTS) await page.screensho
     await openPath(page)
     await page.evaluate(() => { window.sent = []; window.addEventListener('koshel:title-card', (e) => window.sent.push(e.detail ?? null)) })
     await page.locator(`${P} [data-you]`).getByRole('button', { name: 'Показать другу' }).click()
+    await page.waitForTimeout(1200)
+    if (await page.locator('[role="dialog"][aria-modal="true"]').count()) { await page.keyboard.press('Escape'); await page.waitForTimeout(700) }
     await page.locator(`${P} [data-rank="summit"] .pth-head-hit`).click(); await page.waitForTimeout(400)
     await page.locator(`${P} [data-level="10"]`).getByRole('button', { name: /Показать другу/ }).click()
     ok(JSON.stringify(await page.evaluate(() => window.sent)) === '[null,"title_lvl10"]', '«Показать другу» — свой титул и титул ступени', await page.evaluate(() => window.sent))

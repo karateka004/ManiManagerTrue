@@ -11,8 +11,8 @@ import '../../lib/dict/items'
 const RU = {
   'title': 'Путь',
   'kicker': '{n} {days} с\u00A0записью',
-  'back_to': 'Открыть уровни {from}–{to}',
-  'hide': 'Свернуть уровни {from}–{to}',
+  'back_to': 'Открыть уровни {from}\u2060–\u2060{to}',
+  'hide': 'Свернуть уровни {from}\u2060–\u2060{to}',
 
   'all.title': '{n} {prizes} ждут тебя',
   'all.cta': 'Забрать всё',
@@ -31,7 +31,7 @@ const RU = {
   'title_of': 'Титул «{name}»',
   'frame': 'Рамка «{name}»',
 
-  'levels': 'Уровни {from}–{to}',
+  'levels': 'Уровни {from}\u2060–\u2060{to}',
   'waiting': '{n} {prizes} {wait}',
   'days_left': 'Ещё {n} {days} с\u00A0записью',
   'xp': '{n} XP',
@@ -48,7 +48,7 @@ const RU = {
   'mine': 'Твои титулы',
   'show': 'Показать другу',
   'show_item': 'Показать другу: {name}',
-  'range': '{from}–{to} · с\u00A0{n}\u00A0XP',
+  'range': '{from}\u2060–\u2060{to} · с\u00A0{n}\u00A0XP',
   'more': 'И ещё {what}',
   'max': 'Все {n} уровней пройдены',
   'end_title': 'Дальше карт пока нет',
@@ -77,8 +77,8 @@ const RU = {
 const EN: Record<keyof typeof RU, string> = {
   'title': 'Path',
   'kicker': '{n} {days} with an entry',
-  'back_to': 'Open levels {from}–{to}',
-  'hide': 'Collapse levels {from}–{to}',
+  'back_to': 'Open levels {from}\u2060–\u2060{to}',
+  'hide': 'Collapse levels {from}\u2060–\u2060{to}',
 
   'all.title': '{n} {prizes} are waiting',
   'all.cta': 'Claim all',
@@ -97,7 +97,7 @@ const EN: Record<keyof typeof RU, string> = {
   'title_of': '“{name}” title',
   'frame': '“{name}” frame',
 
-  'levels': 'Levels {from}–{to}',
+  'levels': 'Levels {from}\u2060–\u2060{to}',
   'waiting': '{n} {prizes} {wait}',
   'days_left': '{n} more {days} with an entry',
   'xp': '{n} XP',
@@ -114,7 +114,7 @@ const EN: Record<keyof typeof RU, string> = {
   'mine': 'Your titles',
   'show': 'Show a friend',
   'show_item': 'Show a friend: {name}',
-  'range': '{from}–{to} · from\u00A0{n}\u00A0XP',
+  'range': '{from}\u2060–\u2060{to} · from\u00A0{n}\u00A0XP',
   'more': 'Plus {what}',
   'max': 'All {n} levels complete',
   'end_title': 'No maps beyond this point yet',

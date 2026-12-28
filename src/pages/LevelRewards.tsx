@@ -147,7 +147,7 @@ export function LevelRewardsScreen({ onBack }: { onBack: () => void }) {
         const full = now || open.includes(r.id)
         if (Math.abs(r.index - cur.index) > reach) return <section key={r.id} className={clsx('pth-rank', !past && 'is-far')} data-v={r.id} />
         return (
-          <section key={r.id} className={clsx('pth-rank', !now && !past && 'is-far', past && !full && 'is-short')} data-v={r.id} data-rank={r.id}>
+          <section key={r.id} className={clsx('pth-rank', !now && !past && 'is-far', past && (full ? 'is-past' : 'is-short'))} data-v={r.id} data-rank={r.id}>
             <Sky rank={r.id} />
             <RankHead rank={r} path={path} past={past} open={full} onToggle={now ? undefined : () => toggle(r.id)} onClaim={claim} />
             {full ? (
@@ -259,14 +259,14 @@ function RankHead({
       )}
       <Lane done={past} />
       <div className="pointer-events-none relative min-w-0 flex-1">
-        <h2 className="text-[17px] font-extrabold leading-snug">
+        <h2 className="whitespace-nowrap text-[17px] font-extrabold leading-snug">
           {t('rank.' + rank.id)}
           {onToggle && !(past && !open) && <Icon size={17} strokeWidth={2.6} className="pth-more" aria-hidden />}
         </h2>
         <div className="pth-sub">{sub}</div>
       </div>
       {side}
-      {open && isRankEntry(rank.from) && path.level >= rank.from && <ReplayRank level={rank.from as 11 | 16 | 21 | 26} />}
+      {open && isRankEntry(rank.from) && path.level >= rank.from && <ReplayRank level={rank.from} className="pth-again" />}
       {past && !open && !single && <Icon size={18} strokeWidth={2.4} className="pointer-events-none relative shrink-0 opacity-70" aria-hidden />}
     </div>
   )
