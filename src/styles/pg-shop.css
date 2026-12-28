@@ -1,13 +1,16 @@
 /* Магазин: бархатная витрина, полки, баночки. Ленивый CSS экрана.
    Бесконечных анимаций здесь нет: экран длинный, вещей полсотни. */
-:root {
+/* На своих элементах, не на :root — см. pg-hub.css. */
+.shop-edge,
+.shop-line {
   --shelf-top: #fff;
   --shelf: #dedcd3;
   --shelf-lo: #c9c6ba;
   --shelf-shade: 0 9px 16px -6px rgb(0 0 0 / 0.42);
   --gold-ink: #8a5b06;
 }
-.dark {
+.dark .shop-edge,
+.dark .shop-line {
   --shelf-top: #74746a;
   --shelf: #3b3c36;
   --shelf-lo: #22231f;

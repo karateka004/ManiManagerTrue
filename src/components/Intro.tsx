@@ -1,5 +1,4 @@
 import { lazy, Suspense, useState } from 'react'
-import { AnimatePresence } from 'framer-motion'
 import { hapticSelect } from '../lib/telegram'
 import { APP_VERSION, ONBOARDED_KEY, VERSION_KEY, QS_KEY } from '../lib/introKeys'
 
@@ -49,13 +48,11 @@ export function IntroOverlay({ reason = 'new' }: { reason?: TourReason }) {
   const { mode, closeOnboarding, closeGuide } = useIntro(reason)
   return (
     <>
-      <AnimatePresence>
-        {mode === 'onboarding' && (
-          <Suspense fallback={null} key="onb">
-            <Tour onDone={closeOnboarding} reason={reason} />
-          </Suspense>
-        )}
-      </AnimatePresence>
+      {mode === 'onboarding' && (
+        <Suspense fallback={null}>
+          <Tour onDone={closeOnboarding} reason={reason} />
+        </Suspense>
+      )}
       {mode === 'guide' && (
         <Suspense fallback={null}>
           <GuideSheet open onClose={closeGuide} />

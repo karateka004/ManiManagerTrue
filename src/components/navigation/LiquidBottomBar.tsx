@@ -12,6 +12,7 @@ import { useStore } from '../../store/transactions'
 import { todayDoorWaiting } from '../../lib/season'
 import { whenIdle } from '../../lib/idle'
 import { afterFrame } from '../../lib/afterFrame'
+import { MOTION, speed } from '../../lib/motion'
 import './liquid-bottom-bar.css'
 
 // 'settings' остаётся валидным значением вкладки (рендерится в App), но в нижней
@@ -125,14 +126,17 @@ export function LiquidBottomBar({ value, onChange, onAdd }: Props) {
     const glass = glassRef.current
     if (!glass?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const box = glass.parentElement!
+    const m = MOTION.capsule
+    const tempo = m.ms / 360 / speed.rate
     // Замер — только если капля ещё едет или тянется: он заставляет браузер считать стили
     // посреди нажатия. В покое она стоит ровно под своей вкладкой.
-    const moving = performance.now() - moved.current.at < 750
+    const moving = performance.now() - moved.current.at < 750 * tempo
     const way = to - (moving ? new DOMMatrix(getComputedStyle(box).transform).m41 / box.offsetWidth : activeIndex)
     if (Math.abs(way) < 0.1) return
     const from = moving ? getComputedStyle(glass).transform : 'none'
     stretching.current?.cancel()
-    const k = 0.1 + 0.06 * Math.abs(way)
+    const far = m.d ?? 1
+    const k = (0.1 + 0.06 * Math.abs(way)) * far
     const run = glass.animate(
       [
         { transform: from === 'none' ? 'translateX(0%) scale(1)' : from, easing: 'cubic-bezier(0.3, 0, 0.4, 1)' },
@@ -141,10 +145,10 @@ export function LiquidBottomBar({ value, onChange, onAdd }: Props) {
           offset: 0.26,
           easing: 'cubic-bezier(0.4, 0, 0.3, 1)',
         },
-        { transform: `translateX(${way * 1.7}%) scale(${1 - k * 0.22}, ${1 + k * 0.16})`, offset: 0.62, easing: 'ease-in-out' },
+        { transform: `translateX(${way * 1.7 * far}%) scale(${1 - k * 0.22}, ${1 + k * 0.16})`, offset: 0.62, easing: 'ease-in-out' },
         { transform: 'translateX(0%) scale(1)' },
       ],
-      { duration: 620 },
+      { duration: 620 * tempo },
     )
     stretching.current = run
     // Доигравшую снимаем: пока она числится за элементом, переход нажатия идёт главным потоком.

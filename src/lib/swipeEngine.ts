@@ -1,3 +1,4 @@
+import { MOTION, glide, type Glide } from './motion'
 import { openBlocks } from './tabActive'
 import { tg } from './telegram'
 import type { SwipeDir, SwipeHost, SwipeTarget } from './useSwipeNav'
@@ -33,8 +34,6 @@ const SLOP = 10
 const EDGE = 16
 /** Вбок — если сдвиг по горизонтали больше вертикального хотя бы в столько раз (~40°). */
 const AXIS = 1.2
-/** Быстрый старт и мягкая посадка — как отпущенный экран в нативных приложениях. */
-const EASE = 'cubic-bezier(0.22, 1, 0.36, 1)'
 /** Скорость броска, px/мс. */
 const FLICK = 0.3
 /**
@@ -79,7 +78,7 @@ export function attachSwipe(root: HTMLElement, host: () => SwipeHost): () => voi
   // Всё, чему ставили стили, — чтобы снять их одним движением.
   let styled: HTMLElement[] = []
   let shown: HTMLElement | null = null
-  let settling: { timer: number; finish: () => void } | null = null
+  let settling: { run: Glide | null; finish: () => void } | null = null
 
   // Экраны и капсула под пальцем (SCRUB): приостановленная анимация на весь ход.
   const scrubs = new Map<HTMLElement, Animation>()
@@ -113,10 +112,9 @@ export function attachSwipe(root: HTMLElement, host: () => SwipeHost): () => voi
 
   const at = (x: number, y: number) => `translate3d(${x}px,${y}px,0)`
 
-  const put = (el: HTMLElement, x: number, y: number, transition: string, opacity?: number) => {
+  const put = (el: HTMLElement, x: number, y: number, opacity?: number) => {
     own(el)
     free(el)
-    el.style.transition = transition
     el.style.transform = at(x, y)
     if (opacity !== undefined) el.style.opacity = String(opacity)
   }
@@ -166,8 +164,8 @@ export function attachSwipe(root: HTMLElement, host: () => SwipeHost): () => voi
     return Math.round(d.top - Math.min(Math.max(0, scroll), max))
   }
 
-  /** `live` — под пальцем (приостановленной анимацией), иначе инлайновым стилем с `transition`. */
-  const placeNeighbor = (d: Drag, target: SwipeTarget | null, dir: SwipeDir, x: number, transition: string, live = false) => {
+  /** `live` — под пальцем (приостановленной анимацией), иначе инлайновым стилем. Возвращает место соседа. */
+  const placeNeighbor = (d: Drag, target: SwipeTarget | null, dir: SwipeDir, x: number, live = false) => {
     const panel = target?.kind === 'panel' ? target.panel : null
     if (shown && shown !== panel) {
       // Палец повернул в другую сторону — прежнего соседа прячем.
@@ -175,10 +173,9 @@ export function attachSwipe(root: HTMLElement, host: () => SwipeHost): () => voi
       shown.style.visibility = ''
       shown.style.contentVisibility = ''
       shown.style.transform = ''
-      shown.style.transition = ''
       shown = null
     }
-    if (!panel || target?.kind !== 'panel') return
+    if (!panel || target?.kind !== 'panel') return null
     if (shown !== panel) {
       shown = panel
       // Не всё ещё посчитано в простое (lib/panelWarm) — досчитается сейчас.
@@ -194,7 +191,8 @@ export function attachSwipe(root: HTMLElement, host: () => SwipeHost): () => voi
     if (live) {
       own(panel)
       lead(panel, 'transform', at(base - w, y), at(base + w, y), x / w)
-    } else put(panel, x + base, y, transition)
+    } else put(panel, x + base, y)
+    return { panel, base, y }
   }
 
   /** Где сейчас текущий экран: за пальцем, с сопротивлением («назад») или резинкой (край). */
@@ -224,8 +222,8 @@ export function attachSwipe(root: HTMLElement, host: () => SwipeHost): () => voi
     if (live) {
       own(cur)
       lead(cur, 'transform', at(-w, 0), at(w, 0), x / w)
-    } else put(cur, x, 0, 'none', back ? 1 - 0.4 * Math.min(1, x / w) : undefined)
-    placeNeighbor(d, target, dir, x, 'none', live)
+    } else put(cur, x, 0, back ? 1 - 0.4 * Math.min(1, x / w) : undefined)
+    placeNeighbor(d, target, dir, x, live)
     const p = target?.kind === 'panel' ? -x / w : 0
     if (!live) progress(p, false)
     else if (capsule) lead(capsule, 'translate', '-100%', '100%', p)
@@ -249,38 +247,41 @@ export function attachSwipe(root: HTMLElement, host: () => SwipeHost): () => voi
     const go = mayCommit && target !== null && !thrownBack && (far || flick)
     const back = target?.kind === 'back'
 
-    // Последнее положение под пальцем — от него и поедет доводка.
-    put(cur, x, 0, 'none', back ? 1 - 0.4 * Math.min(1, x / w) : undefined)
-    placeNeighbor(d, target, dir, x, 'none')
+    // Капсула — с последнего места под пальцем: от него и поедет её переход.
     progress(target?.kind === 'panel' ? -x / w : 0, false)
-    void getComputedStyle(cur).transform
+    if (capsule) void getComputedStyle(capsule).transform
 
+    // Экраны доезжают одной пружиной и продолжают скорость пальца; за место не заезжают.
     const endX = !go ? 0 : back ? w * 0.5 : dir === 'next' ? -w : w
-    const dist = Math.abs(endX - x)
-    let ms = reduced?.matches || dist < 1 ? 0 : Math.round(Math.min(320, Math.max(180, 150 + dist * 0.45)))
-    // После броска экран доезжает не медленнее пальца — иначе кажется, что он тормозит.
-    if (go && ms && Math.abs(v) > FLICK) ms = Math.round(Math.max(150, Math.min(ms, (3 * dist) / Math.abs(v))))
-    const transition = ms ? `transform ${ms}ms ${EASE}, opacity ${ms}ms ${EASE}` : 'none'
-    put(cur, endX, 0, transition, back ? (go ? 0 : 1) : undefined)
-    placeNeighbor(d, target, dir, endX, transition)
+    const o0 = 1 - 0.4 * Math.min(1, Math.abs(x) / w)
+    const o1 = go ? 0 : 1
+    put(cur, endX, 0, back ? o1 : undefined)
+    const side = placeNeighbor(d, target, dir, endX)
     // Капсула нижней панели доезжает своей пружиной.
     progress(go && target?.kind === 'panel' ? (dir === 'next' ? 1 : -1) : 0, true)
 
     const s = {
-      timer: 0,
+      run: null as Glide | null,
       finish: () => {
         if (settling !== s) return
-        clearTimeout(s.timer)
         settling = null
+        s.run?.stop()
         if (go) host().commit(dir)
         reset()
       },
     }
     settling = s
-    // Таймер, а не transitionend: тот не приходит, если переход прервался
-    // или вкладка ушла в фон, — а доводку нужно закончить в любом случае.
-    if (ms) s.timer = window.setTimeout(s.finish, ms + 30)
-    else s.finish()
+    if (reduced?.matches || Math.abs(endX - x) < 1) return s.finish()
+    const parts: Parameters<typeof glide>[0] = [
+      [
+        cur,
+        back
+          ? (q) => ({ transform: at(q, 0), opacity: o0 + ((o1 - o0) * (q - x)) / (endX - x) })
+          : (q) => ({ transform: at(q, 0) }),
+      ],
+    ]
+    if (side) parts.push([side.panel, (q) => ({ transform: at(q + side.base, side.y) })])
+    s.run = glide(parts, x, endX, MOTION.swipe, v * 1000, true, s.finish)
   }
 
   const forget = (d: Drag) => {
@@ -429,10 +430,8 @@ export function attachSwipe(root: HTMLElement, host: () => SwipeHost): () => voi
     } catch {
       /* старый клиент */
     }
-    if (settling) {
-      clearTimeout(settling.timer)
-      settling = null
-    }
+    settling?.run?.stop()
+    settling = null
     if (drag) forget(drag)
     drag = null
     reset()

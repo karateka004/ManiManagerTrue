@@ -18,7 +18,20 @@ const SLICE = 3
 const CAN = typeof CSS !== 'undefined' && CSS.supports?.('content-visibility', 'hidden')
 
 /** Панели, которые уже посчитаны или побывали на экране: им кусками незачем. */
-const known = new WeakSet<HTMLElement>()
+let known = new WeakSet<HTMLElement>()
+
+/** Сменили тему или акцент — стили считаются заново у всех: снова кусками и в простое. */
+const recolor = new Set<() => void>()
+const colors = () => {
+  const { classList, style } = document.documentElement
+  return classList.contains('dark') + style.getPropertyValue('--brand-500')
+}
+let painted = colors()
+new MutationObserver(() => {
+  if (painted === (painted = colors())) return
+  known = new WeakSet()
+  recolor.forEach((start) => start())
+}).observe(document.documentElement, { attributeFilter: ['class', 'style'] })
 
 const size = (el: Element) => el.getElementsByTagName('*').length + 1
 
@@ -100,10 +113,12 @@ export function warmPanel(panel: HTMLElement): () => void {
   start()
   // Данные сменились, пока вкладка скрыта, — досчитать в простое, а не при показе.
   const mo = new MutationObserver(start)
+  recolor.add(start)
   mo.observe(panel, { childList: true, characterData: true, subtree: true })
   return () => {
     cancel()
     mo.disconnect()
+    recolor.delete(start)
     known.add(panel)
   }
 }

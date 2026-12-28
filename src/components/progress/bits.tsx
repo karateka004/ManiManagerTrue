@@ -25,6 +25,7 @@ export function Ring({ ratio, children }: { ratio: number; children: ReactNode }
         <circle cx="22" cy="22" r={R} stroke="rgb(var(--c-surface-sunken))" strokeWidth="2.5" />
         {ratio > 0 && (
           <circle
+            className="pgh-ring"
             cx="22"
             cy="22"
             r={R}

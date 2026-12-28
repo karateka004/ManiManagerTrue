@@ -179,6 +179,8 @@
 [data-v='sun'], .pth-v-sun { --glow: 255 196 92; }
 [data-v='stars'], .pth-v-stars { --glow: 110 162 242; }
 [data-v='galaxy'], .pth-v-galaxy { --glow: 240 181 74; }
+/* Хвост листа под краем экрана (BottomSheet) — нижний цвет бархата, без второго градиента. */
+.pth-sheet[aria-hidden] { background: rgb(var(--v2)); box-shadow: none; }
 .pth-sheet > div:first-child > div { background: rgb(255 255 255 / .3); }
 @keyframes pth-drop { from { transform: translate3d(0, -46px, 0) scale(1.25); opacity: 0; } }
 @keyframes pth-grow { from { transform: scaleY(0); } }

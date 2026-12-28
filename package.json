@@ -8,14 +8,13 @@
     "build": "tsc -b && vite build",
     "build:native": "npm --prefix native run build",
     "preview": "vite preview --host",
-    "lint": "tsc --noEmit && node scripts/check-tw-opacity.mjs && node scripts/check-i18n.mjs && node scripts/test-sync.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-overview.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-budget.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-advent.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-streak.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-xp.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-prizes.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-titles.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-board.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/check-releases.mjs",
+    "lint": "tsc --noEmit && node scripts/check-tw-opacity.mjs && node scripts/check-i18n.mjs && node scripts/test-sync.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-overview.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-budget.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-advent.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-streak.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-xp.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-prizes.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-titles.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-board.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-motion.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/check-releases.mjs",
     "deploy": "npm run build && gh-pages -d dist"
   },
   "dependencies": {
     "@fontsource-variable/manrope": "^5.3.0",
     "clsx": "^2.1.1",
     "dayjs": "^1.11.13",
-    "framer-motion": "^11.11.0",
     "lucide-react": "^1.17.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",

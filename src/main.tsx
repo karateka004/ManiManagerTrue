@@ -1,8 +1,7 @@
 import React from 'react'
 import ReactDOM from 'react-dom/client'
-import { LazyMotion, MotionConfig } from 'framer-motion'
 import App from './App'
-import { initTelegram } from './lib/telegram'
+import { initTelegram, tg } from './lib/telegram'
 import { applyInitialAppearance } from './lib/useTheme'
 import { initPerfFlags } from './lib/perf'
 import { clearChunkReloadFlag } from './lib/lazyRetry'
@@ -16,13 +15,16 @@ import './index.css'
 // Движение (токены, утилиты, барабаны цифр, эффекты) и обложки карты — обычный CSS
 // без @layer: Tailwind-директивы живут только в index.css.
 import './styles/motion.css'
+import './styles/motion-tokens.css'
 import './styles/skins.css'
 import { startClarity } from './lib/clarity'
+import { startPress } from './lib/motion'
 import { useStore } from './store/transactions'
 import { getCurrency } from './lib/currencies'
 import { resetDayCacheIfZoneChanged } from './lib/day'
 import { isBaseIcon, loadMoreIcons } from './components/icons/CategoryIcon'
 import { whenIdle } from './lib/idle'
+import { OWNER_ID, PREVIEW } from './lib/owner'
 import { getReward } from './lib/rewards'
 import { heroSkinClass } from './lib/useHeroSkin'
 import { loadRankSkins } from './lib/rankSkins'
@@ -82,23 +84,24 @@ document.addEventListener('visibilitychange', () => {
 // (если она и была — значит, восстановление удалось). Защита от зацикливания.
 window.addEventListener('load', clearChunkReloadFlag)
 
-// Фичи анимаций грузятся отдельным async-чанком (см. motionFeatures.ts).
-const loadMotionFeatures = () => import('./lib/motionFeatures').then((m) => m.default)
+// Отклик кнопок на касание (.press…) — один слушатель на всё приложение.
+startPress()
 
 ReactDOM.createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <LazyMotion features={loadMotionFeatures} strict>
-      {/* «Меньше движения» в системе — framer тоже его слушается (шторки
-          появляются без выезда), как и CSS-анимации в styles/motion.css. */}
-      <MotionConfig reducedMotion="user">
-        <App />
-      </MotionConfig>
-    </LazyMotion>
+    <App />
   </React.StrictMode>,
 )
 
 // Записи сессий для владельца (lib/clarity): очередь сразу, скрипт — в простое.
 startClarity()
+
+// «Мастерская движения»: владельцу — его настройки плавности, предпросмотру — ещё и кнопка.
+if (PREVIEW || tg.user?.id === OWNER_ID) {
+  whenIdle(() => {
+    void import('./components/motion/Lab').then((m) => m.startLab()).catch(() => {})
+  })
+}
 
 // Новая сборка — тем, у кого мини-апп сутками висит в памяти Telegram
 // (lib/updateCheck): крошечный ленивый чанк, в простое, только на проде.

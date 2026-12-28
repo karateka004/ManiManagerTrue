@@ -3,7 +3,7 @@
 
    Главное правило проекта остаётся в силе: данные не прячутся за
    анимацией, которая может не стартовать. Поэтому всё здесь — CSS, а не
-   framer: CSS-анимации идут по времени документа, а не по кадрам
+   JS по кадрам: CSS-анимации идут по времени документа, а не по кадрам
    requestAnimationFrame. В свёрнутом webview они не «застревают» на первом
    кадре — после возврата время уже ушло вперёд, и элемент в конечном
    состоянии. framer-анимация в той же ситуации даже не начинается.
@@ -22,20 +22,20 @@
   /* С лёгким перелётом — отпущенная кнопка, выбранный значок. */
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
+/* Длительности и кривые --mo-* — из таблицы lib/motion.ts (motion-tokens.css). */
 
 /* ---------- Нажатие ----------
-   Сжимается быстро и ровно, отпускается с пружиной. Раньше у каждой кнопки было
-   `active:scale-95` с одинаковой линейной кривой в обе стороны — нажатие
-   ощущалось как мигание, а не как упругая клавиша. Глубина зависит от размера:
-   широкая кнопка, сжатая на 5 %, «проваливается» на полпальца. */
+   Сжатие и пружину ведёт lib/motion.ts (startPress): кнопка всегда доходит до дна,
+   даже если палец коснулся на 40 мс. Глубина зависит от размера: .press — обычные
+   кнопки и чипы, .press-soft — широкое, .press-icon — круглые иконки. */
 .press,
 .press-soft,
 .press-icon {
-  /* Цвета — в том же списке: этот класс подключается после утилит Tailwind,
-     и одиночный `transition: transform` молча отменял их transition-colors —
-     смена заливки кнопки («Купить» → «Не хватает») шла рывком. */
+  /* Цвета — здесь же: этот класс подключается после утилит Tailwind, и одиночный
+     `transition` молча отменял их transition-colors — смена заливки кнопки
+     («Купить» → «Не хватает») шла рывком. */
   transition:
-    transform 260ms var(--ease-spring),
+    transform 260ms var(--ease-out),
     color 200ms ease,
     background-color 200ms ease,
     border-color 200ms ease,
@@ -43,18 +43,12 @@
     opacity 200ms ease;
   -webkit-tap-highlight-color: transparent;
 }
-.press:active,
-.press-soft:active,
-.press-icon:active {
-  transition-duration: 90ms;
-  transition-timing-function: var(--ease-out);
+/* Старый webview без отдельного `scale` — отклик по-старому. */
+@supports not (scale: 1) {
+  .press:active { transform: scale(0.97); }
+  .press-soft:active { transform: scale(0.985); }
+  .press-icon:active { transform: scale(0.93); }
 }
-/* Обычные кнопки и чипы. */
-.press:active { transform: scale(0.97); }
-/* Широкое: строки, кнопка «Сохранить» во всю ширину. */
-.press-soft:active { transform: scale(0.985); }
-/* Круглые кнопки-иконки: маленькой цели нужен заметный отклик. */
-.press-icon:active { transform: scale(0.93); }
 
 /* Подсветка нажатой строки — сразу при касании, гаснет плавно. Раньше было
    150 мс в обе стороны, и при коротком тапе подсветку не успевали увидеть. */
@@ -68,22 +62,22 @@ button.row:active,
    (Настройки, Магазин) — «вглубь», дальше и с лёгким масштабом. Базовая
    непрозрачность 1, fill-mode нет: если анимация не отыграет, экран виден. */
 @keyframes tab-in-r {
-  from { opacity: 0; transform: translate3d(12px, 0, 0); }
+  from { opacity: 0; transform: translate3d(var(--mo-tab-d), 0, 0); }
 }
 @keyframes tab-in-l {
-  from { opacity: 0; transform: translate3d(-12px, 0, 0); }
+  from { opacity: 0; transform: translate3d(calc(-1 * var(--mo-tab-d)), 0, 0); }
 }
 @keyframes tab-in-deep {
-  from { opacity: 0; transform: translate3d(20px, 0, 0); }
+  from { opacity: 0; transform: translate3d(var(--mo-deep-d), 0, 0); }
 }
 @keyframes tab-in-back {
-  from { opacity: 0; transform: translate3d(-16px, 0, 0); }
+  from { opacity: 0; transform: translate3d(calc(-1 * var(--mo-back-d)), 0, 0); }
 }
 /* Панель жмут постоянно — переход короткий: сдвиг читается, но не ждёшь. */
-.tab-in-r { animation: tab-in-r 200ms var(--ease-out); }
-.tab-in-l { animation: tab-in-l 200ms var(--ease-out); }
-.tab-in-deep { animation: tab-in-deep 260ms var(--ease-out); }
-.tab-in-back { animation: tab-in-back 240ms var(--ease-out); }
+.tab-in-r { animation: tab-in-r var(--mo-tab) var(--mo-tab-e); }
+.tab-in-l { animation: tab-in-l var(--mo-tab) var(--mo-tab-e); }
+.tab-in-deep { animation: tab-in-deep var(--mo-deep) var(--mo-deep-e); }
+.tab-in-back { animation: tab-in-back var(--mo-back) var(--mo-back-e); }
 /* Во время сдвига экран не должен давать горизонтальную прокрутку. */
 .tab-host { overflow-x: hidden; overflow-x: clip; }
 
@@ -117,21 +111,21 @@ button.row:active,
    Дети появляются по очереди: шаг 24 мс, ступеней не больше шести — дальше
    все разом. Длинный список не должен «выезжать» секунду. */
 @keyframes rise-in {
-  from { opacity: 0; transform: translate3d(0, 8px, 0); }
+  from { opacity: 0; transform: translate3d(0, var(--mo-rise-d), 0); }
 }
 .stagger > * {
-  animation: rise-in 360ms var(--ease-out) backwards;
+  animation: rise-in var(--mo-rise) var(--mo-rise-e) backwards;
 }
-.stagger > :nth-child(2) { animation-delay: 24ms; }
-.stagger > :nth-child(3) { animation-delay: 48ms; }
-.stagger > :nth-child(4) { animation-delay: 72ms; }
-.stagger > :nth-child(5) { animation-delay: 96ms; }
-.stagger > :nth-child(n + 6) { animation-delay: 120ms; }
+.stagger > :nth-child(2) { animation-delay: var(--mo-rise-step); }
+.stagger > :nth-child(3) { animation-delay: calc(2 * var(--mo-rise-step)); }
+.stagger > :nth-child(4) { animation-delay: calc(3 * var(--mo-rise-step)); }
+.stagger > :nth-child(5) { animation-delay: calc(4 * var(--mo-rise-step)); }
+.stagger > :nth-child(n + 6) { animation-delay: calc(5 * var(--mo-rise-step)); }
 
 /* Каскад с задержкой из --d (мс) — когда строки не прямые дети одного
    контейнера (между ними раскрытые подсписки). */
 .rise-in-d {
-  animation: rise-in 360ms var(--ease-out) backwards;
+  animation: rise-in var(--mo-rise) var(--mo-rise-e) backwards;
   animation-delay: calc(var(--d, 0) * 1ms);
 }
 
@@ -230,7 +224,7 @@ button.row:active,
 .reveal {
   display: grid;
   grid-template-rows: 0fr;
-  transition: grid-template-rows 360ms var(--ease-out);
+  transition: grid-template-rows var(--mo-fold) var(--mo-fold-e);
 }
 .reveal[data-open='true'] { grid-template-rows: 1fr; }
 .reveal > * { min-height: 0; overflow: hidden; }
@@ -249,9 +243,9 @@ button.row:active,
   pointer-events: none;
   opacity: 0;
   transition:
-    transform 240ms var(--ease-out),
-    width 240ms var(--ease-out),
-    height 240ms var(--ease-out),
+    transform var(--mo-pill) var(--mo-pill-e),
+    width var(--mo-pill) var(--mo-pill-e),
+    height var(--mo-pill) var(--mo-pill-e),
     opacity 160ms ease;
 }
 [data-pilled] > .seg-item,
@@ -300,8 +294,8 @@ button.row:active,
    дольше на экране висело бы неверное значение. До своего шага цифра стоит
    на старом месте (both), после — на новом; без анимации — сразу на новом. */
 .odo-roll {
-  animation: odo-roll 450ms var(--ease-out) both;
-  animation-delay: calc(var(--odo-i, 0) * 25ms);
+  animation: odo-roll var(--mo-odo) var(--mo-odo-e) both;
+  animation-delay: calc(var(--odo-i, 0) * var(--mo-odo-step));
 }
 @keyframes odo-roll {
   from { transform: translateY(var(--odo-from)); }
@@ -387,13 +381,13 @@ html:not(.dark) .fx-p.fx-flake { filter: drop-shadow(0 0 1px rgb(59 130 246 / 0.
 
 /* ---------- Тосты (components/ui/Toaster) ---------- */
 @keyframes toast-in {
-  from { opacity: 0; transform: translate3d(0, 16px, 0); }
+  from { opacity: 0; transform: translate3d(0, var(--mo-toast-d), 0); }
 }
 @keyframes toast-out {
   to { opacity: 0; transform: translate3d(0, 12px, 0); }
 }
 /* Без масштаба: масштаб размывает текст на время анимации. */
-.toast-in { animation: toast-in 240ms var(--ease-out); }
+.toast-in { animation: toast-in var(--mo-toast) var(--mo-toast-e); }
 .toast-out { animation: toast-out 200ms ease-in forwards; }
 
 /* ---------- Выпадающее меню ----------
@@ -479,5 +473,6 @@ html:not(.dark) .fx-p.fx-flake { filter: drop-shadow(0 0 1px rgb(59 130 246 / 0.
   }
   .odo-roll { animation: none !important; }
   .seg-pill, .reveal, .press, .press-soft, .press-icon { transition: none !important; }
+  .press:active, .press-soft:active, .press-icon:active { transform: scale(0.97); }
   .skeleton::before { animation: none; }
 }
