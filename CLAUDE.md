@@ -9,8 +9,7 @@ TG-аккаунтом) и бэкенд на Cloudflare Worker (бот, обла�
 - История релизов подробно — в `src/lib/whatsnew.ts` и `git log`; здесь только то, что нужно для работы.
 
 ## Стек и команды
-React 18 + TS 5.6 + Vite 5 + Tailwind 3 (`darkMode: 'class'`) + Zustand 5 (persist) + framer-motion 11
-(LazyMotion) + dayjs. Бэкенд: Cloudflare Workers + Wrangler 3, KV `REFERRALS`. План Cloudflare — Paid.
+React 18 + TS 5.6 + Vite 5 + Tailwind 3 (`darkMode: 'class'`) + Zustand 5 (persist) + dayjs (framer-motion убран в 3.0 — движение своё, `lib/motion.ts`). Бэкенд: Cloudflare Workers + Wrangler 3, KV `REFERRALS`. План Cloudflare — Paid.
 
 Фронт (корень): `npm run dev` (:5173) · `npm run lint` (tsc + `scripts/check-tw-opacity.mjs` + `scripts/check-i18n.mjs` — словари разделов + `scripts/test-sync.mjs` — 43 +
 `scripts/test-overview.mjs` — расчёты Аналитики, 74 + `scripts/test-budget.mjs` — «можно в день», платежи впереди, перенос, итог месяца, смена дня, persist, 36 + `scripts/test-advent.mjs` —
@@ -51,7 +50,6 @@ limits 17, story 8, rates 8, recurring 24, debts 7, tz 55, referrals 17, cost 15
 Локально у владельца (Windows): проект `C:\Users\Юля\Desktop\ManiManagerTrue`, конфиг превью — только
 `.claude/launch.json` в репозитории. Старый компьютер: `C:\Users\User\Desktop\FinApp` (там ещё
 `C:\Users\User\.claude\launch.json`). PowerShell 5.1 = TLS 1.0 → `curl.exe`.
-В фоновом окне превью rAF стоит — framer-анимации висят на `initial`, это артефакт, не баг.
 
 ## Правила работы
 - Коммит и пуш — когда просят (деплой = пуш в `main`). Ветка разработки — из системного промпта.
@@ -136,8 +134,7 @@ inline `contentVisibility`) и переключает без анимации п
 («Прогресс»: герой уровня, «Неделя», плитки 2×2, задания, друзья; Магазин/«Путь» — под-экраны через
 `lib/rewardsNav`), Profile, Settings, Shop, LevelRewards. Шторки — одна `ui/BottomSheet`
 (слои z: 40 обычные, 50 операция, 60 редактор категорий; обучение новичка — 55), ленивые чанки,
-монтируются при первом открытии и остаются. Выезд и уход листа — сырым `transform` (framer отдаёт
-его в WAAPI, идёт на композиторе), не `y`; «меньше движения» — `useReducedMotion`. Перетаскивание листа — своё (`startDrag`), не `drag` framer. Состояние формы —
+монтируются при первом открытии; сам лист живёт, пока открыт и уезжает (своё движение — см. «Волна 3 к 3.0»). Состояние формы —
 во вложенном компоненте (`AddForm`, `SearchBody`), не у того, кто рисует `BottomSheet`: его
 перерисовка — это перерисовка всей шторки. «Записать» — сначала закрыть, запись
 через `afterSheetStarts` (два кадра; свернули — сразу + `flushPersist`). **Шторка записи 2.14 («карточка операции»):**
@@ -370,6 +367,18 @@ max(рекорд серии, дни с записью), вход в ранг (11
 пропадали бы из скрытых вкладок). Рисунки новых обложек — ленивый `skins-ranks.css` (сразу — только если надета). Тексты экранов — свой `text.ts` в папке экрана, не общий словарь.
 Тесты: `test-prizes`, `test-board`, воркер `test-leaderboard`; e2e `progress-hub|path|shop|board` (часы 20.01.2027).
 
+**Волна 3 к 3.0 (28.12.2026):** (1) **Движение** — одна таблица `lib/motion.ts` (`MOTION`: `ms`, `k` упругость, `b` перелёт, `s` старт, `d` ход), CSS-переменные `--mo-*`
+(`styles/motion-tokens.css`, собирает `node scripts/motion-css.mjs`, сверяет `test-motion`). **framer-motion убран совсем**: шторка `ui/BottomSheet` — свои пружины готовыми кадрами WAAPI
+(хватается на лету, бросок продолжает скорость пальца, тянется и за содержимое, прокрученное доверху; свой жест вниз — `data-sheet-nodrag`); закрытая шторка размонтируется, когда уехала. Нажатия
+`.press*` — `pressIn` (свойство `scale`). «Мастерская движения» (`components/motion/Lab`, ленивая) — у владельца в Настройках и в сборке `VITE_PREVIEW=1`; `koshel:motion`, события
+`koshel:motion-save`/`-saved`; перенести накрученное — `scripts/motion-css.mjs --bake`. `:root`-переменные в ленивом CSS нельзя (пересчёт всей страницы, сторожит `check-tw-opacity`).
+(2) **Катсцена входа в ранг** — `components/rankscene/` (11 — монета в Луну, 16, 21, 26), пропуск касанием, повтор — `ReplayRank`, наград не выдаёт. (3) **«Путь»** — небо от крыш к галактике
+(`path/Sky`, `You`, `Step`), титулы табличками, образец «так увидят в рейтинге». (4) **Карточка титула** — `openTitleCard(id?)` (только по касанию), картинка `lib/titleCard.ts` (canvas, БЕЗ сумм), `POST /card`
+(`savePreparedInlineMessage`, нужен Inline Mode; нет — ссылка), ссылки `ref<id>_c` (карточка) и `_s` (история): цифр в хвосте быть не должно; приветствие друга на первом экране — `from` в ответе `/referral`.
+Титулы — `shared/titles.ts` (сверяет `test-titles`). Январь по плану: титул меткой в чате (`setChatMemberTag`), «Голос». (5) **Телефон** — `native/` (Capacitor 9, свой lock и `npm --prefix native run lint`: новое имя
+в `lib/clarity.ts` добавлять и в `native/src/stubs/clarity.ts`), Actions «Сборка приложения» вручную, `docs/native.md`, `docs/native-owner.md`; «На экран „Домой“» — `scripts/pwa-head.mjs`, service worker не ставим.
+e2e: `rank-scene`, `title-card`, `motion`, `native`, `pwa`.
+
 **Геймификация:** уровни `lib/levels.ts` (XP = операции×12 + bonusXp), задания `lib/quests.ts`
 (пул 22, борд 3, перезарядка 8 ч; особое задание на время — группа `limited`, `until`, карточка
 `LimitedQuestCard` со светящейся рамкой `.quest-glow` и таймером над бордом, без перезарядки; награда-вещь
@@ -430,7 +439,7 @@ effect → tint → shine, поверх — розово-красная капл
 **Каплю ведёт композитор (26.12.2026):** кривые капли — только `cubic-bezier` с y в пределах 0…1 (`linear()` с точками и перелёт WebKit считает главным
 потоком — на iPhone капля застывала, пока открывался экран; сторожит e2e `navbar`), нажатие сначала трогает каплю (`go`: стиль капли, `afterFrame`),
 вкладку переключает следующим кадром; своё размытие у капли — только под пальцем.
-framer здесь не брать: он приходит ленивым чанком, после первого кадра. Правила стекла: у предков — ни `opacity` < 1, ни `filter`/`mask` («backdrop
+Правила стекла: у предков — ни `opacity` < 1, ни `filter`/`mask` («backdrop
 root»: стекло видит только предка); **прозрачность (23.12.2026)** — размытие 1,75 px, контраст подписей держит `brightness(0.48)` в
 `backdrop-filter` (множитель: белое под капсулой ≤ 0,46, тёмное видно), тон — лёгкий; значения числами, не `var()` (iOS до 18).
 Изгиб страницы у кромки — `glassLens.ts` (ленивый чанк, карта сдвигов под размер капсулы, `data-lens`): только Chromium и не
@@ -610,8 +619,7 @@ LOW/AVERAGE Android; WebKit `url()` в `backdrop-filter` не рисует (bugs
 одному в паузу (`usePrefetchTabs`): шторка записи → Analytics → Rewards → календарь адвента (только в сезон, `festive(season())`)
 → Profile → Settings → PlanningSheet (только при бюджете/лимите/цели/активе). Разбор CSV в Настройках — по нажатию «Загрузить
 из файла». Замеры сети — по HTTP/2 (vite preview — HTTP/1.1, 6 соединений, путает порядок загрузки). Остальные вкладки, шторки, онбординг — `lazyRetry`
-(повтор + разовая перезагрузка при устаревших чанках). framer — только `m.*` под
-`<LazyMotion strict>` с асинхронным `domAnimation` (`drag`, `layout`, `layoutId` в нём молча не работают); framer НЕ в `manualChunks`. Стартовый чанк не
+(повтор + разовая перезагрузка при устаревших чанках).  Стартовый чанк не
 импортирует `whatsnew.ts` (ключи — в `lib/introKeys.ts`). Persist пишет с троттлингом 400 мс и
 сериализует в простое (`flushPersist` при сворачивании и перед чтением блоба). Тема и акцент —
 в `main.tsx` до первого кадра и `ready()` (`applyInitialAppearance`). `html.perf-low`/`anim-paused`
@@ -635,10 +643,9 @@ LOW/AVERAGE Android; WebKit `url()` в `backdrop-filter` не рисует (bugs
   Rollup кладёт модуль целиком в общий чанк. Так стор брал `dedupeKey` из `csvImport` — и разбор CSV ехал всем на старте.
 - **Облако (`cloud` + `syncMerge`) ленивым чанком — не делать** (пробовали 21.12.2026): в Telegram чанк всё равно приходит до
   первого кадра, FCP тот же, а `/data/get` уходит на ~20 мс позже.
-- **Не прятать данные за framer `initial:{opacity:0}`** — при остановленном rAF (свёрнутый webview)
+- **Не прятать данные за анимацией «из прозрачного» в JS** — при остановленном rAF (свёрнутый webview)
   контент остаётся невидимым. Появление — CSS (`.tab-enter`, `.stagger`, `.grow-*`), данные стоят в
-  DOM в конечном виде. framer остался у шторок и онбординга.
-- **framer — только `m.*`**, `motion.*` падает в рантайме (`strict`).
+  DOM в конечном виде.
 - **Нажатия — `.press/.press-soft/.press-icon`**: их `transition` перебивает утилиты того же элемента;
   переход другого свойства — на обёртке.
 - **Tailwind молча не генерирует прозрачность вне шкалы** (`/16`, `/12`) — пиши `/[.16]`;
@@ -683,9 +690,7 @@ LOW/AVERAGE Android; WebKit `url()` в `backdrop-filter` не рисует (bugs
   CPU ×4 через 0,8 с после запуска).
 - **`scrollIntoView` двигает страницу** — ленты прокручивать `scrollTo` самого ряда.
 - **Эффект шторки зависит только от `open`** (`onClose` у вызывающих — новая функция на каждый рендер).
-- **framer + WAAPI: итог анимации пишется кадром позже, чем анимация снята** — один кадр элемент стоит в `initial`.
-  У `BottomSheet` шторка через ~0,5 с после открытия «мигала» вниз; лечится записью итога в `style` в
-  `onAnimationComplete` (до отрисовки). Новый выезд сырым `transform` — так же.
+- **WAAPI: стиль конца ставь элементу до запуска анимации** (`glide` в `lib/motion.ts`) — снялась или не пошла, элемент уже на месте, без кадра-мигания.
 - **Записи в стор при открытии быстрого старта нельзя** — сохранённый стор = «старый пользователь».
 - **Число операций в замерах — из стора**, не из localStorage (persist пишет с задержкой).
 - **`wrangler dev` ругается на кириллицу в метаданных KV** — локальный артефакт, на проде нет.

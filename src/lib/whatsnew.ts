@@ -41,14 +41,14 @@ export const RELEASES: ReleaseNote[] = [
     items: [
       {
         text: {
-          ru: 'Было 10 уровней, стало 30. За Императором начинается небо: Луна, Солнце, Созвездие и Галактика. Твой опыт и всё заработанное на месте.',
-          en: '10 levels became 30. The sky starts after Emperor: Moon, Sun, Constellation and Galaxy. Your XP and everything you earned stay with you.',
+          ru: 'Было 10 уровней, стало 30. За Императором начинается небо: Луна, Солнце, Созвездие и Галактика. А на входе в небо\u00A0— короткая сцена: подбрось монету. Твой опыт и всё заработанное на месте.',
+          en: '10 levels became 30. The sky starts after Emperor: Moon, Sun, Constellation and Galaxy. Reaching the sky plays a short scene: toss a coin. Your XP and everything you earned stay with you.',
         },
       },
       {
         text: {
-          ru: '«Путь»: все уровни и награды видно заранее. Есть новые обложки, рамки и титулы, которых нет в Магазине.',
-          en: '“Path”: see every level and reward in advance, including covers, frames and titles you can’t buy in the Shop.',
+          ru: '«Путь» от крыш до галактики: видно, где ты, какой титул следующий и как он будет смотреться в рейтинге. Эти титулы, рамки и обложки в Магазине не купить.',
+          en: '“Path” from rooftops to the galaxy: see where you are, which title is next and how it will look on the leaderboard. You can’t buy these titles, frames and covers in the Shop.',
         },
       },
       {
@@ -59,8 +59,8 @@ export const RELEASES: ReleaseNote[] = [
       },
       {
         text: {
-          ru: '«Неделя»: награды за 3, 5 и 7 дней с записями и небольшое испытание. Каждый понедельник заново.',
-          en: '“Week”: rewards for 3, 5 and 7 days with entries, plus a small challenge. Starts fresh every Monday.',
+          ru: '«Неделя»: награды за 3, 5 и 7 дней с записями и небольшое испытание. Начинаем 4 января, дальше каждый понедельник заново.',
+          en: '“Week”: rewards for 3, 5 and 7 days with entries, plus a small challenge. Starts January 4, then fresh every Monday.',
         },
       },
       {
@@ -77,8 +77,8 @@ export const RELEASES: ReleaseNote[] = [
       },
       {
         text: {
-          ru: 'Импорт файла больше не добавляет опыт: уровни растут от записей. Всё, что начислено раньше, остаётся.',
-          en: 'Importing a file no longer adds XP: levels grow from your own entries. Anything earned before stays.',
+          ru: 'С 4 января импорт файла не добавляет опыт: уровни растут от записей. Всё, что начислено раньше, остаётся.',
+          en: 'From January 4, importing a file no longer adds XP: levels grow from your own entries. Anything earned before stays.',
         },
       },
     ],
