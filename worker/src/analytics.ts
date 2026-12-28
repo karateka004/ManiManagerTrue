@@ -35,7 +35,8 @@ import { BOT_ID_PREFIX, IMPORT_ID_PREFIX, createdAtOf } from '../../shared/stamp
 import { recordedAt, weekNo, weekStart } from '../../shared/week'
 import { xpRecords } from '../../shared/xp'
 import { levelForXp } from './leaderboard'
-import { SRC_PREFIX, type SourceMeta } from './sources'
+import { SRC_PREFIX, type RefVia, type SourceMeta } from './sources'
+import type { ClaimMeta } from './referrals'
 
 /* ------------------------------------------------------------------ */
 /* Карточка пользователя — метаданные ключа data:<id>                   */
@@ -67,6 +68,11 @@ export const EVENT_CODE: Record<string, string> = {
   // 2.16: шторка НОВОЙ записи — открыли и закрыли, ничего не записав (правка не в счёт).
   add_open: 'o',
   add_drop: 'd',
+  // 3.0: «Карточка титула» — открыли, нажали «Отправить», отправили, открыли редактор истории.
+  card_open: 't',
+  card_send: 'u',
+  card_sent: 'v',
+  card_story: 'y',
 }
 
 export interface UserCard {
@@ -413,6 +419,8 @@ export interface Person {
   coins: number
   streakBest: number
   fromRef: boolean
+  /** Каким приглашением пришёл (с 3.0): карточка титула, история, обычная ссылка. */
+  via?: RefVia
   blocked: boolean
   /**
    * Выбор про напоминания на сервере (`remind:<id>`): '1' — включил, '0' —
@@ -660,7 +668,7 @@ export async function collectPeople(
     listAll<DataMeta>(env, DATA_PREFIX),
     listAll<InboxMeta>(env, INBOX_PREFIX),
     listAll<SourceMeta>(env, SRC_PREFIX),
-    listAll<unknown>(env, 'claimed:'),
+    listAll<ClaimMeta>(env, 'claimed:'),
     listAll<unknown>(env, 'blocked:'),
     // Выбор лежит значением ключа, а список значений не отдаёт — поэтому с 2.3
     // он продублирован в метаданные (`v`). У ключей, записанных раньше, их нет:
@@ -676,6 +684,8 @@ export async function collectPeople(
     claimedKeys.map((k) => k.name.slice('claimed:'.length)),
     blockedKeys.map((k) => k.name.slice('blocked:'.length)),
     remindKeys.map((k) => [k.name.slice('remind:'.length), k.metadata?.v] as [string, unknown]),
+    Date.now(),
+    new Map(claimedKeys.map((k) => [k.name.slice('claimed:'.length), k.metadata ?? null])),
   )
 }
 
@@ -689,6 +699,8 @@ export function assemble(
   blocked: string[],
   remind: [string, unknown][] = [],
   now = Date.now(),
+  /** Каким приглашением пришёл (метаданные `claimed:<id>`, с 3.0). */
+  claims: Map<string, ClaimMeta | null> = new Map(),
 ): Collected {
   const meta = new Map(data)
   let oldCards = 0
@@ -723,6 +735,8 @@ export function assemble(
     if (!p) continue
     const choice = choices.get(id)
     if (choice) p.remind = choice
+    const via = claims.get(id)?.v
+    if (via === 'c' || via === 's' || via === 'l') p.via = via
     if (p.days.length && (trackFrom === null || p.days[0] < trackFrom)) trackFrom = p.days[0]
     people.push(p)
   }
@@ -885,9 +899,13 @@ export const EVENT_LABELS: Record<string, string> = {
   open_leaderboard: 'Лидерборд',
   add_open: 'Шторка записи: открыли',
   add_drop: 'Шторка записи: закрыли без записи',
+  card_open: 'Карточка титула: открыли',
+  card_send: 'Карточка титула: нажали «Отправить»',
+  card_sent: 'Карточка титула: отправили',
+  card_story: 'Карточка титула: история',
 }
-/** События шторки записи — не «разделы»: их показывает отдельная строка «Продукта». */
-const SHEET_EVENTS = new Set(['add_open', 'add_drop'])
+/** События шторки записи и карточки титула — не «разделы»: у них свои блоки «Продукта». */
+const SHEET_EVENTS = new Set(['add_open', 'add_drop', 'card_open', 'card_send', 'card_sent', 'card_story'])
 const CODE_EVENT: Record<string, string> = Object.fromEntries(Object.entries(EVENT_CODE).map(([ev, code]) => [code, ev]))
 
 /** Дни в днях удержания: D1, D3, D7, D14, D30. */
@@ -1033,6 +1051,45 @@ function d1Today(ps: Person[], trackFrom: number | null, today: number): { base:
     if (a) n++
   }
   return { base, n }
+}
+
+/* ---------- «Карточка титула» (3.0) ---------- */
+
+export interface ViaRow {
+  via: RefVia
+  /** Пришли, сделали первую запись. */
+  n: number
+  act: number
+  /** Возврат на 7–13-й день: из скольких мерили (срок прошёл, дни захода известны) и сколько вернулись. */
+  base: number
+  back: number
+}
+
+/**
+ * Карточка титула в людях: открыли → нажали «Отправить» → отправили, истории
+ * отдельно (опубликовали ли, Telegram не сообщает) и кого привели: по карточке,
+ * из истории, по обычной ссылке → первая запись → вернулись на 7–13-й день.
+ */
+export function cardStats(ps: Person[], trackFrom: number | null, today: number) {
+  const has = (p: Person, ev: string) => (p.card?.ev?.[EVENT_CODE[ev]] ?? 0) > 0
+  const rows: ViaRow[] = (['c', 's', 'l'] as const).map((via) => ({ via, n: 0, act: 0, base: 0, back: 0 }))
+  const out = { open: 0, send: 0, sent: 0, story: 0, came: rows }
+  for (const p of ps) {
+    if (has(p, 'card_open')) out.open++
+    if (has(p, 'card_send')) out.send++
+    if (has(p, 'card_sent')) out.sent++
+    if (has(p, 'card_story')) out.story++
+    const row = rows.find((r) => r.via === p.via)
+    if (!row) continue
+    row.n++
+    if (activated(p)) row.act++
+    if (p.approx || p.fday + 13 >= today) continue
+    const days = Array.from({ length: 7 }, (_, i) => activeOn(p, p.fday + 7 + i, trackFrom))
+    if (days.some((d) => d === null)) continue
+    row.base++
+    if (days.includes(true)) row.back++
+  }
+  return out
 }
 
 /* ---------- Привычка записи (2.16): дни ЗАПИСИ, а не дни захода ---------- */
@@ -1582,6 +1639,7 @@ export function computeDashboard(
       opsBuckets,
       daysBuckets,
       sheet,
+      card: cardStats(ps, tf, today),
     },
     game: { sumXp, sumCoins, avgLevel: entries.length ? Math.round((sumLevel / entries.length) * 10) / 10 : 0, refs: totalRefs },
     topXp,

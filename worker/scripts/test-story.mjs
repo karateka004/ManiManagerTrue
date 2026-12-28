@@ -17,6 +17,8 @@ const env = { BOT_TOKEN: 'x', REFERRALS: kv }
 const ok = await putStory(env, b64(jpeg(5000)))
 check('JPEG принят, id — 32 hex', 'id' in ok && /^[0-9a-f]{32}$/.test(ok.id), ok)
 check('срок хранения — час', kv.opts.get('story:' + ok.id)?.expirationTtl === 3600)
+const day = await putStory(env, b64(jpeg(5000)), 86400)
+check('карточка титула — сутки', kv.opts.get('story:' + day.id)?.expirationTtl === 86400)
 const res = await serveStory(env, `/story/${ok.id}.jpg`)
 check('отдаётся как image/jpeg', res.status === 200 && res.headers.get('Content-Type') === 'image/jpeg' && (await res.arrayBuffer()).byteLength === 5000)
 check('чужой адрес — 404', (await serveStory(env, '/story/' + '0'.repeat(32) + '.jpg')).status === 404 && (await serveStory(env, '/story/../data:1.jpg')).status === 404)

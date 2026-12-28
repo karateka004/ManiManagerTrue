@@ -16,7 +16,7 @@
  */
 import { markDay, maskDays, mskDay, mskDayStart } from '../src/days.ts'
 import { appendInbox, dropBatch, dropFromInbox, readInbox, entryId } from '../src/inbox.ts'
-import { campaignTag, rememberSource, startParamOf } from '../src/sources.ts'
+import { campaignTag, rememberSource, startParamOf, viaOf } from '../src/sources.ts'
 import {
   activityStrip,
   assemble,
@@ -30,6 +30,7 @@ import {
   createdAtOfId,
   fitMeta,
   firstWriteTimes,
+  cardStats,
   habitCohorts,
   habitWeek,
   mergePerson,
@@ -115,6 +116,10 @@ const at = (dayOffset, hourMsk = 12) => mskDayStart(TODAY + dayOffset) + hourMsk
 {
   eq('метка: обычная', campaignTag('Ads_Oct'), 'ads_oct')
   eq('метка: приглашение не метка', campaignTag('ref123'), null)
+  eq('метка: приглашение с карточки и из истории — не метка', [campaignTag('ref123_c'), campaignTag('REF123_s')], [null, null])
+  eq('метка: похожее на приглашение — метка', [campaignTag('reforma_c'), campaignTag('ref123_card')], ['reforma_c', 'ref123_card'])
+  eq('вид приглашения — из параметра того же человека', [viaOf('ref12_c', '12'), viaOf('ref12_s', '12'), viaOf('ref12', '12'), viaOf('ref12_x', '12')], ['c', 's', 'l', 'l'])
+  eq('чужой параметр или его нет — неизвестно', [viaOf('ref13_c', '12') ?? null, viaOf(null, '12') ?? null, viaOf('ads', '12') ?? null], [null, null, null])
   eq('метка: мусор отсекается', campaignTag('a b'), null)
   eq('метка: слишком длинная', campaignTag('x'.repeat(33)), null)
   eq('метка: start_param из initData', startParamOf('auth_date=1&start_param=ads1&hash=x'), 'ads1')
@@ -316,6 +321,34 @@ if (failed) {
   check('первый день: вчерашних и старше месяца не берём; бот не смог написать — 1', fd.goneTotal === 3 && fd.goneNoBot === 1, fd)
 }
 
+/* ---------- «Карточка титула» (3.0) ---------- */
+{
+  const T = 1000
+  const P = (via, fday, days, ops, ev) => ({ via, fday, days, ops, botOps: 0, knownFrom: 0, approx: false, card: ev && { ev } })
+  const st = cardStats(
+    [
+      P('c', T - 20, [T - 20, T - 10], 3, { t: 2, u: 1, v: 1 }), // вернулся на 10-й день
+      P('c', T - 20, [T - 20, T - 19], 0, { t: 1 }), // не записал, не вернулся
+      P('c', T - 13, [T - 13, T - 5], 1), // 13-й день ещё идёт — срок не прошёл
+      P('s', T - 30, [T - 30], 1, { y: 1 }),
+      P(undefined, T - 20, [T - 12], 9, { t: 5, u: 5 }),
+    ],
+    0,
+    T,
+  )
+  eq('карточка: люди по ступеням', [st.open, st.send, st.sent, st.story], [3, 2, 1, 1])
+  eq('карточка: кого привели', st.came, [
+    { via: 'c', n: 3, act: 2, base: 2, back: 1 },
+    { via: 's', n: 1, act: 1, base: 1, back: 0 },
+    { via: 'l', n: 0, act: 0, base: 0, back: 0 },
+  ])
+  const kv3 = new FakeKV()
+  await kv3.put('data:7', '{}', { metadata: { updatedAt: Date.now(), firstSeen: Date.now() } })
+  await kv3.put('claimed:7', '1', { metadata: { v: 'c', at: 1 } })
+  const got = await collectPeople({ REFERRALS: kv3 }, {})
+  check('вид приглашения — из метаданных claimed:', got.people[0].via === 'c' && got.people[0].fromRef === true, got.people[0])
+}
+
 /* ---------- Дни записи (2.16): маска по моменту создания операции ---------- */
 {
   const T = Date.parse('2026-12-21T12:00:00.000Z')
@@ -419,3 +452,4 @@ if (failed) {
 }
 
 console.log(`test-analytics: ${passed} проверок — маски, бот, метки, люди, воронка, удержание, сводка, дни записи, северная метрика`)
+if (failed) process.exit(1)

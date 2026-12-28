@@ -138,6 +138,40 @@ export async function sendMessage(
 }
 
 /**
+ * Подготовить сообщение с картинкой, которое человек сам отправит из мини-аппа
+ * (`shareMessage`, Bot API 8.0). `inline` — у бота выключен inline-режим: без него
+ * Telegram готовое сообщение не принимает, и повторять незачем.
+ */
+export async function savePreparedPhoto(
+  env: Env,
+  userId: number,
+  photo: { url: string; width: number; height: number; caption: string; button: { text: string; url: string } },
+): Promise<{ id: string; exp: number } | { inline: boolean }> {
+  const r = await call(env, 'savePreparedInlineMessage', {
+    user_id: userId,
+    result: {
+      type: 'photo',
+      id: 'card',
+      photo_url: photo.url,
+      thumbnail_url: photo.url,
+      photo_width: photo.width,
+      photo_height: photo.height,
+      caption: photo.caption,
+      reply_markup: { inline_keyboard: [[photo.button]] },
+    },
+    allow_user_chats: true,
+    allow_group_chats: true,
+    allow_channel_chats: true,
+    allow_bot_chats: false,
+  })
+  const body = r.body as { ok?: boolean; result?: { id?: unknown; expiration_date?: unknown }; description?: unknown } | null
+  if (r.ok && body?.ok !== false && typeof body?.result?.id === 'string') {
+    return { id: body.result.id, exp: Number(body.result.expiration_date) || 0 }
+  }
+  return { inline: /inline/i.test(String(body?.description ?? '')) }
+}
+
+/**
  * Переписать уже отправленное сообщение. Нужно для «Отменить»: вместо второго
  * сообщения «отменено» правим первое — в чате не остаётся следа от записи,
  * которой человек передумал.

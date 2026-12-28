@@ -149,6 +149,24 @@ function snapshot(n, extra = {}) {
   check('/data/put: пустой снимок поверх операций — отклонён', e.skipped === true && e.reason === 'empty_guard', e)
 }
 
+/* ---------- Первая запись друга: одна лишняя запись KV за всё время ---------- */
+{
+  const kv = new CountingKV()
+  kv.m.set('lb:9', { value: '1', metadata: { id: 9, name: 'Олег', xp: 0 } })
+  const id = 502
+  await post(kv, '/referral', { initData: initData(id), ref: '9_c' })
+  check('/referral: пригласившего читаем один раз', kv.n('get', 'lb:') + kv.n('getWithMetadata', 'lb:') === 1, kv.ops)
+  const put = async (n, base, pid) => {
+    kv.ops = {}
+    await post(kv, '/data/put', { initData: initData(id), blob: snapshot(n), updatedAt: n, base, pid })
+    return JSON.parse(kv.m.get(`data:${id}`).value).updatedAt
+  }
+  const v = await put(3, 0, 'f1')
+  check('/data/put с первыми записями: claimed — одно чтение и одна запись', kv.n('put', 'claimed:') === 1 && kv.n('getWithMetadata', 'claimed:') === 1 && kv.n('put', 'count:') === 1, kv.ops)
+  await put(4, v, 'f2')
+  check('/data/put дальше — рефералов не касается', Object.keys(kv.ops).every((k) => / (data|limal):$/.test(k)), kv.ops)
+}
+
 /* ---------- /profile: счёт и серия — из карточки, потолок тот же ---------- */
 {
   // Один и тот же человек дважды: с карточкой в метаданных и без неё (старый путь по блобу).
