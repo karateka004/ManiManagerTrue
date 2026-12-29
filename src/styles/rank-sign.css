@@ -44,4 +44,4 @@ html.perf-low .rs-part { animation: none !important; }
 }
 /* Моря, лучи и мелкие кратеры Луны — только у крупного знака: в строке списка это грязь. */
 .rs-fine { display: none; }
-.rs-part .rs-fine { display: inline; }
+:is(.rs-part, .pth-moon) .rs-fine { display: inline; }

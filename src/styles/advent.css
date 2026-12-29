@@ -151,6 +151,7 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
   position: relative;
   isolation: isolate;
   overflow: hidden;
+  overflow: clip; /* hidden прокручивался внутрь при фокусе на окошке: под доской оставалась пустота */
   border-radius: 1.75rem;
   color: #fff;
   padding: 16px 0 16px;
@@ -221,7 +222,8 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
   0%, 100% { scale: 1; }
   40% { scale: 1.24; }
 }
-/* Только что открыли: из окошка расходятся лучи — веер, как на плитке «Рейтинг». */
+/* Только что открыли: из-за окошка расходятся лучи — веер, как на плитке «Рейтинг».
+   Они позади ящичка: подарок виден с первого мига. */
 .adv-door.is-opening::after {
   content: '';
   position: absolute;
@@ -231,6 +233,7 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
   aspect-ratio: 1;
   translate: -50% -50%;
   border-radius: 50%;
+  z-index: -1;
   pointer-events: none;
   background: repeating-conic-gradient(#ffe9b8 0 13deg, transparent 13deg 30deg);
   animation: adv-flash 820ms ease-out both;
@@ -275,7 +278,7 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
    стоящих крышек они держали по отдельному слою композитора на каждую из 31
    клетки — и на открытые, где крышки уже не видно. */
 .bx-cell { position: relative; aspect-ratio: 1; }
-.bx-cell.is-opening { perspective: 260px; }
+.bx-cell.is-opening { z-index: 2; perspective: 260px; }
 .bx-cell.is-opening .bx-lid { backface-visibility: hidden; }
 /* Дно ящичка: тёмное, у открытого — бумага в два тона. */
 .bx-well { position: absolute; inset: 0; overflow: hidden; border-radius: 7px; background: #16060a; }
@@ -283,11 +286,26 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
 .bx-cell.is-open .bx-tissue { opacity: 1; }
 .bx-ks { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .bx-cell.is-opening .bx-ks { animation: ks-pop 760ms cubic-bezier(0.2, 1.4, 0.4, 1) 220ms both; }
-/* Подарок в ящичке: миниатюра вещи (кольцо рамки, жетон, обложка) или значок. Редкость —
-   тоном бумаги. */
+/* Подарок в ящичке: сама вещь (calendar/GiftArt) или значок. Редкость — тоном бумаги,
+   титул — плакатом во весь ящичек. */
 .gg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
-.gg-item > * { transform: scale(0.74); }
-.gg-item.gg-card > * { transform: scale(0.62); }
+.gg-item > * { flex: none; transform: scale(0.74); }
+.gg-item.gg-frame > * { transform: scale(0.86); }
+.gg-item.gg-card > * { transform: scale(0.68); }
+.gg-item.gg-title > * { transform: none; }
+.ga { display: block; width: 100%; height: 100%; }
+.ga-night { background: linear-gradient(115deg, #0d2140, #235a83); }
+.ga-violet { background: linear-gradient(115deg, #1f1445, #5b3a80); }
+.ga-teal { background: linear-gradient(115deg, #08262b, #17696a); }
+.ga-ochre { background: linear-gradient(115deg, #2e1b0c, #6d441a); }
+.ga-ring { display: block; border-radius: 50%; }
+/* Баночка (shop/Goods) на светлой бумаге — тёмным стеклом, в обеих темах. */
+.adv-cal .gg .shop-glass { fill: rgb(60 100 120 / 0.28); }
+.adv-cal .gg .shop-glass-rim { fill: rgb(60 100 120 / 0.5); }
+.adv-cal .gg .shop-glass-hi { fill: rgb(255 255 255 / 0.5); }
+.adv-cal .adv-reveal .shop-glass { fill: rgb(214 234 244 / 0.16); }
+.adv-cal .adv-reveal .shop-glass-rim { fill: rgb(214 234 244 / 0.42); }
+.adv-cal .adv-reveal .shop-glass-hi { fill: rgb(255 255 255 / 0.2); }
 .gg-rare { background: linear-gradient(112deg, #dce9f2 0 60%, #c3d6e6 60%); }
 .gg-epic { background: linear-gradient(112deg, #e9def5 0 60%, #d3c3e8 60%); }
 .gg-legendary { background: linear-gradient(112deg, #ffe3a1 0 60%, #f3c874 60%); }
@@ -381,7 +399,8 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
   margin-top: 10px;
   padding: 14px;
   border-radius: 22px;
-  background: rgb(255 255 255 / 0.1);
+  /* Ровный тёмный бордо: прозрачная белая давала мутно-розовый, и подписи в нём тонули. */
+  background: #34101a;
 }
 .adv-rev-date { font-size: 12px; font-weight: 800; color: #ffd27a; }
 .adv-rev-hero { margin-top: 6px; display: flex; align-items: center; gap: 12px; }
@@ -397,6 +416,10 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
 }
 .adv-rev-medal.is-new > * { animation: ks-pop 760ms cubic-bezier(0.2, 1.4, 0.4, 1) both; }
 .adv-medal-thumb { display: flex; transform: scale(1.3); }
+.adv-medal-title { overflow: hidden; }
+.adv-medal-title > .adv-medal-thumb { width: 100%; height: 100%; transform: none; }
+.adv-item-art { display: flex; width: 52px; flex: none; justify-content: center; }
+.adv-item-art > .ga { width: 42px; height: 42px; border-radius: 10px; }
 .adv-medal-epic { background: linear-gradient(115deg, #1f1445, #5b3a80); }
 .adv-medal-legendary,
 .adv-rev-medal.is-coins { background: linear-gradient(115deg, #2e1b0c, #8a5723); }
@@ -408,10 +431,11 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
 @media (max-width: 359px) {
   .adv-rev-medal { width: 58px; height: 58px; border-radius: 18px; }
   .adv-medal-thumb { transform: scale(1.08); }
+  .adv-item-art { width: 44px; }
   .adv-plate.plq { padding-inline: 12px; font-size: 13.5px; }
 }
 .adv-worn { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 12px; font-size: 14px; font-weight: 700; color: rgb(255 255 255 / 0.75); }
-.adv-rev-kicker { font-size: 11.5px; font-weight: 800; color: rgb(255 255 255 / 0.55); }
+.adv-rev-kicker { font-size: 11.5px; font-weight: 800; color: rgb(255 255 255 / 0.62); }
 .adv-rev-name { font-size: 18px; font-weight: 800; line-height: 1.2; letter-spacing: -0.01em; text-wrap: balance; }
 .adv-rev-note { margin-top: 3px; font-size: 13px; line-height: 1.38; color: rgb(255 255 255 / 0.76); text-wrap: pretty; }
 .adv-chip {

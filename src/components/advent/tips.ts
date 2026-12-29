@@ -147,8 +147,8 @@ export const ADVENT_TIPS: Record<number, AdventTip> = {
 }
 
 export const FINAL_TIP: AdventTip = {
-  ru: 'С Новым годом! Пусть деньги приходят чаще, чем уходят.',
-  en: 'Happy New Year! May money come in more often than it goes out.',
+  ru: 'Пусть деньги приходят чаще, чем уходят.',
+  en: 'May money come in more often than it goes out.',
 }
 
 export const tipText = (tip: AdventTip, lang: Lang): string => (lang === 'en' ? tip.en : tip.ru)

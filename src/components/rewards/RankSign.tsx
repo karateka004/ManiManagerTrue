@@ -1,6 +1,6 @@
 import { CRATERS, MARIA, RAYS_OF, SMALL } from './moonMap'
 import { type ReactNode } from 'react'
-import { Hex, HEX, LEVEL_ICONS } from './RewardBadge'
+import { Briefcase, Calculator, Coins, Crown, Gem, GraduationCap, Landmark, PiggyBank, Sprout, TrendingUp } from 'lucide-react'
 import { rankOf, type RankId } from '../../lib/ranks'
 import '../../styles/rank-sign.css'
 
@@ -14,6 +14,28 @@ import '../../styles/rank-sign.css'
  * Каждая подвижная часть — свой внешний <svg> (движение ведёт композитор).
  */
 type Material = Exclude<RankId, 'trail' | 'summit'>
+
+/** Символы уровней 1–10. */
+const LEVEL_ICONS = [Sprout, PiggyBank, Coins, Calculator, Briefcase, TrendingUp, Crown, GraduationCap, Gem, Landmark]
+
+/** Скруглённый шестиугольник (viewBox 48×48) и его правая половина. */
+const HEX =
+  'M24 2.6c1.6 0 3.1.4 4.5 1.2l12 6.9a9 9 0 0 1 4.5 7.8v13.8a9 9 0 0 1-4.5 7.8l-12 6.9a9 9 0 0 1-9 0l-12-6.9a9 9 0 0 1-4.5-7.8V18.5a9 9 0 0 1 4.5-7.8l12-6.9A9 9 0 0 1 24 2.6z'
+const HALF = 'M43.9 14.3A9 9 0 0 1 45 18.5V32.3a9 9 0 0 1-4.5 7.8l-12 6.9a9 9 0 0 1-4.5 1.2V25.2z'
+const PLATE = 'translate(24 25.2) scale(.78) translate(-24 -25.2)'
+
+/** Гранёный шестиугольник: кромка, тёмная правая грань, площадка в два тона. */
+function Hex({ lit, base, dark }: { lit: string; base: string; dark: string }) {
+  return (
+    <>
+      <path d={HEX} fill={lit} />
+      <path d="M24 25.2L4.2 36.6A9 9 0 0 0 7.5 40.1l12 6.9a9 9 0 0 0 4.5 1.2z" fill={base} />
+      <path d={HALF} fill={dark} />
+      <path transform={PLATE} d={HEX} fill={base} />
+      <path transform={PLATE} d={HALF} fill={dark} fillOpacity={0.45} />
+    </>
+  )
+}
 
 const rad = (deg: number) => (deg * Math.PI) / 180
 const at = (r: number, deg: number, cy = 24) => `${(24 + r * Math.sin(rad(deg))).toFixed(2)} ${(cy - r * Math.cos(rad(deg))).toFixed(2)}`
@@ -74,15 +96,22 @@ function MoonFace() {
   )
 }
 
+/** Луна целиком (сетка 48×48): знак и небо «Пути». */
+export function MoonDisc() {
+  return (
+    <>
+      <circle cx="24" cy="24" r="22" fill="#E9EEF2" />
+      <MoonFace />
+      <path d="M31.5 3.3A22 22 0 0 1 31.5 44.7A25 25 0 0 0 31.5 3.3z" fill="#AEBCC9" />
+    </>
+  )
+}
+
 /** Части знака снизу вверх: рисунок и класс движения у крупного (styles/rank-sign.css). */
 const PARTS: Record<Material, [art: JSX.Element, move?: string][]> = {
   moon: [
     [
-      <>
-        <circle cx="24" cy="24" r="22" fill="#E9EEF2" />
-        <MoonFace />
-        <path d="M31.5 3.3A22 22 0 0 1 31.5 44.7A25 25 0 0 0 31.5 3.3z" fill="#AEBCC9" />
-      </>,
+      <MoonDisc />,
       'rs-rock',
     ],
   ],

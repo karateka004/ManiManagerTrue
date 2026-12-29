@@ -4,7 +4,7 @@ import { useStore } from '../../store/transactions'
 import { coinsWord, daysWord, useT } from '../../lib/i18n'
 import '../../lib/dict/items'
 import { levelFor, recordsFor } from '../../lib/levels'
-import { rankOf } from '../../lib/ranks'
+import { rankOf, type RankId } from '../../lib/ranks'
 import { getReward, type RewardDef } from '../../lib/rewards'
 import { usePath, type PathState } from '../../lib/usePrizes'
 import { useHeroSkin } from '../../lib/useHeroSkin'
@@ -15,7 +15,7 @@ import { ClaimButton } from '../ui/ClaimButton'
 import { Odometer } from '../ui/Odometer'
 import { Garland } from '../advent/Festive'
 import { RankSign } from '../rewards/RankSign'
-import { RewardThumb } from '../rewards/RewardPreview'
+import { PathThumb } from '../path/PathThumb'
 import { Plaque } from '../shop/Plaque'
 import { aboutRecords, useHubT } from './text'
 import { claim } from './bits'
@@ -114,7 +114,6 @@ export const LevelHero = memo(function LevelHero({ fest, onOpen }: { fest: boole
             <i style={{ transform: `scaleX(${i < step ? 1 : i === step ? part : 0})` }} />
           </span>
         ))}
-        {step + part > 0.4 && <span className="pgh-run" />}
         <span className="pgh-flag">
           <svg width={16} height={20} viewBox="0 0 16 20"><path d="M2 1h2v19H2z" fill="#FBE6C8" /></svg>
           <svg className="pgh-wave" width={16} height={20} viewBox="0 0 16 20">
@@ -149,10 +148,10 @@ function NextReward({ path }: { path: PathState }) {
 
   if (path.ready.length > 0) {
     const steps = path.steps.filter((x) => x.state === 'ready')
-    const item = steps.map((x) => getReward(x.reward)).find((r) => r !== undefined)
+    const item = steps.find((x) => x.reward)
     const one = steps.length === 1 ? steps[0] : null
     return (
-      <Foot wrap art={item && <span className="max-[359px]:hidden"><RewardThumb reward={item} /></span>}>
+      <Foot wrap art={item && <span className="max-[359px]:hidden"><PathThumb reward={item.reward} rank={item.rank} /></span>}>
         <span className="min-w-[6em] flex-1 text-[15px]">
           <span className="block text-[15px] font-bold leading-snug">{one ? h('hero.ready1') : h('hero.ready', { n: steps.length })}</span>
           <span className="caption block leading-snug text-white/70">
@@ -177,7 +176,7 @@ function NextReward({ path }: { path: PathState }) {
     ? h(reward.kind === 'card' ? 'hero.new_card' : reward.kind === 'frame' ? 'hero.new_frame' : 'hero.new_title')
     : `${next.coins} ${coinsWord(lang, next.coins)}`
   return (
-    <Foot art={reward ? <Art reward={reward} /> : <Coins size={22} className="text-[#f0c667]" aria-hidden />}>
+    <Foot art={reward ? <Art reward={reward} rank={next.rank} /> : <Coins size={22} className="text-[#f0c667]" aria-hidden />}>
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-bold leading-snug">{title}</span>
         <span className="caption block leading-snug text-white/70">
@@ -203,8 +202,8 @@ function Foot({ art, wrap, children }: { art?: ReactNode; wrap?: boolean; childr
   )
 }
 
-/** Титул — табличкой с именем (жетон его не называет), остальное — превью магазина. */
-function Art({ reward }: { reward: RewardDef }) {
-  if (reward.kind !== 'title') return <RewardThumb reward={reward} />
+/** Титул — табличкой с именем, остальное — самой вещью. */
+function Art({ reward, rank }: { reward: RewardDef; rank: RankId }) {
+  if (reward.kind !== 'title') return <PathThumb reward={reward.id} rank={rank} />
   return <Plaque reward={reward} className="pgh-plate" />
 }
