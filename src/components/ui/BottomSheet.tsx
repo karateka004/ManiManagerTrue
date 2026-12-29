@@ -485,7 +485,7 @@ export function SheetHeader({
       className={clsx('flex shrink-0 touch-none items-center justify-between gap-3 px-5 pb-3 pt-0.5', className)}
     >
       <div className="min-w-0 leading-tight">
-        <div className="truncate text-[17px] font-extrabold text-ink">{title}</div>
+        <div className="line-clamp-2 break-words text-[17px] font-extrabold text-ink">{title}</div>
         {subtitle && <div className="caption mt-0.5 truncate text-ink-subtle">{subtitle}</div>}
       </div>
       {trailing ??

@@ -1,6 +1,6 @@
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react'
 import { Search, X } from 'lucide-react'
-import { BottomSheet } from './ui/BottomSheet'
+import { BottomSheet, SheetHeader } from './ui/BottomSheet'
 import { CategoryIcon } from './icons/CategoryIcon'
 import { useStore, selectAllCategories, type Transaction } from '../store/transactions'
 import type { Category } from '../store/categories'
@@ -122,52 +122,46 @@ function SearchBody({ open, onClose, onEditTx }: Props) {
 
   return (
     <>
-      {/* Поле поиска липнет к верху: список длинный, а поле должно оставаться под рукой. */}
-      <div className="sticky top-0 z-10 bg-surface-raised px-5 pb-3 pt-1">
-        <div className="flex items-center gap-2">
-          <div className="relative flex-1">
-            <Search
-              size={16}
-              strokeWidth={2.4}
-              className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-subtle"
-            />
-            <input
-              ref={inputRef}
-              value={query}
-              onChange={(e) => setQuery(e.target.value)}
-              placeholder={t('search.placeholder')}
-              className="w-full rounded-2xl bg-surface-sunken py-3 pl-10 pr-9 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-brand-400"
-              maxLength={40}
-            />
-            {query.length > 0 && (
-              <button
-                onClick={() => { setQuery(''); inputRef.current?.focus() }}
-                aria-label={t('common.clear')}
-                className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded-full p-1 text-ink-subtle active:bg-surface-sunken"
-              >
-                <X size={15} strokeWidth={2.4} />
-              </button>
-            )}
-          </div>
-          <button
-            onClick={onClose}
-            className="shrink-0 text-sm font-medium text-ink-subtle active:text-ink-muted"
-          >
-            {t('common.cancel')}
-          </button>
+      {/* Шапка с полем липнет к верху: список длинный, а поле и «×» должны оставаться под рукой. */}
+      <div className="sticky top-0 z-10 bg-surface-raised px-5 pb-3">
+        <SheetHeader title={t('search.open')} onClose={onClose} className="!px-0" />
+        <div className="relative">
+          <Search
+            size={16}
+            strokeWidth={2.4}
+            className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-subtle"
+          />
+          <input
+            ref={inputRef}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t('search.placeholder')}
+            className="w-full rounded-2xl bg-surface-sunken py-3 pl-10 pr-11 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-brand-400"
+            maxLength={40}
+          />
+          {query.length > 0 && (
+            <button
+              onClick={() => { setQuery(''); inputRef.current?.focus() }}
+              aria-label={t('common.clear')}
+              className="absolute right-3 top-1/2 flex h-6 w-6 -translate-y-1/2 items-center justify-center rounded-full bg-ink/10 text-ink-muted after:absolute after:-inset-2.5"
+            >
+              <X size={13} strokeWidth={2.6} />
+            </button>
+          )}
         </div>
 
         {deferredQ.length > 0 && (
-          <div className="mt-2 text-[11px] font-semibold text-ink-subtle">
+          <div className="caption-sm mt-2 text-ink-subtle">
             {t('search.found', { n: total })}
             {total > MAX_RESULTS ? ` · ${t('search.capped', { n: MAX_RESULTS })}` : ''}
           </div>
         )}
       </div>
 
-      <div className="px-5 pb-2">
+      {/* pt — место верхней линии карточки: без него её закрывала шапка. */}
+      <div className="px-5 pb-2 pt-1">
         {deferredQ.length === 0 ? (
-          <div className="px-2 py-10 text-center text-sm text-ink-subtle">{t('search.hint')}</div>
+          <div className="text-balance px-2 py-10 text-center text-sm text-ink-subtle">{t('search.hint')}</div>
         ) : results.length === 0 ? (
           <div className="px-2 py-10 text-center text-sm text-ink-subtle">{t('search.empty')}</div>
         ) : (
@@ -229,18 +223,21 @@ const ResultRow = memo(function ResultRow({ tx, cat, lang, currency, onPick }: R
         <CategoryIcon id={cat?.icon ?? 'other'} size={18} />
       </span>
 
-      <span className="row-main">
-        <span className="min-w-0 flex-1" {...MASK}>
+      <span className="row-main flex-wrap gap-y-0.5">
+        <span className="min-w-0 flex-[1_1_7.5rem]" {...MASK}>
           <span className="note-full text-[15px] font-semibold leading-snug text-ink">
             {tx.note || name || '—'}
           </span>
-          <span className="caption mt-0.5 block truncate text-ink-subtle">
+          <span className="caption mt-0.5 block text-ink-subtle">
             {cat && tx.note ? `${name} · ` : ''}
-            {dayjs(tx.date).format('D MMM YYYY')}
+            {/* Год — только у прошлых лет: у этого он лишний и не влезал на 320 px. */}
+            <span className="whitespace-nowrap">
+              {dayjs(tx.date).format(dayjs(tx.date).isSame(dayjs(), 'year') ? 'D MMM' : 'D MMM YYYY')}
+            </span>
           </span>
         </span>
 
-        <span className="shrink-0 text-[15px] font-semibold tabular-nums text-ink">
+        <span className="ml-auto shrink-0 whitespace-nowrap text-[15px] font-semibold tabular-nums text-ink">
           {tx.type === 'income' ? '+' : '−'}
           {formatMoney(tx.amount, tx.currency ?? currency).replace('−', '')}
         </span>
