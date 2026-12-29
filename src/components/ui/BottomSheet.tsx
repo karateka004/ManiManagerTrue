@@ -314,7 +314,12 @@ function Sheet({
     if (!open || !el) return
     const from = document.activeElement as HTMLElement | null
     const keys = from !== document.body && !!from?.matches(':focus-visible') && !el.contains(from)
-    if (keys) el.focus({ preventScroll: true })
+    // tabindex — только на этот случай: с ним лист забирал бы фокус у каждого касания мимо поля,
+    // и страница рисовалась заново на каждом кадре (набор суммы — в полтора раза дороже).
+    if (keys) {
+      el.tabIndex = -1
+      el.focus({ preventScroll: true })
+    }
     const onTab = (e: KeyboardEvent) => {
       if (e.key !== 'Tab') return
       const layer = (n: Element) => +(n.parentElement?.style.zIndex ?? 0)
@@ -328,6 +333,7 @@ function Sheet({
     document.addEventListener('keydown', onTab)
     return () => {
       document.removeEventListener('keydown', onTab)
+      if (keys) el.removeAttribute('tabindex')
       if (keys && from?.isConnected) from.focus({ preventScroll: true })
     }
   }, [open, z])
@@ -376,7 +382,6 @@ function Sheet({
         <div
           ref={panel}
           role="dialog"
-          tabIndex={-1}
           // Уходящая шторка уже не держит ни диктора, ни листание вкладок под ней.
           aria-modal={open || undefined}
           style={{
@@ -385,7 +390,7 @@ function Sheet({
             paddingBottom: padBottom === null ? undefined : `calc(var(--safe-bottom, 0px) + ${padBottom}px)`,
           }}
           className={clsx(
-            'mx-auto w-full max-w-xl rounded-t-5xl bg-surface-raised shadow-raised outline-none dark:shadow-raised-dark',
+            'mx-auto w-full max-w-xl rounded-t-5xl bg-surface-raised shadow-raised [outline:none] dark:shadow-raised-dark',
             layout === 'flex' ? 'flex flex-col' : 'overflow-y-auto overscroll-contain',
             className,
           )}
