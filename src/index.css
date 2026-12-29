@@ -13,8 +13,10 @@
     --c-surface-raised: 255 255 255; /* #FFFFFF */
     --c-surface-sunken: 239 239 235; /* #EFEFEB */
     --c-ink: 20 22 20;               /* #141614 */
-    --c-ink-muted: 96 100 95;        /* #60645F */
-    --c-ink-subtle: 138 142 136;     /* #8A8E88 */
+    /* Подписи читаются и на сером треке: subtle — 4,5:1 на sunken (было 2,9),
+       muted темнее, чтобы ступень между ними осталась. */
+    --c-ink-muted: 84 88 83;         /* #545853 */
+    --c-ink-subtle: 106 110 104;     /* #6A6E68 */
     /* Активная плашка сегмента: на сером треке — светлая, а не залитая брендом. */
     --c-seg-on: 255 255 255;
     /* Обводка карточек и разделители групп. */
@@ -62,7 +64,7 @@
     --c-surface-sunken: 39 40 38;    /* #272826 */
     --c-ink: 236 238 234;            /* #ECEEEA */
     --c-ink-muted: 168 172 166;      /* #A8ACA6 */
-    --c-ink-subtle: 126 130 124;     /* #7E827C */
+    --c-ink-subtle: 142 146 140;     /* #8E928C — 4,7:1 на sunken (было 3,8) */
     --c-seg-on: 64 66 62;
     --hairline: rgb(255 255 255 / 0.08);
 
@@ -247,8 +249,16 @@
   .seg-track {
     @apply relative flex rounded-full bg-surface-sunken p-1;
   }
+  /* Поля узкие: пункты и так делят трек поровну, а на 320 px с крупным шрифтом
+     широкие поля выталкивали последний за край. */
   .seg-item {
-    @apply flex-1 whitespace-nowrap rounded-full px-3 py-2 text-[14px] font-semibold text-ink-muted transition-colors;
+    @apply relative flex-1 whitespace-nowrap rounded-full px-1.5 py-2 text-[14px] font-semibold text-ink-muted transition-colors;
+  }
+  /* Касание — на 8 px выше и ниже плашки. */
+  .seg-item::after {
+    content: '';
+    position: absolute;
+    inset: -8px 0;
   }
   .seg-on {
     @apply text-ink;

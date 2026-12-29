@@ -188,7 +188,7 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
       state: { currency: 'RUB', lastTxCurrency: 'RUB', monthlyBudget: 62000, recurringManual: [rent], goals: [goal] },
     })
     const homeLine = (await page.locator(`${ACTIVE} [data-fixed-ahead]`).innerText().catch(() => '')).replace(/\u00A0|\u202F/g, ' ')
-    ok(/впереди платежи на 30 000/.test(homeLine), 'Главная: «впереди платежи на 30 000»', homeLine)
+    ok(/Впереди платежи на 30 000/.test(homeLine), 'Главная: «впереди платежи на 30 000»', homeLine)
     await page.locator(ACTIVE).locator('button').filter({ hasText: /сегодня/i }).first().click()
     await page.waitForTimeout(1000)
     const res = sheet(page).locator('[data-budget-result]')

@@ -115,7 +115,7 @@ const updatesRow = async (page) => {
     ok(await first(page).isVisible(), 'пустая Главная новичка — карточка первой траты')
     const text = (await first(page).textContent()) || ''
     ok(/Начни с одной траты/.test(text) && /Какая была последняя покупка/.test(text), 'заголовок и короткий текст', text)
-    ok(/Например: «Ушло 300 на\sкофе»/.test(text), 'подпись к боту — пример фразой', text)
+    ok(/Например: «Ушло\s300\sна\sкофе»/.test(text), 'подпись к боту — пример фразой', text)
     ok(!(await panel(page).getByText('Пусто, но это поправимо').count()), 'старого «Пусто, но это поправимо» нет')
     ok(!(await panel(page).getByText('Задать бюджет месяца').count()), 'без записей строки «Задать бюджет месяца» нет — первая трата главнее')
     ok((await first(page).getAttribute('data-clarity-unmask')) === 'true' && (await first(page).locator('[data-clarity-mask]').count()) === 1, 'Clarity: карточка открыта, пример с числом — под маской')
@@ -155,7 +155,7 @@ const updatesRow = async (page) => {
     await declineTour(page)
     await first(page).getByRole('button', { name: 'Посмотреть на примере' }).click()
     await page.waitForTimeout(900)
-    ok(await page.getByText('Демо-режим: показаны примерные данные').isVisible(), '«Посмотреть на примере» — демо включено, плашка видна')
+    ok(await page.getByText('Демо-режим: примерные данные').isVisible(), '«Посмотреть на примере» — демо включено, плашка видна')
     ok(!(await first(page).count()), 'в демо карточки первой траты нет — демо-данные')
     ok(await clarityHas(page, 'empty_demo'), 'Clarity: empty_demo')
     await page.screenshot({ path: path.join(OUT, 'empty-3-demo.png') })
@@ -166,11 +166,11 @@ const updatesRow = async (page) => {
     await page.waitForTimeout(500)
     const st = await store(page)
     ok(st?.state.demoMode === false && st.state.transactions.length === 1, 'своя запись в демо — демо выключено, запись в сторе', { demo: st?.state.demoMode, n: st?.state.transactions?.length })
-    ok(!(await page.getByText('Демо-режим: показаны примерные данные').count()), 'плашки демо больше нет')
+    ok(!(await page.getByText('Демо-режим: примерные данные').count()), 'плашки демо больше нет')
     ok(/Записано|Серия началась/.test(toast) && /Демо выключено/.test(toast) && /Отменить/.test(toast), 'тост записи — с «Отменить» и подстрокой «Демо выключено»', toast)
     ok(await panel(page).getByText('Кафе', { exact: true }).first().isVisible(), 'своя запись видна на Главной: «Кафе»')
     const h = await hero(page)
-    ok(/−\s?120/.test(h) && /Доходы\+\s?0/.test(h), 'баланс — по своей записи (−120, доходов 0), не демо-данные', h)
+    ok(/−\s?120/.test(h) && /Доходы0(?!\d*[1-9])/.test(h), 'баланс — по своей записи (−120, доходов 0), не демо-данные', h)
     await page.screenshot({ path: path.join(OUT, 'empty-4-demo-off.png') })
     ok(page.errs.length === 0, 'ошибок нет', page.errs)
     await ctx.close()
@@ -186,7 +186,7 @@ const updatesRow = async (page) => {
     const st = await store(page)
     ok(st?.state.demoMode === false && st.state.transactions.length === 1 && st.state.transactions[0].amount === 450, 'запись бота в демо — демо выключено, запись в сторе', { demo: st?.state.demoMode, tx: st?.state.transactions })
     ok(/Демо выключено/.test(toast) && /Здесь теперь твои записи/.test(toast), 'тост: «Демо выключено · Здесь теперь твои записи»', toast)
-    ok(!(await page.getByText('Демо-режим: показаны примерные данные').count()) && (await panel(page).getByText('Транспорт', { exact: true }).first().isVisible()), 'плашки демо нет, запись бота видна')
+    ok(!(await page.getByText('Демо-режим: примерные данные').count()) && (await panel(page).getByText('Транспорт', { exact: true }).first().isVisible()), 'плашки демо нет, запись бота видна')
     await page.screenshot({ path: path.join(OUT, 'empty-5-bot-demo-off.png') })
     ok(page.errs.length === 0, 'ошибок нет', page.errs)
     await ctx.close()
@@ -209,12 +209,12 @@ const updatesRow = async (page) => {
     await ctx.close()
   }
 
-  /* 5. Старый пользователь: пусто только в этом периоде — экран как был; «Обновления» со счётчиком. */
+  /* 5. Старый пользователь: пусто только в этом периоде — так и сказано, без демо; «Обновления» со счётчиком. */
   {
     const DAY = 86_400_000
     const blob = JSON.stringify({ state: { transactions: [{ id: 'o1', type: 'expense', amount: 10, categoryId: 'food', date: new Date(Date.now() - 45 * DAY).toISOString(), note: '', currency: 'RUB' }], currency: 'RUB', themeMode: 'dark' }, version: 18 })
     const { ctx, page } = await newApp(browser, { preset: { 'finance-mini-app:v1': blob, 'koshel:onboarded': '1', 'koshel:curAsked': '1', 'koshel:lastVersion': '2.9.0' } })
-    ok(!(await first(page).count()) && (await panel(page).getByText('Пусто, но это поправимо').isVisible()), 'записи есть, период пуст — прежнее «Пусто, но это поправимо»')
+    ok(!(await first(page).count()) && (await panel(page).getByText('За этот период записей нет').isVisible()) && !(await panel(page).getByText(/демо/i).count()), 'записи есть, период пуст — «За этот период записей нет», без демо')
     const upd = await updatesRow(page)
     ok(upd.badge > 0, 'обновившийся с 2.9.0 — счётчик обновлений на месте', upd)
     ok(page.errs.length === 0, 'ошибок нет', page.errs)

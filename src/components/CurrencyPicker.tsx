@@ -103,7 +103,7 @@ function PickerBody({ value, onPick, onClose }: Pick<Props, 'value' | 'onPick' |
 
   return (
     <>
-      <div className="shrink-0 px-4 pb-3">
+      <div className="shrink-0 px-4 pb-2">
         <label className="flex items-center gap-2.5 rounded-2xl bg-surface-sunken px-3.5 py-2.5">
           <Search size={17} strokeWidth={2.2} className="shrink-0 text-ink-subtle" aria-hidden />
           <input
@@ -137,14 +137,15 @@ function PickerBody({ value, onPick, onClose }: Pick<Props, 'value' | 'onPick' |
         </label>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+      {/* pt — место верхней линии карточки: край прокрутки её срезал. */}
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4 pt-1">
         {results ? (
           results.length > 0 ? (
             <Group>{results.slice(0, shown).map(row)}</Group>
           ) : (
             <div className="px-2 pt-8 text-center">
               <div className="text-[15px] font-semibold text-ink">{t('cur.empty', { q: query.trim() })}</div>
-              <div className="caption mt-1.5 leading-snug text-ink-subtle">{t('cur.empty_hint')}</div>
+              <div className="caption mt-1.5 text-balance leading-snug text-ink-subtle">{t('cur.empty_hint')}</div>
             </div>
           )
         ) : (

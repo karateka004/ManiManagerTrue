@@ -67,31 +67,22 @@ export function RangeCalendar({ open, initialStart, initialEnd, onClose, onApply
 
   return (
     <BottomSheet open={open} onClose={onClose} padBottom={8}>
-      <SheetHeader
-        title={t('period.pick')}
-        trailing={
-          <button
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={onClose}
-            className="shrink-0 text-sm font-medium text-ink-subtle active:text-ink-muted"
-          >
-            {t('common.close')}
-          </button>
-        }
-      />
+      <SheetHeader title={t('period.pick')} onClose={onClose} />
 
       {/* Month nav */}
       <div className="flex items-center justify-between px-6 py-1">
         <button
           onClick={() => { hapticSelect(); setMonthDir(-1); setViewMonth((m) => m.subtract(1, 'month')) }}
-          className="flex h-8 w-8 items-center justify-center rounded-full text-ink-subtle active:bg-surface-sunken"
+          aria-label={t('period.prev')}
+          className="relative flex h-8 w-8 items-center justify-center rounded-full text-ink-subtle after:absolute after:-inset-1.5 active:bg-surface-sunken"
         >
           <Chevron dir="left" />
         </button>
         <span className="text-sm font-bold capitalize text-ink">{viewMonth.format('MMMM YYYY')}</span>
         <button
           onClick={() => { hapticSelect(); setMonthDir(1); setViewMonth((m) => m.add(1, 'month')) }}
-          className="flex h-8 w-8 items-center justify-center rounded-full text-ink-subtle active:bg-surface-sunken"
+          aria-label={t('period.next')}
+          className="relative flex h-8 w-8 items-center justify-center rounded-full text-ink-subtle after:absolute after:-inset-1.5 active:bg-surface-sunken"
         >
           <Chevron dir="right" />
         </button>
@@ -168,7 +159,7 @@ export function RangeCalendar({ open, initialStart, initialEnd, onClose, onApply
         </div>
         <button
           onClick={reset}
-          className="mt-2 w-full py-1 text-center text-xs text-ink-subtle active:text-ink-muted"
+          className="mt-1 w-full py-3 text-center text-xs text-ink-subtle active:text-ink-muted"
         >
           {t('period.reset')}
         </button>

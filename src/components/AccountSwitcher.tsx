@@ -45,7 +45,7 @@ export function AccountSwitcher() {
   const shown = account ?? currency
 
   return (
-    <div className="mx-4 mb-1 mt-1 flex flex-wrap gap-1.5">
+    <div className="mx-4 mb-2 mt-1 flex flex-wrap gap-2">
       {accounts.map((c) => (
         <Chip key={c} active={shown === c} onClick={() => { hapticSelect(); setAccount(c) }}>
           <CurrencyFlag code={c} size={16} />
@@ -60,7 +60,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
   return (
     <button
       onClick={onClick}
-      className={`flex items-center gap-1.5 rounded-full py-1 pl-1 pr-3 text-xs font-semibold transition-colors ${
+      className={`relative flex items-center gap-1.5 whitespace-nowrap rounded-full py-1 pl-1 pr-3 text-xs font-semibold transition-colors after:absolute after:-inset-x-1 after:-inset-y-2 ${
         active ? 'bg-ink text-surface-raised' : 'bg-surface-sunken text-ink-muted'
       }`}
     >

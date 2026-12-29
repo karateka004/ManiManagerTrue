@@ -36,7 +36,7 @@ export function ScreenHeader({
       )}
       <div className="min-w-0 flex-1" {...UNMASK}>
         <div className="kicker">{kicker}</div>
-        <div className="mt-0.5 truncate text-2xl font-bold tracking-tight text-ink">{title}</div>
+        <div className="mt-0.5 line-clamp-2 break-words text-2xl font-bold leading-tight tracking-tight text-ink">{title}</div>
       </div>
       {trailing}
     </div>

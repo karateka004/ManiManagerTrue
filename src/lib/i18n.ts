@@ -108,12 +108,13 @@ const DICT: Dict = {
   'period.next': { ru: 'Вперёд', en: 'Forward' },
 
   /* Пустое состояние списка */
-  'empty.title': { ru: 'Пусто, но это поправимо', en: 'Empty — but fixable' },
+  'empty.title': { ru: 'За этот период записей{cur} нет', en: 'No entries{cur} for this period' },
+  'empty.today': { ru: 'Сегодня записей{cur} ещё нет', en: 'No entries{cur} today yet' },
+  'empty.in': { ru: 'в', en: 'in' },
   'empty.text': {
-    ru: 'Добавь первую операцию кнопкой + внизу или просто напиши боту своими словами: «Ушло 300 на кофе» — и здесь появится разбивка по категориям.',
-    en: 'Add your first entry with the + button below, or just text the bot in plain words: “Spent 3 on coffee” — a category breakdown will appear here.',
+    ru: 'Выбери другой период сверху или запиши операцию кнопкой\u00A0«+».',
+    en: 'Pick another period above, or add an entry with\u00A0“+”.',
   },
-  'empty.enable_demo': { ru: 'Включить демо-режим', en: 'Enable demo mode' },
 
   /* Валюта: выбор, перенос записей, подсказка на Главной */
   'cur.title_main': { ru: 'Основная валюта', en: 'Main currency' },
@@ -129,7 +130,7 @@ const DICT: Dict = {
   'home.today_left_label': { ru: 'Можно потратить сегодня', en: 'Left to spend today' },
   'home.today_over_label': { ru: 'Перерасход сегодня', en: 'Over today' },
   'home.month_line': { ru: 'Месяц: {spent} из {budget}', en: 'Month: {spent} of {budget}' },
-  'home.fixed_ahead': { ru: 'впереди платежи на {sum}', en: '{sum} in bills ahead' },
+  'home.fixed_ahead': { ru: 'Впереди платежи на {sum}', en: '{sum} in bills ahead' },
   'home.budget_set': { ru: 'Задать бюджет месяца', en: 'Set a monthly budget' },
   'home.budget_typical': { ru: 'Обычно за месяц уходит около {sum}', en: 'You usually spend about {sum} a month' },
   'home.today_spent': { ru: 'Потрачено {spent} из {perDay}', en: 'Spent {spent} of {perDay}' },
@@ -140,7 +141,7 @@ const DICT: Dict = {
   'home.today_days': { ru: 'ещё {days} дн.', en: '{days} d left' },
 
   /* Плашка демо-режима */
-  'demo.banner': { ru: 'Демо-режим: показаны примерные данные', en: 'Demo mode: sample data shown' },
+  'demo.banner': { ru: 'Демо-режим: примерные\u00A0данные', en: 'Demo mode: sample\u00A0data' },
   // Своя запись выключила демо: тост (бот, «Пора записать») или подстрока тоста записи.
   'demo.off': { ru: 'Демо выключено', en: 'Demo mode is off' },
   'demo.off_sub': { ru: 'Здесь теперь твои записи', en: 'Your own entries are here now' },

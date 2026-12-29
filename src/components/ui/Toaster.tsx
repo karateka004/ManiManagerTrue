@@ -1,3 +1,4 @@
+import { useLayoutEffect, useState, type CSSProperties } from 'react'
 import { Check, Coins, Gift, Link2, RotateCcw } from 'lucide-react'
 import { hideToast, useToast, type Toast } from '../../lib/toast'
 import { hapticTap } from '../../lib/telegram'
@@ -14,19 +15,32 @@ const ICONS: Record<NonNullable<Toast['icon']>, typeof Check> = {
  * Место для тоста — над плавающей панелью вкладок. В светлой теме — тёмная
  * плашка, в тёмной — приподнятая серая (почти белая плашка ночью слепила):
  * она лежит поверх контента и не должна сливаться с карточками под ней.
+ * Поверх открытой шторки — сверху экрана: внизу у неё клавиши и «Записать».
  *
  * Появление и уход — CSS (.toast-in / .toast-out): текст тоста — информация,
  * его нельзя оставить невидимым из-за незапустившейся анимации.
  */
 export function Toaster() {
   const toast = useToast()
+  const id = toast?.id
+  const [top, setTop] = useState(false)
+  // После записи в DOM: «удалить» закрывает шторку и показывает тост одним
+  // обновлением, и при отрисовке она ещё числится открытой. Окна обучения — не шторка:
+  // тост о выходе показывается, пока они ещё уходят, и сверху он закрывал шапку экрана.
+  useLayoutEffect(() => {
+    if (id !== undefined) setTop(!!document.querySelector('[aria-modal="true"]:not(.tour-card)'))
+  }, [id])
   if (!toast) return null
   const Icon = toast.icon ? ICONS[toast.icon] : null
 
   return (
     <div
       className="pointer-events-none fixed inset-x-0 z-[90] flex justify-center px-3"
-      style={{ bottom: 'calc(var(--safe-bottom, 0px) + 86px)' }}
+      style={
+        top
+          ? ({ top: 'calc(var(--safe-top, 0px) + 10px)', '--mo-toast-d': '-14px', '--toast-out-d': '-12px' } as CSSProperties)
+          : { bottom: 'calc(var(--safe-bottom, 0px) + 86px)' }
+      }
       role="status"
       aria-live="polite"
     >
@@ -47,10 +61,11 @@ export function Toaster() {
           </span>
         )}
         <div className="min-w-0 flex-1 py-0.5">
-          <div className="truncate text-[14px] font-semibold leading-snug">{toast.text}</div>
-          {/* Вторая строка переносится (до двух строк), а не режется многоточием: на
-              рубеже серии там название подарка, а на 320–390 px оно пропадало. */}
-          {toast.sub && <div className="line-clamp-2 text-[12px] leading-snug opacity-70">{toast.sub}</div>}
+          {/* Обе строки переносятся, а не режутся многоточием: на 320 px
+              от «Серия началась» оставалось «Серия нач…», а на рубеже серии пропадало
+              название подарка. */}
+          <div className="line-clamp-2 text-[14px] font-semibold leading-snug">{toast.text}</div>
+          {toast.sub && <div className="line-clamp-3 text-[12px] leading-snug opacity-70">{toast.sub}</div>}
         </div>
         {toast.action && (
           <button

@@ -66,24 +66,26 @@ export default function RemindNudge() {
   return (
     <div className="card tab-enter mx-4 mb-3 p-4">
       <div className="flex items-start gap-3">
-        <BellRing size={22} strokeWidth={2} className="mt-0.5 shrink-0 text-ink-subtle" aria-hidden />
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-500/[.14] text-brand-600 dark:text-brand-300">
+          <BellRing size={20} strokeWidth={2.2} aria-hidden />
+        </span>
         <div className="min-w-0 flex-1">
           <div className="text-[15px] font-bold leading-snug text-ink">{t('remind.nudge_title')}</div>
-          <p className="mt-1 text-[13px] leading-snug text-ink-muted">{t('remind.nudge_text')}</p>
+          <p className="mt-1 text-[13px] leading-snug text-ink-muted [text-wrap:pretty]">{t('remind.nudge_text')}</p>
         </div>
       </div>
-      <div className="mt-3.5 flex gap-2">
+      <div className="mt-3.5 flex flex-wrap gap-2">
         <button
           type="button"
           onClick={() => void yes()}
-          className="press flex-1 rounded-full bg-brand-500 px-3 py-2.5 text-[14px] font-bold text-white"
+          className="press flex-[1_1_40%] rounded-full bg-brand-500 px-3 py-2.5 text-[14px] font-bold text-white"
         >
           {t('remind.nudge_yes')}
         </button>
         <button
           type="button"
           onClick={no}
-          className="press flex-1 rounded-full bg-surface-sunken px-3 py-2.5 text-[14px] font-bold text-ink"
+          className="press flex-[1_1_40%] rounded-full bg-surface-sunken px-3 py-2.5 text-[14px] font-bold text-ink"
         >
           {t('remind.nudge_no')}
         </button>

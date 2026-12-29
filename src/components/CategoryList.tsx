@@ -10,9 +10,9 @@ import {
   type BudgetStatus,
   type Transaction,
 } from '../store/transactions'
-import { formatMoney, formatShortDate } from '../lib/format'
+import { dayjs, formatMoney, formatShortDate } from '../lib/format'
 import { opsWord, useCatName, useT } from '../lib/i18n'
-import type { Currency } from '../lib/currencies'
+import { getCurrency, type Currency } from '../lib/currencies'
 import { hapticTap, hapticSelect } from '../lib/telegram'
 import { CategoryIcon } from './icons/CategoryIcon'
 import { Reveal } from './ui/Reveal'
@@ -219,19 +219,20 @@ const CategoryRow = memo(function CategoryRow({
           <CategoryIcon id={cat.icon} size={20} />
         </span>
         <span className="row-main flex-col items-stretch gap-1">
-          <span className="flex items-baseline justify-between gap-3">
-            <span className="truncate text-[15px] font-semibold text-ink">{catName(cat.categoryId, cat.name)}</span>
-            <span className="shrink-0 text-[15px] font-semibold tabular-nums text-ink">
+          {/* Не влезли рядом (320 px, крупный шрифт) — сумма и лимит уходят на свою строку целиком. */}
+          <span className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <span className="line-clamp-2 min-w-0 break-words text-[15px] font-semibold text-ink">{catName(cat.categoryId, cat.name)}</span>
+            <span className="ml-auto shrink-0 whitespace-nowrap text-[15px] font-semibold tabular-nums text-ink">
               {cat.kind === 'income' ? '+' : ''}
               {formatMoney(cat.amount, cat.currency).replace('−', '')}
             </span>
           </span>
-          <span className="flex items-baseline justify-between gap-3">
-            <span className="caption-sm tabular-nums text-ink-subtle">
+          <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+            <span className="caption-sm whitespace-nowrap tabular-nums text-ink-subtle">
               {cat.count} {opsWord(lang, cat.count)} · {cat.pct.toFixed(0)}%
             </span>
             {budget && (
-              <span className={`caption-sm shrink-0 tabular-nums ${limitTone}`}>
+              <span className={`caption-sm whitespace-nowrap tabular-nums ${limitTone}`}>
                 {tr('cat.limit_line', {
                   limit: formatMoney(budget.limit, currency),
                   pct: Math.round(budget.ratio * 100),
@@ -300,20 +301,21 @@ function RowTransactions({
   }
 
   return (
-    <div className="bg-surface-sunken/50 pb-1 pl-[68px] pr-2">
+    <div className="bg-surface-sunken/50 pb-1 pl-4 pr-2 min-[360px]:pl-[68px]">
       {transactions.map((t) => (
         <div key={t.id} className="flex items-center gap-2 border-t border-hairline first:border-t-0">
           <button
             type="button"
             onClick={() => { hapticSelect(); onEditTx(t) }}
-            className="flex min-w-0 flex-1 items-center justify-between gap-3 py-2.5 text-left active:opacity-60"
+            className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-2.5 text-left active:opacity-60"
             aria-label={tr('common.edit')}
           >
-            <span className="min-w-0">
+            {/* Заметке — не уже 7,5rem: рядом с крупной суммой она сжималась в столбик по две буквы. */}
+            <span className="min-w-0 flex-[1_1_7.5rem]">
               <span className="note-full text-[14px] leading-snug text-ink" {...MASK}>{t.note || formatShortDate(t.date)}</span>
               {t.note && <span className="caption-sm block text-ink-subtle">{formatShortDate(t.date)}</span>}
             </span>
-            <span className="shrink-0 text-[14px] font-semibold tabular-nums text-ink">
+            <span className="ml-auto shrink-0 whitespace-nowrap text-[14px] font-semibold tabular-nums text-ink">
               {cat.kind === 'income' ? '+' : ''}
               {formatMoney(t.amount, t.currency ?? currency).replace('−', '')}
             </span>
@@ -324,7 +326,7 @@ function RowTransactions({
               e.stopPropagation()
               remove(t)
             }}
-            className="press flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-subtle active:text-expense"
+            className="press relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-subtle after:absolute after:-inset-1.5 active:text-expense"
             aria-label={tr('common.delete')}
           >
             <X size={15} strokeWidth={2.4} />
@@ -336,27 +338,23 @@ function RowTransactions({
 }
 
 /**
- * Пусто за период (записи есть, но не в нём; или демо). Без большой иконки в
- * круге — картинка без цифр ничего не сообщает. Главное действие здесь — «+» в
- * нижней панели, поэтому кнопка демо — второстепенная и нейтральная. У кого
- * записей нет совсем — свой экран (home/FirstRecord).
+ * Пусто за период или по выбранной валюте (записи есть, но не здесь; или демо).
+ * Говорим только это: «добавь первую» и демо человеку с историей — неправда. Без
+ * большой иконки в круге — картинка без цифр ничего не сообщает. У кого записей
+ * нет совсем — свой экран (home/FirstRecord).
  */
 function EmptyState() {
-  const setDemoMode = useStore((s) => s.setDemoMode)
+  const today = useStore((s) => s.period.mode === 'day' && dayjs(s.period.anchor).isSame(dayjs(), 'day'))
+  const account = useStore((s) => s.account)
   const t = useT()
 
   return (
     <div className="px-4 pb-28 pt-2">
       <div className="card px-5 py-6">
-        <h3 className="text-[17px] font-bold text-ink">{t('empty.title')}</h3>
-        <p className="mt-1.5 text-[14px] leading-relaxed text-ink-muted">{t('empty.text')}</p>
-        <button
-          type="button"
-          onClick={() => { hapticTap(); setDemoMode(true) }}
-          className="mt-4 rounded-full bg-surface-sunken px-4 py-2.5 text-[14px] font-semibold text-ink transition-transform active:scale-95"
-        >
-          {t('empty.enable_demo')}
-        </button>
+        <h3 className="text-balance text-[17px] font-bold text-ink">
+          {t(today ? 'empty.today' : 'empty.title', { cur: account ? ` ${t('empty.in')}\u00A0${getCurrency(account).symbol}` : '' })}
+        </h3>
+        <p className="mt-1.5 text-pretty text-[14px] leading-relaxed text-ink-muted">{t('empty.text')}</p>
       </div>
     </div>
   )

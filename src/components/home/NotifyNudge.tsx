@@ -13,7 +13,7 @@ import { clarityEvent } from '../../lib/clarity'
 const TEXT = {
   ru: {
     title: 'Присылать итог недели?',
-    text: 'Раз в воскресенье\u00A0— сколько записал и на что ушло больше всего.',
+    text: 'По воскресеньям\u00A0— сколько записал и на что ушло больше всего.',
     yes: 'Присылать',
     close: 'Скрыть',
     done: 'Готово\u00A0— пришлю в воскресенье',
@@ -22,7 +22,7 @@ const TEXT = {
   },
   en: {
     title: 'Get a weekly summary?',
-    text: 'Once a week, on Sunday: how much you logged and where most of it went.',
+    text: 'On Sundays: how much you logged and where most of it went.',
     yes: 'Send it',
     close: 'Hide',
     done: 'Done\u00A0— see you on Sunday',

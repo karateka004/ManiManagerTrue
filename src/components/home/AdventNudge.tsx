@@ -5,8 +5,8 @@ import { season } from '../../lib/season'
 
 /** Тексты карточки — здесь же (ленивый чанк), не в общем словаре. */
 const TEXT = {
-  ru: { title: 'Окошко адвента ждёт', sub: (d: number) => `${d} декабря — открой подарок на «Прогрессе»` },
-  en: { title: 'An advent window is waiting', sub: (d: number) => `December ${d} — open your gift on Progress` },
+  ru: { title: 'Окошко адвента ждёт', sub: (d: number) => `${d} декабря\u00A0— открой подарок на «Прогрессе»` },
+  en: { title: 'An advent window is waiting', sub: (d: number) => `December ${d}\u00A0— open your gift on Progress` },
 }
 
 /**

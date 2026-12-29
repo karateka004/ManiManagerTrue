@@ -1,14 +1,15 @@
 import { useStore, selectTotalsByCurrency, type PeriodMode } from '../store/transactions'
 import { AnimatedMoney } from './ui/Odometer'
 import { useHeroSkin } from '../lib/useHeroSkin'
-import type { PointerEvent as ReactPointerEvent } from 'react'
+import { useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
 import { useT } from '../lib/i18n'
 import { sumIn, useRates } from '../lib/rates'
-import { formatShortDate } from '../lib/format'
+import { formatMoney, formatShortDate } from '../lib/format'
 import type { Currency } from '../lib/currencies'
 import { hapticTap } from '../lib/telegram'
 import { clarityEvent } from '../lib/clarity'
 import { useShownCurrency } from '../lib/shownCurrency'
+import { useTabActive } from '../lib/tabActive'
 
 /** Подпись баланса под выбранный период (значение и так считается по периоду). */
 export const BALANCE_LABEL: Record<PeriodMode, string> = {
@@ -94,7 +95,7 @@ export function BalanceCard({ onTap, onReconcile }: { onTap?: () => void; onReco
                   onReconcile(entries[0][0])
                 }}
                 onKeyDown={(e) => e.stopPropagation()}
-                className="press -mr-2 -mt-1 rounded-full bg-white/[.14] px-3 py-1 text-[12px] font-bold text-white"
+                className="press relative -mr-2 -mt-1 shrink-0 rounded-full bg-white/[.14] px-3 py-1 text-[12px] font-bold text-white after:absolute after:-inset-2.5"
               >
                 {t('balance.reconcile')}
               </button>
@@ -106,16 +107,8 @@ export function BalanceCard({ onTap, onReconcile }: { onTap?: () => void; onReco
             <>
               {/* Цифры-барабаны: добавил операцию или пролистал месяц — сумма
                   прокручивается к новой. */}
-              <div className="mt-1 text-display-lg text-white">
-                {/* sign только для минуса: formatMoney без него печатает модуль,
-                    и перерасход за месяц выглядел как «плюс» той же суммы. */}
-                <AnimatedMoney value={entries[0][1].balance} currency={entries[0][0]} sign={entries[0][1].balance < 0} />
-              </div>
-              <div className="mt-4 flex items-center gap-4">
-                <Stat label={t('common.income')} amount={entries[0][1].income} currency={entries[0][0]} positive />
-                <div className="h-8 w-px bg-white/20" />
-                <Stat label={t('common.expense')} amount={entries[0][1].expense} currency={entries[0][0]} />
-              </div>
+              <BigBalance value={entries[0][1].balance} currency={entries[0][0]} />
+              <Stats totals={entries[0][1]} currency={entries[0][0]} />
             </>
           ) : (
             /* Несколько валют — стопка строк */
@@ -123,17 +116,13 @@ export function BalanceCard({ onTap, onReconcile }: { onTap?: () => void; onReco
               {entries.map(([cur, totals], i) => (
                 <div key={cur}>
                   {i > 0 && <div className="mb-3 border-t border-white/10" />}
-                  <div className="flex items-baseline justify-between">
+                  <div className="flex items-baseline justify-between gap-3">
                     <span className="caption-sm text-white/60">{cur}</span>
                     <span className="tabular text-lg font-bold text-white">
                       <AnimatedMoney value={totals.balance} currency={cur} sign={totals.balance < 0} />
                     </span>
                   </div>
-                  <div className="mt-1.5 flex items-center gap-3">
-                    <Stat label={t('common.income')} amount={totals.income} currency={cur} positive compact />
-                    <div className="h-6 w-px bg-white/20" />
-                    <Stat label={t('common.expense')} amount={totals.expense} currency={cur} compact />
-                  </div>
+                  <Stats totals={totals} currency={cur} compact />
                 </div>
               ))}
             </div>
@@ -176,24 +165,60 @@ function TotalInMain({
   )
 }
 
-function Stat({
-  label,
-  amount,
-  currency,
-  positive,
-  compact,
-}: {
-  label: string
-  amount: number
-  currency: Currency
-  positive?: boolean
-  compact?: boolean
-}) {
+/**
+ * Главная сумма. Длинная («−1 234 567,89 ₽»), узкий экран или крупный шрифт в системе —
+ * кегль меньше ровно настолько, чтобы она встала в карточку: край карточки резал последние цифры.
+ */
+function BigBalance({ value, currency }: { value: number; currency: Currency }) {
+  const box = useRef<HTMLDivElement>(null)
+  // Скрытую вкладку не мерим: замер внутри неё форсирует её раскладку.
+  const active = useTabActive()
+  // Цифры одной ширины — при той же длине мерить заново незачем.
+  const length = formatMoney(value, currency, { sign: value < 0 }).length
+  useLayoutEffect(() => {
+    const el = box.current
+    const line = el?.firstElementChild as HTMLElement | null
+    if (!el || !line || !active) return
+    const fit = () => {
+      line.style.fontSize = ''
+      const k = el.clientWidth / el.scrollWidth
+      if (k < 1) line.style.fontSize = `${Math.floor(k * 100) / 100}em`
+    }
+    fit()
+    window.addEventListener('resize', fit)
+    return () => window.removeEventListener('resize', fit)
+  }, [length, currency, active])
   return (
-    <div>
+    <div ref={box} className="mt-1 text-display-lg text-white">
+      <div>
+        {/* sign только для минуса: formatMoney без него печатает модуль,
+            и перерасход за месяц выглядел как «плюс» той же суммы. */}
+        <AnimatedMoney value={value} currency={currency} sign={value < 0} />
+      </div>
+    </div>
+  )
+}
+
+/** Доходы и расходы рядом; не влезли — друг под другом. Черта — левый край столбца, у первого в строке её срезает край. */
+function Stats({ totals, currency, compact }: { totals: { income: number; expense: number }; currency: Currency; compact?: boolean }) {
+  const t = useT()
+  return (
+    <div className={`overflow-hidden ${compact ? 'mt-1.5' : 'mt-4'}`}>
+      <div className={`flex flex-wrap gap-y-2.5 ${compact ? '-ml-[13px]' : '-ml-[17px]'}`}>
+        <Stat label={t('common.income')} amount={totals.income} sign="+" currency={currency} compact={compact} />
+        <Stat label={t('common.expense')} amount={totals.expense} sign="−" currency={currency} compact={compact} />
+      </div>
+    </div>
+  )
+}
+
+function Stat({ label, amount, sign, currency, compact }: { label: string; amount: number; sign: string; currency: Currency; compact?: boolean }) {
+  return (
+    <div className={`border-l border-white/20 ${compact ? 'px-3' : 'px-4'}`}>
       <div className={`text-white/65 ${compact ? 'caption-sm' : 'caption'}`}>{label}</div>
-      <div className={`tabular font-bold ${compact ? 'text-xs' : 'text-sm'} ${positive ? 'text-white' : 'text-white/95'}`}>
-        {positive ? '+ ' : '− '}
+      <div className={`tabular whitespace-nowrap font-bold text-white ${compact ? 'text-xs' : 'text-sm'}`}>
+        {/* Знак с суммой — одной строкой; у нуля знака нет. */}
+        {amount !== 0 && `${sign}\u00A0`}
         <AnimatedMoney value={Math.abs(amount)} currency={currency} />
       </div>
     </div>

@@ -128,18 +128,23 @@ export function BudgetBlock({ onOpen }: { onOpen: (tab: PlanTab) => void }) {
                 : t('home.today_spent_only', { spent: money(spentToday) })}
           </div>
 
-          {/* Полоса месяца: дневной лимит без неё — число без контекста. */}
-          <div className="mt-3.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken">
+          {/* Полоса месяца: дневной лимит без неё — число без контекста. Подпись — над полосой:
+              под «Потрачено 0 ₽» та читалась как «сегодня», и полная — как поломка. */}
+          <div className="caption-sm mt-4 text-balance tabular-nums text-ink-subtle">
+            {t('home.month_line', { spent: money(spentMonth), budget: money(budget) })}
+          </div>
+          <div className="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken">
             <div
               className={`fill-x h-full rounded-full transition-[transform,background-color] duration-500 ${monthOver ? 'bg-expense' : 'bg-income'}`}
               style={{ transform: `translateX(${(monthRatio - 1) * 100}%)` }}
             />
           </div>
-          <div className="caption-sm mt-1.5 tabular-nums text-ink-subtle">
-            {t('home.month_line', { spent: money(spentMonth), budget: money(budget) })}
-            {/* «Можно сегодня» уже без аренды и подписок, что ещё спишутся. */}
-            {allowance.fixedAhead > 0 && <span data-fixed-ahead> · {t('home.fixed_ahead', { sum: money(allowance.fixedAhead) })}</span>}
-          </div>
+          {/* «Можно сегодня» уже без аренды и подписок, что ещё спишутся. */}
+          {allowance.fixedAhead > 0 && (
+            <div data-fixed-ahead className="caption-sm mt-1.5 text-balance tabular-nums text-ink-subtle">
+              {t('home.fixed_ahead', { sum: money(allowance.fixedAhead) })}
+            </div>
+          )}
         </button>
 
         <div className="grouped border-t border-hairline">
@@ -151,7 +156,7 @@ export function BudgetBlock({ onOpen }: { onOpen: (tab: PlanTab) => void }) {
   )
 }
 
-/** Категории, вышедшие за лимит (или подошедшие к нему), — строкой, а не тревожной плашкой. */
+/** Категории, вышедшие за лимит, и отдельно — подошедшие к нему: строками, а не тревожной плашкой. */
 function OverLimits() {
   const exceeded = useStore(selectExceededBudgets)
   const currency = useStore(selectAnalyticsCurrency)
@@ -159,27 +164,32 @@ function OverLimits() {
   const catName = useCatName()
   if (exceeded.length === 0) return null
 
-  const over = exceeded.some((b) => b.level === 'over')
   const list = [...exceeded].sort((a, b) => b.ratio - a.ratio)
+  const groups = [
+    { over: true, items: list.filter((b) => b.level === 'over') },
+    { over: false, items: list.filter((b) => b.level !== 'over') },
+  ].filter((g) => g.items.length > 0)
 
   return (
     <div className="row">
-      <div className="row-main flex-col items-stretch gap-0.5">
-        <span className={`caption ${over ? 'text-expense-deep dark:text-expense' : 'text-ink-muted'}`}>
-          {over ? t('budget.exceeded') : t('budget.near')}
-        </span>
-        <span className="text-[13px] leading-relaxed text-ink">
-          {list.slice(0, 3).map((b, i) => (
-            <span key={b.categoryId}>
-              {i > 0 && <span className="text-ink-subtle"> · </span>}
-              <span className="font-semibold">{catName(b.categoryId, b.name)}</span>{' '}
-              <span className="tabular-nums text-ink-muted">
-                {formatMoney(b.spent, currency)} / {formatMoney(b.limit, currency)}
-              </span>
+      <div className="row-main flex-col items-stretch gap-2.5">
+        {groups.map(({ over, items }) => (
+          <div key={String(over)} data-limits={over ? 'over' : 'near'}>
+            <span className={`caption block ${over ? 'text-expense-deep dark:text-expense' : 'text-ink-muted'}`}>
+              {t(over ? 'budget.exceeded' : 'budget.near')}
             </span>
-          ))}
-          {list.length > 3 && <span className="text-ink-subtle"> · {t('budget.and_more', { n: list.length - 3 })}</span>}
-        </span>
+            {/* Категория — строкой: сумма и лимит не рвутся посреди дроби, а не влезли — уходят вниз целиком. */}
+            {items.slice(0, 3).map((b) => (
+              <span key={b.categoryId} className="mt-1 flex flex-wrap items-baseline justify-between gap-x-3 text-[13px] leading-snug text-ink">
+                <span className="min-w-0 break-words font-semibold">{catName(b.categoryId, b.name)}</span>
+                <span className="whitespace-nowrap tabular-nums text-ink-muted">
+                  {formatMoney(b.spent, currency)} / {formatMoney(b.limit, currency)}
+                </span>
+              </span>
+            ))}
+            {items.length > 3 && <span className="caption-sm mt-1 block text-ink-subtle">{t('budget.and_more', { n: items.length - 3 })}</span>}
+          </div>
+        ))}
       </div>
     </div>
   )
@@ -212,14 +222,14 @@ function PlanLinks({ onOpen, hideIfEmpty }: { onOpen: (tab: PlanTab) => void; hi
 
   return (
     <div className="row">
-      <div className="row-main gap-0 py-2.5">
+      <div className="row-main flex-wrap gap-0 py-2.5">
         {links.map((l, i) => (
           <span key={l.tab} className="flex items-center">
             {i > 0 && <span className="px-2 text-ink-subtle">·</span>}
             <button
               type="button"
               onClick={() => onOpen(l.tab)}
-              className="press caption rounded-md py-1 text-ink-muted transition-colors active:text-ink"
+              className="press caption relative whitespace-nowrap rounded-md py-1 text-ink-muted transition-colors after:absolute after:-inset-x-2 after:-inset-y-2.5 active:text-ink"
             >
               {l.label}
               {l.value && <span className="ml-1 font-semibold tabular-nums text-ink">{l.value}</span>}

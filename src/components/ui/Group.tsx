@@ -103,7 +103,7 @@ export function Row({
       {lead ?? (icon && <span className="mr-3 flex w-5 shrink-0 justify-center text-ink-subtle">{icon}</span>)}
       <span className="row-main">
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] font-semibold leading-snug text-ink">{title}</span>
+          <span className="line-clamp-2 break-words text-[15px] font-semibold leading-snug text-ink">{title}</span>
           {subtitle && (
             <span className={clsx('caption mt-0.5 block text-ink-subtle', wrap ? 'leading-snug' : 'truncate')}>{subtitle}</span>
           )}

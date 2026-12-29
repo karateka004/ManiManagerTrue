@@ -10,8 +10,8 @@ addDict({
   /* Настройки */
   'remind.nudge_title': { ru: 'Напоминать вечером?', en: 'Evening reminders?' },
   'remind.nudge_text': {
-    ru: 'В день без записей бот напишет вечером одно сообщение — ответить можно прямо в чате. Telegram спросит разрешение.',
-    en: 'On days with no entries, the bot sends one evening message — you can reply right in the chat. Telegram will ask for permission.',
+    ru: 'В день без записей бот напишет вечером одно сообщение\u00A0— ответить можно прямо в чате. Telegram спросит разрешение.',
+    en: 'On days with no entries, the bot sends one evening message\u00A0— you can reply right in the chat. Telegram will ask for permission.',
   },
   'remind.nudge_yes': { ru: 'Напоминать', en: 'Remind me' },
   'remind.nudge_no': { ru: 'Не нужно', en: 'No thanks' },

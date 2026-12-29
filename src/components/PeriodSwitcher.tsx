@@ -1,5 +1,5 @@
 import { lazy, Suspense, useRef, useState } from 'react'
-import { ChevronLeft, ChevronRight, MoreHorizontal, Check } from 'lucide-react'
+import { ChevronDown, ChevronLeft, ChevronRight, MoreHorizontal, Check } from 'lucide-react'
 import { useStore, periodLabel, type PeriodMode } from '../store/transactions'
 import { dayjs } from '../lib/format'
 import { useT } from '../lib/i18n'
@@ -62,6 +62,21 @@ export function PeriodSwitcher() {
     setPeriodMode(id)
   }
 
+  const arrow = (dir: -1 | 1) => (
+    <button
+      onClick={() => {
+        hapticSelect()
+        setShiftDir(dir)
+        shiftPeriod(dir)
+      }}
+      disabled={dir > 0 && isCurrent}
+      className="relative flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-ink-subtle transition-colors after:absolute after:-inset-1.5 active:bg-surface-sunken disabled:opacity-20"
+      aria-label={tr(dir < 0 ? 'period.prev' : 'period.next')}
+    >
+      {dir < 0 ? <ChevronLeft size={18} strokeWidth={2.5} /> : <ChevronRight size={18} strokeWidth={2.5} />}
+    </button>
+  )
+
   return (
     <div className="px-4 pt-1">
       {/* Сегмент: 3 основных чипа + «⋯»-меню. Плашка одна и ездит (SegTrack) —
@@ -75,7 +90,7 @@ export function PeriodSwitcher() {
               key={t.id}
               onClick={() => selectPrimary(t.id)}
               aria-pressed={active}
-              className={`seg-item py-1.5 text-xs ${active ? 'seg-on' : 'text-ink-subtle'}`}
+              className={`seg-item py-1.5 text-xs ${active ? 'seg-on' : ''}`}
             >
               {tr(t.label)}
             </button>
@@ -87,7 +102,7 @@ export function PeriodSwitcher() {
           onClick={() => { hapticSelect(); setMenuOpen((v) => !v) }}
           aria-label={tr('period.more')}
           aria-expanded={menuOpen}
-          className={`seg-item flex flex-none items-center justify-center px-3 py-1.5 ${moreActive ? 'seg-on' : 'text-ink-subtle'}`}
+          className={`seg-item flex flex-none items-center justify-center px-3 py-1.5 ${moreActive ? 'seg-on' : ''}`}
         >
           <MoreHorizontal size={16} strokeWidth={2.5} />
         </button>
@@ -106,22 +121,9 @@ export function PeriodSwitcher() {
         )}
       </SegTrack>
 
-      {/* Label + arrows */}
-      <div className="mt-2 flex items-center justify-between px-1">
-        <button
-          onClick={() => {
-            if (!arrows) return
-            hapticSelect()
-            setShiftDir(-1)
-            shiftPeriod(-1)
-          }}
-          disabled={!arrows}
-          className="flex h-8 w-8 items-center justify-center rounded-full text-ink-subtle transition-colors active:bg-surface-sunken disabled:opacity-0"
-          aria-label={tr('period.prev')}
-        >
-          <Chevron dir="left" />
-        </button>
-
+      {/* Подпись и стрелки; у «всего времени» и своего периода листать нечего — стрелок нет. */}
+      <div className="my-2 flex min-h-8 items-center px-1">
+        {arrows && arrow(-1)}
         <button
           onClick={() => {
             if (period.mode === 'range' || period.mode === 'all') {
@@ -129,36 +131,22 @@ export function PeriodSwitcher() {
               setCalendarOpen(true)
             }
           }}
-          className="min-w-0 flex-1 px-2"
+          className="relative min-w-0 flex-1 px-2 after:absolute after:-inset-y-2.5 after:inset-x-0"
         >
           {/* Подпись периода въезжает с той стороны, куда листали. CSS, а не
               framer initial:opacity — подпись не может остаться невидимой. */}
           <div
             key={label}
-            className={`truncate text-center text-base font-bold tracking-tight text-ink ${
+            className={`flex items-center justify-center gap-1 text-base font-bold tracking-tight text-ink ${
               shiftDir > 0 ? 'tab-in-r' : shiftDir < 0 ? 'tab-in-l' : 'tab-enter'
             }`}
           >
-            {label}
-            {(period.mode === 'range' || period.mode === 'all') && (
-              <span className="ml-1 align-middle text-ink-subtle">⌄</span>
-            )}
+            <span className="truncate">{label}</span>
+            {!arrows && <ChevronDown size={16} strokeWidth={2.5} className="shrink-0 text-ink-subtle" aria-hidden />}
           </div>
         </button>
 
-        <button
-          onClick={() => {
-            if (!arrows || isCurrent) return
-            hapticSelect()
-            setShiftDir(1)
-            shiftPeriod(1)
-          }}
-          disabled={!arrows || isCurrent}
-          className="flex h-8 w-8 items-center justify-center rounded-full text-ink-subtle transition-colors active:bg-surface-sunken disabled:opacity-20"
-          aria-label={tr('period.next')}
-        >
-          <Chevron dir="right" />
-        </button>
+        {arrows && arrow(1)}
       </div>
 
       {seenCalendar.current && (
@@ -181,14 +169,6 @@ export function PeriodSwitcher() {
         </Suspense>
       )}
     </div>
-  )
-}
-
-function Chevron({ dir }: { dir: 'left' | 'right' }) {
-  return dir === 'left' ? (
-    <ChevronLeft size={18} strokeWidth={2.5} />
-  ) : (
-    <ChevronRight size={18} strokeWidth={2.5} />
   )
 }
 

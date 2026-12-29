@@ -11,7 +11,7 @@ const TEXT = {
     text: 'Какая была последняя покупка? Запиши её\u00A0— и\u00A0здесь появится картина месяца.',
     add: 'Записать первую трату',
     bot: 'Написать боту',
-    botHint: 'Например: «Ушло 300 на\u00A0кофе»',
+    botHint: 'Например: «Ушло\u00A0300 на\u00A0кофе»',
     demo: 'Посмотреть на примере',
   },
   en: {
@@ -65,9 +65,10 @@ export default function FirstRecord({ onAdd }: { onAdd: () => void }) {
           type="button"
           onClick={add}
           data-add-from="empty"
-          className="press-soft mt-3.5 flex w-full items-center justify-center gap-2 rounded-full bg-brand-500 px-4 py-3 text-[15px] font-bold text-white"
+          className="press-soft mt-3.5 flex w-full items-center justify-center gap-2 rounded-full bg-brand-500 px-2 py-3 text-[15px] font-bold leading-tight text-white"
         >
-          <Plus size={18} strokeWidth={2.8} aria-hidden />
+          {/* Уже 360 px — без «+»: с крупным шрифтом надпись ломалась, и он уезжал к краю. */}
+          <Plus size={18} strokeWidth={2.8} className="hidden shrink-0 min-[360px]:block" aria-hidden />
           {t.add}
         </button>
         {tg.isInTelegram && (
@@ -80,7 +81,7 @@ export default function FirstRecord({ onAdd }: { onAdd: () => void }) {
               <Send size={16} strokeWidth={2.4} className="text-ink-muted" aria-hidden />
               {t.bot}
             </button>
-            <p className="caption mt-1.5 text-center text-ink-subtle" {...MASK}>
+            <p className="caption mt-1.5 text-balance text-center text-ink-subtle" {...MASK}>
               {t.botHint}
             </p>
           </>

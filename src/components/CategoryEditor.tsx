@@ -8,7 +8,7 @@ import { CategoryIcon } from './icons/CategoryIcon'
 import { ICON_KEYS, ICON_GROUPS } from './icons/categoryIconsMore'
 import { useT } from '../lib/i18n'
 import '../lib/dict/entry'
-import { hapticSelect, hapticNotify, hapticTap, confirmAction } from '../lib/telegram'
+import { hapticSelect, hapticNotify, confirmAction } from '../lib/telegram'
 
 interface Props {
   open: boolean
@@ -65,20 +65,8 @@ export function CategoryEditor({ open, editing, defaultKind = 'expense', onClose
   }
 
   return (
-    <BottomSheet open={open} onClose={onClose} z={60} padBottom={0}>
-      <SheetHeader
-        title={editing ? t('cat.edit') : t('cat.new')}
-        className="px-6"
-        trailing={
-          <button
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={onClose}
-            className="shrink-0 text-sm font-medium text-ink-subtle active:text-ink-muted"
-          >
-            {t('common.cancel')}
-          </button>
-        }
-      />
+    <BottomSheet open={open} onClose={onClose} z={60} padBottom={null}>
+      <SheetHeader title={editing ? t('cat.edit') : t('cat.new')} className="px-6" onClose={onClose} />
 
       {/* Preview */}
       <div className="flex flex-col items-center gap-2 px-6 pb-2 pt-1">
@@ -89,7 +77,7 @@ export function CategoryEditor({ open, editing, defaultKind = 'expense', onClose
         >
           <CategoryIcon id={icon} size={32} />
         </div>
-        <span className="text-sm font-semibold text-ink">{name.trim() || t('cat.untitled')}</span>
+        <span className="max-w-full break-words text-center text-sm font-semibold text-ink">{name.trim() || t('cat.untitled')}</span>
       </div>
 
       {/* Name */}
@@ -172,8 +160,12 @@ export function CategoryEditor({ open, editing, defaultKind = 'expense', onClose
         </div>
       </div>
 
-      {/* Actions */}
-      <div className="px-4 pb-4 pt-1">
+      {/* Кнопка держится за низ листа: иконок под две тысячи пикселей, и до неё
+          приходилось пролистывать их все. */}
+      <div
+        className="sticky bottom-0 z-10 border-t border-hairline bg-surface-raised px-4 pt-3"
+        style={{ paddingBottom: 'calc(var(--safe-bottom, 0px) + 12px)' }}
+      >
         <button
           onClick={save}
           disabled={!canSave}
@@ -186,17 +178,9 @@ export function CategoryEditor({ open, editing, defaultKind = 'expense', onClose
         {editing && (
           <button
             onClick={handleRemove}
-            className="mt-2 w-full rounded-full py-3 text-sm font-semibold text-expense-deep dark:text-expense-soft active:bg-expense-soft/50"
+            className="mt-1 w-full rounded-full py-3 text-sm font-semibold text-expense-deep dark:text-expense-soft active:bg-expense-soft/50"
           >
             {t('cat.delete')}
-          </button>
-        )}
-        {!editing && (
-          <button
-            onClick={() => { hapticTap(); onClose() }}
-            className="mt-2 w-full py-2 text-center text-xs text-ink-subtle"
-          >
-            {t('common.close')}
           </button>
         )}
       </div>
