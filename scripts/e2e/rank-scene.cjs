@@ -57,7 +57,8 @@ const settled = (page) => page.evaluate(() => {
   const see = (s) => [...document.querySelectorAll(s)].every((e) => getComputedStyle(e).opacity === '1')
   return Math.abs(seat.x - body.x) < 1 && Math.abs(seat.width - body.width) < 1 && see('.rs-in, .rs-face, .rs-num, .rs-plate') &&
     document.querySelectorAll('.rs-l').length === 1 && !q('.rs-skip') && !q('.rs-foot').hasAttribute('inert') &&
-    ![...document.querySelectorAll('.rs *')].some((e) => e.getAnimations().length)
+    // Своё тихое движение знака (лучи, спутник — .rs-part) остаётся и в итоге.
+    ![...document.querySelectorAll('.rs *:not(.rs-part)')].some((e) => e.getAnimations().length)
 })
 
 ;(async () => {
