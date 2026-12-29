@@ -626,7 +626,7 @@ LOW/AVERAGE Android; WebKit `url()` в `backdrop-filter` не рисует (bugs
   центру, камера стоит) → `promo/media/` → коммит → адрес в `channel.ts`.
   **Пост 3.0 (29.12.2026)** — без ffmpeg: `vite preview --port 4180` → `node promo/capture-scenes.cjs` (сцены рангов) и `node promo/capture-progress.cjs`
   (хаб, «Путь», Магазин, рейтинг; оба по кадрам, время анимаций ставим сами) → `node promo/render-progress.cjs` (`progress.html`: canvas → WebCodecs в
-  системном Chrome → свой mp4 с `moov` впереди; `--stills 0,3.2` — кадры на проверку). `LAUNCH_ID` не трогали: выкладывает владелец из `/post`.
+  системном Chrome → свой mp4 с `moov` впереди; `--stills 0,3.2` — кадры на проверку). Выложен разово кроном (`LAUNCH_ID` 3.0.0) по слову владельца 29–30.12.2026.
 - **База (KV) — отчёт и мусор** (`storage.ts`): `/storage` у владельца (и один раз после выката) —
   ключи по семействам `FAMILIES`; кнопка «Удалить мусор» удаляет ТОЛЬКО короткоживущие ключи без
   срока (семейства с `ttl`) и пустые очереди бота без статистики. Незнакомые ключи — показать, не
