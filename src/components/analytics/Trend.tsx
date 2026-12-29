@@ -131,11 +131,8 @@ export const TrendWidget = memo(function TrendWidget({ data }: { data: State }) 
           {/* Легенда не влезает рядом (узкий экран) — уходит строкой ниже, а не сжимает сумму. */}
           <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
             {stats.avg > 0 ? (
-              <div className="shrink-0">
-                <div className="text-[17px] font-extrabold tabular text-ink" {...MASK}>
-                  {t('w.trend_avg', { amount: money(stats.avg) })}
-                </div>
-                <div className="caption-sm text-ink-subtle">{t('w.trend_spent_per', { per })}</div>
+              <div className="shrink-0 text-[15px] font-bold tabular text-ink" {...MASK}>
+                {t('w.trend_avg', { amount: money(stats.avg), per })}
               </div>
             ) : (
               <p className="max-w-[230px] text-pretty text-[13px] leading-snug text-ink-subtle">

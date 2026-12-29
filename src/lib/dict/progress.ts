@@ -8,7 +8,6 @@ import { addDict } from '../i18n'
 
 addDict({
   /* Навигация / вкладки */
-  'rewards.kicker': { ru: 'Уровень и награды', en: 'Level & rewards' },
   'shop.title': { ru: 'Магазин', en: 'Shop' },
   'shop.featured': { ru: 'Витрина дня', en: 'Deal of the day' },
   'shop.effect_try': {
@@ -31,14 +30,7 @@ addDict({
   'time.m': { ru: '{m} мин', en: '{m} min' },
   'time.soon': { ru: 'меньше минуты', en: 'less than a minute' },
   'time.dh': { ru: '{d} д {h} ч', en: '{d} d {h} h' },
-  'quest.left': { ru: 'ещё {n} впереди', en: '{n} more ahead' },
-  'progress.rank': { ru: '{rank}-е из {total}', en: '#{rank} of {total}' },
-  'progress.rank_only': { ru: '{rank}-е место', en: '#{rank}' },
-  'streak.first': { ru: 'Пока один день', en: 'One day so far' },
-  'streak.in_row': { ru: '{n} {word} подряд', en: '{n} {word} in a row' },
-  'streak.none': { ru: 'Забери день или запиши трату', en: 'Claim today or log an expense' },
   'streak.gift': { ru: 'Подарок за {n} дней подряд', en: 'A gift for a {n}-day streak' },
-  'streak.gift_hint': { ru: '{n} из {of} до подарка', en: '{n} of {of} to a gift' },
 
   /* Уведомления внизу экрана */
 
@@ -107,7 +99,6 @@ addDict({
   'quest.invite_5.desc': { ru: 'Позови пятерых по своей ссылке', en: 'Bring five people via your link' },
 
   /* Шторка «Достижения» (RoadpassSheet) */
-  'roadpass.streak_record': { ru: 'рекорд {best}', en: 'best {best}' },
 
   /* Остаток на сегодня (дневной лимит из месячного бюджета) */
   'profile.friend_pending': { ru: 'ждём первую запись', en: 'waiting for a first entry' },

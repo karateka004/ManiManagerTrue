@@ -24,12 +24,6 @@
 /* Табличка титула (shop/Plaque) в строке героя: по содержимому, длинное имя переносится. */
 .pgh-plate.plq { flex: 0 1 auto; width: auto; max-width: 46%; min-height: 36px; padding: 7px 14px; font-size: 13px; overflow-wrap: anywhere; hyphens: auto; }
 
-/* «Луна · 11-й уровень»: перенеслось — точка у края прячется, а не висит. */
-.pgh-dots { overflow: hidden; }
-.pgh-dots > span { display: flex; flex-wrap: wrap; margin-left: -.95em; }
-.pgh-dots i { padding-left: .95em; font-style: normal; white-space: nowrap; }
-.pgh-dots i::before { content: '·'; display: inline-block; width: .95em; margin-left: -.95em; text-align: center; }
-
 /* Имя уровня уступает место опыту, пока влезает самое длинное слово; дальше опыт — под ним. */
 .pgh-name { flex: 1 1 auto; width: min-content; min-width: 0; }
 .pgh-xp { flex: none; font-size: 25px; font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }

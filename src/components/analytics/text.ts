@@ -6,7 +6,6 @@ import { useStore } from '../../store/transactions'
  * Кошель+). Переменные — `{name}`; склонения — функциями ниже.
  */
 const RU = {
-  'title': 'Аналитика',
   'mode': 'Период',
 
   'hero.spent': 'Потрачено',
@@ -23,7 +22,6 @@ const RU = {
   'hero.per_day': 'В день',
   'hero.forecast': 'К {date} ≈\u00A0{amount}',
   'hero.limit': 'бюджет {amount}',
-  'hero.days_left': 'ещё {n} {days}',
   'hero.forecast_tip': 'прогноз',
   'hero.mixed': 'В периоде разные валюты\u00A0— выбери счёт выше',
   'hero.ahead': 'Из них записано наперёд\u00A0— {amount}',
@@ -51,7 +49,6 @@ const RU = {
   'w.income': 'Доходы',
   'w.all': 'Все категории · {n}',
   'w.usual': 'как обычно',
-  'w.cat_note': 'изменение\u00A0— к этому же дню прошлого периода',
   'w.cat_empty': 'За период записей нет',
   'w.calendar': 'Календарь',
   'w.less_spent': 'меньше',
@@ -68,9 +65,8 @@ const RU = {
   'w.gran_week': 'Недели',
   'w.gran_month': 'Месяцы',
   'w.gran_year': 'Годы',
-  'w.trend_avg': 'В среднем {amount}',
+  'w.trend_avg': 'В среднем {amount} {per}',
   'w.trend_avg_month': 'в месяц',
-  'w.trend_spent_per': 'тратится {per}',
   'w.trend_first_month': 'Средний расход появится после первого полного месяца',
   'w.trend_first_week': 'Средний расход появится после первой полной недели',
   'w.trend_first_year': 'Средний расход появится после первого полного года',
@@ -79,7 +75,6 @@ const RU = {
   'w.trend_avg_year': 'в год',
   'w.trend_empty': 'Пока мало данных\u00A0— график появится со временем',
   'w.rhythm': 'Ритм недели',
-  'w.rhythm_note': 'без регулярных и разовых',
   'w.rhythm_peak': 'Дороже всего\u00A0— {day}: в среднем {avg}',
   'w.recurring': 'Регулярные платежи',
   'w.rec_next': 'следующий\u00A0— {date}',
@@ -172,7 +167,6 @@ const RU = {
 type Key = keyof typeof RU
 
 const EN: Record<Key, string> = {
-  'title': 'Analytics',
   'mode': 'Period',
 
   'hero.spent': 'Spent',
@@ -189,7 +183,6 @@ const EN: Record<Key, string> = {
   'hero.per_day': 'Per day',
   'hero.forecast': 'By {date} ≈\u00A0{amount}',
   'hero.limit': 'budget {amount}',
-  'hero.days_left': '{n} {days} left',
   'hero.forecast_tip': 'forecast',
   'hero.mixed': 'Several currencies here\u00A0— pick an account above',
   'hero.ahead': 'Logged in advance: {amount}',
@@ -217,7 +210,6 @@ const EN: Record<Key, string> = {
   'w.income': 'Income',
   'w.all': 'All categories · {n}',
   'w.usual': 'as usual',
-  'w.cat_note': 'change vs the same day of the previous period',
   'w.cat_empty': 'No entries in this period',
   'w.calendar': 'Calendar',
   'w.less_spent': 'less',
@@ -234,9 +226,8 @@ const EN: Record<Key, string> = {
   'w.gran_week': 'Weeks',
   'w.gran_month': 'Months',
   'w.gran_year': 'Years',
-  'w.trend_avg': 'Average {amount}',
+  'w.trend_avg': 'Average {amount} {per}',
   'w.trend_avg_month': 'a month',
-  'w.trend_spent_per': 'spent {per}',
   'w.trend_first_month': 'The average will show up after the first full month',
   'w.trend_first_week': 'The average will show up after the first full week',
   'w.trend_first_year': 'The average will show up after the first full year',
@@ -245,7 +236,6 @@ const EN: Record<Key, string> = {
   'w.trend_avg_year': 'a year',
   'w.trend_empty': 'Not enough data yet\u00A0— the chart will fill in over time',
   'w.rhythm': 'Weekly rhythm',
-  'w.rhythm_note': 'excl. regular & one-offs',
   'w.rhythm_peak': 'Priciest: {day}, {avg} on average',
   'w.recurring': 'Regular payments',
   'w.rec_next': 'next: {date}',

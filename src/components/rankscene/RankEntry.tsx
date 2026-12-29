@@ -200,8 +200,7 @@ export function RankEntry({ level, gains, actions, onClose }: { level: number; g
         <>
           {/* Стоит до конца сцены: снятая посреди своей анимации, надпись будила бы главный поток каждый кадр. */}
           <div className="rs-ask" aria-hidden>
-            <div className="text-[14px] font-semibold text-white/75">{st('ask.kicker')}</div>
-            <div className="mt-1 text-[32px] font-extrabold leading-tight tracking-tight">{st('ask.title')}</div>
+            <div className="text-[32px] font-extrabold leading-tight tracking-tight">{st('ask.title')}</div>
             <div className="mt-2 text-[15px] text-white/80">{st('ask.hint')}</div>
           </div>
           {phase !== 'play' && (

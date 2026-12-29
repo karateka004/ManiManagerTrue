@@ -194,7 +194,6 @@ html.perf-low .pth-back * { animation: none; }
 .pth-stack { display: flex; flex: none; gap: 5px; }
 /* Поверх кнопки-ранга (.pth-head-hit), цвет — от неба: кнопка катсцены сама белая. */
 .pth .pth-again { pointer-events: auto; min-height: 44px; margin-bottom: -8px; color: rgb(var(--c-ink) / .78); text-align: left; }
-.pth-sub .pgh-dots i { white-space: normal; }
 .pth-good { color: rgb(var(--brand-700)); }
 .dark .pth-good { color: rgb(var(--brand-300)); }
 
@@ -213,7 +212,7 @@ html.perf-low .pth-back * { animation: none; }
 /* ---------- «Ты здесь» ---------- */
 .pth-you { margin: 22px -4px 14px; padding: 12px 14px 14px; border-radius: 26px; background: rgb(var(--c-surface-raised)); box-shadow: inset 0 0 0 1px var(--hairline), 0 14px 36px rgb(20 26 34 / .16); }
 .dark .pth-you { background: rgb(15 19 25); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .13), 0 14px 40px rgb(0 0 0 / .4); }
-.pth-you-head { padding-left: 52px; min-height: 36px; }
+.pth-you-head { padding-left: 52px; min-height: 22px; }
 .pth-coin { position: absolute; left: -2px; top: -22px; width: 52px; height: 52px; }
 .pth-coin circle.pth-coin-off { fill: rgb(var(--c-surface-raised)); stroke: rgb(220 214 200); }
 .dark .pth-coin circle.pth-coin-off { fill: rgb(15 19 25); stroke: rgb(62 66 72); }

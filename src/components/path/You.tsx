@@ -2,13 +2,10 @@ import { useEffect, useRef } from 'react'
 import { Check } from 'lucide-react'
 import clsx from 'clsx'
 import { useStore } from '../../store/transactions'
-import { useT } from '../../lib/i18n'
-import '../../lib/dict/items'
 import { tg, hapticTap } from '../../lib/telegram'
 import { MASK } from '../../lib/clarity'
-import { levelFor, recordsFor } from '../../lib/levels'
+import { levelFor } from '../../lib/levels'
 import { DEFAULT_EQUIPPED, getReward, REWARDS } from '../../lib/rewards'
-import { rankOf } from '../../lib/ranks'
 import type { PathState } from '../../lib/usePrizes'
 import { canOpenTitleCard } from '../../lib/openTitleCard'
 import { ClaimButton } from '../ui/ClaimButton'
@@ -34,20 +31,16 @@ export const underTop = (el: Element): number => (el.closest('[data-path]')?.que
  */
 export function You({
   path,
-  what,
   open,
   setOpen,
   onClaim,
 }: {
   path: PathState
-  /** Что ждёт, словами. */
-  what: string
   /** Раскрыт выбор титула. */
   open: boolean
   setOpen: (v: boolean) => void
   onClaim: Claim
 }) {
-  const t = useT()
   const pt = usePathT()
   const frame = useStore((s) => s.equipped.frame)
   const titleId = useStore((s) => s.equipped.title)
@@ -71,11 +64,8 @@ export function You({
   return (
     <div className="pth-you" ref={root} data-you>
       <Coin ratio={lvl.isMax ? 1 : lvl.ratio} />
-      <div className="pth-you-head">
-        <div className="text-[13px] font-bold leading-snug">{pt('level_rank', { rank: t('rank.' + rankOf(path.level).id), n: path.level })}</div>
-        <div className="text-balance text-[13px] leading-snug text-ink-muted">
-          {lvl.isMax ? pt('max', { n: path.level }) : `${pt('to_next', { n: lvl.toNext, level: pt.toLevel(lvl.level + 1) })}, ${pt('need_records', { n: recordsFor(lvl.toNext) })}`}
-        </div>
+      <div className="pth-you-head text-[13px] font-bold leading-snug">
+        {lvl.isMax ? pt('max', { n: path.level }) : pt('to_next', { n: lvl.toNext, level: pt.toLevel(lvl.level + 1) })}
       </div>
       <div className="mt-3 flex items-center gap-3.5">
         <FrameThumb id={frame} size={58} />
@@ -83,22 +73,17 @@ export function You({
           <bdi className="block truncate text-[18px] font-extrabold leading-tight" {...MASK}>
             {tg.user?.first_name?.trim() || pt('you')}
           </bdi>
-          {title ? (
+          {title && (
             <div className="mt-1.5" data-worn={title.id}>
               <Plaque key={title.id} reward={title} className="pth-title pth-swap" />
             </div>
-          ) : (
-            <div className="mt-0.5 text-[14px] leading-snug text-ink-muted">{t('level.t' + path.level)}</div>
           )}
         </div>
       </div>
 
       {path.ready.length > 1 && (
         <div className="pth-ready" data-claim-all>
-          <div className="min-w-0 flex-[1_1_130px]">
-            <div className="text-balance text-[15px] font-bold leading-snug">{pt('all.title', { n: path.ready.length })}</div>
-            <div className="text-[13px] leading-snug text-ink-muted">{what}</div>
-          </div>
+          <div className="min-w-0 flex-[1_1_130px] text-balance text-[15px] font-bold leading-snug">{pt('all.title', { n: path.ready.length })}</div>
           <ClaimButton onClick={(e) => onClaim(path.ready, e.currentTarget)}>{pt('all.cta')}</ClaimButton>
         </div>
       )}

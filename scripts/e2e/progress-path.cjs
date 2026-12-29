@@ -58,7 +58,7 @@ const shot = async (page, name) => { if (process.env.SHOTS) await page.screensho
     const { ctx, page } = await app(browser, { xp: 30, best: 0 })
     await openPath(page)
     const txt = await page.locator(P).innerText()
-    ok(/Тропа · 1-й уровень/.test(await page.locator(`${P} [data-you]`).innerText()) && !/Забрать/.test(txt), 'уровень 1: карточка «ты» говорит, где я; забирать нечего')
+    ok(/До\s2/.test(await page.locator(`${P} [data-you]`).innerText()) && !/Забрать/.test(txt), 'уровень 1: карточка «ты» говорит, где я; забирать нечего')
     ok(await page.locator(`${P} [data-rank]`).count() === 6, 'шесть рангов: монета летит от крыш к галактике', await page.locator(`${P} [data-rank]`).count())
     ok(await page.locator(`${P} [data-rank="trail"] [data-level]`).count() === 5 && await page.locator(`${P} [data-rank="moon"] [data-level]`).count() === 1, 'свой ранг — целиком, будущий — одним титулом')
     ok(await page.locator(`${P} [data-sample]`).count() === 1 && /Первопроходец/.test(await page.locator(`${P} [data-level]:has([data-sample])`).innerText()), 'ближайший титул — с образцом строки рейтинга')
@@ -204,7 +204,7 @@ const shot = async (page, name) => { if (process.env.SHOTS) await page.screensho
   {
     const { ctx, page } = await app(browser, { xp: 10460 })
     await page.locator('[data-tour="tab-profile"]').click(); await page.waitForTimeout(900)
-    ok(/Луна · 12-й уровень/.test(await page.locator('.tab-panel:not([data-off])').innerText()), 'Профиль: ранг и уровень'); await shot(page, 'profile'); await ctx.close()
+    const prof = await page.locator('.tab-panel:not([data-off])').innerText(); ok(/12\s[^\n]+\s10[\s\u00A0]460 XP/.test(prof), 'Профиль: уровень знаком и опыт', prof.slice(-400)); await shot(page, 'profile'); await ctx.close()
   }
   await browser.close()
   console.log(fails ? `ПРОВАЛОВ: ${fails}` : 'всё OK')

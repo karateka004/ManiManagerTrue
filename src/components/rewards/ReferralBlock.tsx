@@ -22,7 +22,6 @@ dayjs.extend(relativeTime)
 
 /** Отметки 1 · 3 · 5 друзей — те же задания-приглашения, просто на одной линии. */
 const MARKS = QUESTS.filter((q) => q.group === 'special').sort((a, b) => a.goal - b.goal)
-const TOP = MARKS[MARKS.length - 1].goal
 
 /** Доля нити: между отметками — пропорционально числу друзей. */
 function threadOf(count: number): number {
@@ -74,12 +73,7 @@ export function ReferralBlock({
 
   return (
     <section className="card mx-4 mt-4 overflow-hidden" data-friends>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 pt-3.5">
-        <h2 className="text-[16px] font-bold leading-tight text-ink">{h('fr.title')}</h2>
-        <span className="caption tabular-nums text-ink-muted">
-          {count > TOP ? h('fr.mark', { n: count, word: friendsWord(lang, count) }) : h('fr.of', { n: count, total: TOP })}
-        </span>
-      </div>
+      <h2 className="px-4 pt-3.5 text-[16px] font-bold leading-tight text-ink">{h('fr.title')}</h2>
 
       <div className="relative px-4 pt-3">
         <div className="relative grid grid-cols-3">
@@ -108,8 +102,6 @@ export function ReferralBlock({
         {ready.length > 0 && (
           <ReadyLine
             n={ready.length}
-            xp={ready.reduce((n, m) => n + m.xp, 0)}
-            coins={ready.reduce((n, m) => n + m.coins, 0)}
             onClaim={(from) => onClaim(ready, from)}
             className="mt-3 border-t border-hairline pt-3"
           />

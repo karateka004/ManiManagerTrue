@@ -6,8 +6,6 @@ import { useStore } from '../../store/transactions'
 import type { Lang } from '../../lib/i18n'
 
 const RU = {
-  'hub.kicker': 'С наступающим!',
-  'hub.kicker_ny': 'С Новым годом!',
   'hub.countdown': 'Новый год через {n} дн.',
   'hub.countdown_today': 'Новый год этой ночью',
   'hub.countdown_short': '{n}\u00A0дн.',
@@ -102,7 +100,6 @@ const RU = {
   'cal.rule4': '1 января\u00A0— главный подарок, если открыто {need} {word} из {total}.',
   'cal.next_in': 'Следующее окошко\u00A0— через {time}',
   'cal.next_tomorrow': 'Следующее окошко\u00A0— завтра',
-  'cal.tap_today': 'Окошко дня ждёт\u00A0— нажми на\u00A0него',
   'cal.first_on': 'Окошки откроются 1 декабря',
   'cal.collected': 'Собрано {n} из {total}',
   'cal.final_btn': 'Открыть главный подарок',
@@ -145,9 +142,6 @@ const RU = {
   'recap.best': 'рекорд серии',
   'recap.top': 'чаще всего',
   'recap.month': 'самый активный месяц',
-  'tile.streak_wait': 'Продли записью или\u00A0окошком дня',
-  'tile.streak_frozen': 'Серия заморожена',
-  'tile.streak_none': 'Начни записью или\u00A0окошком дня',
   // Задание «Три дня подряд», пока идёт декабрь.
   'quest.streak3': 'Записывай траты три дня подряд\u00A0— или открывай окошко адвента',
 } as const
@@ -155,8 +149,6 @@ const RU = {
 type Key = keyof typeof RU
 
 const EN: Record<Key, string> = {
-  'hub.kicker': 'Happy holidays!',
-  'hub.kicker_ny': 'Happy New Year!',
   'hub.countdown': 'New Year in {n} d',
   'hub.countdown_today': 'New Year is tonight',
   'hub.countdown_short': '{n}\u00A0d',
@@ -251,7 +243,6 @@ const EN: Record<Key, string> = {
   'cal.rule4': 'On January 1\u00A0— the grand prize, if {need} of {total} {word} are open.',
   'cal.next_in': 'Next window in {time}',
   'cal.next_tomorrow': 'Next window tomorrow',
-  'cal.tap_today': 'Today’s window is waiting\u00A0— tap\u00A0it',
   'cal.first_on': 'Windows open on December 1',
   'cal.collected': '{n} of {total} collected',
   'cal.final_btn': 'Open the grand prize',
@@ -294,9 +285,6 @@ const EN: Record<Key, string> = {
   'recap.best': 'best streak',
   'recap.top': 'most frequent',
   'recap.month': 'busiest month',
-  'tile.streak_wait': 'Keep it going with an entry or today’s window',
-  'tile.streak_frozen': 'Streak on ice',
-  'tile.streak_none': 'Start with an entry or today’s window',
   'quest.streak3': 'Log expenses three days in a row\u00A0— or open the advent window',
 }
 

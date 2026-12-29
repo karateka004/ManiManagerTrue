@@ -8,7 +8,6 @@ import { openTelegramLink, hapticTap, hapticNotify } from '../lib/telegram'
 import { tg } from '../lib/telegram'
 import { sendFeedback, isBackendConfigured, BOT_USERNAME } from '../lib/api'
 import { useLevel } from '../components/LevelBar'
-import { rankOf } from '../lib/ranks'
 import { getReward } from '../lib/rewards'
 import { useCatName, useT, type TFunc } from '../lib/i18n'
 import '../lib/dict/items'
@@ -16,7 +15,6 @@ import '../lib/dict/profile'
 import type { Currency } from '../lib/currencies'
 import { Group, Row } from '../components/ui/Group'
 import { RankSign } from '../components/rewards/RankSign'
-import { usePathT } from '../components/path/text'
 import { isPlusTester, usePlusT } from '../lib/plus'
 
 import { APP_VERSION, VERSION_KEY } from '../lib/introKeys'
@@ -67,7 +65,6 @@ interface CurrencyTotals {
  */
 export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
   const t = useT()
-  const pt = usePathT()
   const catName = useCatName()
   const transactions = useStore((s) => s.transactions)
   const cats = useStore(selectAllCategories)
@@ -168,7 +165,6 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
           находили не все: «где поменять валюту?» спрашивали чаще всего. */}
       <div className="flex items-start justify-between gap-3 px-5 pb-1 pt-6">
         <div className="min-w-0">
-          <div className="kicker">{t('profile.kicker')}</div>
           <div className="mt-0.5 text-2xl font-bold tracking-tight text-ink">{t('profile.title')}</div>
         </div>
         <button
@@ -213,7 +209,6 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
           <Row
             title={t('profile.top_short')}
             value={catName(stats.topCat.id, stats.topCat.name)}
-            valueSub={formatMoney(stats.topCat.amount, stats.topCat.currency)}
           />
         )}
         {stats.firstDate && (
@@ -235,8 +230,6 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
             </span>
           }
           title={t('level.t' + lvl.level)}
-          subtitle={pt('level_rank', { rank: t('rank.' + rankOf(lvl.level).id), n: lvl.level })}
-          wrap
           value={<span className="text-ink-muted max-[359px]:hidden">{lvl.xp.toLocaleString(lang === 'en' ? 'en' : 'ru')} XP</span>}
           chevron
           onClick={() => { hapticTap(); onOpenRewards() }}
@@ -261,13 +254,10 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
           chevron
           onClick={() => { hapticTap(); setDebtsOpen(true) }}
         />
-        {/* Настройки — и строкой меню: тут их ищут глазами, и подпись сразу
-            говорит, что внутри. */}
+        {/* Настройки — и строкой меню: тут их ищут глазами. */}
         <Row
           icon={<Settings size={18} strokeWidth={2} />}
           title={t('nav.settings')}
-          subtitle={t('profile.settings_sub')}
-          wrap
           chevron
           onClick={() => { hapticTap(); onOpenSettings() }}
         />

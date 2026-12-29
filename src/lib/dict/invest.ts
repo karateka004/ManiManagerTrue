@@ -32,7 +32,6 @@ addDict({
   'inv.kind_cash': { ru: 'Подушка', en: 'Cushion' },
   'inv.kind_other': { ru: 'Другое', en: 'Other' },
   'inv.calc': { ru: 'Калькулятор доходности', en: 'Yield calculator' },
-  'inv.calc_hint': { ru: 'Сколько накопится с\u00A0процентами', en: 'How much it grows with interest' },
   'inv.calc_open': { ru: 'Открыть', en: 'Open' },
   'inv.calc_hide': { ru: 'Скрыть', en: 'Hide' },
   'inv.calc_amount': { ru: 'Начальная сумма', en: 'Initial amount' },

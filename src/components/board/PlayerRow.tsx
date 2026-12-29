@@ -55,26 +55,22 @@ export function Avatar({ e, size, live }: { e: LeaderEntry; size: number; live?:
 
 const METAL = ['', 'pgb-m1', 'pgb-m2', 'pgb-m3']
 
-/** Строка рейтинга. Титулу — своя строка с переносом: ради него его и надевают. */
+/** Строка рейтинга. Вторая строка — только у надевших титул: ради него его и надевают. */
 export const PlayerRow = memo(function PlayerRow({
   p,
   kind,
   bt,
-  days,
   still,
   pinned,
 }: {
   p: Player
   kind: BoardKind
   bt: BoardText
-  /** Своя строка недели: дней с записью. */
-  days?: number
   /** Строка под нижним краем — встаёт без появления. */
   still?: boolean
   /** Закреплена внизу: она сама — кнопка «к своей строке». */
   pinned?: boolean
 }) {
-  const t = useT()
   const { e } = p
   const lvl = safeLevel(e.level)
   const title = flexTitle(e)
@@ -98,16 +94,12 @@ export const PlayerRow = memo(function PlayerRow({
           {p.me && <em>{bt('you')}</em>}
           {tap && <Send size={14} strokeWidth={2.3} className="pgb-send" aria-hidden />}
         </span>
-        <span className="pgb-sub">
-          {days ? (
-            bt(days === 7 ? 'days.max' : 'days.rec', { n: days })
-          ) : title ? (
-            // Титул — цветом и в кавычках у всех одинаково; имя уровня — просто подписью. Табличка — на подиуме.
+        {/* Титул — цветом и в кавычках у всех одинаково. Табличка — на подиуме. */}
+        {title && (
+          <span className="pgb-sub">
             <b style={{ color: `color-mix(in srgb, ${RARITY[title.rarity].color} 72%, rgb(var(--c-ink)))` }}><Quoted id={title.id} /></b>
-          ) : (
-            t('level.t' + lvl)
-          )}
-        </span>
+          </span>
+        )}
       </span>
       <span className="pgb-val">
         {bt.n(p.v)}

@@ -19,7 +19,7 @@ import { CoinChip } from '../components/ui/CoinChip'
 import { ScreenHeader } from '../components/ui/ScreenHeader'
 import { RankSign } from '../components/rewards/RankSign'
 import { ReplayRank } from '../components/rankscene/replay'
-import { Dots, Lane, Step, type Claim } from '../components/path/Step'
+import { Lane, Step, type Claim } from '../components/path/Step'
 import { Roofs, Sky } from '../components/path/Sky'
 import { underTop, You } from '../components/path/You'
 import { usePathT, type PathT } from '../components/path/text'
@@ -52,7 +52,6 @@ function gainText(pt: PathT, g: Pick<PrizeGain, 'rewards' | 'coins'>): string {
 export function LevelRewardsScreen({ onBack }: { onBack: () => void }) {
   const pt = usePathT()
   const path = usePath()
-  const owned = useStore((s) => s.owned)
   const cur = rankOf(path.level)
   const [open, setOpen] = useState<readonly string[]>([])
   const [choosing, setChoosing] = useState(false)
@@ -136,13 +135,12 @@ export function LevelRewardsScreen({ onBack }: { onBack: () => void }) {
   }, [reach]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const step = (s: PathStep) => <Step key={s.key} step={s} level={path.level} next={s.level === next} onClaim={claim} />
-  const waiting = path.steps.filter((s) => s.state === 'ready' && s.reward && !owned.includes(s.reward)).map((s) => s.reward!)
-  const you = <You path={path} what={gainText(pt, { rewards: waiting, coins: path.readyCoins })} open={choosing} setOpen={setChoosing} onClaim={claim} />
+  const you = <You path={path} open={choosing} setOpen={setChoosing} onClaim={claim} />
 
   return (
     <div ref={root} className="pth" data-path>
       <div className="pth-top">
-        <ScreenHeader kicker={pt('kicker', { n: path.days })} title={pt('title')} onBack={onBack} trailing={<CoinChip />} />
+        <ScreenHeader title={pt('title')} onBack={onBack} trailing={<CoinChip />} />
       </div>
       {SKY.map((r) => {
         const steps = path.steps.slice(r.from - 1, r.to).reverse()
@@ -174,7 +172,6 @@ export function LevelRewardsScreen({ onBack }: { onBack: () => void }) {
               // Свёрнутый ранг показывает одно: титул. У пройденного — только если он ближайший.
               <ol>{steps.filter((s) => (past ? s.level === next : s.level === farTitle(steps, next))).map(step)}</ol>
             )}
-            {!full && !past && <Rest steps={steps} pt={pt} shown={farTitle(steps, next)} />}
           </section>
         )
       })}
@@ -186,19 +183,6 @@ export function LevelRewardsScreen({ onBack }: { onBack: () => void }) {
 
 /** Какой титул показывает свёрнутый будущий ранг: ближайший, если он тут, иначе самый высокий. */
 const farTitle = (desc: PathStep[], next?: number) => (desc.some((s) => s.level === next) ? next : desc.find(isTitle)?.level)
-
-/** «И ещё обложка, рамка и 270 монет» — остальное в свёрнутом ранге. */
-function Rest({ steps, pt, shown }: { steps: PathStep[]; pt: PathT; shown?: number }) {
-  const of = (kind: string) => steps.filter((s) => s.level !== shown && getReward(s.reward)?.kind === kind).length
-  const things = KINDS.map(([k, w]) => [of(k), w] as const).filter(([n]) => n > 0)
-  const list = things.map(([n, w]) => (n === 1 ? pt.one(w) : pt.count(n, w))).join(', ')
-  return (
-    <div className="pth-rest">
-      <Lane done={false} />
-      <div className="pth-sub">{pt('more', { what: pt('and', { a: list, b: pt.count(steps.reduce((a, s) => a + s.coins, 0), 'coins') }) })}</div>
-    </div>
-  )
-}
 
 /**
  * Имя ранга на дороге. Свой — просто подпись; чужой — кнопка, раскрывает уровни.
@@ -227,15 +211,8 @@ function RankHead({
   const wait = steps.find((s) => s.state === 'days')
   const single = past && !open && ready.length === 1 && path.ready.length === 1
   const range = { from: rank.from, to: rank.to }
-  const sub = !past
-    ? steps[0].xpLeft
-      ? pt('range', { ...range, n: steps[0].minXp })
-      : pt('levels', range)
-    : ready.length
-      ? pt('waiting', { n: ready.length })
-      : wait
-        ? pt('days_left', { n: wait.daysLeft })
-        : pt('levels', range)
+  // Под именем — только то, что можно забрать или чего ждать: номера уровней и так на дороге.
+  const sub = !past ? null : ready.length ? pt('waiting', { n: ready.length }) : wait ? pt('days_left', { n: wait.daysLeft }) : null
   let side: ReactNode = null
   if (past && !open)
     side = single ? (
@@ -267,9 +244,7 @@ function RankHead({
           {t('rank.' + rank.id)}
           {onToggle && !(past && !open) && <Icon size={17} strokeWidth={2.6} className="pth-more" aria-hidden />}
         </h2>
-        <div className="pth-sub">
-          <Dots text={sub} />
-        </div>
+        {sub && <div className="pth-sub">{sub}</div>}
         {open && isRankEntry(rank.from) && path.level >= rank.from && <ReplayRank level={rank.from} className="pth-again" />}
       </div>
       {side}

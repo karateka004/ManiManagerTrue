@@ -19,7 +19,6 @@ const TEXT = {
     willExpense: 'Запишем корректировку −{sum} в\u00A0«Прочее»',
     willIncome: 'Запишем корректировку +{sum} в\u00A0«Прочее»',
     same: 'Совпадает\u00A0— сверять нечего',
-    note: 'Аналитика, бюджет, лимиты и итоги месяца корректировку не учитывают: это не трата и\u00A0не\u00A0доход.',
     invest: 'Вложения (крипта, вклады) сюда не входят\u00A0— их стоимость меняй в «Планирование → Активы».',
     go: 'Сверить',
     adjNote: 'Сверка баланса',
@@ -34,7 +33,6 @@ const TEXT = {
     willExpense: 'We’ll record an adjustment of −{sum} in “Other”',
     willIncome: 'We’ll record an adjustment of +{sum} in “Other”',
     same: 'It matches\u00A0— nothing to reconcile',
-    note: 'Analytics, budget, limits and monthly recaps ignore adjustments: it’s neither spending nor income.',
     invest: 'Investments (crypto, deposits) aren’t included\u00A0— update their value in Planning → Assets.',
     go: 'Reconcile',
     adjNote: 'Balance reconciliation',
@@ -137,8 +135,7 @@ export default function ReconcileSheet({ open, onClose, currency }: { open: bool
           )}
         </div>
 
-        <p className="mt-3 text-[12.5px] leading-snug text-ink-subtle">{t.note}</p>
-        <p className="mt-1.5 text-[12.5px] leading-snug text-ink-subtle">{t.invest}</p>
+        <p className="mt-3 text-[12.5px] leading-snug text-ink-subtle">{t.invest}</p>
 
         <button
           type="button"

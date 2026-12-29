@@ -293,9 +293,6 @@ function Header({
     <div className="px-4 pb-2 pt-5">
       <div className="flex items-center justify-between gap-2">
         <div className="min-w-0 flex-1">
-          {/* Надстрочник — приветствие по времени суток с именем, а не слово
-              «Дата» над датой: подпись должна что-то добавлять. */}
-          <div className="kicker truncate text-ink-subtle">{showGoals ? t('home.cap_goal') : <Greeting />}</div>
           {showGoals ? <GoalCarousel goals={goals} currency={currency} /> : <DateHeader />}
         </div>
         {/* Ассистент — обычная нейтральная кнопка рядом с поиском. Искорки и
@@ -322,26 +319,12 @@ function Header({
   )
 }
 
-/** «Добрый вечер, Свят» — по часу на устройстве; без имени и на экране уже 360 px (имя не влезает) — просто приветствие. */
-function Greeting() {
-  const t = useT()
-  const h = new Date().getHours()
-  const key = h < 5 ? 'home.greet_night' : h < 12 ? 'home.greet_morning' : h < 17 ? 'home.greet_day' : h < 23 ? 'home.greet_evening' : 'home.greet_night'
-  const name = tg.user?.first_name?.trim()
-  return (
-    <>
-      {t(key)}
-      {name && <span className="hidden min-[360px]:inline">, {name}</span>}
-    </>
-  )
-}
-
-/** Подзаголовок-дата: «Среда, 21 мая» (с большой буквы); уже 360 px — «Ср, 21 мая». Не влезла — день с месяцем уходят вниз вместе. */
+/** Дата в шапке: «Среда, 21 мая» (с большой буквы); уже 360 px — «Ср, 21 мая». Не влезла — день с месяцем уходят вниз вместе. */
 function DateHeader() {
   const now = dayjs()
   const up = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
   return (
-    <div className="mt-0.5 text-base font-bold leading-tight text-ink">
+    <div className="text-[17px] font-bold leading-tight text-ink">
       <span className="min-[360px]:hidden">{up(now.format('dd'))}, </span>
       <span className="hidden min-[360px]:inline">{up(now.format('dddd'))}, </span>
       <span className="whitespace-nowrap">{formatDay(now)}</span>

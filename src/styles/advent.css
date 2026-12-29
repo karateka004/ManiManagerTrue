@@ -164,13 +164,7 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
   gap: 12px;
   padding: 0 16px;
 }
-.adv-kicker {
-  font-size: 12px;
-  font-weight: 800;
-  color: #ffd27a;
-}
 .adv-status {
-  margin-top: 3px;
   font-size: 19px;
   font-weight: 800;
   line-height: 1.2;

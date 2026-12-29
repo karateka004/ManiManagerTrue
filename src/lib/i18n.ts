@@ -119,11 +119,6 @@ const DICT: Dict = {
   /* Валюта: выбор, перенос записей, подсказка на Главной */
   'cur.title_main': { ru: 'Основная валюта', en: 'Main currency' },
   'balance.tap': { ru: 'Добавить запись', en: 'Add an entry' },
-  'home.cap_goal': { ru: 'Цель', en: 'Goal' },
-  'home.greet_morning': { ru: 'Доброе утро', en: 'Good morning' },
-  'home.greet_day': { ru: 'Добрый день', en: 'Good afternoon' },
-  'home.greet_evening': { ru: 'Добрый вечер', en: 'Good evening' },
-  'home.greet_night': { ru: 'Доброй ночи', en: 'Good night' },
 
   /* Остаток на сегодня (дневной лимит из месячного бюджета) */
   'home.today_kicker': { ru: 'На сегодня', en: 'For today' },
@@ -133,12 +128,9 @@ const DICT: Dict = {
   'home.fixed_ahead': { ru: 'Впереди платежи на {sum}', en: '{sum} in payments ahead' },
   'home.budget_set': { ru: 'Задать бюджет месяца', en: 'Set a monthly budget' },
   'home.budget_typical': { ru: 'Обычно за месяц уходит около {sum}', en: 'You usually spend about {sum} a month' },
-  'home.today_spent': { ru: 'Потрачено {spent} из {perDay}', en: 'Spent {spent} of {perDay}' },
   'home.today_exhausted': { ru: 'Бюджет месяца исчерпан', en: 'Monthly budget used up' },
   'home.today_bills': { ru: 'Остаток уйдёт на платежи', en: 'The rest goes to payments' },
   'home.today_month_over': { ru: 'Сверх бюджета на {over}\u00A0— до конца месяца только необходимое', en: 'Over budget by {over}\u00A0— stick to essentials till month-end' },
-  'home.today_spent_only': { ru: 'Сегодня потрачено {spent}', en: 'Spent today: {spent}' },
-  'home.today_days': { ru: 'ещё {days} дн.', en: '{days} d left' },
 
   /* Плашка демо-режима */
   'demo.banner': { ru: 'Демо-режим: примерные\u00A0данные', en: 'Demo mode: sample\u00A0data' },

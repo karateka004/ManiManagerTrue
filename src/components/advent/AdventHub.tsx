@@ -2,11 +2,11 @@ import { useMemo } from 'react'
 import dayjs from 'dayjs'
 import { Flame, Gift, Snowflake } from 'lucide-react'
 import { useStore } from '../../store/transactions'
-import { daysWord, useT } from '../../lib/i18n'
+import { useT } from '../../lib/i18n'
 import '../../lib/dict/progress'
 import { hapticTap } from '../../lib/telegram'
 import { freezesLeft, isDoorOpen } from '../../lib/season'
-import { effectiveStreak, missedDays, streakWeek } from '../../lib/streak'
+import { effectiveStreak, streakWeek } from '../../lib/streak'
 import { TileBadge } from '../ui/Tile'
 import { TileScene } from '../rewards/TileScene'
 import { useAdventT } from './text'
@@ -22,7 +22,6 @@ import { useSeason } from './useSeason'
 export function AdventTile({ onOpen }: { onOpen: () => void }) {
   const advent = useStore((s) => s.advent)
   const streak = useStore((s) => s.streak)
-  const lang = useStore((s) => s.lang)
   const t = useAdventT()
   const tr = useT()
   const { s, now } = useSeason()
@@ -30,22 +29,7 @@ export function AdventTile({ onOpen }: { onOpen: () => void }) {
   const freezes = freezesLeft(advent, now)
   const at = dayjs(now)
   const active = effectiveStreak(streak, at, freezes)
-  const frozen = active > 0 && missedDays(streak, at) > 0
   const week = useMemo(() => streakWeek(streak, dayjs(now), freezes), [streak, now, freezes])
-
-  // День уже засчитан записью — окошко ждёт подарком, а не продлением серии.
-  const credited = streak.lastClaim === at.format('YYYY-MM-DD')
-  const subtitle = waiting && !credited
-    ? active > 0
-      ? frozen
-        ? t('tile.streak_frozen')
-        : t('tile.streak_wait', { n: s.day })
-      : t('tile.streak_none')
-    : active > 0
-      ? active === 1
-        ? tr('streak.first')
-        : tr('streak.in_row', { n: active, word: daysWord(lang, active) })
-      : tr('streak.none')
 
   return (
     <button
@@ -55,7 +39,7 @@ export function AdventTile({ onOpen }: { onOpen: () => void }) {
         onOpen()
       }}
       data-advent-tile
-      className="press-soft relative flex min-h-[154px] w-full flex-col overflow-hidden rounded-4xl bg-surface-raised text-left shadow-soft"
+      className="press-soft relative flex w-full flex-col overflow-hidden rounded-4xl bg-surface-raised text-left shadow-soft"
     >
       <div className="relative h-[106px] w-full overflow-hidden">
         <TileScene scene={waiting ? 'advent' : 'flame'} />
@@ -83,7 +67,6 @@ export function AdventTile({ onOpen }: { onOpen: () => void }) {
       </div>
       <div className="tile-text">
         <div className="text-[16px] font-bold leading-tight text-ink">{tr('streak.title')}</div>
-        <div className="tile-sub">{subtitle}</div>
         {/* Семь последних дней серии; сегодняшний, пока окошко ждёт, «дышит». */}
         <span className="mt-2 flex gap-[3px]" aria-hidden>
           {week.map((on, i) => (

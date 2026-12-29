@@ -173,7 +173,8 @@ export const CalendarWidget = memo(function CalendarWidget({
     <Widget
       title={t('w.calendar')}
       delay={150}
-      action={<span className="text-[13px] font-semibold capitalize text-ink-subtle">{monthName}</span>}
+      // Месяц уже в заголовке вкладки; у года и своего периода его видно только здесь.
+      action={period.mode === 'month' ? undefined : <span className="text-[13px] font-semibold capitalize text-ink-subtle">{monthName}</span>}
       bodyClass="px-3 pb-3 pt-3"
     >
       <GlassSeg

@@ -23,15 +23,9 @@ export const WeekCard = memo(function WeekCard() {
   const names = weekdaysShort(lang)
   const { past } = w
   const ready = [...w.marks, w.challenge].filter((p) => p.ready)
-  const sum = (k: 'xp' | 'coins') => ready.reduce((n, p) => n + p[k], past[k])
   return (
     <section className="card mx-4 mt-4 overflow-hidden" data-week>
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 pt-3.5">
-        <h2 className="text-[16px] font-bold leading-tight text-ink">{h('week.title')}</h2>
-        <span className="caption text-ink-muted">
-          {w.recorded > 0 ? h('week.days', { n: w.recorded, word: daysWord(lang, w.recorded) }) : h('week.none')}
-        </span>
-      </div>
+      <h2 className="px-4 pt-3.5 text-[16px] font-bold leading-tight text-ink">{h('week.title')}</h2>
 
       <ol className="flex justify-between px-4 pt-3">
         {w.days.map((d, i) => (
@@ -50,10 +44,7 @@ export const WeekCard = memo(function WeekCard() {
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand-600 text-white">
             <Check size={18} strokeWidth={2.8} aria-hidden />
           </span>
-          <span className="min-w-0">
-            <span className="block text-[15px] font-semibold leading-snug text-ink">{h('week.closed')}</span>
-            <span className="caption block leading-snug text-ink-muted">{h('week.closed_x')}</span>
-          </span>
+          <span className="min-w-0 text-[15px] font-semibold leading-snug text-ink">{h('week.closed')}</span>
         </div>
       ) : (
         <>
@@ -71,8 +62,6 @@ export const WeekCard = memo(function WeekCard() {
         <ReadyLine
           n={ready.length + past.keys.length}
           title={ready.length ? undefined : h('week.past')}
-          xp={sum('xp')}
-          coins={sum('coins')}
           onClaim={(from) => claim([...ready.map((p) => p.key), ...past.keys], from, h)}
           className="border-t border-hairline px-4 py-3"
           data-week-ready={ready.length ? 'now' : 'past'}
@@ -123,7 +112,7 @@ function Mark({ m, label }: { m: WeekPrize; label: string }) {
 }
 
 /**
- * Испытание недели: что сделать — одной фразой, сколько есть — кольцом и числом.
+ * Испытание недели: одна фраза — что сделать и сколько уже есть; то же кольцом.
  * Кнопка — только «Открыть чат»: записать — это «+» под пальцем, вторая такая же
  * делала карточку выше и уводила плитки с первого экрана.
  */
@@ -136,24 +125,19 @@ function Challenge({ c }: { c: WeekPrize & { id: ChallengeId } }) {
       </Ring>
       <div className="min-w-0 flex-1">
         <span className="sr-only">{h('ch.kicker')}. </span>
-        <div className="text-[15px] font-semibold leading-snug text-ink">{h(`ch.${c.id}`)}</div>
-        {!c.done && (
-          <>
-            <div className="caption mt-0.5 leading-snug text-ink-muted">{h(`ch.${c.id}_x`, { need: c.need, have: c.have })}</div>
-            {c.id === 'bot' && (
-              <button
-                type="button"
-                onClick={() => {
-                  hapticTap()
-                  openTelegramLink(`https://t.me/${BOT_USERNAME}`)
-                }}
-                className="press pgh-thread -mb-3 -ml-2 -mt-1 flex min-h-[44px] items-center gap-0.5 px-2 text-[13px] font-bold leading-tight"
-              >
-                {h('ch.open_bot')}
-                <ChevronRight size={14} strokeWidth={2.6} aria-hidden />
-              </button>
-            )}
-          </>
+        <div className="text-[15px] font-semibold leading-snug text-ink [text-wrap:pretty]">{h(`ch.${c.id}_x`, { need: c.need, have: c.have })}</div>
+        {!c.done && c.id === 'bot' && (
+          <button
+            type="button"
+            onClick={() => {
+              hapticTap()
+              openTelegramLink(`https://t.me/${BOT_USERNAME}`)
+            }}
+            className="press pgh-thread -mb-3 -ml-2 -mt-1 flex min-h-[44px] items-center gap-0.5 px-2 text-[13px] font-bold leading-tight"
+          >
+            {h('ch.open_bot')}
+            <ChevronRight size={14} strokeWidth={2.6} aria-hidden />
+          </button>
         )}
       </div>
       {c.taken ? (

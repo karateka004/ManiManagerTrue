@@ -12,20 +12,15 @@ addDict({
   'common.no': { ru: 'Нет', en: 'No' },
 
   /* Настройки */
-  'settings.kicker': { ru: 'Настройки', en: 'Settings' },
-  'settings.title': { ru: 'Тонкая настройка', en: 'Fine-tuning' },
+  'settings.title': { ru: 'Настройки', en: 'Settings' },
   'settings.currency': { ru: 'Валюта', en: 'Currency' },
   'settings.quick_cur': { ru: 'Быстрый выбор валют', en: 'Quick currency picks' },
-  'settings.quick_cur_hint': {
-    ru: 'Эти три валюты предлагаются при новой записи. Нажми на валюту, чтобы заменить.',
-    en: 'These three are offered when adding an entry. Tap a currency to replace it.',
-  },
   'settings.language': { ru: 'Язык', en: 'Language' },
   'settings.notifications': { ru: 'Уведомления', en: 'Notifications' },
   'settings.reminders': { ru: 'Напоминания записывать траты', en: 'Reminders to log expenses' },
   'settings.reminders_hint': {
-    ru: 'Бот напишет в выбранный час, если за день не было ни одной записи. Если не записываешь несколько дней\u00A0— всё реже, а через месяц перестанет. Выключить можно и в чате с ботом\u00A0— /reminders',
-    en: 'The bot texts you at the chosen hour if you logged nothing that day. If you skip several days it writes less often and stops after a month. You can also turn it off in the bot chat\u00A0— /reminders',
+    ru: 'Бот напишет, если за\u00A0день не\u00A0было ни\u00A0одной записи',
+    en: 'The bot texts you if you logged nothing that day',
   },
   'settings.home_header': { ru: 'Шапка Главной', en: 'Home header' },
   'settings.hh_date': { ru: 'Дата', en: 'Date' },
@@ -38,18 +33,14 @@ addDict({
   'settings.theme_dark': { ru: 'Тёмная', en: 'Dark' },
   'settings.budgets': { ru: 'Лимиты по категориям', en: 'Category limits' },
   'settings.budgets_none': { ru: 'не заданы', en: 'not set' },
-  'settings.budget_hint': {
-    ru: 'Сколько можно потратить в\u00A0категории за\u00A0месяц. От\u00A080% полоса жёлтая, больше лимита\u00A0— красная, и\u00A0Главная об\u00A0этом предупредит.',
-    en: 'How much you can spend in a category per month. The bar turns yellow from 80% and red above the limit, and Home warns you.',
-  },
   'settings.custom_categories': { ru: 'Свои категории', en: 'Custom categories' },
   'settings.add_category': { ru: 'Добавить категорию', en: 'Add category' },
   'settings.data': { ru: 'Данные', en: 'Data' },
   'settings.total_ops': { ru: 'Всего записей', en: 'Total entries' },
   'settings.demo': { ru: 'Демо-режим', en: 'Demo mode' },
   'settings.demo_hint': {
-    ru: 'Показывает пример данных за 2 года. Твои записи не меняются.',
-    en: 'Shows 2 years of sample data. Your entries stay unchanged.',
+    ru: 'Твои записи не\u00A0меняются',
+    en: 'Your entries stay unchanged',
   },
   'settings.export': { ru: 'Выгрузить записи', en: 'Export entries' },
   'settings.import': { ru: 'Загрузить из файла', en: 'Import from a file' },
@@ -63,7 +54,6 @@ addDict({
     ru: 'Бот пока не может тебе писать\u00A0— нажми, чтобы разрешить',
     en: 'The bot can’t message you yet\u00A0— tap to allow',
   },
-  'settings.import_chat_hint': { ru: 'Пришли .csv прямо в\u00A0чат', en: 'Send a .csv right in the chat' },
   'settings.export_caption': { ru: 'Твои записи: {n}', en: 'Your entries: {n}' },
   'settings.export_blocked': { ru: 'Сначала открой бота', en: 'Open the bot first' },
   'settings.export_failed': { ru: 'Не вышло, попробуй ещё раз', en: 'That didn’t work, try again' },
@@ -110,8 +100,4 @@ addDict({
 
   /* Валюта: выбор, перенос записей, подсказка на Главной */
   'cur.title_quick': { ru: 'Валюта для быстрого выбора', en: 'Quick-pick currency' },
-  'cur.main_hint': {
-    ru: 'В ней баланс, бюджет и аналитика',
-    en: 'Used for balance, budget and analytics',
-  },
 })

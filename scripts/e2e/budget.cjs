@@ -134,7 +134,7 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
   ok(/Осталось на декабрь/.test(tt) && /38 000/.test(tt), 'главное: «Осталось на декабрь 38 000»', tt.slice(0, 200))
   ok(/Потрачено 3 000 ₽ из 41 000 ₽/.test(tt) && /С запасом/.test(tt), 'полоса и темп: «С запасом»', tt.slice(0, 300))
   ok(/Можно в день/.test(tt) && /Прогноз месяца/.test(tt), 'показатели: «можно в день» и прогноз')
-  ok(/Куда уходит/.test(tt) && await tab.locator('[data-budget-cat="food"]').count() === 1 && /7% бюджета/.test(tt), '«Куда уходит»: еда — 7 % бюджета', tt)
+  ok(/Куда уходит/.test(tt) && await tab.locator('[data-budget-cat="food"]').count() === 1 && !/% бюджета/.test(tt), '«Куда уходит»: еда — строкой с полосой, без подписи', tt)
   await page.screenshot({ path: path.join(OUT, 'budget-2-tab.png') })
   // Изменить → своя сумма → «Сохранить» (Enter).
   await tab.locator('[data-budget-edit]').click()

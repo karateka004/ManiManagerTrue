@@ -37,7 +37,6 @@ import { useLevel } from '../components/LevelBar'
 import {
   QUESTS,
   questBoard,
-  questsLeft,
   limitedQuest,
   openLimited,
   boardCooling,
@@ -47,7 +46,7 @@ import {
 import { useT } from '../lib/i18n'
 import '../lib/dict/progress'
 import { StreakTile } from '../components/rewards/StreakTile'
-import { Tile } from '../components/ui/Tile'
+import { Tile, TileBadge } from '../components/ui/Tile'
 import { QuestRows } from '../components/rewards/QuestRow'
 import { LimitedQuestCard } from '../components/rewards/LimitedQuest'
 import { showToast } from '../lib/toast'
@@ -268,9 +267,6 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
   const mainSlots = fresh
     ? board.filter((s, i, all) => s.kind === 'quest' && (s.quest.claimable || i === all.findIndex((x) => x.kind === 'quest' && !x.quest.claimable)))
     : board
-  const ready = mainSlots.filter((s) => s.kind === 'quest' && s.quest.claimable).length
-  // Сколько ещё впереди, кроме показанных: пул конечный, это честно сказать.
-  const more = questsLeft(claimedQuests, 'main') - mainSlots.length
 
   const onClaim = (list: QuestProgress[], from: Element) => {
     const got = list.filter((q) => q.claimable)
@@ -339,10 +335,7 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
   // Всё выполнено — блока нет вовсе.
   const quests = mainSlots.length > 0 && (
     <section className="card mx-4 mt-4 overflow-hidden" data-quests>
-      <div className="flex items-baseline justify-between gap-3 px-4 pb-1 pt-3.5">
-        <h2 className="text-[16px] font-bold leading-tight text-ink">{t('profile.quests')}</h2>
-        {!fresh && more > 0 && ready < 2 && <span className="caption text-ink-muted">{t('quest.left', { n: more })}</span>}
-      </div>
+      <h2 className="px-4 pb-1 pt-3.5 text-[16px] font-bold leading-tight text-ink">{t('profile.quests')}</h2>
       <div>
         <QuestRows slots={mainSlots} now={now} t={t} onClaim={onClaim} onAction={onSubscribe} onAdd={onAdd} />
       </div>
@@ -362,21 +355,15 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
         setNow={setNow}
       />
       {fest && <FestiveSky />}
-      <div className="flex items-end justify-between gap-3 px-5 pb-1 pt-6">
-        <div className="min-w-0">
-          <div className="kicker">
-            {fest ? at(sea.phase === 'finale' ? 'hub.kicker_ny' : 'hub.kicker') : t('rewards.kicker')}
-          </div>
-          <div className="mt-0.5 text-2xl font-bold tracking-tight text-ink">{t('nav.rewards')}</div>
-        </div>
+      <div className="flex items-center justify-between gap-3 px-5 pb-1 pt-6">
+        <div className="min-w-0 text-2xl font-bold tracking-tight text-ink">{t('nav.rewards')}</div>
         {nyDays > 0 && (
-          <span className="ny-chip mb-1 shrink-0" data-ny-chip>
+          <span className="ny-chip shrink-0" data-ny-chip>
             <TreePine size={14} strokeWidth={2.4} />
             {nyDays === 1 ? (
               at('hub.countdown_today')
             ) : (
               <>
-                {/* На 320 px полная фраза выдавливала «С наступающим!» в две строки. */}
                 <span className="max-[359px]:hidden">{at('hub.countdown', { n: nyDays })}</span>
                 <span className="hidden max-[359px]:inline">{at('hub.countdown_short', { n: nyDays })}</span>
               </>
@@ -402,15 +389,7 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
         <Tile
           scene="podium"
           title={h('tile.rating')}
-          subtitle={
-            rank
-              ? rank.total >= rank.rank
-                ? t('progress.rank', { rank: rank.rank, total: rank.total })
-                : t('progress.rank_only', { rank: rank.rank })
-              : tg.isInTelegram
-                ? undefined
-                : h('tile.rating_tg')
-          }
+          badge={rank && <TileBadge>{h('tile.place', { n: rank.rank })}</TileBadge>}
           onClick={openLeaderboard}
         />
         {/* В декабре — окошко адвента: оно засчитывает и день серии. */}

@@ -38,11 +38,8 @@ export const Deal = memo(function Deal({ items, until, onOpen }: { items: ShelfI
         <span className="shop-obj" aria-hidden>
           <Good reward={main.reward} big ring={124} />
         </span>
-        <span className="shop-deal-info relative flex w-full items-end justify-between gap-3 px-4 pb-4 pt-3 text-left">
-          <span className="min-w-0">
-            <span className="block text-[18px] font-extrabold leading-tight">{t('reward.' + main.reward.id + '.name')}</span>
-            <span className="mt-1 block text-balance text-[13px] font-medium leading-snug text-white/75">{t('reward.' + main.reward.id + '.hint')}</span>
-          </span>
+        <span className="shop-deal-info relative flex w-full items-center justify-between gap-3 px-4 pb-4 pt-3 text-left">
+          <span className="min-w-0 text-[18px] font-extrabold leading-tight">{t('reward.' + main.reward.id + '.name')}</span>
           {bought(main) ? status(main) : (
             <span className="shop-deal-buy">
               <Price price={main.price} full={rewardPrice(main.reward)} />

@@ -61,8 +61,30 @@ export function PeriodBar({ onCalendar }: { onCalendar: () => void }) {
 
   return (
     <div className="relative z-10 px-5 pt-6" data-tour="analytics-head" {...UNMASK}>
-      <div className="flex items-center justify-between gap-3">
-        <div className="kicker">{t('title')}</div>
+      {/* Период — заголовком вкладки, управление им — строкой ниже: режим слева, стрелки справа. */}
+      <button
+        type="button"
+        onClick={() => {
+          if (period.mode === 'range' || period.mode === 'all') {
+            hapticTap()
+            onCalendar()
+          }
+        }}
+        className="block w-full text-left"
+      >
+        <div
+          key={label}
+          // Свой период длиннее месяца — мельче и с переносом: год не должен уходить в многоточие.
+          className={`text-balance font-extrabold leading-tight tracking-tight text-ink ${
+            label.length > 15 ? 'text-[22px] max-[359px]:text-[19px]' : 'text-[27px] max-[359px]:text-[23px]'
+          } ${
+            dir > 0 ? 'tab-in-r' : dir < 0 ? 'tab-in-l' : ''
+          }`}
+        >
+          {label}
+        </div>
+      </button>
+      <div className="mt-2.5 flex items-center justify-between gap-3">
         <div className="relative">
           <button
             type="button"
@@ -81,7 +103,7 @@ export function PeriodBar({ onCalendar }: { onCalendar: () => void }) {
             <>
               {/* Нажатие мимо закрывает меню; пока оно открыто, свайп не листает вкладки. */}
               <button aria-hidden tabIndex={-1} onClick={() => setMenu(false)} data-swipe-ignore className="fixed inset-0 z-40 cursor-default" />
-              <div data-swipe-ignore className="menu-in absolute right-0 top-full z-50 mt-2 w-48 overflow-hidden rounded-2xl bg-surface-raised p-1 shadow-raised ring-1 ring-black/5 dark:shadow-raised-dark dark:ring-white/10">
+              <div data-swipe-ignore className="menu-in absolute left-0 top-full z-50 mt-2 w-48 overflow-hidden rounded-2xl bg-surface-raised p-1 shadow-raised ring-1 ring-black/5 dark:shadow-raised-dark dark:ring-white/10">
                 {MODES.map((m) => {
                   const active = period.mode === m.id
                   return (
@@ -102,31 +124,6 @@ export function PeriodBar({ onCalendar }: { onCalendar: () => void }) {
             </>
           )}
         </div>
-      </div>
-
-      <div className="mt-1 flex items-center gap-3">
-        <button
-          type="button"
-          onClick={() => {
-            if (period.mode === 'range' || period.mode === 'all') {
-              hapticTap()
-              onCalendar()
-            }
-          }}
-          className="min-w-0 flex-1 text-left"
-        >
-          <div
-            key={label}
-            // Свой период длиннее месяца — мельче и с переносом: год не должен уходить в многоточие.
-            className={`text-balance font-extrabold leading-tight tracking-tight text-ink ${
-              label.length > 15 ? 'text-[22px] max-[359px]:text-[19px]' : 'text-[27px] max-[359px]:text-[23px]'
-            } ${
-              dir > 0 ? 'tab-in-r' : dir < 0 ? 'tab-in-l' : ''
-            }`}
-          >
-            {label}
-          </div>
-        </button>
         {arrows && (
           <div className="glass-btn flex shrink-0 items-center rounded-full p-0.5">
             <button

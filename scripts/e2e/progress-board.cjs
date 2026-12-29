@@ -113,7 +113,7 @@ async function open(browser, o = {}) {
   let a = await open(browser, { lb: answer(people(60, 2, { title: 'title_fan' })), tx: { '2027-01-10': 60 }, bonusXp: 100 })
   ok((await a.text('.seg-item')).join() === 'Всё время,Неделя,Друзья', 'три доски, открыта «Всё время»', await a.text('.seg-item'))
   ok((await a.text('.pgb-step')).length === 3 && /Ты/.test((await a.text('[data-place="2"]'))[0]), 'подиум: я на второй ступени', await a.text('.pgb-step'))
-  ok(/^Ирина впереди на 409 XP Догнать: около 35 записей$/.test((await a.text('.pgb-goal'))[0]), 'цель: сколько до первого', await a.text('.pgb-goal'))
+  ok(/^Ирина впереди примерно на 35 записей$/.test((await a.text('.pgb-goal'))[0]), 'цель: сколько до первого', await a.text('.pgb-goal'))
   ok((await a.text('.pgb-place'))[0] === '4', 'список — с четвёртого места')
   ok(!(await a.pinned()), 'себя видно на подиуме — плашки внизу нет')
   let c = await a.cut()
@@ -137,9 +137,9 @@ async function open(browser, o = {}) {
   a = await open(browser, { lb: answer(w), tx: { '2027-01-18': 5, '2027-01-19': 5 }, bonusXp: 500 })
   await a.tab(/Неделя/)
   ok(/Ирина и ещё 2 65 очков/.test((await a.text('[data-place="1"]'))[0]) && (await a.sheet.locator('[data-place]').count()) === 1, 'трое первых — стопкой, вторых и третьих нет', await a.text('.pgb-step'))
-  ok(/^Запись сегодня даст 6 очков Этого хватит для \d+-го места/.test((await a.text('.pgb-goal'))[0]), 'неделя: что даст запись', await a.text('.pgb-goal'))
+  ok(/^Запись сегодня даст 6 очков/.test((await a.text('.pgb-goal'))[0]), 'неделя: что даст запись', await a.text('.pgb-goal'))
   const near = await a.text('[role="list"] >> nth=0 >> .pgb-row')
-  ok(near.length === 5 && /Женя ты 2 дня с записью 20 очков$/.test(near[2]), '«Рядом с тобой»: по двое с каждой стороны', near)
+  ok(near.length === 5 && /Женя ты («[^»]+» )?20 очков$/.test(near[2]), '«Рядом с тобой»: по двое с каждой стороны', near)
   await a.shot('week')
   await a.done('неделя')
 
@@ -176,7 +176,7 @@ async function open(browser, o = {}) {
   // Двое на неделе, меня нет
   a = await open(browser, { theme: 'light', lb: answer(people(20, 5), { week: people(2, 0, {}).map((e, i) => ({ ...e, wp: 12 - i })) }), tx: { '2027-01-10': 5 } })
   await a.tab(/Неделя/)
-  ok(/Этого хватит для 3-го места/.test((await a.text('.pgb-goal'))[0]), 'двое участников: третье место свободно', await a.text('.pgb-goal'))
+  ok(/^Запись сегодня даст 6 очков/.test((await a.text('.pgb-goal'))[0]) && (await a.text('.pgb-step')).some((s) => /Свободно/.test(s)), 'двое участников: третье место свободно', await a.text('.pgb-goal'))
   await a.shot('two-light')
   await a.done('двое')
 

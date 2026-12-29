@@ -11,7 +11,6 @@ addDict({
   'nav.settings': { ru: 'Настройки', en: 'Settings' },
 
   /* Настройки */
-  'profile.settings_sub': { ru: 'Валюта, язык, тема, напоминания', en: 'Currency, language, theme, reminders' },
 
   /* Ассистент: вопросы про свои деньги прямо в приложении */
   'ai.title': { ru: 'Ассистент', en: 'Assistant' },
@@ -50,7 +49,6 @@ addDict({
   },
 
   /* Профиль */
-  'profile.kicker': { ru: 'Кошель', en: 'Koshel' },
   'profile.title': { ru: 'Профиль', en: 'Profile' },
   'profile.open_in_tg': {
     ru: 'Открой в Telegram, чтобы увидеть профиль',

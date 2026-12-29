@@ -249,7 +249,7 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
 
   return (
     <div className="pb-28">
-      <ScreenHeader kicker={t('settings.kicker')} title={t('settings.title')} onBack={onBack} />
+      <ScreenHeader title={t('settings.title')} onBack={onBack} />
 
       <Group className="mx-4 mt-5">
         <Row
@@ -279,7 +279,7 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
       {/* Валюта: основная — строкой с флагом, выбор — шторкой с поиском по 92
           валютам. Раньше тут были плитки USD/EUR/UAH и «Ещё валюты» на десяток,
           и половина людей так и оставалась на долларе по умолчанию. */}
-      <Group className="mx-4 mt-6" title={t('settings.currency')} footer={t('cur.main_hint')}>
+      <Group className="mx-4 mt-6" title={t('settings.currency')}>
         <Row
           lead={<CurrencyFlag code={currency} size={30} className="mr-3" />}
           title={currencyName(currency, lang)}
@@ -318,7 +318,6 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
             </button>
           ))}
         </div>
-        <p className="caption mt-2 text-pretty px-1 leading-snug text-ink-subtle">{t('settings.quick_cur_hint')}</p>
       </section>
 
       {/* Шапка Главной: дата или цель, и какая цель */}
@@ -389,7 +388,6 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
               />
             ))}
         </Group>
-        {budgetsOpen && <p className="caption mt-2 text-pretty px-1 leading-snug text-ink-subtle">{t('settings.budget_hint')}</p>}
         {budgetsCount > 0 && (
           <p className="caption mt-2 px-1 text-ink-subtle">
             {t('settings.active_limits_sum')}{' '}
@@ -444,7 +442,6 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
             «Поделиться → Telegram» из почты или «Файлов» есть всегда. */}
         <ActionRow
           label={t('settings.import_chat')}
-          result={t('settings.import_chat_hint')}
           onClick={() => openTelegramLink(`https://t.me/${BOT_USERNAME}`)}
         />
         <Row
@@ -467,7 +464,7 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
             список: в Telegram открывается системным выбором. */}
         {tg.isInTelegram && remindersEnabled && (
           <label className="row cursor-pointer" data-reminder-hour>
-            {/* Заголовок и выбор — строкой (тесно — выбор уходит под заголовок), пояснение — во всю ширину под ними. */}
+            {/* Заголовок и выбор — строкой (тесно — выбор уходит под заголовок). */}
             <span className="row-main flex-wrap justify-between gap-y-1.5">
             <span className="text-[15px] font-semibold leading-snug text-ink">{lang === 'en' ? 'Reminder time' : 'Время напоминаний'}</span>
             <select
@@ -491,9 +488,6 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
                 <option key={h} value={h}>{`${String(h).padStart(2, '0')}:00`}</option>
               ))}
             </select>
-            <span className="caption w-full text-pretty leading-snug text-ink-subtle">
-              {lang === 'en' ? 'The weekly summary comes at the same hour on Sundays' : 'В этот же час по воскресеньям\u00A0— итог недели'}
-            </span>
             </span>
           </label>
         )}
@@ -506,8 +500,8 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
               weeklyShown && askWrite
                 ? t('settings.reminders_no_access')
                 : lang === 'en'
-                  ? 'On Sundays: how much you logged and where most of it went'
-                  : 'По воскресеньям: сколько записей и на что ушло больше всего'
+                  ? 'On Sundays'
+                  : 'По воскресеньям'
             }
             wrap
             trailing={<Toggle on={weeklyShown} />}

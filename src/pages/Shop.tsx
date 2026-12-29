@@ -52,8 +52,6 @@ interface Section {
   id: SectionId
   title: string
   /** «2 из 14» — со стартовой: она тоже твоя. */
-  count?: string
-  note?: string
   items: ShelfItem[]
 }
 
@@ -81,20 +79,19 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
       const state = equipped[reward.kind] === reward.id ? 'on' : has ? 'owned' : reward.source === 'advent' ? 'advent' : 'sale'
       return { reward, state, price, affordable: coins >= price }
     }
-    const of = (list: readonly RewardDef[]) => st('of', { n: list.filter((r) => owned.includes(r.id) || DEFAULT_OWNED.includes(r.id)).length, total: list.length })
     const out: Section[] = []
     // Новогодняя коллекция: в сезон — всем (видно, что ждёт в окошках), после —
     // тем, у кого есть её вещи.
     const ny = festive(season()) || NEW_YEAR.some((r) => owned.includes(r.id))
-    const nySection: Section = { id: 'ny', title: st('ny.title'), count: of(NEW_YEAR), note: st('ny.hint'), items: ny ? NEW_YEAR.map(item) : [] }
+    const nySection: Section = { id: 'ny', title: st('ny.title'), items: ny ? NEW_YEAR.map(item) : [] }
     if (ny && festive(season())) out.push(nySection)
     for (const k of KIND_ORDER)
-      out.push({ id: k, title: st(`kind.${k}`), count: of(COUNTED.filter((r) => r.kind === k)), items: SHELF[k].map(item) })
+      out.push({ id: k, title: st(`kind.${k}`), items: SHELF[k].map(item) })
     if (ny && !festive(season())) out.push(nySection)
     // Титулы уровня, вещи «Пути», подарки — здесь только полученные: закрытые
     // показывает «Путь», а надеть удобнее там, где всё остальное.
     const mine = EARNED.filter((r) => owned.includes(r.id) || equipped[r.kind] === r.id)
-    if (mine.length > 0) out.push({ id: 'mine', title: st('mine.title'), note: st('mine.hint'), items: mine.map(item) })
+    if (mine.length > 0) out.push({ id: 'mine', title: st('mine.title'), items: mine.map(item) })
     const dealt = deal.map(getReward).filter((r): r is RewardDef => Boolean(r)).map(item)
     // Всё собрано — витрине нечего предлагать.
     return { sections: out, dealItems: GOODS.every((r) => owned.includes(r.id)) ? [] : dealt }
@@ -128,7 +125,6 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
   return (
     <div className="pb-28">
       <ScreenHeader
-        kicker={st('kicker')}
         title={st('title')}
         onBack={onBack}
         trailing={
@@ -146,23 +142,16 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
         if (left <= 0) return null
         return (
           <section key={s.id} id={'shop-' + s.id} data-shop-section={s.id} className="shop-section">
-            <div className="flex items-baseline justify-between gap-3 px-4">
-              <h2 className="text-[16px] font-bold leading-tight text-ink" {...UNMASK}>{s.title}</h2>
-              {s.count && <span className="shrink-0 text-[13px] font-medium tabular-nums text-ink-muted">{s.count}</span>}
-            </div>
-            {s.note && <p className="mt-1 px-4 text-[13px] font-medium leading-snug text-ink-muted">{s.note}</p>}
+            <h2 className="px-4 text-[16px] font-bold leading-tight text-ink" {...UNMASK}>{s.title}</h2>
             <Shelves id={s.id} items={left >= s.items.length ? s.items : s.items.slice(0, left)} narrow={narrow} onOpen={open} />
           </section>
         )
       })}
 
       {all && (
-        <div className="mx-4 mt-2 text-center">
-          <p className="text-[15px] font-semibold text-ink" data-shop-collected>
-            {st(collected === COUNTED.length ? 'collected.all' : 'collected', { n: collected, total: COUNTED.length })}
-          </p>
-          <p className="mt-1 text-[13px] font-medium leading-snug text-ink-muted">{st('earn')}</p>
-        </div>
+        <p className="mx-4 mt-2 text-center text-[15px] font-semibold text-ink" data-shop-collected>
+          {st(collected === COUNTED.length ? 'collected.all' : 'collected', { n: collected, total: COUNTED.length })}
+        </p>
       )}
 
       {seenProduct.current && (

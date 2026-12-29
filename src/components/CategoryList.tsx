@@ -11,7 +11,7 @@ import {
   type Transaction,
 } from '../store/transactions'
 import { dayjs, formatMoney, formatShortDate } from '../lib/format'
-import { opsWord, useCatName, useT } from '../lib/i18n'
+import { useCatName, useT } from '../lib/i18n'
 import { getCurrency, type Currency } from '../lib/currencies'
 import { hapticTap, hapticSelect } from '../lib/telegram'
 import { CategoryIcon } from './icons/CategoryIcon'
@@ -167,7 +167,6 @@ const CategoryRow = memo(function CategoryRow({
 }) {
   const [open, setOpen] = useState(false)
   const currency = useStore(selectAnalyticsCurrency)
-  const lang = useStore((s) => s.lang)
   const tr = useT()
   const catName = useCatName()
 
@@ -228,19 +227,14 @@ const CategoryRow = memo(function CategoryRow({
               {formatMoney(cat.amount, cat.currency).replace('−', '')}
             </span>
           </span>
-          <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-            <span className="caption-sm whitespace-nowrap tabular-nums text-ink-subtle">
-              {cat.count} {opsWord(lang, cat.count)} · {cat.pct > 0 && cat.pct < 1 ? '<1' : cat.pct.toFixed(0)}%
+          {budget && (
+            <span className={`caption-sm whitespace-nowrap text-right tabular-nums ${limitTone}`}>
+              {tr('cat.limit_line', {
+                limit: formatMoney(budget.limit, currency),
+                pct: Math.round(budget.ratio * 100),
+              })}
             </span>
-            {budget && (
-              <span className={`caption-sm whitespace-nowrap tabular-nums ${limitTone}`}>
-                {tr('cat.limit_line', {
-                  limit: formatMoney(budget.limit, currency),
-                  pct: Math.round(budget.ratio * 100),
-                })}
-              </span>
-            )}
-          </span>
+          )}
           {/* Доля категории в разделе — тонкой полосой её цвета: по этому цвету
               категорию находят на диаграмме в Аналитике. */}
           <span className="mt-0.5 block h-[3px] w-full overflow-hidden rounded-full bg-surface-sunken">

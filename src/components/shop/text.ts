@@ -5,7 +5,6 @@ import { useStore } from '../../store/transactions'
  * его чанком. Названия и описания вещей — в lib/dict/items (`reward.<id>.*`).
  */
 const RU = {
-  'kicker': 'Монеты за записи',
   'title': 'Магазин',
   'deal': 'Витрина дня',
   'deal.until': 'Новая витрина через {time}',
@@ -23,14 +22,10 @@ const RU = {
   'chips': 'Разделы магазина',
   'ny.title': 'Новогодняя коллекция',
   'ny.badge': 'Адвент',
-  'ny.hint': 'Вещи коллекции\u00A0— только из окошек адвент-\u2060календаря.',
   'mine.title': 'Твои награды',
-  'mine.hint': 'Получены за уровни и задания. За монеты не продаются.',
 
-  'of': '{n} из {total}',
   'collected': 'Собрано {n} из {total}',
   'collected.all': 'Коллекция собрана: {n} из {total}',
-  'earn': 'Монеты дают задания, серия и первая запись дня. Витрина меняется каждую ночь.',
 
   'new': 'Новое',
   'on': 'Надето',
@@ -74,7 +69,6 @@ const RU = {
 type Key = keyof typeof RU
 
 const EN: Record<Key, string> = {
-  'kicker': 'Coins for entries',
   'title': 'Shop',
   'deal': 'Daily deal',
   'deal.until': 'New deals in {time}',
@@ -92,14 +86,10 @@ const EN: Record<Key, string> = {
   'chips': 'Shop sections',
   'ny.title': 'New Year collection',
   'ny.badge': 'Advent',
-  'ny.hint': 'Collection items come only from advent calendar windows.',
   'mine.title': 'Your rewards',
-  'mine.hint': 'Earned with levels and quests. Not sold for coins.',
 
-  'of': '{n} of {total}',
   'collected': 'Collected {n} of {total}',
   'collected.all': 'Collection complete: {n} of {total}',
-  'earn': 'Coins come from quests, your streak and the first entry of the day. Deals change every night.',
 
   'new': 'New',
   'on': 'Equipped',

@@ -24,7 +24,6 @@ export const RhythmWidget = memo(function RhythmWidget({ o }: { o: Overview }) {
   return (
     <Widget
       title={t('w.rhythm')}
-      action={<span className="text-[13px] font-semibold text-ink-subtle">{t('w.rhythm_note')}</span>}
       delay={200}
       bodyClass="px-4 pb-3.5 pt-4"
     >

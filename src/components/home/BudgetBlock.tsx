@@ -80,7 +80,7 @@ export function BudgetBlock({ onOpen }: { onOpen: (tab: PlanTab) => void }) {
     )
   }
 
-  const { perDay, leftToday, spentToday, daysLeft, monthLeft } = allowance
+  const { perDay, leftToday, monthLeft } = allowance
   const money = (v: number) => formatMoney(Math.round(v), currency)
   // Бюджет месяца кончился ещё до сегодняшнего дня: дневной лимит нулевой, и
   // «можно ещё 0 из 0» читалось бы как поломка. Говорим, что случилось.
@@ -99,10 +99,7 @@ export function BudgetBlock({ onOpen }: { onOpen: (tab: PlanTab) => void }) {
             <span className="caption text-ink-subtle">
               {exhausted ? t('home.today_kicker') : overToday ? t('home.today_over_label') : t('home.today_left_label')}
             </span>
-            <span className="caption-sm flex shrink-0 items-center gap-0.5 whitespace-nowrap text-ink-subtle">
-              {t('home.today_days', { days: daysLeft })}
-              <ChevronRight size={14} strokeWidth={2.2} className="-mr-1 self-center" aria-hidden />
-            </span>
+            <ChevronRight size={14} strokeWidth={2.2} className="-mr-1 shrink-0 self-center text-ink-subtle" aria-hidden />
           </div>
 
           {exhausted ? (
@@ -120,13 +117,9 @@ export function BudgetBlock({ onOpen }: { onOpen: (tab: PlanTab) => void }) {
             />
           )}
 
-          <div className="caption mt-1.5 tabular-nums text-ink-subtle">
-            {!exhausted
-              ? t('home.today_spent', { spent: money(spentToday), perDay: money(perDay) })
-              : monthLeft < 0
-                ? t('home.today_month_over', { over: money(-monthLeft) })
-                : t('home.today_spent_only', { spent: money(spentToday) })}
-          </div>
+          {exhausted && monthLeft < 0 && (
+            <div className="caption mt-1.5 tabular-nums text-ink-subtle">{t('home.today_month_over', { over: money(-monthLeft) })}</div>
+          )}
 
           {/* Полоса месяца: дневной лимит без неё — число без контекста. Подпись — над полосой:
               под «Потрачено 0 ₽» та читалась как «сегодня», и полная — как поломка. */}

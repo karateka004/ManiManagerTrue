@@ -10,7 +10,6 @@ import '../../lib/dict/items'
  */
 const RU = {
   'title': 'Путь',
-  'kicker': '{n} {days} с\u00A0записью',
   'back_to': 'Открыть уровни {from}\u2060–\u2060{to}',
   'hide': 'Свернуть уровни {from}\u2060–\u2060{to}',
 
@@ -31,31 +30,25 @@ const RU = {
   'title_of': 'Титул «{name}»',
   'frame': 'Рамка «{name}»',
 
-  'levels': 'Уровни {from}\u2060–\u2060{to}',
   'waiting': '{n} {prizes} {wait}',
   'days_left': 'Ещё {n}\u00A0{days} с\u00A0записью',
-  'xp': '{n}\u00A0XP',
   'to_next': 'До\u00A0{level} {n}\u00A0XP',
   'you': 'Ты',
   'next_title': 'Следующий титул',
   'title_word': 'Титул',
   'need_xp': 'Ещё\u00A0{n}\u00A0XP',
-  'need_records': 'около\u00A0{n}\u00A0{records}',
-  'sample': 'так увидят в\u00A0рейтинге',
+  'sample': 'в\u00A0рейтинге',
   'change': 'Сменить титул',
   'pick': 'Выбрать титул',
   'close': 'Свернуть',
   'mine': 'Твои титулы',
   'show': 'Показать другу',
   'show_item': 'Показать другу: {name}',
-  'range': '{from}\u2060–\u2060{to} · с\u00A0{n}\u00A0XP',
-  'more': 'И ещё {what}',
   'max': 'Все {n} уровней пройдены',
   'end_title': 'Дальше карт пока нет',
   'end_text': 'Опыт копится и после 30-го уровня: он виден в рейтинге. А новые монеты приносят записи и карточка «Неделя».',
 
   'level': '{n}-й уровень',
-  'level_rank': '{rank} · {n}-й уровень',
 
   'up.card_sub': 'Для карты баланса',
   'up.title_sub': 'Увидят все в\u00A0рейтинге',
@@ -73,7 +66,6 @@ const RU = {
 
 const EN: Record<keyof typeof RU, string> = {
   'title': 'Path',
-  'kicker': '{n} {days} with an entry',
   'back_to': 'Open levels {from}\u2060–\u2060{to}',
   'hide': 'Collapse levels {from}\u2060–\u2060{to}',
 
@@ -94,31 +86,25 @@ const EN: Record<keyof typeof RU, string> = {
   'title_of': '“{name}” title',
   'frame': '“{name}” frame',
 
-  'levels': 'Levels {from}\u2060–\u2060{to}',
   'waiting': '{n} {prizes} {wait}',
   'days_left': '{n} more {days} with an entry',
-  'xp': '{n}\u00A0XP',
   'to_next': '{n}\u00A0XP to {level}',
   'you': 'You',
   'next_title': 'Next title',
   'title_word': 'Title',
   'need_xp': '{n}\u00A0XP to\u00A0go',
-  'need_records': 'about\u00A0{n}\u00A0{records}',
-  'sample': 'on the leaderboard',
+  'sample': 'leaderboard',
   'change': 'Change title',
   'pick': 'Choose a title',
   'close': 'Close',
   'mine': 'Your titles',
   'show': 'Show a friend',
   'show_item': 'Show a friend: {name}',
-  'range': '{from}\u2060–\u2060{to} · from\u00A0{n}\u00A0XP',
-  'more': 'Plus {what}',
   'max': 'All {n} levels complete',
   'end_title': 'No maps beyond this point yet',
   'end_text': 'XP keeps adding up after level 30: it shows on the leaderboard. Entries and the Week card keep bringing coins.',
 
   'level': 'Level {n}',
-  'level_rank': '{rank} · level {n}',
 
   'up.card_sub': 'For your balance card',
   'up.title_sub': 'Shown on the leaderboard',

@@ -7,7 +7,7 @@ import { centerOf, floatText, flyCoins } from '../../lib/fx'
 import { showToast } from '../../lib/toast'
 import { clarityEvent } from '../../lib/clarity'
 import { getReward } from '../../lib/rewards'
-import { coinsWord, translate } from '../../lib/i18n'
+import { translate } from '../../lib/i18n'
 import '../../lib/dict/items'
 import { afterFrame } from '../../lib/afterFrame'
 import { claimPrizes, type PrizeGain } from '../../lib/usePrizes'
@@ -55,15 +55,11 @@ export function CoinsLine({ n }: { n: number }) {
 }
 
 /** Всё готовое карточки — одной строкой с одной «Забрать»: кнопка у каждой отметки была стеной кнопок. */
-export function ReadyLine({ n, title, xp, coins, onClaim, className = '', ...rest }: { n: number; title?: string; xp: number; coins: number; onClaim: (from: Element) => void; className?: string }) {
+export function ReadyLine({ n, title, onClaim, className = '', ...rest }: { n: number; title?: string; onClaim: (from: Element) => void; className?: string }) {
   const h = useHubT()
-  const lang = useStore((s) => s.lang)
   return (
     <div className={`flex flex-wrap items-center gap-x-3 gap-y-2 ${className}`} {...rest}>
-      <span className="min-w-[8em] flex-1">
-        <span className="block text-[15px] font-semibold leading-snug text-ink">{title ?? (n === 1 ? h('hero.ready1') : h('hero.ready', { n }))}</span>
-        <span className="caption block tabular-nums leading-snug text-ink-muted">{h('q.reward', { xp, coins, word: coinsWord(lang, coins) })}</span>
-      </span>
+      <span className="min-w-[8em] flex-1 text-[15px] font-semibold leading-snug text-ink">{title ?? (n === 1 ? h('hero.ready1') : h('hero.ready', { n }))}</span>
       <ClaimButton data-ready-claim onClick={(e) => onClaim(e.currentTarget)}>
         {h('claim')}
       </ClaimButton>

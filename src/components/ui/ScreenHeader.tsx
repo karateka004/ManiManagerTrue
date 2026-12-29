@@ -5,19 +5,18 @@ import { useT } from '../../lib/i18n'
 import { UNMASK } from '../../lib/clarity'
 
 /**
- * Шапка вложенного экрана: «назад», надстрочник и заголовок, справа — значение.
+ * Шапка вложенного экрана: «назад» и заголовок, справа — значение. Надстрочника нет
+ * нарочно: он повторял заголовок другими словами.
  *
  * Одна на Настройки, Магазин и Титулы уровня: раньше у каждого экрана была своя
  * копия с квадратной полупрозрачной кнопкой «назад», и они понемногу расходились
  * в отступах. Кнопка — тот же круг, что у поиска и ассистента на Главной.
  */
 export function ScreenHeader({
-  kicker,
   title,
   onBack,
   trailing,
 }: {
-  kicker: string
   title: string
   onBack?: () => void
   trailing?: ReactNode
@@ -35,8 +34,7 @@ export function ScreenHeader({
         </button>
       )}
       <div className="min-w-0 flex-1" {...UNMASK}>
-        <div className="kicker">{kicker}</div>
-        <div className="mt-0.5 line-clamp-2 break-words text-2xl font-bold leading-tight tracking-tight text-ink">{title}</div>
+        <div className="line-clamp-2 break-words text-2xl font-bold leading-tight tracking-tight text-ink">{title}</div>
       </div>
       {trailing}
     </div>

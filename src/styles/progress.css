@@ -71,7 +71,6 @@
 
 /* Подпись плитки. Узкий экран — уже поля: титул «Серия дня» и вторая строка не переносятся. */
 .tile-text { width: 100%; padding: 12px 16px 16px; }
-.tile-sub { margin-top: 4px; font-size: 12px; line-height: 1.375; color: rgb(var(--c-ink-muted)); text-wrap: balance; }
 @media (max-width: 359px) { .tile-text { padding-inline: 12px 8px; } }
 
 /* Появление: упало, выросло, проложилась дорога. */

@@ -98,7 +98,7 @@ function Sheet({ level, rank, gain, onClose }: Body) {
         <div ref={sign} className="lvlup-badge mx-auto w-fit">
           <RankSign level={level} size={104} shine={900} />
         </div>
-        <div className="mt-4 text-[14px] font-semibold text-white/75">{pt('level_rank', { rank: t('rank.' + rank.id), n: level })}</div>
+        <div className="mt-4 text-[14px] font-semibold text-white/75">{pt('level', { n: level })}</div>
         <div id="lvlup-title" className="mt-0.5 text-[28px] font-extrabold leading-tight">
           {t('level.t' + level)}
         </div>

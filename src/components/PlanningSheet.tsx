@@ -162,7 +162,6 @@ function floorNice(v: number): number {
 const PT = {
   ru: {
     over_label: 'Сверх бюджета',
-    over_hint: 'До конца месяца\u00A0— только необходимое',
     raise: 'Поднять бюджет до {sum}',
     no_forecast: 'появится после трёх дней учёта',
     no_forecast_early: 'появится с\u00A03-го числа',
@@ -175,12 +174,10 @@ const PT = {
     pace_saved: 'С запасом: на {sum} меньше плана',
     pace_ok: 'Идёшь ровно по плану',
     pace_ok_over: 'Пока по плану, но до\u00A0конца месяца может не\u00A0хватить',
-    per_day_hint: 'чтобы уложиться до конца месяца',
     forecast_over_by: 'выйдешь за бюджет на {sum}',
     forecast_fits: 'уложишься, запас {sum}',
     where_title: 'Куда уходит',
     to_limits: 'Лимиты',
-    share: '{n}% бюджета',
     limit_of: 'лимит {sum}',
     limit_over: 'лимит {sum} превышен',
     save: 'Сохранить',
@@ -194,7 +191,6 @@ const PT = {
     free_short: 'Не хватает до платежей',
     free_hint: 'Осталось {left}, из них {fixed}\u00A0— платежи впереди',
     carry_in: '+{sum} перенесено с прошлого месяца',
-    per_day_fixed: 'уже без платежей впереди',
     fixed_title: 'Регулярные платежи',
     fixed_empty: 'Аренда, связь, подписки: при правке траты нажми\u00A0{icon}\u00A0— бюджет вычтет платёж заранее, и\u00A0«можно в\u00A0день» станет честнее.',
     fixed_paid: 'оплачено',
@@ -215,7 +211,6 @@ const PT = {
   },
   en: {
     over_label: 'Over budget',
-    over_hint: 'Stick to essentials until the month ends',
     raise: 'Raise the budget to {sum}',
     no_forecast: 'shows up after three days of tracking',
     no_forecast_early: 'shows up from the 3rd',
@@ -228,12 +223,10 @@ const PT = {
     pace_saved: 'On track: {sum} under plan',
     pace_ok: 'Right on plan',
     pace_ok_over: 'On plan so far, but it may not last the month',
-    per_day_hint: 'to stay within the month',
     forecast_over_by: 'you’ll overshoot by {sum}',
     forecast_fits: 'you’ll fit, {sum} to spare',
     where_title: 'Where it goes',
     to_limits: 'Limits',
-    share: '{n}% of budget',
     limit_of: 'limit {sum}',
     limit_over: 'limit {sum} exceeded',
     save: 'Save',
@@ -247,7 +240,6 @@ const PT = {
     free_short: 'Short of payments ahead',
     free_hint: '{left} left, {fixed} of it\u00A0— payments ahead',
     carry_in: '+{sum} carried over from last month',
-    per_day_fixed: 'payments ahead already set aside',
     fixed_title: 'Regular payments',
     fixed_empty: 'Rent, phone, subscriptions: open an expense and tap\u00A0{icon}\u00A0— the budget will set the payment aside, and the daily allowance gets honest.',
     fixed_paid: 'paid',
@@ -401,7 +393,6 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
         >
           {money(Math.abs(over ? left : showFree ? free : left))}
         </div>
-        {over && <div className="caption mt-1.5 text-ink-subtle">{pt('over_hint')}</div>}
         {showFree && !over && (
           <div className="caption mt-1.5 text-balance tabular text-ink-subtle" data-budget-free-hint {...MASK}>
             {pt('free_hint', { left: money(left), fixed: money(fixed.pending) })}
@@ -445,7 +436,7 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
 
       {/* Вышел за бюджет — «в день» уже не считаем: остаётся прогноз, во всю ширину. */}
       <div className={`mt-2 grid gap-2 ${over ? '' : 'grid-cols-2'}`}>
-        {!over && <InfoBox label={t('plan.per_day')} value={money(perDay)} hint={showFree ? pt('per_day_fixed') : pt('per_day_hint')} tone="good" />}
+        {!over && <InfoBox label={t('plan.per_day')} value={money(perDay)} tone="good" />}
         <InfoBox
           label={t('plan.forecast')}
           value={projected > 0 ? money(projected) : '—'}
@@ -496,10 +487,11 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
                     <div className="h-1 w-full overflow-hidden rounded-full bg-surface-sunken">
                       <div className="h-full rounded-full" style={{ width: `${Math.min(100, share)}%`, background: c?.color ?? '#8A968F' }} />
                     </div>
-                    <div className={`caption-sm tabular ${limOver ? 'font-semibold text-expense-deep dark:text-expense' : 'text-ink-subtle'}`}>
-                      {pt('share', { n: share })}
-                      {lim > 0 && <span {...MASK}> · {pt(limOver ? 'limit_over' : 'limit_of', { sum: money(lim) })}</span>}
-                    </div>
+                    {lim > 0 && (
+                      <div className={`caption-sm tabular ${limOver ? 'font-semibold text-expense-deep dark:text-expense' : 'text-ink-subtle'}`} {...MASK}>
+                        {pt(limOver ? 'limit_over' : 'limit_of', { sum: money(lim) })}
+                      </div>
+                    )}
                   </div>
                 </div>
               )
@@ -801,14 +793,14 @@ function InfoBox({
 }: {
   label: string
   value: string
-  hint: string
+  hint?: string
   tone: 'good' | 'bad'
 }) {
   return (
     <div className="card p-3">
       <div className="caption-sm text-ink-subtle">{label}</div>
       <div className={`tabular mt-0.5 text-base font-bold max-[359px]:text-[14px] ${tone === 'bad' ? 'text-expense-deep dark:text-expense' : 'text-ink'}`}>{value}</div>
-      <div className="mt-0.5 text-pretty text-[11px] leading-snug text-ink-subtle">{hint}</div>
+      {hint && <div className="mt-0.5 text-pretty text-[11px] leading-snug text-ink-subtle">{hint}</div>}
     </div>
   )
 }
@@ -919,8 +911,6 @@ function LimitsTab({ t }: { t: TFunc }) {
           )}
         </div>
       )}
-
-      <p className="mb-2 px-1 text-[11px] leading-relaxed text-ink-subtle">{t('plan.limits_hint')}</p>
 
       {expenseCats.length === 0 ? (
         <div className="py-10 text-center text-sm text-ink-subtle">{t('plan.limits_empty')}</div>
@@ -1101,8 +1091,6 @@ function GoalsTab({ t }: { t: TFunc }) {
 
   return (
     <div>
-      <p className="mb-2 px-1 text-[11px] leading-relaxed text-ink-subtle">{t('plan.goals_hint')}</p>
-
       {goals.length === 0 && !adding && (
         <div className="py-8 text-center text-sm text-ink-subtle">{t('plan.goals_empty')}</div>
       )}

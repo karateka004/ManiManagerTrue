@@ -2,7 +2,6 @@ import { useStore } from '../../store/transactions'
 
 /** Тексты катсцены ранга — отдельно от общего словаря: едут вместе с ней. */
 const RU = {
-  'ask.kicker': '10\u00A0уровней позади',
   'ask.title': 'Ракета готова',
   'ask.hint': 'Смахни вверх или нажми — и\u00A0полетели',
   'ask.label': 'Запустить ракету',
@@ -21,7 +20,6 @@ const RU = {
   'close': 'Закрыть',
 }
 const EN: Record<keyof typeof RU, string> = {
-  'ask.kicker': 'Ten levels behind you',
   'ask.title': 'Ready for launch',
   'ask.hint': 'Swipe up or tap to lift off',
   'ask.label': 'Launch the rocket',

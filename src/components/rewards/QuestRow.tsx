@@ -1,6 +1,5 @@
-import { useStore } from '../../store/transactions'
 import type { QuestProgress, QuestSlot } from '../../lib/quests'
-import { coinsWord, type TFunc } from '../../lib/i18n'
+import { type TFunc } from '../../lib/i18n'
 import '../../lib/dict/progress'
 import { season } from '../../lib/season'
 import { useAdventT } from '../advent/text'
@@ -11,8 +10,8 @@ import { QuestIcon } from './QuestIcon'
 
 /**
  * Задания на «Прогрессе»: готовые — одной строкой с одной «Забрать», ниже
- * ближайшие с кольцом прогресса. Описание целиком, с переносом: обрезанное
- * многоточием не объясняло, что делать. Перезарядка — тихой подписью внизу.
+ * ближайшие с кольцом прогресса. У задания одна фраза — что сделать и сколько уже
+ * есть, целиком, с переносом. Перезарядка — тихой подписью внизу.
  *
  * Без framer: забранная строка просто уходит, новая появляется с CSS-классом
  * `.tab-enter` (внутри данные, см. «Грабли» в CLAUDE.md).
@@ -54,9 +53,6 @@ export function QuestRows({
 /** Всё готовое — одной строкой: восемь зелёных «Забрать» подряд были стеной кнопок. */
 function ReadyRow({ ready, t, onClaim }: { ready: QuestProgress[]; t: TFunc; onClaim: (from: Element) => void }) {
   const h = useHubT()
-  const lang = useStore((s) => s.lang)
-  const xp = ready.reduce((sum, q) => sum + q.def.xp, 0)
-  const coins = ready.reduce((sum, q) => sum + q.def.coins, 0)
   const pile = ready.slice(0, 2)
   return (
     <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 px-4 py-3" data-quests-ready={ready.length}>
@@ -70,13 +66,8 @@ function ReadyRow({ ready, t, onClaim }: { ready: QuestProgress[]; t: TFunc; onC
           </span>
         ))}
       </span>
-      <span className="min-w-[104px] flex-1">
-        <span className="block text-[15px] font-semibold leading-snug text-ink">
-          {ready.length === 1 ? t('quest.' + ready[0].def.id + '.title') : h('q.ready', { n: ready.length })}
-        </span>
-        <span className="caption mt-0.5 block tabular-nums leading-snug text-ink-muted">
-          {h('q.reward', { xp, coins, word: coinsWord(lang, coins) })}
-        </span>
+      <span className="min-w-[104px] flex-1 text-[15px] font-semibold leading-snug text-ink">
+        {ready.length === 1 ? t('quest.' + ready[0].def.id + '.title') : h('q.ready', { n: ready.length })}
       </span>
       <ClaimButton onClick={(e) => onClaim(e.currentTarget)} data-quests-claim>
         {h('claim')}
@@ -88,8 +79,9 @@ function ReadyRow({ ready, t, onClaim }: { ready: QuestProgress[]; t: TFunc; onC
 function QuestRow({ q, t, onAction, onAdd }: { q: QuestProgress; t: TFunc; onAction: (q: QuestProgress) => void; onAdd?: () => void }) {
   const at = useAdventT()
   const h = useHubT()
-  const lang = useStore((s) => s.lang)
   const { def, current, ratio } = q
+  // «Три дня подряд» в декабре: день серии засчитывает и окошко адвента.
+  const what = def.id === 'streak_3' && season().phase === 'live' ? at('quest.streak3') : t('quest.' + def.id + '.desc')
   // Подписка на канал: пока не подтверждена, нужна кнопка, ведущая в канал.
   const button = def.actionUrl
     ? { label: t('quest.subscribe'), run: () => onAction(q) }
@@ -101,17 +93,9 @@ function QuestRow({ q, t, onAction, onAdd }: { q: QuestProgress; t: TFunc; onAct
       <Ring ratio={ratio}>
         <QuestIcon id={def.id} size={18} />
       </Ring>
-      <div className="min-w-0 flex-1">
-        <div className="text-[15px] font-semibold leading-snug text-ink">{t('quest.' + def.id + '.title')}</div>
-        <div className="caption mt-0.5 leading-snug text-ink-muted [text-wrap:balance]">
-          {/* «Три дня подряд» в декабре: день серии засчитывает и окошко адвента. */}
-          {def.id === 'streak_3' && season().phase === 'live' ? at('quest.streak3') : t('quest.' + def.id + '.desc')}
-        </div>
-        {(def.goal > 1 || button) && (
-          <div className="caption mt-0.5 tabular-nums leading-snug text-ink-muted">
-            {button ? h(def.coins > 0 ? 'q.reward' : 'q.reward_xp', { xp: def.xp, coins: def.coins, word: coinsWord(lang, def.coins) }) : h('q.have', { n: current, total: def.goal })}
-          </div>
-        )}
+      <div className="min-w-0 flex-1 text-[15px] font-semibold leading-snug text-ink [text-wrap:pretty]">
+        {what}
+        {def.goal > 1 && `: ${h('q.have', { n: current, total: def.goal })}`}
       </div>
       {button && def.id === 'first_tx' ? (
         <ClaimButton data-add-from="tile" onClick={button.run}>

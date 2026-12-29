@@ -234,8 +234,8 @@ export default function AdventCalendar({ onAdd, onAsk }: { onAdd?: () => void; o
   let next: string | null = null
   if (s.phase === 'teaser') next = t('cal.first_on')
   else if (s.phase === 'live') {
-    if (states[today - 1] === 'today') next = t('cal.tap_today')
-    else if (today < ADVENT_DAYS) {
+    // Окошко дня ещё ждёт — об этом уже сказала шапка.
+    if (states[today - 1] !== 'today' && today < ADVENT_DAYS) {
       const ms = msToMidnight(new Date())
       const h = Math.floor(ms / 3_600_000)
       const m = Math.max(1, Math.floor((ms % 3_600_000) / 60_000))
@@ -265,11 +265,8 @@ export default function AdventCalendar({ onAdd, onAsk }: { onAdd?: () => void; o
     >
       <CardSnow />
       <div className="adv-head">
-        <div className="min-w-0">
-          <div className="adv-kicker">{t('cal.kicker')}</div>
-          <div className="adv-status" data-advent-status>
-            {status}
-          </div>
+        <div className="adv-status min-w-0" data-advent-status>
+          {status}
         </div>
         <button
           type="button"

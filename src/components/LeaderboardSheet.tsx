@@ -87,7 +87,7 @@ function Content({ onClose, onAdd }: Omit<Props, 'open'>) {
   const kind: BoardKind = wanted === 'week' && !data?.week ? 'xp' : wanted
   const board = !data ? null : kind === 'week' ? data.week! : data[kind]
 
-  const { self, days, dow } = useSelf(kind === 'week' ? data?.week?.from : undefined)
+  const self = useSelf(kind === 'week' ? data?.week?.from : undefined)
   const view = useMemo(() => (board ? buildBoard(kind, board, self) : null), [board, kind, self])
 
   const record = onAdd && (() => {
@@ -99,19 +99,9 @@ function Content({ onClose, onAdd }: Omit<Props, 'open'>) {
     hapticSelect()
   }
 
-  // В «участников» входят все, а не только присланная сотня; себя сервер мог ещё не видеть.
-  const total = data ? Math.max(data.total || 0, data.xp.top.length) : 0
-  const subtitle = !data
-    ? failed ? undefined : bt('sub.load')
-    : kind === 'week'
-      ? bt('sub.week', { n: 7 - dow })
-      : kind === 'refs'
-        ? bt('sub.refs')
-        : bt('sub.xp', { n: total })
-
   return (
     <>
-      <SheetHeader title={bt('title')} subtitle={subtitle} onClose={onClose} />
+      <SheetHeader title={bt('title')} onClose={onClose} />
       {data ? (
         <div className="shrink-0 px-4 pb-3">
           <SegTrack active={tab}>
@@ -128,8 +118,6 @@ function Content({ onClose, onAdd }: Omit<Props, 'open'>) {
           key={kind}
           view={view}
           bt={bt}
-          days={days}
-          sunday={dow === 6}
           record={record}
           note={failed ? bt('err.stale') : undefined}
         />
@@ -151,7 +139,7 @@ function Content({ onClose, onAdd }: Omit<Props, 'open'>) {
 }
 
 /** Своя карточка по данным телефона: сервер узнаёт о новых записях позже. */
-function useSelf(weekFrom: string | undefined): { self: Self | null; days: number; dow: number } {
+function useSelf(weekFrom: string | undefined): Self | null {
   const xp = useStore(selectXp)
   const tx = useStore((s) => s.transactions)
   const equipped = useStore((s) => s.equipped)
@@ -162,30 +150,24 @@ function useSelf(weekFrom: string | undefined): { self: Self | null; days: numbe
     const dow = today - weekStart(no)
     const same = no >= 0 && weekFrom === weekKey(no)
     const counts = same ? weekCounts(tx, no) : null
-    return {
-      dow,
-      days: counts ? counts.filter((n) => n > 0).length : 0,
-      self: user
-        ? {
-            id: user.id,
-            name: user.first_name ?? '',
-            level: levelFor(xp).level,
-            xp,
-            title: equipped.title,
-            frame: equipped.frame,
-            accent: equipped.accent,
-            week: counts && { points: weekPoints(counts), today: counts[dow] },
-          }
-        : null,
-    }
+    return user
+      ? {
+          id: user.id,
+          name: user.first_name ?? '',
+          level: levelFor(xp).level,
+          xp,
+          title: equipped.title,
+          frame: equipped.frame,
+          accent: equipped.accent,
+          week: counts && { points: weekPoints(counts), today: counts[dow] },
+        }
+      : null
   }, [xp, tx, equipped, user?.id, user?.first_name, no, today, weekFrom]) // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-function BoardBody({ view, bt, days, sunday, record, note }: {
+function BoardBody({ view, bt, record, note }: {
   view: BoardView
   bt: BoardText
-  days: number
-  sunday: boolean
   record?: () => void
   note?: string
 }) {
@@ -199,7 +181,6 @@ function BoardBody({ view, bt, days, sunday, record, note }: {
   const EmptyIcon = kind === 'refs' ? UserPlus : PenLine
   const people = steps.reduce((s, x) => s + x.players.length, 0)
   const free = people < 3 && list.length <= people
-  const mine = kind === 'week' ? days : 0
   return (
     <div className="relative min-h-0 flex-1">
       <div ref={scroller} data-board={kind} className="h-full overflow-y-auto overscroll-contain px-4 pt-3" style={{ paddingBottom: `calc(var(--safe-bottom, 0px) + ${me ? 92 : 24}px)` }}>
@@ -215,7 +196,7 @@ function BoardBody({ view, bt, days, sunday, record, note }: {
             {kind !== 'refs' && record && <RecordButton bt={bt} onClick={record} />}
           </div>
         ) : (
-          <GoalCard view={view} bt={bt} sunday={sunday} onRecord={record} />
+          <GoalCard view={view} bt={bt} onRecord={record} />
         )}
 
         {near.length > 0 && (
@@ -223,7 +204,7 @@ function BoardBody({ view, bt, days, sunday, record, note }: {
             <h3 className="section-title px-1 pb-2.5 pt-5">{bt('near')}</h3>
             <div role="list" className="card pgb-list stagger">
               {near.map((p) => (
-                <PlayerRow key={p.e.id} p={p} kind={kind} bt={bt} days={p.me ? mine : 0} />
+                <PlayerRow key={p.e.id} p={p} kind={kind} bt={bt} />
               ))}
             </div>
           </>
@@ -238,14 +219,18 @@ function BoardBody({ view, bt, days, sunday, record, note }: {
             )}
             <div role="list" className="card pgb-list stagger">
               {list.slice(0, shown).map((p, i) => (
-                <PlayerRow key={p.e.id} p={p} kind={kind} bt={bt} days={p.me ? mine : 0} still={i >= first} />
+                <PlayerRow key={p.e.id} p={p} kind={kind} bt={bt} still={i >= first} />
               ))}
             </div>
           </>
         )}
-        <p className="mt-4 text-balance px-2 text-center text-[12px] leading-relaxed text-ink-muted">{bt('privacy')}</p>
+        <p className="mt-4 text-balance px-2 text-center text-[12px] leading-relaxed text-ink-muted">
+          {/* За что очки недели — здесь, а не подписью под каждой целью. */}
+          {kind === 'week' && `${bt('gain.x')}. `}
+          {bt('privacy')}
+        </p>
       </div>
-      {me && <Pinned scroller={scroller} view={view} rows={Math.min(shown, list.length)} bt={bt} days={mine} />}
+      {me && <Pinned scroller={scroller} view={view} rows={Math.min(shown, list.length)} bt={bt} />}
     </div>
   )
 }
@@ -254,12 +239,11 @@ function BoardBody({ view, bt, days, sunday, record, note }: {
  * Своя строка у нижнего края, пока ни на подиуме, ни «Рядом с тобой», ни в списке
  * её не видно. Нажатие — к ней. Отдельным компонентом: прокрутка меняет только его.
  */
-function Pinned({ scroller, view, rows, bt, days }: {
+function Pinned({ scroller, view, rows, bt }: {
   scroller: RefObject<HTMLDivElement>
   view: BoardView
   rows: number
   bt: BoardText
-  days: number
 }) {
   const [hidden, setHidden] = useState(true)
   useEffect(() => {
@@ -291,7 +275,7 @@ function Pinned({ scroller, view, rows, bt, days }: {
   return (
     <div className="pgb-pin" data-hid={hidden ? '' : undefined} aria-hidden={hidden || undefined}>
       <button type="button" onClick={go} className="press-soft block w-full text-left">
-        <PlayerRow p={view.me!} kind={view.kind} bt={bt} days={days} still pinned />
+        <PlayerRow p={view.me!} kind={view.kind} bt={bt} still pinned />
         <span className="sr-only">{bt('mine')}</span>
       </button>
     </div>

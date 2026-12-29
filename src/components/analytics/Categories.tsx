@@ -1,9 +1,8 @@
 import { memo, useMemo, useState } from 'react'
 import { ChevronDown } from 'lucide-react'
-import { useStore } from '../../store/transactions'
 import type { CatDelta, Overview } from '../../lib/overview'
 import { formatMoney } from '../../lib/format'
-import { categoriesWord, useCatName } from '../../lib/i18n'
+import { useCatName } from '../../lib/i18n'
 import { hapticSelect, hapticTap } from '../../lib/telegram'
 import { MASK } from '../../lib/clarity'
 import type { Currency } from '../../lib/currencies'
@@ -29,7 +28,6 @@ type Kind = 'expense' | 'income'
  * карточку категории.
  */
 export const CategoriesWidget = memo(function CategoriesWidget({ o, onPick }: { o: Overview; onPick: (categoryId: string) => void }) {
-  const lang = useStore((s) => s.lang)
   const t = useAnT()
   const catName = useCatName()
   const [kind, setKind] = useState<Kind>('expense')
@@ -111,9 +109,6 @@ export const CategoriesWidget = memo(function CategoriesWidget({ o, onPick }: { 
               <span className="mt-0.5 text-[19px] font-extrabold tracking-tight text-ink tabular" {...MASK}>
                 {formatMoney(Math.round(total), o.currency, { compact: total >= 1_000_000 })}
               </span>
-              <span className="text-[11px] text-ink-subtle">
-                {list.length} {categoriesWord(lang, list.length)}
-              </span>
             </div>
           </div>
 
@@ -143,9 +138,6 @@ export const CategoriesWidget = memo(function CategoriesWidget({ o, onPick }: { 
               {all ? t('w.less') : t('w.all', { n: list.length })}
               <ChevronDown size={15} strokeWidth={2.6} className={`transition-transform duration-300 ${all ? 'rotate-180' : ''}`} />
             </button>
-          )}
-          {showDelta && !o.complete && o.prevSpent !== null && (
-            <div className="text-balance pb-2 pt-1 text-center text-[11px] leading-snug text-ink-subtle">{t('w.cat_note')}</div>
           )}
         </>
       )}

@@ -215,10 +215,7 @@ export function InvestmentsTab({ t }: { t: TFunc }) {
         <span className="flex w-5 shrink-0 justify-center text-ink-subtle">
           <Calculator size={18} strokeWidth={2.2} />
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold text-ink">{t('inv.calc')}</span>
-          <span className="block text-[11px] text-ink-subtle">{t('inv.calc_hint')}</span>
-        </span>
+        <span className="min-w-0 flex-1 text-sm font-semibold text-ink">{t('inv.calc')}</span>
         <span className="shrink-0 text-[11px] font-bold text-brand-600 dark:text-brand-300">
           {calcOpen ? t('inv.calc_hide') : t('inv.calc_open')}
         </span>

@@ -6,18 +6,16 @@ interface Props {
   /** Рисунок — «обложка» плитки. */
   scene: Scene
   title: string
-  /** Подпись под заголовком. Только ДАННЫЕ («14-е из 88»), не описание. */
-  subtitle?: ReactNode
-  /** Бейдж поверх обложки (монеты, «+2»). */
+  /** Бейдж поверх обложки (монеты, место): данные плитки — только здесь, подписи под заголовком нет. */
   badge?: ReactNode
   onClick?: () => void
 }
 
 /**
- * Плитка хаба «Прогресс»: сверху рисунок (поле 106px, TileScene), снизу заголовок
- * и данные. Бейдж — слева: предмет на рисунке стоит справа.
+ * Плитка хаба «Прогресс»: сверху рисунок (поле 106px, TileScene), снизу
+ * заголовок. Бейдж — слева: предмет на рисунке стоит справа.
  */
-export function Tile({ scene, title, subtitle, badge, onClick }: Props) {
+export function Tile({ scene, title, badge, onClick }: Props) {
   return (
     <button
       type="button"
@@ -25,7 +23,7 @@ export function Tile({ scene, title, subtitle, badge, onClick }: Props) {
         hapticTap()
         onClick?.()
       }}
-      className="press-soft relative flex min-h-[154px] w-full flex-col overflow-hidden rounded-4xl bg-surface-raised text-left shadow-soft"
+      className="press-soft relative flex w-full flex-col overflow-hidden rounded-4xl bg-surface-raised text-left shadow-soft"
     >
       <div className="relative h-[106px] w-full overflow-hidden">
         <TileScene scene={scene} />
@@ -33,7 +31,6 @@ export function Tile({ scene, title, subtitle, badge, onClick }: Props) {
       </div>
       <div className="tile-text">
         <div className="text-[16px] font-bold leading-tight text-ink">{title}</div>
-        {subtitle && <div className="tile-sub">{subtitle}</div>}
       </div>
     </button>
   )

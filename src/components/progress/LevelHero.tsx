@@ -3,7 +3,7 @@ import { ChevronRight, Coins } from 'lucide-react'
 import { useStore } from '../../store/transactions'
 import { coinsWord, daysWord, useT } from '../../lib/i18n'
 import '../../lib/dict/items'
-import { levelFor, recordsFor } from '../../lib/levels'
+import { levelFor } from '../../lib/levels'
 import { rankOf, type RankId } from '../../lib/ranks'
 import { getReward, type RewardDef } from '../../lib/rewards'
 import { usePath, type PathState } from '../../lib/usePrizes'
@@ -17,7 +17,7 @@ import { Garland } from '../advent/Festive'
 import { RankSign } from '../rewards/RankSign'
 import { PathThumb } from '../path/PathThumb'
 import { Plaque } from '../shop/Plaque'
-import { aboutRecords, useHubT } from './text'
+import { useHubT } from './text'
 import { claim } from './bits'
 
 /** До скольких дней учёта награда взятого уровня «ближе», чем вещь следующего. */
@@ -36,8 +36,8 @@ function ray(i: number, da: number) {
 }
 
 /**
- * Карточка уровня — вход на «Путь»: знак, имя, ступени ранга, сколько осталось
- * словами «около N записей» и ближайшая вещь. Подписана на стор сама, страница
+ * Карточка уровня — вход на «Путь»: знак, имя, ступени ранга, сколько осталось и
+ * ближайшая вещь. Номер уровня и ранг говорит знак — подписи под именем нет. Подписана на стор сама, страница
  * от опыта и монет не перерисовывается.
  *
  * Нажимается вся карточка: кнопка лежит слоем под содержимым, а «Забрать» —
@@ -62,7 +62,6 @@ export const LevelHero = memo(function LevelHero({ fest, onOpen }: { fest: boole
   }, [path.xp])
 
   const xp = fmtNum(lang, path.xp)
-  const left = recordsFor(lvl.toNext)
   // Ступень ранга и сколько от неё пройдено; на последнем уровне — весь ранг.
   const step = lvl.isMax ? 4 : lvl.level - rank.from
   const part = lvl.isMax ? 1 : lvl.ratio
@@ -94,11 +93,6 @@ export const LevelHero = memo(function LevelHero({ fest, onOpen }: { fest: boole
         <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
           <div className="pgh-name">
             <div className="text-[21px] font-extrabold leading-[1.15] tracking-tight max-[359px]:text-[19px]">{name}</div>
-            <div className="pgh-dots caption mt-1 leading-snug text-white/70">
-              <span>
-                <i>{t('rank.' + rank.id)}</i> <i>{h('hero.level', { n: lvl.level })}</i>
-              </span>
-            </div>
           </div>
           <div className="pgh-xp">
             <Odometer text={xp} />
@@ -122,17 +116,14 @@ export const LevelHero = memo(function LevelHero({ fest, onOpen }: { fest: boole
           </svg>
         </span>
       </div>
-      <div className="caption mt-2.5 flex flex-wrap justify-between gap-x-3 gap-y-0.5 tabular-nums text-white/70">
+      <div className="caption mt-2.5 tabular-nums text-white/70">
         {lvl.isMax ? (
           <span>{h('hero.top')}</span>
         ) : (
-          <>
-            <span>
-              {h('hero.to', { n: lvl.level + 1 })}{' '}
-              <b className="whitespace-nowrap font-bold text-white">{fmtNum(lang, lvl.toNext)} XP</b>
-            </span>
-            <span>{h('hero.about', { n: left, word: aboutRecords(lang, left) })}</span>
-          </>
+          <span>
+            {h('hero.to', { n: lvl.level + 1 })}{' '}
+            <b className="whitespace-nowrap font-bold text-white">{fmtNum(lang, lvl.toNext)} XP</b>
+          </span>
         )}
       </div>
 
@@ -149,15 +140,9 @@ function NextReward({ path }: { path: PathState }) {
   if (path.ready.length > 0) {
     const steps = path.steps.filter((x) => x.state === 'ready')
     const item = steps.find((x) => x.reward)
-    const one = steps.length === 1 ? steps[0] : null
     return (
       <Foot wrap art={item && <span className="max-[359px]:hidden"><PathThumb reward={item.reward} rank={item.rank} /></span>}>
-        <span className="min-w-[6em] flex-1 text-[15px]">
-          <span className="block text-[15px] font-bold leading-snug">{one ? h('hero.ready1') : h('hero.ready', { n: steps.length })}</span>
-          <span className="caption block leading-snug text-white/70">
-            {one ? h('hero.ready_at', { n: one.level }) : h('hero.ready_coins', { coins: path.readyCoins, word: coinsWord(lang, path.readyCoins) })}
-          </span>
-        </span>
+        <span className="min-w-[6em] flex-1 text-[15px] font-bold leading-snug">{steps.length === 1 ? h('hero.ready1') : h('hero.ready', { n: steps.length })}</span>
         <ClaimButton tone="white" data-path-claim className="pointer-events-auto" onClick={(e) => claim(path.ready, e.currentTarget, h)}>
           {h('claim')}
         </ClaimButton>
@@ -172,18 +157,15 @@ function NextReward({ path }: { path: PathState }) {
   const next = days && (!far || days.daysLeft <= NEAR_DAYS) ? days : far
   if (!next) return <div className="pb-[18px]" />
   const reward = getReward(next.reward)
-  const title = reward
+  const what = reward
     ? h(reward.kind === 'card' ? 'hero.new_card' : reward.kind === 'frame' ? 'hero.new_frame' : 'hero.new_title')
-    : `${next.coins} ${coinsWord(lang, next.coins)}`
+    : `${next.coins}\u00A0${coinsWord(lang, next.coins)}`
   return (
     <Foot art={reward ? <Art reward={reward} rank={next.rank} /> : <Coins size={22} className="text-[#f0c667]" aria-hidden />}>
-      <span className="min-w-0 flex-1">
-        <span className="block text-[15px] font-bold leading-snug">{title}</span>
-        <span className="caption block leading-snug text-white/70">
-          {next.state === 'days'
-            ? h('hero.days', { n: next.daysLeft, word: daysWord(lang, next.daysLeft) })
-            : h('hero.at', { n: next.level })}
-        </span>
+      <span className="min-w-0 flex-1 text-balance text-[15px] font-bold leading-snug">
+        {next.state === 'days'
+          ? h('hero.days', { what, n: next.daysLeft, word: daysWord(lang, next.daysLeft) })
+          : h('hero.at', { what, n: next.level })}
       </span>
       <ChevronRight size={18} strokeWidth={2.2} className="shrink-0 text-white/60" aria-hidden />
     </Foot>

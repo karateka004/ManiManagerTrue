@@ -24,7 +24,7 @@ const read = () => {
 let seenBefore: string | null | undefined
 
 /**
- * «С возвращением» — один раз за паузу в 7+ дней: всё на месте, одна кнопка.
+ * «С возвращением» — один раз за паузу в 7+ дней: приветствие и одна кнопка.
  * Ничего не считаем и не напоминаем о пропуске. Записал — карточка ушла сама.
  */
 export function WelcomeBack({ onAdd }: { onAdd?: () => void }) {
@@ -71,7 +71,6 @@ function Card({ last, onAdd }: { last: string; onAdd?: () => void }) {
     <section className="pgh-back tab-enter mx-4 mt-3 rounded-5xl px-[18px] py-5" data-welcome-back>
       {DAWN}
       <h2 className="text-[21px] font-extrabold leading-tight tracking-tight">{h('back.title')}</h2>
-      <p className="mt-1.5 text-[14px] font-medium leading-normal text-white/80 [text-wrap:balance]">{h('back.text')}</p>
       <button
         type="button"
         data-add-from="tile"

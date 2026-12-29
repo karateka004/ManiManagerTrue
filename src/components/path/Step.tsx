@@ -6,7 +6,6 @@ import { useT } from '../../lib/i18n'
 import '../../lib/dict/items'
 import { tg, hapticTap } from '../../lib/telegram'
 import { MASK } from '../../lib/clarity'
-import { recordsFor } from '../../lib/levels'
 import { DEFAULT_EQUIPPED, getReward, RARITY, type RewardDef } from '../../lib/rewards'
 import { canOpenTitleCard, openTitleCard } from '../../lib/openTitleCard'
 import type { PathStep } from '../../lib/usePrizes'
@@ -21,39 +20,26 @@ export function Lane({ done, children }: { done: boolean; children?: ReactNode }
   return <span className={clsx('pth-lane', done && 'is-done')}>{children && <span className="pth-node">{children}</span>}</span>
 }
 
-/** «Звездочёт · 8 700 XP»: перенеслось — точка у края прячется, а не висит. */
-export function Dots({ text }: { text: string }) {
-  return (
-    <span className="pgh-dots block">
-      <span>{text.split(' · ').map((part) => <i key={part}>{part}</i>)}</span>
-    </span>
-  )
-}
-
 export type Claim = (keys: string[], from: Element) => void
 
 /**
- * Ступень: слева номер на дороге, справа награда. Титул — табличкой, она в строке
- * главная; имя уровня и опыт — подписью. `next` — ближайший титул: крупнее, со
- * всеми условиями и с образцом строки рейтинга.
+ * Ступень: слева номер на дороге, справа награда — и всё: имя уровня и опыт до него
+ * только шумели. Титул — табличкой. `next` — ближайший титул: крупнее, с тем, чего
+ * до него не хватает, и с образцом строки рейтинга.
  */
 export function Step({ step, level, next = false, onClaim }: { step: PathStep; level: number; next?: boolean; onClaim: Claim }) {
-  const t = useT()
   const pt = usePathT()
   const reward = getReward(step.reward)
   const title = reward?.kind === 'title' ? reward : undefined
   const done = level >= step.level
   const owned = useStore((s) => step.reward !== null && s.owned.includes(step.reward))
-  const name = t('level.t' + step.level)
+  // Подпись — только условие или монеты в придачу к вещи; у строки «80 монет» число уже в заголовке.
   const sub =
     step.state === 'days'
       ? pt('days_left', { n: step.daysLeft })
-      : step.state === 'locked'
-        ? <Dots text={`${name} · ${pt('xp', { n: step.minXp })}`} />
-        : // Вещь уже своя (титулы до «Пути») — ждут только монеты; у строки «80 монет» число уже в заголовке.
-          step.state === 'ready' && reward
-          ? <Dots text={`${name} · ${pt('coins', { n: step.coins })}`} />
-          : name
+      : step.state === 'ready' && reward
+        ? pt('coins', { n: step.coins })
+        : null
   const action =
     step.state === 'ready' ? (
       <ClaimButton aria-label={pt('claim_level', { level: pt('level', { n: step.level }) })} onClick={(e) => onClaim([step.key], e.currentTarget)}>
@@ -73,18 +59,20 @@ export function Step({ step, level, next = false, onClaim }: { step: PathStep; l
             {next && <div className="pth-kicker">{pt('next_title')}</div>}
             <span className="sr-only">{pt('title_word')} </span>
             <Plaque reward={title} className="pth-title" />
-            <div className="pth-line">
-              <div className="pth-sub min-w-0 flex-1">{next ? <Need step={step} pt={pt} /> : sub}</div>
-              {step.state === 'taken' && owned && <ShowButton id={title.id} />}
-              {action}
-            </div>
+            {(next || sub || action) && (
+              <div className="pth-line">
+                <div className="pth-sub min-w-0 flex-1">{next ? <Need step={step} pt={pt} /> : sub}</div>
+                {step.state === 'taken' && owned && <ShowButton id={title.id} />}
+                {action}
+              </div>
+            )}
             {next && <Sample reward={title} />}
           </>
         ) : (
           <div className="pth-line">
             <div className="min-w-0 flex-1">
               <div className="text-[15px] font-bold leading-snug">{reward ? pt.item(reward.id) : pt('coins', { n: step.coins })}</div>
-              <div className="pth-sub">{sub}</div>
+              {sub && <div className="pth-sub">{sub}</div>}
             </div>
             {action ?? (step.state === 'taken' ? <Check size={20} strokeWidth={2.6} className="pth-good mr-1 shrink-0" aria-hidden /> : reward && <PathThumb reward={reward.id} rank={step.rank} />)}
           </div>
@@ -94,15 +82,11 @@ export function Step({ step, level, next = false, onClaim }: { step: PathStep; l
   )
 }
 
-/** Чего не хватает до титула: опыт словами записей и дни учёта. */
+/** Чего не хватает до титула: опыт и дни учёта. */
 function Need({ step, pt }: { step: PathStep; pt: PathT }) {
   return (
     <>
-      {step.xpLeft > 0 && (
-        <div>
-          {pt('need_xp', { n: step.xpLeft })}, {pt('need_records', { n: recordsFor(step.xpLeft) })}
-        </div>
-      )}
+      {step.xpLeft > 0 && <div>{pt('need_xp', { n: step.xpLeft })}</div>}
       {step.daysLeft > 0 && <div>{pt('days_left', { n: step.daysLeft })}</div>}
     </>
   )

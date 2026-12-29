@@ -3,7 +3,6 @@ import { AlertTriangle } from 'lucide-react'
 import { useStore, type PeriodMode } from '../../store/transactions'
 import type { Overview } from '../../lib/overview'
 import { dayjs, formatMoney } from '../../lib/format'
-import { daysWord } from '../../lib/i18n'
 import { AnimatedMoney } from '../ui/Odometer'
 import { DeltaChip } from '../ui/DeltaChip'
 import { MASK } from '../../lib/clarity'
@@ -101,14 +100,8 @@ export const HeroWidget = memo(function HeroWidget({ o, mode }: { o: Overview; m
 
       {o.forecast.length > 0 && (
         <div className="border-t border-hairline px-5 pb-4 pt-3.5">
-          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
-            <span className="text-[13px] font-semibold text-ink-muted" {...MASK}>
-              {t('hero.forecast', { date: lastDay, amount: money(o.projected) })}
-            </span>
-            {/* Дни — вместе с сегодняшним, как «ещё 12 дн.» на Главной и в Планировании. */}
-            <span className="shrink-0 text-[12px] text-ink-subtle">
-              {t('hero.days_left', { n: o.daysTotal - o.daysPassed + 1, days: daysWord(lang, o.daysTotal - o.daysPassed + 1) })}
-            </span>
+          <div className="text-[13px] font-semibold text-ink-muted" {...MASK}>
+            {t('hero.forecast', { date: lastDay, amount: money(o.projected) })}
           </div>
           <ForecastBar o={o} />
           {o.budget > 0 && (

@@ -243,7 +243,7 @@ const RICH = {
     ok((await hub(page, '[data-week-ready=past]').count()) === 0, 'забрал — строка ушла')
   })
   if (want('all')) await run('all', { date: NOW, tx: mid, ...RICH, state: { ...RICH.state, bonusXp: 200000, streak: { count: 40, best: 60, lastClaim: '2027-01-20' }, owned: ALL.goods, claimedQuests: ALL.quests } }, async (page) => {
-    ok(/Коллекция собрана/.test(await hub(page, '.stagger').innerText()), 'всё куплено — без витрины со скидкой')
+    ok(!/−\d+\s?%/.test(await hub(page, '.stagger').innerText()), 'всё куплено — скидку не обещаем')
     ok((await hub(page, '[data-quests]').count()) === 0, 'всё выполнено — блока заданий нет')
     ok(/Все 30 уровней/.test(await hub(page, '[data-level-hero]').innerText()), 'последний уровень')
   })
