@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<!--
+  Пост 3.0 в канал, 1080×1350: ракета взлетает в телефоне, камера влетает в сцену
+  (Луна, Солнце, Созвездие, Галактика), потом снова телефон — «Путь», Магазин,
+  рейтинг, «Неделя». Всё рисуется на одном canvas по часам draw(t) и тут же
+  кодируется в H.264 (WebCodecs) — ffmpeg не нужен. Запуск — render-progress.cjs.
+
+  Кадры: out/scenes/<ранг>/ (30 к/с, capture-scenes.cjs) и out/progress/<отрезок>/
+  (capture-progress.cjs) — настоящее приложение, данные выдуманные.
+-->
+<link rel="stylesheet" href="/font/index.css">
+<script src="/out/progress/timeline.js"></script>
+<style>
+  html, body { margin: 0; background: #000; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<canvas id="c" width="1080" height="1350"></canvas>
+<script>
+const W = 1080
+const H = 1350
+const FPS = 30
+const c = document.getElementById('c')
+const g = c.getContext('2d', { alpha: false })
+const FONT = '"Manrope Variable", sans-serif'
+
+const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v))
+const mix = (a, b, k) => a + (b - a) * k
+const span = (t, a, b) => clamp((t - a) / (b - a))
+const io = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2)
+const out = (k) => 1 - Math.pow(1 - k, 3)
+
+/* ---------- Монтаж ---------- */
+/*
+ * Кадр: src — откуда, a…b — когда на экране, from — с какой секунды съёмки,
+ * rate — скорость. bg — небо за телефоном (верх, низ), glow — свет за корпусом.
+ */
+const CUTS = [
+  { src: 11, a: 0, b: 6.5, from: 0, hold: 0.8, rate: 1, bg: ['#160c38', '#5a2b6e'], glow: '#c9719a' },
+  { src: 16, a: 6.5, b: 8.4, from: 2.55, rate: 1.05 },
+  { src: 21, a: 8.4, b: 10.6, from: 1.75, rate: 1.4 },
+  { src: 26, a: 10.6, b: 12.9, from: 1.95, rate: 1.2, bg: ['#170d3a', '#46227e'], glow: '#9a6cf0' },
+  { src: 'path', a: 12.9, b: 16.3, from: 0.15, rate: 1.12, bg: ['#1a1240', '#a4502f'], glow: '#ffb45e' },
+  { src: 'shop', a: 16.3, b: 19.1, from: 0.55, rate: 1.05, bg: ['#25070d', '#7c1a26'], glow: '#ff7d6b' },
+  { src: 'board', a: 19.1, b: 21.6, from: 0, rate: 1, bg: ['#04211f', '#12766a'], glow: '#5fe0c0' },
+  { src: 'hub', a: 21.6, b: 24.2, from: 0.2, rate: 1, bg: ['#2a1304', '#b0601a'], glow: '#ffc56a' },
+]
+const D = 24.2
+const LOOP = 0.5 // последние полсекунды — растворение в первый кадр
+
+/* Надписи над телефоном: заголовок и строка под ним. */
+const TITLES = [
+  { a: -1, b: 1.75, head: 'Кошель 3.0', sub: 'Новый «Прогресс»' },
+  { a: 13.35, b: 16.2, head: '«Путь» до галактики', sub: 'Видно, какой титул следующий' },
+  { a: 16.45, b: 19.0, head: 'Магазин-витрина', sub: 'Сначала примерь, потом покупай' },
+  { a: 19.25, b: 21.5, head: 'Рейтинг', sub: 'Видно, кто рядом и сколько до него' },
+  { a: 21.75, b: 23.7, head: 'Неделя', sub: 'Награды за дни с записями — с 4 января' },
+]
+/* Надписи поверх сцен во весь кадр. */
+const LABELS = [
+  { a: 3.15, b: 4.95, head: '30 уровней', sub: 'Вместо десяти' },
+  { a: 5.2, b: 6.45, head: 'Луна', sub: 'Уровни 11–15' },
+  { a: 6.6, b: 8.35, head: 'Солнце', sub: 'Уровни 16–20' },
+  { a: 9.2, b: 10.55, head: 'Созвездие', sub: 'Уровни 21–25' },
+  { a: 10.75, b: 12.45, head: 'Галактика', sub: 'Уровни 26–30' },
+]
+
+/* ---------- Камера ---------- */
+/* Телефон: экран 390×888 (44 — строка состояния). S — масштаб, top — верх экрана. */
+const BAR = 44
+const FULL = W / 390
+const NEAR = { S: 1.215, top: 232 } // телефон целиком — первый кадр
+const APP = { S: 1.62, top: 262 } // крупнее, низ уходит за край
+/** Верх окна во всю ширину, px приложения: камера ведёт за героем сцены. */
+const PAN = [
+  [0, 170], [3.4, 170], [4.4, 215], [5.3, 90], [6.5, 90],
+  [6.501, 95], [8.4, 75],
+  [8.401, 345], [9.1, 345], [10.0, 105], [10.6, 105],
+  [10.601, 330], [11.3, 300], [12.1, 60], [13.6, 60],
+]
+function track(keys, t) {
+  for (let i = 1; i < keys.length; i++) {
+    const [t1, v1] = keys[i]
+    const [t0, v0] = keys[i - 1]
+    if (t <= t1) return mix(v0, v1, io(span(t, t0, t1)))
+  }
+  return keys[keys.length - 1][1]
+}
+/** Наезд вокруг неподвижной точки: верх линеен по масштабу. */
+function zoom(p, q, k) {
+  const S = Math.exp(mix(Math.log(p.S), Math.log(q.S), k))
+  return { S, top: p.top + ((q.top - p.top) * (S - p.S)) / (q.S - p.S) }
+}
+function camera(t) {
+  const full = { S: FULL, top: -(track(PAN, t) + BAR) * FULL }
+  if (t < 3.1) return zoom(NEAR, full, io(span(t, 1.75, 3.1)))
+  if (t < 13.55) return zoom(full, APP, io(span(t, 12.45, 13.55)))
+  // Конец: телефон отъезжает к виду первого кадра — круг смыкается без двоения.
+  return zoom(APP, NEAR, io(span(t, D - LOOP - 0.1, D - 0.05)))
+}
+
+/* ---------- Кадры съёмки ---------- */
+const cache = new Map()
+function fileOf(cut, t) {
+  const at = cut.from + Math.max(0, t - cut.a - (cut.hold ?? 0)) * cut.rate
+  if (typeof cut.src === 'number') return `/out/scenes/${cut.src}/${String(clamp(Math.floor(at * 30 + 1e-6), 0, 194)).padStart(4, '0')}.jpg`
+  const F = window.TAKES[cut.src]
+  let i = 0
+  while (i + 1 < F.length && F[i + 1][0] <= at) i++
+  return `/out/progress/${cut.src}/${F[i][1]}`
+}
+async function image(url) {
+  if (!cache.has(url)) cache.set(url, fetch(url).then((r) => r.blob()).then((b) => createImageBitmap(b)))
+  return cache.get(url)
+}
+async function trim(keep) {
+  for (const [url, p] of cache) if (!keep.has(url)) { cache.delete(url); (await p).close() }
+}
+
+/* ---------- Рисование ---------- */
+const hex = (s) => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16))
+const blend = (a, b, k) => { const x = hex(a), y = hex(b); return `rgb(${x.map((v, i) => Math.round(mix(v, y[i], k))).join(' ')})` }
+const rnd = ((s) => () => (s = (s * 16807) % 2147483647) / 2147483647)(77)
+const STARS = Array.from({ length: 90 }, () => [rnd() * W, rnd() * H, 0.8 + rnd() * 1.9, rnd() * 6.28, 0.6 + rnd()])
+
+function sky(p, q, k, t) {
+  const l = g.createLinearGradient(0, 0, 0, H)
+  l.addColorStop(0, blend(p.bg[0], q.bg[0], k))
+  l.addColorStop(1, blend(p.bg[1], q.bg[1], k))
+  g.fillStyle = l
+  g.fillRect(0, 0, W, H)
+  // Между далёкими цветами середина серая — гасим её, будто сменили свет.
+  if (k > 0 && k < 1) { g.fillStyle = `rgb(5 4 12 / ${0.6 * Math.sin(Math.PI * k)})`; g.fillRect(0, 0, W, H) }
+  g.globalAlpha = 0.42 * (1 - 0.75 * Math.sin(Math.PI * clamp(k)))
+  const r = g.createRadialGradient(W / 2, 800, 60, W / 2, 800, 760)
+  const [x, y, z] = blend(p.glow, q.glow, k).match(/\d+/g)
+  r.addColorStop(0, `rgb(${x} ${y} ${z})`)
+  r.addColorStop(1, `rgb(${x} ${y} ${z} / 0)`)
+  g.fillStyle = r
+  g.fillRect(0, 0, W, H)
+  g.fillStyle = '#fff'
+  for (const [sx, sy, sr, ph, sp] of STARS) {
+    g.globalAlpha = (0.32 + 0.28 * Math.sin(ph + t * sp * 2)) * (1 - sy / H / 1.35)
+    g.beginPath()
+    g.arc(sx, sy, sr, 0, 7)
+    g.fill()
+  }
+  g.globalAlpha = 1
+}
+
+const box = (x, y, w, h, r) => { g.beginPath(); g.roundRect(x, y, w, h, r) }
+
+function phone(cam, paint) {
+  const { S, top } = cam
+  const w = 390 * S
+  const h = (844 + BAR) * S
+  const x = (W - w) / 2
+  const e = 10 * S
+  // тень и корпус
+  g.save()
+  g.shadowColor = 'rgb(0 0 0 / 0.5)'
+  g.shadowBlur = 46 * S
+  g.shadowOffsetY = 22 * S
+  const body = g.createLinearGradient(x, top, x + w, top + h)
+  body.addColorStop(0, '#565a63')
+  body.addColorStop(0.2, '#17181c')
+  body.addColorStop(0.7, '#0b0b0d')
+  body.addColorStop(1, '#33353c')
+  g.fillStyle = body
+  box(x - e, top - e, w + 2 * e, h + 2 * e, 57 * S)
+  g.fill()
+  g.restore()
+  g.strokeStyle = 'rgb(255 255 255 / 0.16)'
+  g.lineWidth = 1.2 * S
+  box(x - e + S, top - e + S, w + 2 * e - 2 * S, h + 2 * e - 2 * S, 56 * S)
+  g.stroke()
+  // экран
+  g.save()
+  box(x, top, w, h, 47 * S)
+  g.clip()
+  g.fillStyle = '#0E0F0E'
+  g.fillRect(x, top, w, h)
+  paint(x, top + BAR * S, w, 844 * S)
+  // строка состояния
+  g.fillStyle = '#fff'
+  g.font = `700 ${16 * S}px ${FONT}`
+  g.textAlign = 'left'
+  g.textBaseline = 'alphabetic'
+  g.letterSpacing = '0px'
+  g.fillText('9:41', x + 38 * S, top + 30 * S)
+  const bx = x + w - 60 * S
+  const by = top + 18 * S
+  g.lineWidth = 1.2 * S
+  g.strokeStyle = 'rgb(255 255 255 / 0.5)'
+  box(bx, by, 25 * S, 12.5 * S, 3.6 * S)
+  g.stroke()
+  box(bx + 2.2 * S, by + 2.2 * S, 18 * S, 8.1 * S, 1.8 * S)
+  g.fill()
+  for (let i = 0; i < 4; i++) { box(bx - (27 - i * 5) * S, by + (9 - i * 2.8) * S, 3.2 * S, (3.5 + i * 2.8) * S, S); g.fill() }
+  g.fillStyle = '#000'
+  box(x + w / 2 - 60 * S, top + 9 * S, 120 * S, 33 * S, 17 * S)
+  g.fill()
+  g.restore()
+}
+
+/** Строка состояния у сцен — продолжение неба: тянем верхний ряд кадра. */
+function frame(im, x, y, w, h, S, scene) {
+  g.drawImage(im, x, y, w, h)
+  if (scene) g.drawImage(im, 0, 0, im.width, 2, x, y - BAR * S - 2, w, BAR * S + 3)
+}
+
+function line(text, y, size, weight, alpha, dy, align, x, track) {
+  g.globalAlpha = alpha
+  g.fillStyle = '#fff'
+  g.font = `${weight} ${size}px ${FONT}`
+  g.letterSpacing = `${track * size}px`
+  g.textAlign = align
+  g.textBaseline = 'alphabetic'
+  g.fillText(text, x, y + dy)
+  g.globalAlpha = 1
+}
+function words(o, t, at) {
+  const k = out(span(t, o.a, o.a + 0.45))
+  const e = 1 - span(t, o.b - 0.22, o.b)
+  if (t < o.a || t >= o.b) return
+  at(o, k * e, (1 - k) * 34, out(span(t, o.a + 0.1, o.a + 0.55)) * e, (1 - out(span(t, o.a + 0.1, o.a + 0.55))) * 26)
+}
+
+const SLIDE = 0.42 // экран в телефоне сменяется сдвигом, как в приложении
+async function draw(t) {
+  const last = CUTS.length - 1
+  let i = CUTS.findIndex((q) => t < q.b)
+  if (i < 0) i = last
+  const cut = CUTS[i]
+  const prev = CUTS[i - 1]
+  const cam = camera(t)
+  const scene = typeof cut.src === 'number'
+  const need = new Set()
+  const get = (q, at) => { const u = fileOf(q, at); need.add(u); return image(u) }
+  const cur = await get(cut, t)
+  // Смена кадра: сцены — растворение, экраны в телефоне — сдвиг.
+  const dur = scene ? 0.2 : typeof prev?.src === 'number' ? 0.28 : SLIDE
+  const k = prev ? span(t, cut.a, cut.a + dur) : 1
+  const old = k < 1 ? await get(prev, scene || typeof prev.src === 'number' ? t : prev.b) : null
+
+  const from = prev?.bg ? prev : cut
+  sky(from.bg ? from : CUTS[0], cut.bg ? cut : from.bg ? from : CUTS[0], cut.bg && prev?.bg ? io(span(t, cut.a - 0.1, cut.a + 0.5)) : 1, t)
+  phone(cam, (x, y, w, h) => {
+    if (!old) return frame(cur, x, y, w, h, cam.S, scene)
+    if (scene || typeof prev.src === 'number') {
+      frame(old, x, y, w, h, cam.S, typeof prev.src === 'number')
+      g.globalAlpha = io(k)
+      if (!scene) { g.fillStyle = '#0E0F0E'; g.fillRect(x, y - BAR * cam.S, w, BAR * cam.S) }
+      frame(cur, x, y, w, h, cam.S, scene)
+      g.globalAlpha = 1
+      return
+    }
+    const s = io(k)
+    frame(old, x - w * 0.28 * s, y, w, h, cam.S, false)
+    g.fillStyle = `rgb(0 0 0 / ${0.45 * s})`
+    g.fillRect(x, y, w, h)
+    frame(cur, x + w * (1 - s), y, w, h, cam.S, false)
+  })
+
+  for (const o of TITLES) words(o, t, (o, a, dy, a2, dy2) => {
+    line(o.head, 124, 84, 800, a, dy, 'center', W / 2, -0.035)
+    line(o.sub, 184, 37, 600, a2 * 0.82, dy2, 'center', W / 2, -0.012)
+  })
+  for (const o of LABELS) words(o, t, (o, a, dy, a2, dy2) => {
+    g.globalAlpha = Math.max(a, a2) * 0.72
+    const s = g.createLinearGradient(0, H - 430, 0, H)
+    s.addColorStop(0, 'rgb(8 6 24 / 0)')
+    s.addColorStop(1, 'rgb(8 6 24 / 0.92)')
+    g.fillStyle = s
+    g.fillRect(0, H - 430, W, 430)
+    line(o.head, H - 132, 128, 800, a, dy, 'left', 72, -0.045)
+    line(o.sub, H - 70, 42, 700, a2 * 0.86, dy2, 'left', 78, -0.012)
+  })
+
+  if (t > D - LOOP) {
+    const cap = await createImageBitmap(c)
+    await paintStart()
+    g.globalAlpha = 1 - io(span(t, D - LOOP, D))
+    g.drawImage(cap, 0, 0)
+    g.globalAlpha = 1
+    cap.close()
+  }
+  await trim(new Set([...need, fileOf(CUTS[0], 0)]))
+}
+const paintStart = () => draw(0)
+
+/* ---------- MP4: moov впереди, один дорожка H.264 ---------- */
+const u32 = (...v) => v.flatMap((n) => [(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255])
+const u16 = (...v) => v.flatMap((n) => [(n >>> 8) & 255, n & 255])
+const str = (s) => [...s].map((q) => q.charCodeAt(0))
+const atom = (type, ...parts) => { const body = parts.flat(); return [...u32(body.length + 8), ...str(type), ...body] }
+const MATRIX = u32(0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000)
+function mp4(chunks, avcC, color) {
+  const n = chunks.length
+  const sizes = chunks.map((q) => q.data.length)
+  const keys = chunks.map((q, i) => (q.key ? i + 1 : 0)).filter(Boolean)
+  const scale = 30000
+  const step = scale / FPS
+  const dur = n * step
+  const ftyp = atom('ftyp', str('isom'), u32(512), str('isomiso2avc1mp41'))
+  const moov = (offset) => atom('moov',
+    atom('mvhd', u32(0, 0, 0, scale, dur, 0x10000), u16(0x100, 0), u32(0, 0), MATRIX, u32(0, 0, 0, 0, 0, 0, 2)),
+    atom('trak',
+      atom('tkhd', u32(3, 0, 0, 1, 0, dur, 0, 0), u16(0, 0, 0, 0), MATRIX, u32(W << 16 >>> 0, H << 16 >>> 0)),
+      atom('mdia',
+        atom('mdhd', u32(0, 0, 0, scale, dur), u16(0x55c4, 0)),
+        atom('hdlr', u32(0, 0), str('vide'), u32(0, 0, 0), str('Video'), [0]),
+        atom('minf',
+          atom('vmhd', u32(1), u16(0, 0, 0, 0)),
+          atom('dinf', atom('dref', u32(0, 1), atom('url ', u32(1)))),
+          atom('stbl',
+            atom('stsd', u32(0, 1), atom('avc1', [0, 0, 0, 0, 0, 0], u16(1), u32(0, 0, 0, 0), u16(W, H), u32(0x480000, 0x480000, 0), u16(1), Array(32).fill(0), u16(24, 0xffff),
+              atom('avcC', [...avcC]), atom('colr', str('nclx'), u16(...color), [0]))),
+            atom('stts', u32(0, 1, n, step)),
+            atom('stss', u32(0, keys.length, ...keys)),
+            atom('stsc', u32(0, 1, 1, n, 1)),
+            atom('stsz', u32(0, 0, n, ...sizes)),
+            atom('stco', u32(0, 1, offset)))))))
+  const head = ftyp.length + moov(0).length + 8
+  const total = sizes.reduce((a, b) => a + b, 0)
+  const file = new Uint8Array(head + total)
+  file.set([...ftyp, ...moov(head), ...u32(total + 8), ...str('mdat')])
+  let at = head
+  for (const q of chunks) { file.set(q.data, at); at += q.data.length }
+  return file
+}
+
+/* ---------- Наружу: кадры на проверку и готовый файл ---------- */
+window.ready = Promise.all(['800 84px', '600 37px', '700 42px'].map((f) => document.fonts.load(`${f} ${FONT}`, 'Кошель 3.0 «Путь» –—')))
+const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768)); return btoa(s) }
+window.still = async (t) => { await draw(t); return c.toDataURL('image/jpeg', 0.93).split(',')[1] }
+/** Кусок [i0, i1) кадров: H.264 с ключевым первым; куски из нескольких страниц склеивает join. */
+window.encode = async (i0, i1, bitrate) => {
+  const chunks = []
+  let conf = null
+  let fail = null
+  const enc = new VideoEncoder({
+    output: (q, meta) => {
+      if (meta?.decoderConfig) conf = { avcC: b64(new Uint8Array(meta.decoderConfig.description)), color: meta.decoderConfig.colorSpace, codec: meta.decoderConfig.codec }
+      const data = new Uint8Array(q.byteLength)
+      q.copyTo(data)
+      chunks.push({ key: q.type === 'key', ts: q.timestamp, data: b64(data) })
+    },
+    error: (e) => { fail = e },
+  })
+  enc.configure({ codec: 'avc1.640028', width: W, height: H, bitrate, framerate: FPS, bitrateMode: 'variable', latencyMode: 'quality', avc: { format: 'avc' } })
+  for (let i = i0; i < i1; i++) {
+    if (fail) throw fail
+    await draw(i / FPS)
+    const f = new VideoFrame(c, { timestamp: Math.round((i * 1e6) / FPS), duration: Math.round(1e6 / FPS) })
+    enc.encode(f, { keyFrame: (i - i0) % 120 === 0 })
+    f.close()
+    while (enc.encodeQueueSize > 3) await new Promise((r) => setTimeout(r, 4))
+  }
+  await enc.flush()
+  return { chunks, conf }
+}
+const bytes = (s) => Uint8Array.from(atob(s), (q) => q.charCodeAt(0))
+window.join = (parts) => {
+  const chunks = parts.flatMap((p) => p.chunks.map((q) => ({ ...q, data: bytes(q.data) })))
+  if (chunks.some((q, i) => i && q.ts <= chunks[i - 1].ts)) throw new Error('кадры не по порядку: у кодера B-кадры, нужен ctts')
+  const bt709 = parts[0].conf.color?.matrix !== 'smpte170m'
+  return b64(mp4(chunks, bytes(parts[0].conf.avcC), bt709 ? [1, 1, 1] : [6, 6, 6]))
+}
+window.LENGTH = D
+</script>
+</body>
+</html>
