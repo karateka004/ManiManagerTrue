@@ -34,7 +34,7 @@ const DICT: Dict = {
   'nav.analytics': { ru: 'Аналитика', en: 'Analytics' },
   'nav.profile': { ru: 'Профиль', en: 'Profile' },
   'nav.rewards': { ru: 'Прогресс', en: 'Progress' },
-  'nav.add': { ru: 'Добавить операцию', en: 'Add transaction' },
+  'nav.add': { ru: 'Добавить операцию', en: 'Add entry' },
 
   /* Общие */
   'common.income': { ru: 'Доходы', en: 'Income' },
@@ -42,7 +42,7 @@ const DICT: Dict = {
   'common.cancel': { ru: 'Отмена', en: 'Cancel' },
 
   /* Поиск по операциям */
-  'search.open': { ru: 'Поиск по операциям', en: 'Search transactions' },
+  'search.open': { ru: 'Поиск по операциям', en: 'Search entries' },
   'common.save': { ru: 'Сохранить', en: 'Save' },
   'common.delete': { ru: 'Удалить', en: 'Delete' },
   'common.edit': { ru: 'Изменить', en: 'Edit' },

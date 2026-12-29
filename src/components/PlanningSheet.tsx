@@ -1223,7 +1223,7 @@ function GoalCard({ goal, t }: { goal: Goal; t: TFunc }) {
             {formatMoney(saved, cur)} {t('plan.goal_of')} {formatMoney(goal.target, cur)}
           </div>
         </div>
-        <button onClick={onDelete} className="relative shrink-0 text-ink-subtle after:absolute after:-inset-3 active:text-expense-deep dark:active:text-expense-soft" aria-label={t('common.delete')}>
+        <button onClick={onDelete} className="relative shrink-0 text-ink-subtle after:absolute after:-inset-3 active:text-expense-deep dark:active:text-expense" aria-label={t('common.delete')}>
           <Trash2 size={18} />
         </button>
       </div>

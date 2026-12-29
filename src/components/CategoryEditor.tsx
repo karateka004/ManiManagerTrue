@@ -178,7 +178,7 @@ export function CategoryEditor({ open, editing, defaultKind = 'expense', onClose
         {editing && (
           <button
             onClick={handleRemove}
-            className="mt-1 w-full rounded-full py-3 text-sm font-semibold text-expense-deep dark:text-expense-soft active:bg-expense-soft/50"
+            className="mt-1 w-full rounded-full py-3 text-sm font-semibold text-expense-deep dark:text-expense active:bg-expense-soft/50"
           >
             {t('cat.delete')}
           </button>

@@ -5,7 +5,7 @@
  */
 import * as art from './art'
 import * as fa from './flightArt'
-import { hex, mixPal, pal, type Look, type Rgb, type Stage, type Tex } from './gl'
+import { hex, mixPal, pal, type Rgb, type Stage, type Tex } from './gl'
 
 const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v))
 const lerp = (a: number, b: number, k: number) => a + (b - a) * k
@@ -418,4 +418,3 @@ export async function buildFlight(g: Stage, W: number, H: number, name: string, 
   return { nose: base - L, badge: base - L * 0.655, rest, frame }
 }
 
-export type { Look }

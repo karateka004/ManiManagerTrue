@@ -74,7 +74,7 @@ export function RangeCalendar({ open, initialStart, initialEnd, onClose, onApply
         <button
           onClick={() => { hapticSelect(); setMonthDir(-1); setViewMonth((m) => m.subtract(1, 'month')) }}
           aria-label={t('period.prev')}
-          className="relative flex h-8 w-8 items-center justify-center rounded-full text-ink-subtle after:absolute after:-inset-1.5 active:bg-surface-sunken"
+          className="relative flex h-9 w-9 items-center justify-center rounded-full text-ink-muted after:absolute after:-inset-1 active:bg-surface-sunken"
         >
           <Chevron dir="left" />
         </button>
@@ -82,7 +82,7 @@ export function RangeCalendar({ open, initialStart, initialEnd, onClose, onApply
         <button
           onClick={() => { hapticSelect(); setMonthDir(1); setViewMonth((m) => m.add(1, 'month')) }}
           aria-label={t('period.next')}
-          className="relative flex h-8 w-8 items-center justify-center rounded-full text-ink-subtle after:absolute after:-inset-1.5 active:bg-surface-sunken"
+          className="relative flex h-9 w-9 items-center justify-center rounded-full text-ink-muted after:absolute after:-inset-1 active:bg-surface-sunken"
         >
           <Chevron dir="right" />
         </button>
@@ -115,7 +115,7 @@ export function RangeCalendar({ open, initialStart, initialEnd, onClose, onApply
                 isStart || isEnd
                   ? 'bg-brand-500 text-white'
                   : inRange
-                  ? 'bg-brand-100 text-brand-600 dark:bg-brand-500/20'
+                  ? 'bg-brand-100 text-brand-600 dark:bg-brand-500/20 dark:text-brand-300'
                   : 'text-ink active:bg-surface-sunken'
               }`}
             >

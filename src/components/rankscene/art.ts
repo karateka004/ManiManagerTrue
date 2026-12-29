@@ -1,5 +1,6 @@
 /**
- * Рисунки катсцены ранга — тем же плакатом, что плитки «Прогресса» и «Путь»:
+ * Рисунки сцен Солнца, Созвездия и Галактики (полёт на Луну — flightArt.ts) и
+ * истории месяца (lib/storyCard) — тем же плакатом, что плитки «Прогресса» и «Путь»:
  * ровные плоскости в два-три тона, свет слева сверху, без размытия и сияний.
  * Каждый слой один раз рисуется в свой canvas и дальше только едет: у готового
  * холста нет растрирования на ходу ни в WebKit, ни в Chromium. Размеры — в
@@ -111,51 +112,13 @@ function cat(c: C, x: number, y: number, ink: string, back: string) {
   c.restore()
 }
 
-/* ---------- Кошель ---------- */
+/* ---------- Монета ---------- */
 
 function gold(c: C, x: number, y: number, r: number) {
   dot(c, x, y, r, '#FFD27A')
   crescent(c, x, y, r, '#E09A33')
   dot(c, x, y, r * 0.72, '#F0B24A')
 }
-
-/** Задняя стенка и монеты в глубине. */
-export const purseBack: Painter = (c, w, h) => {
-  const m = w / 2
-  shape(c, '#7C3338', `M${m - 128} 40Q${m} 6 ${m + 128} 40L${m + 140} ${h}H${m - 140}Z`)
-  shape(c, '#4A1C2B', `M${m - 114} 52Q${m} 22 ${m + 114} 52L${m + 122} ${h}H${m - 122}Z`)
-  for (const [dx, y, r] of [[-66, 62, 32], [68, 58, 30], [-34, 76, 28], [32, 80, 28]] as const) gold(c, m + dx, y, r)
-}
-
-/** Передняя стенка: светлая и тёмная грани, край, строчка, застёжка. Закрывает низ монеты. */
-export const purseFront: Painter = (c, w, h) => {
-  const m = w / 2
-  const d = `M${m - 150} 18Q${m - 152} 4 ${m - 136} 4Q${m} 34 ${m + 136} 4Q${m + 152} 4 ${m + 150} 18Q${m + 178} ${h * 0.6} ${m + 172} ${h}H${m - 172}Q${m - 178} ${h * 0.6} ${m - 150} 18Z`
-  shape(c, '#C96A45', d)
-  c.save()
-  c.clip(new Path2D(d))
-  shape(c, '#A24A38', `M${m + 72} 0H${w}V${h}H${m + 24}z`)
-  c.lineWidth = 22
-  for (const [x0, ink] of [[0, '#E8956A'], [m + 70, '#C96A45']] as const) {
-    c.save()
-    c.beginPath()
-    c.rect(x0, 0, w, h)
-    c.clip()
-    c.strokeStyle = ink
-    c.stroke(new Path2D(`M${m - 152} 4H${m - 136}Q${m} 34 ${m + 136} 4H${m + 152}`))
-    c.restore()
-  }
-  c.restore()
-  c.setLineDash([9, 7])
-  c.lineCap = 'round'
-  c.strokeStyle = '#FBE0BE'
-  c.lineWidth = 2.6
-  c.stroke(new Path2D(`M${m - 158} ${h}Q${m - 164} ${h * 0.6} ${m - 139} 32Q${m - 138} 25 ${m - 130} 26Q${m} 56 ${m + 130} 26Q${m + 138} 25 ${m + 139} 32Q${m + 164} ${h * 0.6} ${m + 158} ${h}`))
-  c.setLineDash([])
-  gold(c, m, 88, 15)
-}
-
-/* ---------- Монета ---------- */
 
 /** Монета Кошеля с буквой «К» — та же, что стоит на дороге «Пути». */
 export const coinFace: Painter = (c, w) => {
@@ -171,50 +134,6 @@ export const coinFace: Painter = (c, w) => {
 
 /* ---------- Небо ---------- */
 
-/** Верх гряды облаков: округлые верхушки по очереди. */
-function puffs(w: number, y: number, h: number, tops: number[]): string {
-  let d = `M${-tops[0]} ${h}V${y}`
-  for (let x = -tops[0], i = 0; x < w; i++) {
-    const r = tops[i % tops.length]
-    d += `a${r} ${r * 0.8} 0 0 1 ${2 * r} 0`
-    x += 2 * r
-  }
-  return d + `V${h}z`
-}
-
-/** Облако с ровным дном: тёмное, сверху — та же форма светлым, сдвинутая к свету. */
-function cloud(c: C, x: number, y: number, s: number) {
-  const p = new Path2D(`M${-1.7 * s} 0a${0.42 * s} ${0.42 * s} 0 0 1 ${0.3 * s} ${-0.75 * s}a${0.62 * s} ${0.62 * s} 0 0 1 ${1.05 * s} ${-0.42 * s}a${0.8 * s} ${0.8 * s} 0 0 1 ${1.3 * s} ${0.32 * s}a${0.45 * s} ${0.45 * s} 0 0 1 ${0.55 * s} ${0.85 * s}z`)
-  c.save()
-  c.translate(x, y)
-  c.fillStyle = '#8FBFCB'
-  c.fill(p)
-  c.clip(p)
-  c.translate(-s * 0.16, -s * 0.24)
-  c.fillStyle = '#DDF0F2'
-  c.fill(p)
-  c.restore()
-}
-
-/** Отдельные облака, что пролетают мимо: по краям, середина — для монеты. */
-export const clouds =
-  (seed: number, n: number, size: number): Painter =>
-  (c, w, h) => {
-    const r = rng(seed)
-    for (let i = 0; i < n; i++) cloud(c, (i % 2 ? 0 : 1) * w + (r() - 0.5) * w * 0.3, h * ((i + 0.6) / n), size * (0.75 + r() * 0.6))
-  }
-
-/** Море облаков: к горизонту гряды мельче и светлее. */
-export const cloudSea: Painter = (c, w, h) => {
-  const tone = ['#9ACBD0', '#74B2BC', '#5197A5', '#377B8B', '#245F70', '#174857']
-  tone.forEach((ink, j) => {
-    const k = j / (tone.length - 1)
-    const s = 13 + k * 44
-    const tops = [[1.2, 0.7, 1.5, 0.9], [0.8, 1.4, 0.7, 1.1], [1, 0.6, 1.3, 1.5]][j % 3]
-    shape(c, ink, puffs(w, 46 + Math.pow(k, 1.5) * h * 0.72, h, tops.map((t) => t * s)))
-  })
-}
-
 /** Звёзды: мелкие квадратики, несколько крупнее. */
 export const stars =
   (seed: number, n: number, max: number): Painter =>
@@ -228,32 +147,6 @@ export const stars =
     }
     c.globalAlpha = 1
   }
-
-/** Край Земли: три слоя воздуха, суша и огни городов. Верх кромки — y = 90. */
-export const limb: Painter = (c, w, h) => {
-  const R = w * 1.9
-  const x = w / 2
-  const y = 90 + R
-  for (const [d, ink] of [[36, '#17536A'], [20, '#2F8099'], [7, '#A9DFE2'], [0, '#0E3B4E']] as const) dot(c, x, y, R + d, ink)
-  c.save()
-  c.beginPath()
-  c.arc(x, y, R, 0, TAU)
-  c.clip()
-  shape(c, '#165064', `M${w * 0.08} 170L${w * 0.2} 128L${w * 0.4} 116L${w * 0.47} 138L${w * 0.38} 160L${w * 0.42} 190L${w * 0.24} 214zM${w * 0.62} 122L${w * 0.86} 118L${w * 1.1} 150V240L${w * 0.8} 226L${w * 0.7} 176z`)
-  c.restore()
-  const r = rng(8)
-  c.fillStyle = '#FFD27A'
-  for (let i = 0; i < 15; i++) {
-    const gx = w * (i % 2 ? 0.14 + r() * 0.26 : 0.68 + r() * 0.3)
-    const gy = 138 + r() * (h - 190)
-    for (let k = 0; k < 6; k++) {
-      const s = 1.2 + r()
-      c.globalAlpha = 0.5 + r() * 0.5
-      c.fillRect(gx + (r() - 0.5) * 40, gy + (r() - 0.5) * 12, s, s)
-    }
-  }
-  c.globalAlpha = 1
-}
 
 /* ---------- Дальше Луны ---------- */
 
@@ -355,20 +248,3 @@ export const sparks =
       c.stroke()
     }
   }
-
-/** Штрихи скорости. */
-export const streaks: Painter = (c, w, h) => {
-  const r = rng(3)
-  c.lineCap = 'round'
-  for (let i = 0; i < 18; i++) {
-    // Ближе к краям: по центру летит монета.
-    const x = w * (i % 2 ? 0.02 + r() * 0.26 : 0.72 + r() * 0.26)
-    const y = r() * h * 0.85
-    c.strokeStyle = `rgb(251 230 200/${0.12 + r() * 0.2})`
-    c.lineWidth = 2 + r() * 1.5
-    c.beginPath()
-    c.moveTo(x, y)
-    c.lineTo(x, y + h * (0.03 + r() * 0.08))
-    c.stroke()
-  }
-}

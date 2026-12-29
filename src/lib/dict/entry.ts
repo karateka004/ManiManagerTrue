@@ -69,7 +69,7 @@ addDict({
   'cat.delete': { ru: 'Удалить категорию', en: 'Delete category' },
   'cat.delete_confirm': {
     ru: 'Удалить категорию «{name}»? Операции в ней останутся.',
-    en: 'Delete category “{name}”? Its operations will remain.',
+    en: 'Delete category “{name}”? Its entries will stay.',
   },
 
   /* Переключатель периода */

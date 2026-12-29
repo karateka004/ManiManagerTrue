@@ -129,7 +129,7 @@ export default function ReconcileSheet({ open, onClose, currency }: { open: bool
           {Number.isFinite(delta) && (
             <>
               <Scale size={15} strokeWidth={2.2} className="mt-0.5 shrink-0 text-ink-subtle" aria-hidden />
-              <span className={ready ? (delta < 0 ? 'text-expense-deep dark:text-expense-soft' : 'text-income') : 'text-ink-muted'}>
+              <span className={ready ? (delta < 0 ? 'text-expense-deep dark:text-expense' : 'text-income') : 'text-ink-muted'}>
                 {!ready
                   ? t.same
                   : (delta < 0 ? t.willExpense : t.willIncome).replace('{sum}', formatMoney(Math.abs(delta), currency))}

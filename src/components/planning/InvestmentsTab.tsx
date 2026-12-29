@@ -288,7 +288,7 @@ function InvestmentCard({ item, t }: { item: Investment; t: TFunc }) {
         >
           <Pencil size={16} />
         </button>
-        <button onClick={onDelete} className="relative ml-1 shrink-0 text-ink-subtle after:absolute after:-inset-2 active:text-expense-deep dark:active:text-expense-soft" aria-label={t('common.delete')}>
+        <button onClick={onDelete} className="relative ml-1 shrink-0 text-ink-subtle after:absolute after:-inset-2 active:text-expense-deep dark:active:text-expense" aria-label={t('common.delete')}>
           <Trash2 size={17} />
         </button>
       </div>

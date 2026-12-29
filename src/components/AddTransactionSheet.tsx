@@ -741,7 +741,7 @@ function AddForm({
                 onPointerDown={(e) => e.stopPropagation()}
                 onClick={removeEditing}
                 aria-label={tr('common.delete')}
-                className="press-icon relative flex h-8 w-8 items-center justify-center rounded-full bg-surface-sunken text-expense-deep after:absolute after:-inset-1 dark:text-expense-soft"
+                className="press-icon relative flex h-8 w-8 items-center justify-center rounded-full bg-surface-sunken text-expense-deep after:absolute after:-inset-1 dark:text-expense"
               >
                 <Trash2 size={15} strokeWidth={2.2} />
               </button>
@@ -778,7 +778,7 @@ function AddForm({
               </span>
               <span
                 className={`line-clamp-2 min-w-0 text-[14px] font-extrabold leading-tight ${
-                  !cat && needCategory ? 'text-expense-deep dark:text-expense-soft' : ''
+                  !cat && needCategory ? 'text-expense-deep dark:text-expense' : ''
                 }`}
               >
                 {cat ? soft(catName(cat.id, cat.name)) : needCategory ? tr('add.pick_short') : tr('add.category')}
@@ -996,7 +996,7 @@ function AddForm({
             перетаскивается. Подсказка трясётся, если сохраняли без категории. */}
         <div data-tap-keep data-tour="categories" data-value={categoryId}>
           {needCategory && !categoryId && (
-            <div ref={hintRef} className="caption px-5 pb-1 font-semibold text-expense-deep dark:text-expense-soft">
+            <div ref={hintRef} className="caption px-5 pb-1 font-semibold text-expense-deep dark:text-expense">
               {tr('add.pick_category')}
             </div>
           )}
