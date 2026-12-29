@@ -103,7 +103,7 @@ function QuestRow({ q, t, onAction, onAdd }: { q: QuestProgress; t: TFunc; onAct
       </Ring>
       <div className="min-w-0 flex-1">
         <div className="text-[15px] font-semibold leading-snug text-ink">{t('quest.' + def.id + '.title')}</div>
-        <div className="caption mt-0.5 leading-snug text-ink-muted">
+        <div className="caption mt-0.5 leading-snug text-ink-muted [text-wrap:balance]">
           {/* «Три дня подряд» в декабре: день серии засчитывает и окошко адвента. */}
           {def.id === 'streak_3' && season().phase === 'live' ? at('quest.streak3') : t('quest.' + def.id + '.desc')}
         </div>

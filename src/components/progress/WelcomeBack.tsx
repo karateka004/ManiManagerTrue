@@ -33,6 +33,21 @@ export function WelcomeBack({ onAdd }: { onAdd?: () => void }) {
   return <Card key={pause} last={dayjs().subtract(pause, 'day').format('YYYY-MM-DD')} onAdd={onAdd} />
 }
 
+/** Рассвет в углу карточки: солнце выходит из-за гор. */
+const DAWN = (
+  <span className="pgh-dawn" aria-hidden>
+    <svg className="pgh-sun" width={64} height={64} viewBox="0 0 64 64">
+      <circle cx="32" cy="32" r="30" fill="#FFD27A" />
+      <path d="M43 4.1A30 30 0 0 1 21 59.9A37 37 0 0 0 43 4.1z" fill="#E09A33" />
+    </svg>
+    <svg width={190} height={70} viewBox="0 0 190 70">
+      <path d="M0 70L50 34L84 54L132 14L190 52V70z" fill="#4B2C74" />
+      <path d="M50 34L84 54L92 70H60zM132 14L190 52V70H146z" fill="#35205C" />
+      <path d="M40 70L96 50L150 62L190 44V70z" fill="#241348" />
+    </svg>
+  </span>
+)
+
 function Card({ last, onAdd }: { last: string; onAdd?: () => void }) {
   const h = useHubT()
   const active = useTabActive()
@@ -53,9 +68,10 @@ function Card({ last, onAdd }: { last: string; onAdd?: () => void }) {
   }, [show, active, last])
   if (!show) return null
   return (
-    <section className="pgh-velvet tab-enter mx-4 mt-3 rounded-5xl px-[18px] py-5" data-welcome-back>
+    <section className="pgh-back tab-enter mx-4 mt-3 rounded-5xl px-[18px] py-5" data-welcome-back>
+      {DAWN}
       <h2 className="text-[21px] font-extrabold leading-tight tracking-tight">{h('back.title')}</h2>
-      <p className="mt-1.5 text-[14px] font-medium leading-normal text-white/80">{h('back.text')}</p>
+      <p className="mt-1.5 text-[14px] font-medium leading-normal text-white/80 [text-wrap:balance]">{h('back.text')}</p>
       <button
         type="button"
         data-add-from="tile"

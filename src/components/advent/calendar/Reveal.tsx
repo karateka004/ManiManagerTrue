@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react'
-import { Check, ChevronUp, Coins, Flame, Gift, Lightbulb, Lock, PackageOpen, Snowflake, Sparkles } from 'lucide-react'
+import { Check, ChevronUp, Coins, Flame, Gift, Lightbulb, Lock, PackageOpen, Snowflake } from 'lucide-react'
 import { useStore } from '../../../store/transactions'
 import { coinsWord, daysWord, useT } from '../../../lib/i18n'
 import '../../../lib/dict/items'
@@ -9,8 +9,10 @@ import { ADVENT_LATE_PRICE } from '../../../lib/season'
 import { ADVENT_DOORS, ADVENT_DUP_COINS, ADVENT_FINAL, doorPrize, type AdventAction, type AdventGift, type OpenResult } from '../../../lib/advent'
 import { CoinAmount } from '../../rewards/CoinAmount'
 import { RewardThumb } from '../../rewards/RewardPreview'
+import { Plaque } from '../../shop/Plaque'
 import { ADVENT_TIPS, FINAL_TIP, tipText } from '../tips'
 import { useAdventT } from '../text'
+import { GiftBox } from './GiftBox'
 import { YearRecap } from './YearRecap'
 
 export type RevealState =
@@ -104,8 +106,8 @@ function Body({
       <div className="adv-rev">
         <Head label={t('sheet.final_title')} onClose={onClose} />
         <div className="adv-rev-hero">
-          <span className="adv-rev-medal adv-medal-legendary adv-rev-wrapped is-new" aria-hidden>
-            <Gift size={40} strokeWidth={1.8} />
+          <span className="adv-rev-medal is-new" aria-hidden>
+            <GiftBox size={46} live />
           </span>
           <div className="min-w-0">
             <div className="adv-rev-kicker">{t('final.title')}</div>
@@ -132,8 +134,8 @@ function Body({
       <div className="adv-rev">
         <Head label={t('rev.late', { date: dateOf(state.day) })} onClose={onClose} />
         <div className="adv-rev-hero">
-          <span className="adv-rev-medal adv-rev-wrapped" aria-hidden>
-            <Gift size={30} strokeWidth={1.9} />
+          <span className="adv-rev-medal" aria-hidden>
+            <GiftBox size={46} live />
           </span>
           <div className="min-w-0">
             <div className="adv-rev-name">{t('sheet.late_t')}</div>
@@ -263,7 +265,7 @@ const coinsName = (n: number) => (n <= 15 ? 'gift.coins_s' : n <= 25 ? 'gift.coi
 /**
  * Вещь из окошка крупно: жетон в медальоне цвета редкости, вид вещи, название,
  * описание и «Надеть» — сразу, без Магазина. Титул показан так, как его увидят
- * в рейтинге: плашкой под именем.
+ * в рейтинге: табличкой.
  */
 function PrizeItem({ reward, kicker, isNew, children }: { reward: RewardDef; kicker: string; isNew: boolean; children?: ReactNode }) {
   const t = useAdventT()
@@ -285,11 +287,11 @@ function PrizeItem({ reward, kicker, isNew, children }: { reward: RewardDef; kic
             {kicker} · {t(('kind.' + reward.kind) as 'kind.title')}
           </div>
           {reward.kind === 'title' ? (
-            <div className="adv-title-chip">{name}</div>
+            <Plaque reward={reward} className="adv-plate" />
           ) : (
             <div className="adv-rev-name">{name}</div>
           )}
-          <p className="adv-rev-note">{tr('reward.' + reward.id + '.hint')}</p>
+          <p className="adv-rev-note">{tr('reward.' + reward.id + '.hint').replace(/ — /g, '\u00A0— ')}</p>
           <span className={`adv-rarity adv-rarity-${reward.rarity}`}>{tr('rarity.' + reward.rarity)}</span>
         </div>
       </div>
@@ -341,7 +343,7 @@ function ItemRow({ reward }: { reward: RewardDef }) {
         <RewardThumb reward={reward} dim={!owned} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="block truncate text-[15px] font-bold text-white">{tr('reward.' + reward.id + '.name')}</span>
+        <span className="block text-[15px] font-bold leading-tight text-white">{tr('reward.' + reward.id + '.name')}</span>
         <span className={`adv-rarity adv-rarity-${reward.rarity}`}>{tr('rarity.' + reward.rarity)}</span>
       </span>
       {owned ? (
@@ -374,13 +376,11 @@ function Chips({
   xp,
   lang,
   streak,
-  freeze,
 }: {
   coins: number
   xp: number
   lang: 'ru' | 'en'
   streak?: { n: number; word: string }
-  freeze?: boolean
 }) {
   const t = useAdventT()
   return (
@@ -392,21 +392,12 @@ function Chips({
         </span>
       )}
       {xp > 0 && (
-        <span className="adv-chip adv-chip-xp">
-          <Sparkles size={15} strokeWidth={2.4} />
-          {t('sheet.xp', { n: xp })}
-        </span>
+        <span className="adv-chip adv-chip-xp">{t('sheet.xp', { n: xp })}</span>
       )}
       {streak && (
         <span className="adv-chip adv-chip-streak">
           <Flame size={15} strokeWidth={2.4} />
           {t('sheet.streak', streak)}
-        </span>
-      )}
-      {freeze && (
-        <span className="adv-chip adv-chip-freeze">
-          <Snowflake size={15} strokeWidth={2.4} />
-          {t('gift.freeze')}
         </span>
       )}
     </div>

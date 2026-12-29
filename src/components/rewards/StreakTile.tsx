@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Check, Coins } from 'lucide-react'
+import { Check, Coins, Gift } from 'lucide-react'
 import dayjs from 'dayjs'
 import { useStore } from '../../store/transactions'
 import { selectWeek } from '../../lib/usePrizes'
@@ -22,11 +22,11 @@ import { TileScene } from './TileScene'
  * («Забрать +N», как до 2.16) или первая запись за сутки (lib/streakCredit) —
  * что раньше. Награда одна: второй способ в тот же день ничего не добавляет.
  *
- * Пока день не засчитан, спичка на снимке целая, в углу — «Забрать +N»;
- * засчитан — она загорается. Под заголовком — длина серии и ближайший подарок (7, 14, 30-й
+ * Пока день не засчитан, костёр на рисунке тлеет, в углу — «Забрать +N»;
+ * засчитан — разгорается. Под заголовком — длина серии и ближайший подарок (7, 14, 30-й
  * день), до «Недели» — ещё семь последних дней полосками.
  *
- * Разметка повторяет Tile вручную: у состояния «ждёт» свой бейдж и снимок —
+ * Разметка повторяет Tile вручную: у состояния «ждёт» свой бейдж и рисунок —
  * протаскивать этот частный случай в общий Tile незачем.
  */
 export function StreakTile() {
@@ -100,17 +100,22 @@ export function StreakTile() {
     active > 0
       ? giftSoon
         ? t('streak.gift_hint', { n: active, of: giftDay })
-        : t('streak.in_row', { n: active, word: daysWord(lang, active) })
+        : active === 1
+          ? t('streak.first')
+          : t('streak.in_row', { n: active, word: daysWord(lang, active) })
       : t('streak.none')
-  // Второе — своей строкой: через точку перенос оставлял её висеть в конце.
+  // Второе — своей строкой: через точку перенос оставлял её висеть в конце. Подарок
+  // значком: словами строка на 320 px переносилась, и плитка вырастала выше соседней.
   const more =
-    active === 0 || giftSoon
-      ? null
-      : giftDay !== undefined
-        ? h('tile.gift', { n: giftDay })
-        : streak.best > active
-          ? t('roadpass.streak_record', { best: streak.best })
-          : null
+    active === 0 || giftSoon ? null : giftDay !== undefined ? (
+      <>
+        <Gift size={12} strokeWidth={2.4} className="gold-ink mr-1 inline-block align-[-2px]" aria-hidden />
+        <span className="sr-only">{h('tile.gift')} </span>
+        {h('tile.gift_day', { n: giftDay })}
+      </>
+    ) : streak.best > active ? (
+      t('roadpass.streak_record', { best: streak.best })
+    ) : null
 
   return (
     <button
@@ -139,9 +144,9 @@ export function StreakTile() {
         </div>
       </div>
 
-      <div className="w-full px-4 pb-4 pt-3">
+      <div className="tile-text">
         <div className="text-[16px] font-bold leading-tight text-ink">{t('streak.title')}</div>
-        <div className="mt-1 text-[12px] leading-snug text-ink-muted">
+        <div className="tile-sub">
           {subtitle}
           {more && <span className="block">{more}</span>}
         </div>

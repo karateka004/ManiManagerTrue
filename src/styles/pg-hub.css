@@ -1,6 +1,7 @@
 /* =====================================================================
    Хаб «Прогресса» 3.0: карточка уровня, «Неделя», табличка титула, «С возвращением».
-   Ленивый CSS вкладки (импорт — pages/Rewards). Префикс pgh-, движения нет.
+   Ленивый CSS вкладки (импорт — pages/Rewards). Префикс pgh-. Движение — только
+   transform/opacity, круги длинные; паузы и «меньше движения» — в конце файла.
    ===================================================================== */
 /* Переменные — на своих элементах, не на :root: этот CSS приходит, когда приложение уже
    открыто, и переменная на <html> пересчитывала стили всей страницы, со скрытыми вкладками. */
@@ -29,11 +30,57 @@
 .pgh-dots i { font-style: normal; white-space: nowrap; }
 .pgh-dots i::before { content: '·'; display: inline-block; width: .95em; text-align: center; }
 
+/* Имя уровня уступает место опыту, пока влезает самое длинное слово; дальше опыт — под ним. */
+.pgh-name { flex: 1 1 auto; width: min-content; min-width: 0; }
+.pgh-xp { flex: none; font-size: 25px; font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pgh-xp > small { margin-left: 5px; font-size: 13px; font-weight: 600; letter-spacing: 0; color: rgb(255 255 255 / 0.7); }
+
+/* Лучи за знаком. */
+.pgh-burst { position: absolute; left: 50%; top: 50%; z-index: -1; margin: -110px 0 0 -110px; max-width: none; pointer-events: none; animation: pgh-spin 96s linear infinite; }
+.pgh-burst path { fill: rgb(255 255 255 / 0.055); }
+@keyframes pgh-spin { to { transform: rotate(360deg); } }
+
+/* Пять ступеней: заполнение в два тона (свет сверху), флажок — где ты сейчас. */
+.pgh-bar { --x: calc((100% - 16px) / 5 * (var(--i) + var(--p)) + 4px * var(--i)); position: relative; display: flex; gap: 4px; margin-top: 18px; }
+.pgh-bar > span:not([class]) { flex: 1; height: 7px; overflow: hidden; border-radius: 99px; background: rgb(255 255 255 / 0.18); }
+.pgh-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(#fff 0 57%, #cfdcd5 57%); transform-origin: 0 50%; transition: transform 700ms var(--ease-out); }
+.pgh-flag { position: absolute; left: var(--x); bottom: 0; width: 16px; height: 20px; margin-left: -3px; }
+.pgh-flag > svg { position: absolute; inset: 0; }
+/* Огонёк пробегает пройденное, и флажок под ним полощется. */
+.pgh-run { position: absolute; left: 0; bottom: 0; width: var(--x); height: 7px; animation: pgh-run 12s linear infinite both; }
+.pgh-run::before { content: ''; position: absolute; left: -5px; top: 1px; width: 5px; height: 5px; border-radius: 50%; background: #e79a2c; }
+@keyframes pgh-run {
+  0%, 8% { transform: none; opacity: 0; animation-timing-function: cubic-bezier(0.45, 0, 0.3, 1); }
+  10% { opacity: 1; }
+  30% { transform: translateX(100%); opacity: 1; }
+  33%, 100% { transform: translateX(100%); opacity: 0; }
+}
+.pgh-wave { transform-origin: 4px 6px; animation: pgh-wave 12s ease-in-out infinite; }
+@keyframes pgh-wave {
+  0%, 28% { transform: none; }
+  32% { transform: skewY(-13deg) scaleX(1.06); }
+  37% { transform: skewY(10deg) scaleX(0.86); }
+  43% { transform: skewY(-9deg) scaleX(1.03); }
+  50% { transform: skewY(6deg) scaleX(0.92); }
+  60%, 100% { transform: none; }
+}
+
 /* Дни недели: кружки на строчке, между записанными подряд — нить. */
 .pgh-day { position: relative; display: grid; justify-items: center; gap: 5px; flex: 1 1 0; min-width: 0; }
 .pgh-dot { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; font-style: normal; }
-.pgh-dot-record { background: rgb(var(--brand-600)); color: #fff; }
-.pgh-dot-today { box-shadow: inset 0 0 0 2px var(--thread); }
+.pgh-dot-record { background: linear-gradient(112deg, rgb(var(--brand-600)) 0 62%, rgb(var(--brand-700)) 62%); color: #fff; animation: pgh-stamp 420ms var(--ease-out) backwards; }
+@keyframes pgh-stamp { 0% { transform: scale(0.5); } 60% { transform: scale(1.1); } }
+/* Сегодня пока без записи — кружок изредка «зовёт» волной. */
+.pgh-dot-today { position: relative; box-shadow: inset 0 0 0 2px var(--thread); }
+.pgh-dot-today::after { content: ''; position: absolute; inset: 0; border-radius: 50%; border: 2px solid var(--thread); animation: pgh-call 12s ease-out infinite both; }
+@keyframes pgh-call {
+  0%, 20% { transform: none; opacity: 0; }
+  21% { opacity: 0.8; }
+  38%, 40% { transform: scale(1.42); opacity: 0; }
+  40.1% { transform: none; opacity: 0; }
+  41% { opacity: 0.8; }
+  58%, 100% { transform: scale(1.42); opacity: 0; }
+}
 .pgh-dot-tap { box-shadow: inset 0 0 0 1.5px var(--thread); }
 .pgh-dot-tap::after { content: ''; width: 8px; height: 8px; border-radius: 50%; background: var(--thread); }
 .pgh-dot-empty { box-shadow: inset 0 0 0 1.5px var(--hole); }
@@ -48,7 +95,52 @@
   height: 2px;
   background: repeating-linear-gradient(90deg, var(--hole) 0 3px, transparent 3px 6px);
 }
-.pgh-sewn::after { background: var(--thread); border-radius: 1px; }
+.pgh-sewn::after { background: var(--thread); border-radius: 1px; transform-origin: 0 50%; animation: pgh-sew 420ms var(--ease-out) 160ms backwards; }
+@keyframes pgh-sew { from { transform: scaleX(0); } }
+
+/* Отметка недели: сколько дней к ней уже есть. */
+.pgh-track { position: absolute; inset: -1px 0 auto; height: 2px; background: var(--thread); transform-origin: 0 50%; transition: transform 600ms var(--ease-out); }
+
+/* Рисунок испытания (progress/ChallengeArt). */
+.pgh-art { position: relative; display: block; width: 34px; height: 34px; overflow: hidden; border-radius: 50%; }
+.pgh-art > svg { position: absolute; inset: 0; }
+.pgh-art-fresh { background: linear-gradient(115deg, #2c0d13, #64191d); }
+.pgh-art-cats { background: linear-gradient(115deg, #2a1c57, #5b3a80); }
+.pgh-art-notes { background: linear-gradient(115deg, #0a3034, #17696a); }
+.pgh-art-bot { background: linear-gradient(115deg, #12294c, #235a83); }
+.pgh-a-sway { transform-origin: 17px 29px; animation: pgh-a-sway 12s ease-in-out infinite; }
+.pgh-a-sway2 { animation-direction: reverse; }
+@keyframes pgh-a-sway {
+  0%, 100% { transform: none; }
+  9%, 55% { transform: skewX(-7deg) scaleY(1.05); }
+  19%, 66% { transform: skewX(5deg) scaleY(0.94); }
+  28%, 76% { transform: skewX(-3deg) scaleY(1.06); }
+  37%, 85% { transform: skewX(7deg) scaleY(0.96); }
+  46%, 93% { transform: skewX(-4deg) scaleY(1.03); }
+}
+.pgh-a-slice { animation: pgh-a-slice 12s var(--ease-in-out) infinite; }
+@keyframes pgh-a-slice {
+  0%, 25%, 75%, 100% { transform: translate(-1px, 1px); }
+  40%, 60% { transform: translate(2px, -1px); }
+}
+/* Карандаш пишет дважды за круг. */
+.pgh-a-write { animation: pgh-a-write 12s linear infinite; }
+@keyframes pgh-a-write {
+  0%, 12%, 60% { transform: none; }
+  15%, 63% { transform: translate(1.5px, -1px); }
+  18%, 66% { transform: translate(2.5px, 0.4px); }
+  21%, 69% { transform: translate(4px, -1px); }
+  24%, 72% { transform: translate(5px, 0.4px); }
+  27%, 37%, 75%, 85% { transform: translate(6px, -0.6px); }
+  44%, 92%, 100% { transform: none; }
+}
+.pgh-a-type { animation: pgh-a-type 12s ease-in-out infinite; }
+.pgh-a-t1 { animation-delay: 0.22s; }
+.pgh-a-t2 { animation-delay: 0.44s; }
+@keyframes pgh-a-type {
+  0%, 12%, 18%, 24%, 60%, 66%, 72%, 100% { transform: none; }
+  15%, 21%, 63%, 69% { transform: translateY(-3px); }
+}
 
 /* «Друзья»: три отметки на ремне. */
 .pgh-strap { position: absolute; top: 22px; left: 16.7%; right: 16.7%; height: 2px; background: repeating-linear-gradient(90deg, var(--hole) 0 5px, transparent 5px 10px); }
@@ -57,15 +149,27 @@
 .pgh-node { box-shadow: inset 0 0 0 1.5px var(--hole); }
 .pgh-node-ready { box-shadow: inset 0 0 0 2px var(--thread); }
 
-/* «С возвращением» — бархат, тёмный в обеих темах. */
-.pgh-velvet {
-  color: #fff;
-  background-image:
-    radial-gradient(80% 90% at 50% -10%, rgb(255 255 255 / 0.1), transparent 70%),
-    linear-gradient(170deg, rgb(46 58 70), rgb(22 28 35));
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.1);
-}
+/* «С возвращением» — рассвет, тёмный в обеих темах. */
+.pgh-back { position: relative; isolation: isolate; overflow: hidden; color: #fff; background: linear-gradient(115deg, #1f1445, #5b3a80 75%, #8a5385); }
+.pgh-dawn { position: absolute; right: 0; bottom: 0; z-index: -1; width: 190px; height: 70px; }
+.pgh-dawn > svg { position: absolute; inset: 0; }
+.pgh-dawn > .pgh-sun { left: 62px; top: -14px; animation: pgh-dawn 1400ms var(--ease-out) backwards, pgh-sun 14s 1400ms ease-in-out infinite; }
+@media (max-width: 359px) { .pgh-dawn > .pgh-sun { left: 88px; } }
+@keyframes pgh-dawn { from { transform: translateY(56px); } }
+@keyframes pgh-sun { 0%, 100% { transform: none; } 50% { transform: translateY(6px); } }
+
+/* Telegram свёрнут или вкладка скрыта — вечное на паузе; слабое устройство — без него. */
+html.anim-paused :is(.pgh-burst, .pgh-run, .pgh-wave, .pgh-sun, .pgh-art > svg),
+.tab-panel[data-off] :is(.pgh-burst, .pgh-run, .pgh-wave, .pgh-sun, .pgh-art > svg) { animation-play-state: paused !important; }
+html.anim-paused .pgh-dot-today::after,
+.tab-panel[data-off] .pgh-dot-today::after { animation-play-state: paused !important; }
+html.perf-low :is(.pgh-burst, .pgh-run, .pgh-wave, .pgh-sun, .pgh-art > svg),
+html.perf-low .pgh-dot-today::after { animation: none !important; }
+html.perf-low .pgh-run,
+html.perf-low .pgh-dot-today::after { opacity: 0; }
 
 @media (prefers-reduced-motion: reduce) {
-  .pgh-hero { transition: none; }
+  .pgh-hero, .pgh-bar i, .pgh-track { transition: none; }
+  .pgh-burst, .pgh-run, .pgh-wave, .pgh-sun, .pgh-art > svg, .pgh-dot-record, .pgh-sewn::after, .pgh-dot-today::after { animation: none !important; }
+  .pgh-run, .pgh-dot-today::after { opacity: 0; }
 }

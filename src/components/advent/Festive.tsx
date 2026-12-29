@@ -1,7 +1,7 @@
 import type { CSSProperties } from 'react'
 
 /** Огоньки гирлянды: четыре цвета, перемигиваются по очереди (styles/advent.css). */
-const COLORS = ['#FF5A5F', '#FFD166', '#3DDC97', '#4CC9F0']
+const COLORS = ['#EE5B4F', '#FFD27A', '#3FB39B', '#5FA8D3']
 const SEGMENTS = 4
 const PER_SEGMENT = 4
 /** Провисание провода между креплениями, px (в координатах высоты 28). */
@@ -52,7 +52,7 @@ export function Garland({ className }: { className?: string }) {
   )
 }
 
-/** Небо над «Прогрессом»: тёплое свечение и два слоя снега (ближний и дальний). */
+/** Небо над «Прогрессом»: два слоя снега (ближний и дальний). */
 export function FestiveSky() {
   return (
     <div className="festive-sky" aria-hidden>
@@ -75,18 +75,16 @@ export function Bullfinch({ className }: { className?: string }) {
   return (
     <span className={`bullfinch ${className ?? ''}`} aria-hidden>
       <svg viewBox="0 0 32 26" width="100%" height="100%">
-        <path d="M21 13.6 L 31.4 10.4 L 31 16.2 Z" fill="#23262d" />
-        <ellipse cx="15.4" cy="14.6" rx="10.2" ry="7.8" fill="#7d8798" />
-        <ellipse cx="12.6" cy="17" rx="8.4" ry="5.8" fill="#e8573c" />
-        <ellipse cx="20.4" cy="19" rx="3.4" ry="2" fill="#eef1f5" />
-        <path d="M14 10.6 C 20 8.4, 25.6 11, 24.6 15.6 C 20.4 16.6, 16.4 14.6, 14 10.6 Z" fill="#23262d" />
-        <path d="M16.2 12.6 C 19.2 12, 22 13, 23.2 14.6" stroke="#f3f5f8" strokeWidth="1.5" fill="none" strokeLinecap="round" />
-        <circle cx="8" cy="9.6" r="5.8" fill="#e8573c" />
-        <path d="M2.3 9.4 C 2.4 3.8, 12.4 2.6, 13.8 8.2 C 10.6 6.8, 6 7.2, 2.3 9.4 Z" fill="#1c1e23" />
-        <circle cx="6.6" cy="9.4" r="1" fill="#101114" />
-        <circle cx="6.3" cy="9.1" r=".34" fill="#fff" />
-        <path d="M2.9 10 L 0.5 11.2 L 3.1 12.2 Z" fill="#2b2e35" />
-        <path d="M12.8 21.6 L 12 24.6 M16.4 21.8 L 16.4 24.6" stroke="#4a4d55" strokeWidth="1.1" strokeLinecap="round" />
+        <path d="M20 12L31.5 9L30.5 16z" fill="#23262D" />
+        <path d="M5 13C8 6 23 6 25 13.5C26 19.5 20.5 22.5 14.5 22.5C8 22.5 4 18.5 5 13z" fill="#E4472B" />
+        <path d="M17 22.4C22 22 25.5 18.5 25 13.5C24.5 11 22.5 9.2 20 8.3C21 13.5 20.5 18.5 17 22.4z" fill="#A9301F" />
+        <path d="M13 9.5C19 7 26 9.5 25.5 15C20.5 16.5 15.5 14 13 9.5z" fill="#4C5666" />
+        <path d="M16.5 11.2C19.5 10.8 22.7 11.9 24.3 14L22.5 14.5C21 13 18.8 12.3 16.5 11.2z" fill="#F3EEE4" />
+        <path d="M2.2 9.5C2.2 3.5 7 2 10.5 3.3C14 4.7 15 8 13.5 11.5C10 15.5 3.5 14.5 2.2 9.5z" fill="#E4472B" />
+        <path d="M2.2 9C2 3.5 7 2 10.5 3.3C13 4.3 14.3 6.3 14.2 8.7C10.5 7 6 7 2.2 9z" fill="#23262D" />
+        <path d="M3 8.7L0 10.7L3.2 12z" fill="#23262D" />
+        <circle cx="6.5" cy="9.5" r="1.2" fill="#23262D" />
+        <path d="M12 22h1.5v3H12zM16 22h1.5v3H16z" fill="#4C5666" />
       </svg>
     </span>
   )

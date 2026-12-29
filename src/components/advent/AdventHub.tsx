@@ -14,9 +14,9 @@ import { useSeason } from './useSeason'
 
 /**
  * В декабре на месте «Серии дня» — та же серия, но забирает её окошко дня
- * (календарь — прямо под плитками). Пока окошко ждёт, на снимке подарок и в
+ * (календарь — прямо под плитками). Пока окошко ждёт, на рисунке подарок и в
  * углу — «Открыть»; тап — прокрутка к календарю и вспышка окошка. Открыто —
- * горящая спичка серии, счёт и заморозки (подарок окошек 7 и 21).
+ * горящий костёр серии, счёт и заморозки (подарок окошек 7 и 21).
  * Разметка повторяет Tile (как StreakTile): у ожидания свой бейдж.
  */
 export function AdventTile({ onOpen }: { onOpen: () => void }) {
@@ -42,7 +42,9 @@ export function AdventTile({ onOpen }: { onOpen: () => void }) {
         : t('tile.streak_wait', { n: s.day })
       : t('tile.streak_none')
     : active > 0
-      ? tr('streak.in_row', { n: active, word: daysWord(lang, active) })
+      ? active === 1
+        ? tr('streak.first')
+        : tr('streak.in_row', { n: active, word: daysWord(lang, active) })
       : tr('streak.none')
 
   return (
@@ -79,9 +81,9 @@ export function AdventTile({ onOpen }: { onOpen: () => void }) {
           )}
         </div>
       </div>
-      <div className="w-full px-4 pb-4 pt-3">
+      <div className="tile-text">
         <div className="text-[16px] font-bold leading-tight text-ink">{tr('streak.title')}</div>
-        <div className="mt-1 text-[12px] leading-snug text-ink-muted">{subtitle}</div>
+        <div className="tile-sub">{subtitle}</div>
         {/* Семь последних дней серии; сегодняшний, пока окошко ждёт, «дышит». */}
         <span className="mt-2 flex gap-[3px]" aria-hidden>
           {week.map((on, i) => (

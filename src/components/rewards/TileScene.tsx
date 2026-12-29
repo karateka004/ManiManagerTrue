@@ -1,4 +1,5 @@
-import { type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import { afterFrame } from '../../lib/afterFrame'
 
 export type Scene = 'coins' | 'podium' | 'flame' | 'path' | 'advent'
 
@@ -12,15 +13,20 @@ export type Scene = 'coins' | 'podium' | 'flame' | 'path' | 'advent'
  * часть — отдельный внешний <svg>: transform и opacity такого слоя ведёт
  * композитор и в Chromium, и в WebKit; внутренности <svg> WebKit рисует главным
  * потоком. Движение — `.ts-*` в styles/progress.css.
+ *
+ * Фигуры встают следом за первым кадром (фон — сразу): экран и четыре рисунка одной
+ * задачей были заметны при первом заходе на вкладку.
  */
 export function TileScene({ scene, unlit }: { scene: Scene; /** Костёр ещё не разожжён: день серии не засчитан. */ unlit?: boolean }) {
+  const [on, setOn] = useState(false)
+  useEffect(() => afterFrame(() => setOn(true)), [])
   return (
     <span aria-hidden className={`ts ts-${scene}`}>
-      {scene === 'coins' && COINS}
-      {scene === 'podium' && PODIUM}
-      {scene === 'flame' && <Fire unlit={unlit} />}
-      {scene === 'path' && PATH}
-      {scene === 'advent' && ADVENT}
+      {on && scene === 'coins' && COINS}
+      {on && scene === 'podium' && PODIUM}
+      {on && scene === 'flame' && <Fire unlit={unlit} />}
+      {on && scene === 'path' && PATH}
+      {on && scene === 'advent' && ADVENT}
     </span>
   )
 }

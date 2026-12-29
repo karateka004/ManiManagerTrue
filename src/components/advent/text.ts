@@ -39,7 +39,6 @@ const RU = {
   'hero.streak': 'Окошко дня засчитывает серию: {n} {word} подряд',
   'hero.streak_none': 'Окошко дня, как и запись, засчитывает день серии',
 
-  'door.today': 'сегодня',
   'door.sr_open': '{date}: открыто',
   'door.sr_today': '{date}: окошко дня, открыть',
   'door.sr_missed': '{date}: пропущено, открыть за {price} монет',
@@ -104,7 +103,7 @@ const RU = {
   'cal.rule4': '1 января\u00A0— главный подарок, если открыто {need} {word} из {total}.',
   'cal.next_in': 'Следующее окошко\u00A0— через {time}',
   'cal.next_tomorrow': 'Следующее окошко\u00A0— завтра',
-  'cal.tap_today': 'Окошко дня ждёт\u00A0— нажми на него',
+  'cal.tap_today': 'Окошко дня ждёт\u00A0— нажми на\u00A0него',
   'cal.first_on': 'Окошки откроются 1 декабря',
   'cal.collected': 'Собрано {n} из {total}',
   'cal.final_btn': 'Открыть главный подарок',
@@ -147,9 +146,9 @@ const RU = {
   'recap.best': 'рекорд серии',
   'recap.top': 'чаще всего',
   'recap.month': 'самый активный месяц',
-  'tile.streak_wait': 'Продли записью или окошком дня',
+  'tile.streak_wait': 'Продли записью или\u00A0окошком дня',
   'tile.streak_frozen': 'Серия заморожена',
-  'tile.streak_none': 'Начни записью или окошком дня',
+  'tile.streak_none': 'Начни записью или\u00A0окошком дня',
   // Задание «Три дня подряд», пока идёт декабрь.
   'quest.streak3': 'Записывай траты три дня подряд\u00A0— или открывай окошко адвента',
 } as const
@@ -190,7 +189,6 @@ const EN: Record<Key, string> = {
   'hero.streak': 'Today’s window counts toward your streak: {n} {word} in a row',
   'hero.streak_none': 'Today’s window, like an entry, counts as a streak day',
 
-  'door.today': 'today',
   'door.sr_open': '{date}: opened',
   'door.sr_today': '{date}: today’s window, open',
   'door.sr_missed': '{date}: missed, open for {price} coins',
@@ -255,7 +253,7 @@ const EN: Record<Key, string> = {
   'cal.rule4': 'On January 1\u00A0— the grand prize, if {need} of {total} {word} are open.',
   'cal.next_in': 'Next window in {time}',
   'cal.next_tomorrow': 'Next window tomorrow',
-  'cal.tap_today': 'Today’s window is waiting\u00A0— tap it',
+  'cal.tap_today': 'Today’s window is waiting\u00A0— tap\u00A0it',
   'cal.first_on': 'Windows open on December 1',
   'cal.collected': '{n} of {total} collected',
   'cal.final_btn': 'Open the grand prize',

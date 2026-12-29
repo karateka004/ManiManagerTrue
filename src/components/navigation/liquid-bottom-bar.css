@@ -225,6 +225,10 @@
   font-size: 10px;
   font-weight: 600;
   line-height: 14px;
+  /* Крупный системный шрифт подписи не растит — как у родной панели: на 320 px
+     «Аналитика» и «Прогресс» обрывались многоточием. */
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   color: #fff;
   transition: transform 0.36s var(--ease-spring);
   /* Долгое нажатие не должно открывать меню iOS. */

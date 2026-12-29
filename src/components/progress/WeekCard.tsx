@@ -1,15 +1,14 @@
 import { memo } from 'react'
-import { Check, ChevronRight, Flame, MessageCircle, Palette, PenLine, type LucideIcon } from 'lucide-react'
+import { Check, ChevronRight } from 'lucide-react'
 import { useStore } from '../../store/transactions'
 import { coinsWord, daysWord, weekdaysShort } from '../../lib/i18n'
 import { useWeek, type ChallengeId, type WeekDay, type WeekPrize } from '../../lib/usePrizes'
 import { BOT_USERNAME } from '../../lib/api'
 import { hapticTap, openTelegramLink } from '../../lib/telegram'
 import { ClaimButton } from '../ui/ClaimButton'
+import { ChallengeArt } from './ChallengeArt'
 import { useHubT } from './text'
 import { CoinsLine, Ring, claim } from './bits'
-
-const ICON: Record<ChallengeId, LucideIcon> = { fresh: Flame, cats: Palette, notes: PenLine, bot: MessageCircle }
 
 /**
  * «Неделя»: семь дней, отметки 3/5/7 и испытание (правила — lib/prizes). Дни не
@@ -112,7 +111,9 @@ function Day({ d, name, linked, last }: { d: WeekDay; name: string; linked: bool
 function Mark({ m, label }: { m: WeekPrize; label: string }) {
   const h = useHubT()
   return (
-    <div className="flex min-w-0 flex-col items-center justify-center gap-1.5 border-l border-hairline px-1.5 py-3 text-center first:border-l-0">
+    <div className="relative flex min-w-0 flex-col items-center justify-center gap-1.5 border-l border-hairline px-1.5 py-3 text-center first:border-l-0">
+      {/* Сколько дней к этой отметке уже есть — ниткой по её верхнему краю. */}
+      <i className="pgh-track" style={{ transform: `scaleX(${Math.min(1, m.have / m.need)})` }} aria-hidden />
       <span className={`text-[14px] font-bold leading-tight ${m.taken ? 'text-ink-muted' : 'text-ink'}`}>{label}</span>
       {m.ready ? (
         <Claim keys={[m.key]} small />
@@ -138,11 +139,10 @@ function Mark({ m, label }: { m: WeekPrize; label: string }) {
  */
 function Challenge({ c }: { c: WeekPrize & { id: ChallengeId } }) {
   const h = useHubT()
-  const Icon = ICON[c.id]
   return (
     <div className="flex items-center gap-3.5 border-t border-hairline px-4 py-3" data-week-challenge={c.id}>
       <Ring ratio={c.done ? 1 : c.have / c.need}>
-        {c.taken ? <Check size={18} strokeWidth={2.6} className="pgh-thread" /> : <Icon size={18} strokeWidth={2} />}
+        {c.taken ? <Check size={18} strokeWidth={2.6} className="pgh-thread" /> : <ChallengeArt id={c.id} />}
       </Ring>
       <div className="min-w-0 flex-1">
         <span className="sr-only">{h('ch.kicker')}. </span>
