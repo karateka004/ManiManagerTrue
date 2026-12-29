@@ -21,7 +21,8 @@
 
 /* ---------- Классика: мешочек с монетой ----------
    Мешочек — маска по контуру, под ней грани цветов акцента: купленные палитры
-   красят и его. Монета — золотая, тихо покачивается. --cs — масштаб для миниатюр. */
+   красят и его. Монета — золотая, тихо покачивается. На карточке уровня
+   их нет: торчали бы из-под «Забрать». --cs — масштаб для миниатюр. */
 .hero-surface:not([class*='skin-'], .plus-surface) {
   background-color: rgb(8 12 10);
   background-image:
@@ -29,8 +30,8 @@
     linear-gradient(115deg, rgb(var(--brand-900) / 0.5), rgb(var(--brand-900)));
   background-blend-mode: normal;
 }
-.hero-surface:not([class*='skin-'], .plus-surface)::before,
-.hero-surface:not([class*='skin-'], .plus-surface)::after {
+.hero-surface:not([class*='skin-'], .plus-surface, .pgh-hero)::before,
+.hero-surface:not([class*='skin-'], .plus-surface, .pgh-hero)::after {
   content: '';
   position: absolute;
   z-index: -2;
@@ -43,8 +44,8 @@
   mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 92'><path d='M29 25C27 15 22 9 15 5C23 8 29 6 32 1C36 6 48 6 52 1C55 6 61 8 69 5C62 9 57 15 55 25V31C74 41 84 58 82 74C81 86 73 92 60 92H24C11 92 3 86 2 74C0 58 10 41 29 31z'/></svg>") 0 0 / 100% 100%;
   pointer-events: none;
 }
-.hero-surface:not([class*='skin-'], .plus-surface)::after {
-  right: calc(70 * var(--cs, 1px));
+.hero-surface:not([class*='skin-'], .plus-surface, .pgh-hero)::after {
+  right: calc(var(--cr, 70) * var(--cs, 1px));
   bottom: calc(12 * var(--cs, 1px) + var(--cb, 0px));
   width: calc(36 * var(--cs, 1px));
   height: calc(36 * var(--cs, 1px));
@@ -54,29 +55,31 @@
   animation: cover-coin 14s ease-in-out infinite;
 }
 @keyframes cover-coin { 50% { transform: translateX(-20%) rotate(-32deg); } }
-/* Суммы поверх рисунка (длинная, несколько валют, хаб «Прогресса») — он гаснет. */
-.hero-surface:not([class*='skin-'], .plus-surface):is(.pgh-hero, :has(.flex-col .caption-sm, .text-display-lg .odo > span > :nth-child(10)))::before,
-.hero-surface:not([class*='skin-'], .plus-surface):is(.pgh-hero, :has(.flex-col .caption-sm, .text-display-lg .odo > span > :nth-child(10)))::after { opacity: 0.16; }
-@media (max-width: 374px) {
-  .hero-surface { --cs: 0.76px; }
-  .hero-surface:not([class*='skin-'], .plus-surface):has(.text-display-lg .odo > span > :nth-child(8))::before,
-  .hero-surface:not([class*='skin-'], .plus-surface):has(.text-display-lg .odo > span > :nth-child(8))::after { opacity: 0.16; }
-}
+/* Узкий экран: рисунок меньше, монета справа — слева от мешочка расходы. */
+@media (max-width: 374px) { .hero-surface { --cs: 0.76px; --cr: 4; } }
 
-/* Тёмный ореол цифр: на подложке не виден, а поверх рисунка (крупный шрифт, узкий экран) читаются. */
+/* Тёмный ореол цифр: на подложке не виден, а поверх рисунка читаются. */
 .hero-surface > .relative { text-shadow: 0 0 3px rgb(9 11 15 / 0.8), 0 0 8px rgb(9 11 15 / 0.6); }
-/* Узкая карта с крупным шрифтом: текст выше 52 % своей ширины — значит, достал до рисунка.
-   Остаток высоты (отступ в процентах считается от ширины) растягивается в затемнение на всю
-   карту; обычный шрифт — остатка нет, нет и затемнения. */
-.hero-surface:not(.pgh-hero) > .relative:not(:has([data-total-main], .flex-col))::after {
+/* Текст достал до рисунка — под ним затемнение слева, правый край остаётся в цвете.
+   Достал или нет — по пропорции: текст выше --tall своей ширины (крупный шрифт, узкая
+   карта; чем длиннее сумма, тем раньше). Остаток высоты (отступ в процентах считается от
+   ширины) растягивается на всю карту; остатка нет — нет и затемнения. */
+.hero-surface:not(.pgh-hero) > .relative::after {
   content: '';
   position: absolute;
   z-index: -1;
   inset: 0 -32px;
-  margin-top: 52%;
-  background: rgb(9 11 15 / 0.6);
+  margin-top: var(--tall, 50%);
+  background: linear-gradient(90deg, rgb(9 11 15 / 0.3), rgb(9 11 15 / 0.66) 50% 75%, transparent);
   transform: scaleY(9999);
+  pointer-events: none;
 }
+.hero-surface > .relative:has([data-total-main]) { --tall: 999%; }
+.hero-surface:not(:has([data-total-main])) > .relative:has(.text-display-lg .odo > span > :nth-child(7)) { --tall: 44%; }
+.hero-surface > .relative:has(.flex-col, .text-display-lg .odo > span > :nth-child(10)) { --tall: 0% !important; }
+/* Мелкий знак валюты и знак длинной суммы — в полную силу: стоят на рисунке. */
+.hero-surface .tabular .money-sym,
+.hero-surface .odo:has(> span > :nth-child(8)) ~ .money-sym { opacity: 0.9; }
 /* «Все валюты ≈» — тёмной полосой под рисунком: он поднимается на её высоту (--cb). */
 .hero-surface:has([data-total-main]) { --cb: 55px; }
 .hero-surface [data-total-main] { position: relative; }
@@ -157,7 +160,8 @@
 .dark .rarity-text-legendary { color: #fbbf24; }
 
 /* =====================================================================
-   Особые рамки (components/rewards/FrameRing)
+   Рамки аватара (components/rewards/FrameRing). Рисунки и движение — в ленивом
+   skins-ranks.css, здесь — только место кольца.
    ===================================================================== */
 
 .frame-ring {
@@ -172,46 +176,6 @@
   z-index: -1;
   border-radius: inherit;
   background: var(--ring);
-}
-/* Вихрь: кольцо медленно вращается (сам аватар стоит). */
-.frame-anim-spin::before { animation: frame-spin 7s linear infinite; }
-@keyframes frame-spin { to { transform: rotate(360deg); } }
-/* Пульс: свечение цвета акцента дышит вокруг кольца. Мягкое пятно —
-   радиальным градиентом, а не blur: размытый слой, который бесконечно
-   масштабируется, на слабом Android перерисовывался бы каждый кадр.
-   Дышит только прозрачность, и не вечно — два вдоха при появлении. */
-.frame-anim-pulse::after {
-  content: '';
-  position: absolute;
-  inset: -6px;
-  z-index: -2;
-  border-radius: inherit;
-  background: radial-gradient(closest-side, rgb(var(--brand-400) / 0.55), transparent);
-  opacity: 0.35;
-  animation: frame-pulse 4s ease-in-out 2;
-}
-@keyframes frame-pulse {
-  0%, 100% { opacity: 0.35; }
-  50% { opacity: 1; }
-}
-/* Гирлянда (адвент 2.12): второй набор огоньков поверх первого (--ring2),
-   цвета сдвинуты на два места — слой плавно проявляется и гаснет, огоньки
-   «перемигиваются». Только прозрачность, на композиторе. */
-.frame-anim-garland::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  background: var(--ring2);
-  opacity: 0;
-  /* Две перемигивания за круг (как 1,8 с туда-обратно): конец круга будит
-     главный поток, длинный круг — вчетверо реже. */
-  animation: garland-blink 7.2s ease-in-out infinite;
-}
-@keyframes garland-blink {
-  0%, 50%, 100% { opacity: 0; }
-  25%, 75% { opacity: 1; }
 }
 
 /* =====================================================================
@@ -240,7 +204,6 @@ html.perf-low .hero-surface::before,
 html.perf-low .hero-surface::after {
   animation: none !important;
 }
-html.perf-low .frame-anim-pulse::after { display: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .frame-ring::before,

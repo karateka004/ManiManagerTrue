@@ -281,28 +281,21 @@
   animation: cv-orbit 18s linear infinite;
 }
 
-/* Суммы стоят поверх рисунка — длинная, в нескольких валютах, на хабе «Прогресса»:
-   между рисунком и текстом ложится затемнение. Длина суммы — по числу знаков табло. */
-.hero-surface[class*='skin-'] > .relative:has(.flex-col .caption-sm, .text-display-lg .odo > span > :nth-child(10))::before,
-.pgh-hero[class*='skin-'] > button + div::before {
+/* Карточка уровня: текст до самого правого края — темно сверху и до строки «До N-го»,
+   ниже рисунок в полном цвете. Слой висит на самой строке (top не задан — стоит на её
+   высоте), поэтому граница верна при любом шрифте и переносах. */
+.pgh-hero[class*='skin-'] > .pgh-bar + .caption::before {
   content: '';
   position: absolute;
   z-index: -1;
-  inset: -32px;
-  background: rgb(9 11 15 / 0.58);
+  left: 0;
+  right: 0;
+  height: 400px;
+  background: linear-gradient(0deg, transparent, rgb(9 11 15 / 0.74) 34px 60px, rgb(9 11 15 / 0.5) 110px);
+  transform: translateY(calc(46px - 100%));
   pointer-events: none;
 }
-.pgh-hero[class*='skin-'] > button + div::before { background: rgb(9 11 15 / 0.68); }
-@media (max-width: 374px) {
-  .hero-surface[class*='skin-'] > .relative:has(.text-display-lg .odo > span > :nth-child(8))::before {
-    content: '';
-    position: absolute;
-    z-index: -1;
-    inset: -32px;
-    background: rgb(9 11 15 / 0.5);
-    pointer-events: none;
-  }
-}
+.pgh-hero[class*='skin-'] :is(.pgh-xp, .pgh-bar + .caption) { text-shadow: 0 0 3px rgb(9 11 15 / 0.8), 0 0 8px rgb(9 11 15 / 0.6); }
 /* «Сверить» — над рисунком: своя тёмная подложка. */
 .hero-surface[class*='skin-']:not(.pgh-hero) > .relative button { background-color: rgb(9 11 15 / 0.5); }
 

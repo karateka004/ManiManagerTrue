@@ -1,10 +1,10 @@
-import { memo } from 'react'
+import { memo, type CSSProperties } from 'react'
 import { Check } from 'lucide-react'
 import { DEFAULT_OWNED, rewardPrice, type RewardDef } from '../../lib/rewards'
 import { useT } from '../../lib/i18n'
 import '../../lib/dict/items'
 import { Good } from './Goods'
-import { Pips } from './Pips'
+
 import { Price } from './Price'
 import type { SectionId } from './catalog'
 import { useShopT } from './text'
@@ -31,8 +31,9 @@ const COLUMNS: Record<SectionId, [wide: number, narrow: number]> = {
 /**
  * Полки раздела: вещи стоят на доске, под доской — подписи. Доска у ряда одна на
  * всю ширину экрана, поэтому ряды режем сами, а высота места под вещь задана
- * видом (`--ah`): иначе вещи разной высоты стояли бы на разных досках. Память (memo):
- * порция дорисовывает один раздел, остальные не перерисовываются.
+ * видом (`--ah`): иначе вещи разной высоты стояли бы на разных досках. Неполный ряд
+ * стоит по середине доски, а одинокой последней вещи отдаёт пару ряд над ней. Память
+ * (memo): порция дорисовывает один раздел, остальные не перерисовываются.
  */
 export const Shelves = memo(function Shelves({
   id,
@@ -47,11 +48,14 @@ export const Shelves = memo(function Shelves({
 }) {
   const cols = COLUMNS[id][narrow ? 1 : 0]
   const rows: ShelfItem[][] = []
-  for (let i = 0; i < items.length; i += cols) rows.push(items.slice(i, i + cols))
+  for (let i = 0; i < items.length; i += rows[rows.length - 1].length) {
+    const n = cols > 2 && items.length - i === cols + 1 ? cols - 1 : cols
+    rows.push(items.slice(i, i + n))
+  }
   return (
     <>
       {rows.map((row) => (
-        <div key={row[0].reward.id} className={`shop-row shop-row-${id}${row.every((it) => it.reward.kind === 'title') ? ' is-flat' : ''}`} style={{ gridTemplateColumns: `repeat(${cols}, minmax(0, 1fr))` }}>
+        <div key={row[0].reward.id} className={`shop-row shop-row-${id}${row.every((it) => it.reward.kind === 'title') ? ' is-flat' : ''}`} style={{ '--cols': cols } as CSSProperties}>
           <span className="shop-edge" aria-hidden />
           {row.map((it) => (
             <Cell key={it.reward.id} {...it} small={cols > 2} ring={narrow ? 72 : id === 'frame' ? 88 : 76} onOpen={onOpen} />
@@ -80,15 +84,8 @@ const Cell = memo(function Cell({
         <Good reward={reward} ring={ring} />
       </span>
       <span className="shop-label">
-        {/* На табличке название уже выбито — под ней редкость. */}
-        {reward.kind === 'title' ? (
-          <>
-            <Pips rarity={reward.rarity} />
-            <span className="sr-only">{name}</span>
-          </>
-        ) : (
-          <span className="shop-name">{name}</span>
-        )}
+        {/* На табличке название уже выбито. */}
+        <span className={reward.kind === 'title' ? 'sr-only' : 'shop-name'}>{name}</span>
         <span className="shop-line">
           {state === 'on' ? (
             <span className="shop-on">

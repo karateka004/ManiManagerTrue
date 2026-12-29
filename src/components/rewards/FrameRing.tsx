@@ -38,8 +38,8 @@ function weekRing(week: boolean[] | undefined): string {
  * рейтинг, Магазин. Раньше кольцо рисовали в трёх местах по-своему, и
  * анимированную рамку пришлось бы повторять трижды.
  *
- * Кольцо — псевдоэлемент (styles/skins.css): вращается или дышит он, а не
- * фото внутри. Содержимое (фото, инициал) растягивается на внутренний круг.
+ * Кольцо — псевдоэлемент (styles/skins.css, рисунки — skins-ranks.css): вращается
+ * или дышит он, а не фото внутри. Содержимое (фото, инициал) растягивается на внутренний круг.
  */
 export function FrameRing({
   frameId,
@@ -66,17 +66,20 @@ export function FrameRing({
       </div>
     )
   }
-  // Рисунок кольца — в ленивом CSS (--ring-<рамка>), до него — цвета из каталога.
+  // Рисунок кольца — в ленивом CSS (--ring-<рамка>), до него — цвет из каталога.
   loadRankSkins()
-  const ringW = Math.max(2, Math.round(size * 0.08))
-  const live = (animate ?? size >= FRAME_ANIM_MIN) && frame.anim && frame.anim !== 'week'
-  const ring = frame.anim === 'week' ? weekRing(week) : `var(--ring-${frameId?.slice(6)},${frame.ring})`
-  // Гирлянда: второй набор огоньков (--ring2) поверх первого перемигивается.
-  const vars = { '--ring': ring, ...(live && frame.ring2 ? { '--ring2': frame.ring2 } : {}) }
+  const ringW = Math.max(3, Math.round(size * 0.11))
+  const { anim } = frame
+  const live = (animate ?? size >= FRAME_ANIM_MIN) && anim && anim !== 'week'
+  const id = frameId?.slice(6)
+  // Свет — отдельной картинкой поверх: у «Недели» и «Пульса» под ним цвет акцента, у
+  // вращающихся он стоит на месте (в движении его рисует ::after).
+  const lit = anim === 'spin' ? (live ? '' : 'var(--lit,none),') : anim && anim !== 'garland' ? `var(--lit-${id},none),` : ''
+  const ring = lit + (anim === 'week' ? weekRing(week) : `var(--ring-${id},${frame.ring})`)
   return (
     <div
-      className={clsx('frame-ring flex shrink-0 items-center justify-center', live && `frame-anim-${frame.anim}`, className)}
-      style={{ width: size, height: size, padding: ringW, ...vars } as CSSProperties}
+      className={clsx('frame-ring flex shrink-0 items-center justify-center', live && `frame-anim-${anim}`, className)}
+      style={{ width: size, height: size, padding: ringW, '--ring': ring } as CSSProperties}
     >
       {children}
     </div>

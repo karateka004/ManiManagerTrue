@@ -22,6 +22,7 @@ export type RewardKind = 'accent' | 'title' | 'frame' | 'card' | 'effect'
  *   pulse — дышит цветом акцента;
  *   week  — семь сегментов, закрашены дни текущей серии (данные, а не узор);
  *   garland — огоньки гирлянды по кругу, перемигиваются (2.12, адвент).
+ * Сам рисунок — в ленивом styles/skins-ranks.css, `ring` здесь — цвет, пока он едет.
  * Анимируется только на крупном аватаре (от 56 px): на 40 px движение не
  * разглядеть, и оно читается как мельтешение.
  */
@@ -86,7 +87,7 @@ export interface RewardDef {
   /** Для accent — палитра. */
   palette?: AccentPalette
   /** Для frame — CSS-стиль кольца (применяется к аватару через style.background для ring). */
-  frame?: { ring: string; glow?: string; anim?: FrameAnim; ring2?: string }
+  frame?: { ring: string; anim?: FrameAnim }
   /** Для card — id обложки: класс `skin-<id>` на .hero-surface ('' — классика). */
   card?: string
   /** Для effect — что проигрывается при записи операции. */
@@ -170,35 +171,11 @@ export const ACCENT_PALETTES: Record<string, AccentPalette> = {
   accent_cranberry: CRANBERRY,
 }
 
-/**
- * Гирлянда: двенадцать огоньков по кругу на тёмном проводе. Второй набор —
- * те же места, цвета со сдвигом: слои перемигиваются прозрачностью (styles/skins.css).
- */
-function garlandRing(colors: string[], shift: number): string {
-  const n = 12
-  const step = 360 / n
-  const wire = '#173225'
-  const parts: string[] = []
-  for (let i = 0; i < n; i++) {
-    const a = i * step
-    const c = colors[(i + shift) % colors.length]
-    parts.push(`${wire} ${a}deg ${(a + 8).toFixed(1)}deg`, `${c} ${(a + 8).toFixed(1)}deg ${(a + step - 8).toFixed(1)}deg`, `${wire} ${(a + step - 8).toFixed(1)}deg ${(a + step).toFixed(1)}deg`)
-  }
-  return `conic-gradient(${parts.join(', ')})`
-}
-const GARLAND = ['#FF5A5F', '#FFD166', '#3DDC97', '#4CC9F0']
-
-/**
- * Рамка, чьё кольцо и свечение — CSS-переменные ленивого styles/skins-ranks.css
- * (его зовёт FrameRing, lib/rankSkins); пока он едет — ровное кольцо `base`.
- */
-const cssFrame = (id: string, base: string, anim?: FrameAnim) => ({ ring: `var(--ring-${id},${base})`, glow: `var(--glow-${id},0 0 #0000)`, anim })
-
 /** Три вещи ранга на «Пути»: обложка, титул, рамка. */
 const rankItems = (id: string, unlockLevel: number, card: Rarity, frame: Rarity, base: string, anim?: FrameAnim): RewardDef[] => [
   { id: 'card_' + id, kind: 'card', rarity: card, unlockLevel, source: 'path', card: id },
   { id: 'title_' + id, kind: 'title', rarity: card, unlockLevel: unlockLevel + 2, source: 'path' },
-  { id: 'frame_' + id, kind: 'frame', rarity: frame, unlockLevel: unlockLevel + 4, source: 'path', frame: cssFrame(id, base, anim) },
+  { id: 'frame_' + id, kind: 'frame', rarity: frame, unlockLevel: unlockLevel + 4, source: 'path', frame: { ring: base, anim } },
 ]
 
 /* ---------- Каталог наград ---------- */
@@ -232,17 +209,17 @@ export const REWARDS: RewardDef[] = [
   { id: 'frame_none', kind: 'frame', rarity: 'common', unlockLevel: 1, frame: { ring: 'transparent' } },
   // Металлы — коническим градиентом: блики по кругу, как на настоящем ободке,
   // а не плоский переход из угла в угол.
-  { id: 'frame_bronze', kind: 'frame', rarity: 'rare', unlockLevel: 2, frame: { ring: 'conic-gradient(from 200deg,#8C5326,#E8B07A,#B87333,#F3CDA4,#8C5326,#CD7F32,#8C5326)' } },
-  { id: 'frame_silver', kind: 'frame', rarity: 'rare', unlockLevel: 4, frame: { ring: 'conic-gradient(from 200deg,#8E959C,#F4F6F8,#B6BCC2,#FFFFFF,#8E959C,#D3D8DC,#8E959C)' } },
-  { id: 'frame_gold', kind: 'frame', rarity: 'epic', unlockLevel: 6, frame: { ring: 'conic-gradient(from 200deg,#A87A12,#FFE9A8,#E2B23C,#FFF4CC,#A87A12,#F4C430,#A87A12)', glow: '0 0 12px rgba(244,196,48,0.45)' } },
-  { id: 'frame_rainbow', kind: 'frame', rarity: 'legendary', unlockLevel: 7, frame: { ring: 'conic-gradient(from 0deg,#F43F5E,#F59E0B,#22C55E,#3B82F6,#A855F7,#F43F5E)', glow: '0 0 14px rgba(168,85,247,0.45)' } },
-  { id: 'frame_emerald', kind: 'frame', rarity: 'epic', unlockLevel: 5, frame: { ring: 'linear-gradient(135deg,#10B981,#6EE7B7)', glow: '0 0 12px rgba(16,185,129,0.5)' } },
-  { id: 'frame_neon', kind: 'frame', rarity: 'legendary', unlockLevel: 8, frame: { ring: 'linear-gradient(135deg,#22D3EE,#E879F9)', glow: '0 0 14px rgba(34,211,238,0.55)' } },
+  { id: 'frame_bronze', kind: 'frame', rarity: 'rare', unlockLevel: 2, frame: { ring: '#C78046' } },
+  { id: 'frame_silver', kind: 'frame', rarity: 'rare', unlockLevel: 4, frame: { ring: '#BAC5CF' } },
+  { id: 'frame_gold', kind: 'frame', rarity: 'epic', unlockLevel: 6, frame: { ring: '#E0A03E' } },
+  { id: 'frame_rainbow', kind: 'frame', rarity: 'legendary', unlockLevel: 7, frame: { ring: '#E8748A' } },
+  { id: 'frame_emerald', kind: 'frame', rarity: 'epic', unlockLevel: 5, frame: { ring: '#27A676' } },
+  { id: 'frame_neon', kind: 'frame', rarity: 'legendary', unlockLevel: 8, frame: { ring: '#22CBE6' } },
   // 2.1 — особые рамки (CSS, только transform/opacity; анимация — от 56 px).
-  { id: 'frame_ice', kind: 'frame', rarity: 'rare', unlockLevel: 1, frame: { ring: 'conic-gradient(from 200deg,#7DD3FC,#F0F9FF,#38BDF8,#E0F2FE,#7DD3FC,#BAE6FD,#7DD3FC)', glow: '0 0 10px rgba(56,189,248,0.35)' } },
+  { id: 'frame_ice', kind: 'frame', rarity: 'rare', unlockLevel: 1, frame: { ring: '#79C9F2' } },
   { id: 'frame_week', kind: 'frame', rarity: 'epic', unlockLevel: 1, frame: { ring: 'rgb(var(--brand-500))', anim: 'week' } },
-  { id: 'frame_pulse', kind: 'frame', rarity: 'epic', unlockLevel: 1, frame: { ring: 'conic-gradient(from 210deg, rgb(var(--brand-300)), rgb(var(--brand-600)), rgb(var(--brand-300)))', anim: 'pulse' } },
-  { id: 'frame_vortex', kind: 'frame', rarity: 'legendary', unlockLevel: 1, frame: { ring: 'conic-gradient(from 0deg,#22D3EE,#818CF8,#E879F9,#FB7185,#FBBF24,#22D3EE)', glow: '0 0 14px rgba(129,140,248,0.45)', anim: 'spin' } },
+  { id: 'frame_pulse', kind: 'frame', rarity: 'epic', unlockLevel: 1, frame: { ring: 'rgb(var(--brand-500))', anim: 'pulse' } },
+  { id: 'frame_vortex', kind: 'frame', rarity: 'legendary', unlockLevel: 1, frame: { ring: '#6F7DF0', anim: 'spin' } },
 
   // Обложки карты-героя (2.1). Все тёмные: светлота фона под текстом не выше
   // 0,08, подписи white/70 читаются на худшем участке (контраст от 4,5).
@@ -265,8 +242,8 @@ export const REWARDS: RewardDef[] = [
   { id: 'card_leather', kind: 'card', rarity: 'rare', price: 200, unlockLevel: 1, card: 'leather', fresh: true },
   { id: 'card_velvet', kind: 'card', rarity: 'epic', price: 300, unlockLevel: 1, card: 'velvet', fresh: true },
   { id: 'card_guilloche', kind: 'card', rarity: 'legendary', price: 900, unlockLevel: 1, card: 'guilloche', fresh: true },
-  { id: 'frame_stitch', kind: 'frame', rarity: 'rare', price: 200, unlockLevel: 1, frame: cssFrame('stitch', '#7A4526'), fresh: true },
-  { id: 'frame_milled', kind: 'frame', rarity: 'epic', price: 350, unlockLevel: 1, frame: cssFrame('milled', '#8D98A3'), fresh: true },
+  { id: 'frame_stitch', kind: 'frame', rarity: 'rare', price: 200, unlockLevel: 1, frame: { ring: '#7A4526' }, fresh: true },
+  { id: 'frame_milled', kind: 'frame', rarity: 'epic', price: 350, unlockLevel: 1, frame: { ring: '#8D98A3' }, fresh: true },
   { id: 'effect_coins', kind: 'effect', rarity: 'epic', price: 300, unlockLevel: 1, effect: 'coins', fresh: true },
 
   // Вещи «Пути» (source: 'path') — за уровни 11–30, в Магазине не продаются.
@@ -298,9 +275,9 @@ export const REWARDS: RewardDef[] = [
   { id: 'title_snowman', kind: 'title', name: 'Снеговик', rarity: 'rare', unlockLevel: 1, hint: 'Первое окошко адвента', source: 'advent', title: 'Снеговик', en: { name: 'Snowman', hint: 'The first advent window' } },
   { id: 'accent_frost', kind: 'accent', name: 'Иней', rarity: 'rare', unlockLevel: 1, hint: 'Морозный голубой', source: 'advent', palette: FROST, en: { name: 'Frost', hint: 'Frosty sky blue' } },
   { id: 'effect_snow', kind: 'effect', name: 'Снегопад', rarity: 'epic', unlockLevel: 1, hint: 'Снежинки летят из «Записать»', source: 'advent', effect: 'snow', en: { name: 'Snowfall', hint: 'Snowflakes fly out of Save' } },
-  { id: 'frame_tinsel', kind: 'frame', name: 'Мишура', rarity: 'epic', unlockLevel: 1, hint: 'Золото, серебро и ёлочный блеск', source: 'advent', frame: { ring: 'conic-gradient(from 15deg,#E8B83A,#FFF4C9,#D7263D,#F2F4F7,#1E9E5A,#FFE08A,#B9BFC8,#E8B83A)', glow: '0 0 12px rgba(232,184,58,0.45)' }, en: { name: 'Tinsel', hint: 'Gold, silver and festive sparkle' } },
+  { id: 'frame_tinsel', kind: 'frame', name: 'Мишура', rarity: 'epic', unlockLevel: 1, hint: 'Золото, серебро и ёлочный блеск', source: 'advent', frame: { ring: '#EDB24A' }, en: { name: 'Tinsel', hint: 'Gold, silver and festive sparkle' } },
   { id: 'card_lights', kind: 'card', name: 'Ёлочные огни', rarity: 'epic', unlockLevel: 1, hint: 'Хвоя и тёплые огоньки', source: 'advent', card: 'lights', en: { name: 'Tree lights', hint: 'Pine and warm little lights' } },
-  { id: 'frame_garland', kind: 'frame', name: 'Гирлянда', rarity: 'legendary', unlockLevel: 1, hint: 'Огоньки перемигиваются', source: 'advent', frame: { ring: garlandRing(GARLAND, 0), ring2: garlandRing(GARLAND, 2), glow: '0 0 14px rgba(255,209,102,0.45)', anim: 'garland' }, en: { name: 'Garland', hint: 'Lights that twinkle' } },
+  { id: 'frame_garland', kind: 'frame', name: 'Гирлянда', rarity: 'legendary', unlockLevel: 1, hint: 'Огоньки перемигиваются', source: 'advent', frame: { ring: '#1F6643', anim: 'garland' }, en: { name: 'Garland', hint: 'Lights that twinkle' } },
   { id: 'title_santa', kind: 'title', name: 'Дед Мороз', rarity: 'epic', unlockLevel: 1, hint: 'Последнее окошко декабря', source: 'advent', title: 'Дед Мороз', en: { name: 'Father Frost', hint: 'The last window of December' } },
   { id: 'card_newyear', kind: 'card', name: 'Новогодняя ночь', rarity: 'legendary', unlockLevel: 1, hint: 'Снег, луна и гирлянда', source: 'advent', card: 'newyear', en: { name: 'New Year night', hint: 'Snow, moon and a garland' } },
   // 2.13: титулы-никнеймы и рамки для аватара в рейтинге — по окошкам декабря.
@@ -309,9 +286,9 @@ export const REWARDS: RewardDef[] = [
   { id: 'title_reindeer', kind: 'title', name: 'Олень-эконом', rarity: 'epic', unlockLevel: 1, hint: 'Везёт подарки, но строго в рамках лимита', source: 'advent', title: 'Олень-эконом', en: { name: 'Budget reindeer', hint: 'Delivers gifts, strictly within the limit' } },
   { id: 'title_strategist', kind: 'title', name: 'Хладнокровный', rarity: 'epic', unlockLevel: 1, hint: 'Холодная голова в сезон распродаж', source: 'advent', title: 'Хладнокровный', en: { name: 'Cool-headed', hint: 'A cool head in sale season' } },
   { id: 'title_drifts', kind: 'title', name: 'Царь сугробов', rarity: 'epic', unlockLevel: 1, hint: 'Копит, как снег зимой: тихо и много', source: 'advent', title: 'Царь сугробов', en: { name: 'Snowdrift king', hint: 'Saves like winter snow: quietly and a lot' } },
-  { id: 'frame_icerim', kind: 'frame', name: 'Ледяная кромка', rarity: 'rare', unlockLevel: 1, hint: 'Прозрачный лёд с голубым отблеском', source: 'advent', frame: { ring: 'conic-gradient(from 210deg,#BFE8FF,#FFFFFF,#7CC8F2,#E6F6FF,#9AD7F7,#FFFFFF,#BFE8FF)', glow: '0 0 12px rgba(124,200,242,0.5)' }, en: { name: 'Ice rim', hint: 'Clear ice with a blue glint' } },
-  { id: 'frame_candy', kind: 'frame', name: 'Леденец', rarity: 'epic', unlockLevel: 1, hint: 'Красно-белые полоски бегут по кругу', source: 'advent', frame: { ring: 'repeating-conic-gradient(#E23B4B 0deg 18deg,#FFF7F2 18deg 36deg)', glow: '0 0 10px rgba(226,59,75,0.4)', anim: 'spin' }, en: { name: 'Candy cane', hint: 'Red and white stripes run around' } },
-  { id: 'frame_aurora', kind: 'frame', name: 'Северное сияние', rarity: 'legendary', unlockLevel: 1, hint: 'Зелёные и сиреневые всполохи', source: 'advent', frame: { ring: 'conic-gradient(from 0deg,#34E3A4,#2BB8E8,#8B6CFF,#E06CFF,#34E3A4)', glow: '0 0 16px rgba(52,227,164,0.45)', anim: 'spin' }, en: { name: 'Northern lights', hint: 'Green and lilac flashes' } },
+  { id: 'frame_icerim', kind: 'frame', name: 'Ледяная кромка', rarity: 'rare', unlockLevel: 1, hint: 'Прозрачный лёд с голубым отблеском', source: 'advent', frame: { ring: '#8FD0F2' }, en: { name: 'Ice rim', hint: 'Clear ice with a blue glint' } },
+  { id: 'frame_candy', kind: 'frame', name: 'Леденец', rarity: 'epic', unlockLevel: 1, hint: 'Красно-белые полоски бегут по кругу', source: 'advent', frame: { ring: '#E5394A', anim: 'spin' }, en: { name: 'Candy cane', hint: 'Red and white stripes run around' } },
+  { id: 'frame_aurora', kind: 'frame', name: 'Северное сияние', rarity: 'legendary', unlockLevel: 1, hint: 'Зелёные и сиреневые всполохи', source: 'advent', frame: { ring: '#2FB4D4', anim: 'spin' }, en: { name: 'Northern lights', hint: 'Green and lilac flashes' } },
   { id: 'accent_cranberry', kind: 'accent', name: 'Клюква', rarity: 'rare', unlockLevel: 1, hint: 'Новогодний красный', source: 'advent', palette: CRANBERRY, en: { name: 'Cranberry', hint: 'Festive red' } },
   { id: 'title_newyear', kind: 'title', name: 'Новогодний дух', rarity: 'legendary', unlockLevel: 1, hint: 'Главный подарок адвента', source: 'advent', title: 'Новогодний дух', en: { name: 'Holiday spirit', hint: 'The advent’s grand prize' } },
 ]

@@ -127,17 +127,20 @@
 .shop-section { padding-top: 16px; }
 .shop-row {
   --ah: 112px;
+  --gap: 14px;
   position: relative;
-  display: grid;
-  column-gap: 14px;
+  display: flex;
+  justify-content: center;
+  gap: var(--gap);
   padding: 12px 16px 14px;
 }
+.shop-row > .shop-cell { flex: 0 0 calc((100% - (var(--cols) - 1) * var(--gap)) / var(--cols)); }
 .shop-row-frame { --ah: 92px; }
 .shop-row-title { --ah: 54px; }
-.shop-row-accent { --ah: 72px; column-gap: 8px; }
+.shop-row-accent { --ah: 72px; --gap: 8px; }
 .shop-row-effect { --ah: 74px; }
 .shop-row-ny,
-.shop-row-mine { --ah: 80px; column-gap: 12px; }
+.shop-row-mine { --ah: 80px; --gap: 12px; }
 /* Ряд из одних табличек в смешанном разделе — без пустого места над ними. */
 .shop-row.is-flat { --ah: 54px; }
 /* Доска: верх, лицо из планок трёх тонов, тёмный низ и ровная тень на стене. */
@@ -262,7 +265,7 @@
 .shop-accent-card { --cs: 0.7px; }
 
 @media (max-width: 359px) {
-  .shop-row { --ah: 92px; column-gap: 10px; }
+  .shop-row { --ah: 92px; --gap: 10px; }
   .shop-row-title,
   .shop-row.is-flat { --ah: 58px; }
   .shop-row-frame { --ah: 76px; }

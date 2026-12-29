@@ -1,4 +1,4 @@
-import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
+import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { useStore, selectTotalsByCurrency } from '../../store/transactions'
 import type { AccentPalette, RewardDef } from '../../lib/rewards'
 import { heroSkinClass } from '../../lib/useHeroSkin'
@@ -10,6 +10,7 @@ import { MASK } from '../../lib/clarity'
 import { useT } from '../../lib/i18n'
 import '../../lib/dict/items'
 import '../../lib/dict/progress'
+import { Money } from '../ui/Money'
 import { AnimatedMoney } from '../ui/Odometer'
 import { Avatar } from '../Avatar'
 import { BALANCE_LABEL } from '../BalanceCard'
@@ -88,7 +89,11 @@ export function RatingRow({ reward }: { reward: RewardDef }) {
         <Avatar size={44} frameId={reward.kind === 'frame' ? reward.id : undefined} />
         <div className="min-w-0 flex-1" {...MASK}>
           <div className="truncate text-[15px] font-semibold text-ink">{name}</div>
-          <div className="text-[13px] font-medium leading-snug text-ink-muted [overflow-wrap:anywhere]">«{t('reward.' + title + '.name')}»</div>
+          <div className="text-[13px] font-medium leading-snug text-ink-muted [overflow-wrap:anywhere]">
+            {lang === 'en' ? '“' : '«'}
+            {t('reward.' + title + '.name')}
+            {lang === 'en' ? '”' : '»'}
+          </div>
         </div>
         {/* На узком экране место нужнее титулу: ради него строка и показана. */}
         <span className="shrink-0 max-[359px]:hidden">
@@ -102,20 +107,38 @@ export function RatingRow({ reward }: { reward: RewardDef }) {
   )
 }
 
+/** Свои итоги за период, выбранный на Главной, — и подпись его же. */
+function useMyTotals() {
+  const byCurrency = useStore(selectTotalsByCurrency)
+  const currency = useStore((s) => s.account ?? s.currency)
+  const periodMode = useStore((s) => s.period.mode)
+  const cur = byCurrency[currency] ? currency : ((Object.keys(byCurrency)[0] as typeof currency | undefined) ?? currency)
+  return { cur, label: BALANCE_LABEL[periodMode], ...(byCurrency[cur] ?? { income: 0, expense: 0, balance: 0 }) }
+}
+
 /** Палитра на настоящих элементах: карта, кнопка, переключатель, полоса. */
 function AccentStage({ reward }: { reward: RewardDef }) {
   const t = useT()
   const st = useShopT()
+  const my = useMyTotals()
   if (!reward.palette) return null
+  const sum = formatMoney(my.balance, my.cur, { sign: my.balance < 0 })
   return (
     <>
       <div style={paletteVars(reward.palette)} className="rounded-3xl bg-surface-sunken/60 p-3">
         <div className="shop-accent-card hero-surface rounded-2xl px-4 py-4">
-          <div className="caption text-white/70">{t('balance.month')}</div>
-          <div className="mt-1 text-[28px] font-bold leading-none">8 380 €</div>
+          <div className="relative">
+            <div className="caption text-white/70">{t(my.label)}</div>
+            <div className={`mt-1 whitespace-nowrap font-bold leading-[28px] ${sum.length > 14 ? 'text-[18px]' : sum.length > 10 ? 'text-[22px]' : 'text-[28px]'}`}>
+              <AnimatedMoney value={my.balance} currency={my.cur} sign={my.balance < 0} />
+            </div>
+          </div>
         </div>
         <div className="mt-3 flex items-center gap-2.5">
-          <span className="flex-1 rounded-full bg-brand-500 py-2.5 text-center text-[14px] font-bold text-white">
+          {/* Белое на янтаре не читается (2,2 : 1) — на «Золотом» текст тёмный. */}
+          <span
+            className={`flex-1 rounded-full bg-brand-500 px-2 py-2.5 text-center text-[15px] font-bold ${reward.id === 'accent_gold' ? 'text-[#2a1a02]' : 'text-white'}`}
+          >
             {t('add.save_expense')}
           </span>
           <span className="relative h-[26px] w-[44px] shrink-0 rounded-full bg-brand-500">
@@ -134,30 +157,36 @@ function AccentStage({ reward }: { reward: RewardDef }) {
 /** Обложка на карте с настоящим балансом за период — примеряешь на свои деньги. */
 function CardStage({ reward }: { reward: RewardDef }) {
   const t = useT()
-  const byCurrency = useStore(selectTotalsByCurrency)
-  const currency = useStore((s) => s.account ?? s.currency)
-  // Суммы — за период, выбранный на Главной, значит и подпись его же.
-  const periodMode = useStore((s) => s.period.mode)
-  const totals = byCurrency[currency] ?? Object.values(byCurrency)[0] ?? { income: 0, expense: 0, balance: 0 }
-  const cur = byCurrency[currency] ? currency : ((Object.keys(byCurrency)[0] as typeof currency | undefined) ?? currency)
-
+  const my = useMyTotals()
+  const box = useRef<HTMLDivElement>(null)
+  // Длинная сумма не влезает — кегль меньше, как на Главной.
+  useLayoutEffect(() => {
+    const el = box.current
+    const line = el?.firstElementChild as HTMLElement | null
+    if (el && line && el.scrollWidth > el.clientWidth) line.style.fontSize = `${Math.floor((el.clientWidth / el.scrollWidth) * 100) / 100}em`
+  }, [])
   return (
     <div className={`hero-surface cover-live rounded-4xl px-6 py-5 ${heroSkinClass(reward.id)}`}>
-      {/* Разметка — как у карточки на Главной: по ней covers.css притеняет рисунок под длинной суммой. */}
+      {/* Разметка — как у карточки на Главной: по ней skins.css притеняет рисунок под длинной суммой. */}
       <div className="relative">
-        <div className="caption text-white/70">{t(BALANCE_LABEL[periodMode])}</div>
-        <div className="mt-1 text-display-lg">
-          <AnimatedMoney value={totals.balance} currency={cur} sign={totals.balance < 0} />
-        </div>
-        <div className="mt-4 flex items-center gap-4">
+        <div className="caption text-white/70">{t(my.label)}</div>
+        <div ref={box} className="mt-1 text-display-lg">
           <div>
-            <div className="caption text-white/65">{t('common.income')}</div>
-            <div className="tabular text-sm font-bold">+ {formatMoney(totals.income, cur)}</div>
+            <AnimatedMoney value={my.balance} currency={my.cur} sign={my.balance < 0} />
           </div>
-          <div className="h-8 w-px bg-white/20" />
-          <div>
-            <div className="caption text-white/65">{t('common.expense')}</div>
-            <div className="tabular text-sm font-bold">− {formatMoney(totals.expense, cur)}</div>
+        </div>
+        {/* Не влезли рядом — друг под другом; черту первого в строке срезает край. */}
+        <div className="mt-4 overflow-hidden">
+          <div className="-ml-[17px] flex flex-wrap gap-y-2.5">
+            {([['+', 'income'], ['−', 'expense']] as const).map(([sign, k]) => (
+              <div key={k} className="border-l border-white/20 px-4">
+                <div className="caption text-white/65">{t('common.' + k)}</div>
+                <div className="tabular whitespace-nowrap text-sm font-bold">
+                  {my[k] !== 0 && sign + '\u00A0'}
+                  <Money value={my[k]} currency={my.cur} />
+                </div>
+              </div>
+            ))}
           </div>
         </div>
       </div>
