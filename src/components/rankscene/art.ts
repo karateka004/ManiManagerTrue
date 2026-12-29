@@ -286,8 +286,8 @@ export const corona: Painter = (c, w) => {
 /** Блик-«перстень»: первый луч из-за края диска. */
 export const flare: Painter = (c, w) => {
   const m = w / 2
-  dot(c, m, m, m * 0.62, 'rgb(255 232 180/.28)')
-  dot(c, m, m, m * 0.38, 'rgb(255 238 200/.5)')
+  rays(c, m, m * 0.24, m * 0.66, 8, 0, '#FFE7A6')
+  dot(c, m, m, m * 0.27, '#FFE7A6')
   dot(c, m, m, m * 0.2, '#fff')
 }
 

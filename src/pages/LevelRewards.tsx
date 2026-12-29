@@ -197,7 +197,7 @@ function Rest({ steps, pt, shown }: { steps: PathStep[]; pt: PathT; shown?: numb
 
 /**
  * Имя ранга на дороге. Свой — просто подпись; чужой — кнопка, раскрывает уровни.
- * У пройденного — стопка знаков и галочка либо «Забрать», у входа в ранг с 11-го —
+ * У пройденного — три знака и галочка либо «Забрать», у входа в ранг с 11-го —
  * «посмотреть переход ещё раз».
  */
 function RankHead({
@@ -239,7 +239,7 @@ function RankHead({
       </ClaimButton>
     ) : (
       <span className="pth-stack pointer-events-none relative">
-        {steps.map((s) => (
+        {steps.filter((_, i) => i % 2 === 0).map((s) => (
           <RankSign key={s.key} level={s.level} size={28} />
         ))}
       </span>

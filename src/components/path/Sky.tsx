@@ -63,7 +63,7 @@ const LUM: Record<RankId, ReactNode> = {
   summit: <L c="pth-drift" h={60}><path d={bar(262, 30, 70, 11) + bar(300, 45, 110, 9)} fill="var(--p1)" /></L>,
   moon: (
     <L c="pth-moon" w={190} h={190}>
-      <circle cx="95" cy="95" r="94" fill="var(--halo)" fillOpacity=".08" />
+      <circle cx="95" cy="95" r="75" fill="#fff" fillOpacity=".08" />
       <circle cx="95" cy="95" r="64" fill="#E9EEF2" />
       <path d="M70 58a11 11 0 1 0 .1 0zM98 44a6 6 0 1 0 .1 0zM52 98a6.5 6.5 0 1 0 .1 0zM76 122a12 12 0 1 0 .1 0zM112 134a5 5 0 1 0 .1 0zM104 82a8 8 0 1 0 .1 0z" fill="#C7D1DA" />
       <path d="M70 58a11 11 0 0 1 0 22a15 15 0 0 0 0-22zM76 122a12 12 0 0 1 0 24a16 16 0 0 0 0-24zM104 82a8 8 0 0 1 0 16a11 11 0 0 0 0-16z" fill="#A5B3C0" />
@@ -72,9 +72,6 @@ const LUM: Record<RankId, ReactNode> = {
   ),
   sun: (
     <>
-      <L c="pth-sun" w={180} h={180}>
-        <circle cx="90" cy="90" r="108" fill="var(--halo)" fillOpacity=".12" />
-      </L>
       <L c="pth-sun pth-spin" w={180} h={180}><path d={RAYS} fill="#EE9427" /></L>
       <L c="pth-sun" w={180} h={180}>
         <circle cx="90" cy="90" r="54" fill="#FFD56E" />
