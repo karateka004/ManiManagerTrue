@@ -7,7 +7,7 @@ import { burst, BRAND_FX } from '../lib/fx'
 import { canOpenTitleCard, openTitleCard } from '../lib/openTitleCard'
 import { hapticNotify, hapticTap } from '../lib/telegram'
 import { hideToast } from '../lib/toast'
-import { getReward, type RewardKind } from '../lib/rewards'
+import { getReward, type RewardDef, type RewardKind } from '../lib/rewards'
 import { rankOf, rankStep, type Rank } from '../lib/ranks'
 import { claimPrizes, selectPath, type PrizeGain } from '../lib/usePrizes'
 import { BottomSheet } from './ui/BottomSheet'
@@ -115,6 +115,8 @@ function Sheet({ level, rank, gain, onClose }: Body) {
       </div>
       <div className="lvl-field px-5">
         <Gains gain={gain} level={level} />
+      </div>
+      <div className="lvl-foot px-5">
         <Actions gain={gain} onClose={onClose} />
       </div>
     </div>
@@ -134,27 +136,38 @@ function Gains({ gain, level }: { gain: PrizeGain | null; level: number }) {
       </span>
     </div>
   )
+  const items = (gain?.rewards ?? []).map(getReward).filter((r): r is RewardDef => !!r)
+  const titles = items.filter((r) => r.kind === 'title')
+  const seen = <span className="min-w-0 text-balance text-left text-[13px] leading-snug text-white/70">{pt('up.title_sub')}</span>
   return (
     <div className="relative w-full">
       {gain && (
         <div className="border-t border-white/[.14]">
-          {gain.rewards.map((id) => {
-            const r = getReward(id)
-            if (!r) return null
-            if (r.kind !== 'title') return row(id, <PathThumb reward={id} rank={rankOf(level).id} big />, pt.item(id), pt(r.kind === 'card' ? 'up.card_sub' : 'up.frame_sub'))
-            // Титул — табличкой с самим текстом: он и есть вещь.
-            return (
-              <div key={id} className="fade-up flex items-center gap-3.5 border-b border-white/[.14] py-3">
-                <Plaque reward={r} className="max-w-[200px] shrink-0 basis-[58%]" />
-                <span className="min-w-0 text-balance text-left text-[13px] leading-snug text-white/70">{pt('up.title_sub')}</span>
+          {/* Титул — табличкой с самим текстом: он и есть вещь. Подпись одна на все. */}
+          {titles.length === 1 && (
+            <div className="fade-up flex items-center gap-3.5 border-b border-white/[.14] py-3">
+              <Plaque reward={titles[0]} className="max-w-[200px] shrink-0 basis-[58%]" />
+              {seen}
+            </div>
+          )}
+          {titles.length > 1 && (
+            <div className="fade-up border-b border-white/[.14] pb-2.5 pt-3 text-left">
+              <div className="mb-1.5 grid grid-cols-2 gap-2">
+                {titles.map((r) => (
+                  <Plaque key={r.id} reward={r} />
+                ))}
               </div>
-            )
-          })}
+              {seen}
+            </div>
+          )}
+          {items.map((r) =>
+            r.kind === 'title' ? null : row(r.id, <PathThumb reward={r.id} rank={rankOf(level).id} big />, pt.item(r.id), pt(r.kind === 'card' ? 'up.card_sub' : 'up.frame_sub')),
+          )}
           {gain.coins > 0 && row('coins', <PathThumb reward={null} rank="trail" big />, pt.count(gain.coins, 'coins'), pt('up.coins_sub'))}
         </div>
       )}
       {step?.state === 'days' && step.reward && (
-        <p className="mx-auto mt-3 max-w-[300px] text-[13px] leading-relaxed text-white/70">{pt('up.later_days', { what: pt.item(step.reward), n: step.daysLeft })}</p>
+        <p className="mx-auto mt-3 max-w-[300px] text-balance text-[13px] leading-relaxed text-white/70">{pt('up.later_days', { what: pt.item(step.reward), n: step.daysLeft })}</p>
       )}
     </div>
   )

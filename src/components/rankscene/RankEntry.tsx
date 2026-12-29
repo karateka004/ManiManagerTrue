@@ -257,7 +257,7 @@ function Me({ level, metal }: { level: number; metal: string }) {
         <span className="rs-plate mt-1.5 block w-fit max-w-full">
           <span className={`plq plq-${metal} rs-plq`}>{t('level.t' + level)}</span>
         </span>
-        <span className="mt-1.5 block text-[13px] leading-snug text-white/70">{st(plain ? 'seen' : 'name')}</span>
+        <span className="mt-1.5 block text-balance text-[13px] leading-snug text-white/70">{st(plain ? 'seen' : 'name')}</span>
       </span>
     </div>
   )

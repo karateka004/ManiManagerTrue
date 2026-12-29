@@ -9,7 +9,6 @@ import '../../lib/dict/items'
 import { openTitleCard, canOpenTitleCard } from '../../lib/openTitleCard'
 import { hapticTap } from '../../lib/telegram'
 import { useStore } from '../../store/transactions'
-import { Plaque } from '../shop/Plaque'
 import { FrameRing, hasFrameRing } from '../rewards/FrameRing'
 import { RankSign } from '../rewards/RankSign'
 import { initialOf, shownName, type BoardKind, type Player } from './model'
@@ -103,12 +102,8 @@ export const PlayerRow = memo(function PlayerRow({
           {days ? (
             bt(days === 7 ? 'days.max' : 'days.rec', { n: days })
           ) : title ? (
-            // Табличка — только первым трём и себе: иначе список пёстрый.
-            p.me || (p.rank && p.rank <= 3) ? (
-              <Plaque reward={title} className="pgb-plq" />
-            ) : (
-              <b style={{ color: `color-mix(in srgb, ${RARITY[title.rarity].color} 72%, rgb(var(--c-ink)))` }}><Quoted id={title.id} /></b>
-            )
+            // Титул — цветом и в кавычках у всех одинаково; имя уровня — просто подписью. Табличка — на подиуме.
+            <b style={{ color: `color-mix(in srgb, ${RARITY[title.rarity].color} 72%, rgb(var(--c-ink)))` }}><Quoted id={title.id} /></b>
           ) : (
             t('level.t' + lvl)
           )}
@@ -124,7 +119,7 @@ export const PlayerRow = memo(function PlayerRow({
 })
 
 /** Титул в кавычках языка: «Стоик» / “Stoic”. */
-export function Quoted({ id }: { id: string }) {
+function Quoted({ id }: { id: string }) {
   const t = useT()
   const en = useStore((s) => s.lang) === 'en'
   return <>{en ? '“' : '«'}{t('reward.' + id + '.name')}{en ? '”' : '»'}</>

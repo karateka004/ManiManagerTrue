@@ -24,7 +24,7 @@
 .tcard-frame[data-rank='galaxy'] { background: linear-gradient(#0b0a1a, #261b57 50%, #5746a8); }
 .tcard-img { position: absolute; inset: 0; width: 100%; height: 100%; animation: tcard-in 260ms ease-out; }
 @keyframes tcard-in { from { opacity: 0; } }
-.tcard-hint { margin: 14px 0 14px; text-align: center; white-space: pre-line; font-size: 14px; line-height: 1.4; color: rgb(var(--c-ink-muted)); }
+.tcard-hint { margin: 14px 0 14px; text-align: center; white-space: pre-line; text-wrap: balance; font-size: 14px; line-height: 1.4; color: rgb(var(--c-ink-muted)); }
 .tcard-main, .tcard-quiet, .tcard-link { display: flex; width: 100%; min-height: 44px; align-items: center; justify-content: center; gap: 8px; border-radius: 999px; font-weight: 700; }
 .tcard-main { min-height: 52px; background: rgb(var(--brand-600)); font-size: 16px; color: #fff; }
 .tcard-quiet { margin-top: 8px; min-height: 48px; background: rgb(var(--c-surface-sunken)); font-size: 15px; color: rgb(var(--c-ink)); }

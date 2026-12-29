@@ -46,12 +46,11 @@ const RU = {
   'door.locked_toast': 'Откроется {date}',
   'door.teaser_toast': 'Окошки откроются с 1 декабря',
 
-  'final.title': 'Главный подарок',
   'final.locked': 'Откроется 1 января\u00A0— нужно {need} {word} из {total}, открыто {n}.',
   'final.short': 'Не хватает {left} {word}\u00A0— пропущенные можно открыть за монеты до 14 января.',
   'final.ready': 'Открыто {n} из {total}\u00A0— можно забирать!',
   'final.open': 'Открыть подарок',
-  'final.got': 'Получено: «Новогодняя ночь» и «Новогодний дух»',
+  'final.got': 'Главный подарок\u00A0твой',
 
   'rules': 'Окошко дня открывается бесплатно и, как и запись, засчитывается в серию. Пропущенное\u00A0— позже, за {price} монет, до 14 января. Главный подарок 1 января\u00A0— за {need} {word} из {total}.',
 
@@ -196,12 +195,11 @@ const EN: Record<Key, string> = {
   'door.locked_toast': 'Opens on {date}',
   'door.teaser_toast': 'Windows open from December 1',
 
-  'final.title': 'Grand prize',
   'final.locked': 'Opens on January 1\u00A0— needs {need} of {total} {word}, opened so far: {n}.',
   'final.short': '{left} more {word} needed\u00A0— missed ones can be opened for coins until January 14.',
   'final.ready': '{n} of {total} opened\u00A0— it’s yours!',
   'final.open': 'Open the gift',
-  'final.got': 'Received: “New Year night” and “Holiday spirit”',
+  'final.got': 'The grand prize is\u00A0yours',
 
   'rules': 'Today’s window opens for free and, like an entry, counts as a streak day. A missed one can be opened later for {price} coins, until January 14. The grand prize opens on January 1 for {need} of {total} {word}.',
 

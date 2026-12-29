@@ -1,14 +1,13 @@
 import { memo } from 'react'
 import { Check, ChevronRight } from 'lucide-react'
 import { useStore } from '../../store/transactions'
-import { coinsWord, daysWord, weekdaysShort } from '../../lib/i18n'
+import { daysWord, weekdaysShort } from '../../lib/i18n'
 import { useWeek, type ChallengeId, type WeekDay, type WeekPrize } from '../../lib/usePrizes'
 import { BOT_USERNAME } from '../../lib/api'
 import { hapticTap, openTelegramLink } from '../../lib/telegram'
-import { ClaimButton } from '../ui/ClaimButton'
 import { ChallengeArt } from './ChallengeArt'
 import { useHubT } from './text'
-import { CoinsLine, Ring, claim } from './bits'
+import { CoinsLine, ReadyLine, Ring, claim } from './bits'
 
 /**
  * «Неделя»: семь дней, отметки 3/5/7 и испытание (правила — lib/prizes). Дни не
@@ -23,6 +22,8 @@ export const WeekCard = memo(function WeekCard() {
   if (!w) return null
   const names = weekdaysShort(lang)
   const { past } = w
+  const ready = [...w.marks, w.challenge].filter((p) => p.ready)
+  const sum = (k: 'xp' | 'coins') => ready.reduce((n, p) => n + p[k], past[k])
   return (
     <section className="card mx-4 mt-4 overflow-hidden" data-week>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3 px-4 pt-3.5">
@@ -65,30 +66,21 @@ export const WeekCard = memo(function WeekCard() {
         </>
       )}
 
-      {past.keys.length > 0 && (
-        <div className="flex items-center gap-3 border-t border-hairline px-4 py-3" data-week-past>
-          <span className="min-w-0 flex-1">
-            <span className="block text-[15px] font-semibold leading-snug text-ink">{h('week.past')}</span>
-            <span className="caption block leading-snug text-ink-muted">
-              {h('week.past_x', { xp: past.xp, coins: past.coins, word: coinsWord(lang, past.coins) })}
-            </span>
-          </span>
-          <Claim keys={past.keys} />
-        </div>
+      {/* Отметки, испытание и несобранное с прошлых недель забирает одна кнопка. */}
+      {ready.length + past.keys.length > 0 && (
+        <ReadyLine
+          n={ready.length + past.keys.length}
+          title={ready.length ? undefined : h('week.past')}
+          xp={sum('xp')}
+          coins={sum('coins')}
+          onClaim={(from) => claim([...ready.map((p) => p.key), ...past.keys], from, h)}
+          className="border-t border-hairline px-4 py-3"
+          data-week-ready={ready.length ? 'now' : 'past'}
+        />
       )}
     </section>
   )
 })
-
-/** «Забрать» недели: монеты летят из кнопки. */
-function Claim({ keys, small }: { keys: string[]; small?: boolean }) {
-  const h = useHubT()
-  return (
-    <ClaimButton small={small} data-week-claim className={small ? '-my-2' : ''} onClick={(e) => claim(keys, e.currentTarget, h)}>
-      {h('claim')}
-    </ClaimButton>
-  )
-}
 
 function Day({ d, name, linked, last }: { d: WeekDay; name: string; linked: boolean; last: boolean }) {
   const h = useHubT()
@@ -115,16 +107,14 @@ function Mark({ m, label }: { m: WeekPrize; label: string }) {
       {/* Сколько дней к этой отметке уже есть — ниткой по её верхнему краю. */}
       <i className="pgh-track" style={{ transform: `scaleX(${Math.min(1, m.have / m.need)})` }} aria-hidden />
       <span className={`text-[14px] font-bold leading-tight ${m.taken ? 'text-ink-muted' : 'text-ink'}`}>{label}</span>
-      {m.ready ? (
-        <Claim keys={[m.key]} small />
-      ) : m.taken ? (
+      {m.taken ? (
         <span className="pgh-thread caption flex items-center gap-1 font-semibold">
           <Check size={13} strokeWidth={3} aria-hidden />
           {h('week.got')}
         </span>
       ) : (
         <span className="flex flex-wrap items-center justify-center gap-x-2">
-          <span className="text-[13px] font-semibold tabular-nums text-ink-muted">+{m.xp} XP</span>
+          <span className={`whitespace-nowrap text-[13px] font-semibold tabular-nums ${m.ready ? 'pgh-thread' : 'text-ink-muted'}`}>+{m.xp} XP</span>
           <CoinsLine n={m.coins} />
         </span>
       )}
@@ -166,9 +156,7 @@ function Challenge({ c }: { c: WeekPrize & { id: ChallengeId } }) {
           </>
         )}
       </div>
-      {c.ready ? (
-        <Claim keys={[c.key]} />
-      ) : c.taken ? (
+      {c.taken ? (
         <span className="pgh-thread caption shrink-0 font-semibold">{h('week.got')}</span>
       ) : (
         <span className="shrink-0 text-right">

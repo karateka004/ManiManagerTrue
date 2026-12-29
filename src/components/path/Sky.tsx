@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import type { RankId } from '../../lib/ranks'
+import { MoonDisc } from '../rewards/RankSign'
 
 /**
  * Небо «Пути» — шесть мест одно над другим, нарисованных кодом, как плитки
@@ -47,8 +48,9 @@ const RAYS = Array.from({ length: 14 }, (_, i) => {
   return `M${p(84, i / 14)}L${p(56, (i + 0.42) / 14)}L${p(56, (i - 0.42) / 14)}z`
 }).join('')
 
-/** Созвездие-кошелёк — то же, что в катсцене ранга. */
-const NODES = [[11, 33], [36, 11], [57, 28], [79, 10], [105, 30], [85, 51], [36, 54]]
+/** Созвездие «Кошель» — мешочек из катсцены ранга (rankscene/art, PURSE), мельче; завязка — между третьей и последней. */
+const NODES = [[28, 9], [49, 18], [70, 9], [59, 32], [83, 55], [88, 84], [69, 108], [29, 108], [10, 84], [15, 55], [39, 32]]
+const lit = (from: number) => NODES.filter((_, i) => i % 4 === from).map(([x, y]) => <circle key={y + x * 200} cx={x} cy={y} r="4.5" fill="var(--spark)" />)
 
 /** Дорога: от городка к холмам; тёмная сторона — справа. */
 const ROAD = (
@@ -64,10 +66,9 @@ const LUM: Record<RankId, ReactNode> = {
   moon: (
     <L c="pth-moon" w={190} h={190}>
       <circle cx="95" cy="95" r="75" fill="#fff" fillOpacity=".08" />
-      <circle cx="95" cy="95" r="64" fill="#E9EEF2" />
-      <path d="M70 58a11 11 0 1 0 .1 0zM98 44a6 6 0 1 0 .1 0zM52 98a6.5 6.5 0 1 0 .1 0zM76 122a12 12 0 1 0 .1 0zM112 134a5 5 0 1 0 .1 0zM104 82a8 8 0 1 0 .1 0z" fill="#C7D1DA" />
-      <path d="M70 58a11 11 0 0 1 0 22a15 15 0 0 0 0-22zM76 122a12 12 0 0 1 0 24a16 16 0 0 0 0-24zM104 82a8 8 0 0 1 0 16a11 11 0 0 0 0-16z" fill="#A5B3C0" />
-      <path d="M117 35A64 64 0 0 1 117 155A72 72 0 0 0 117 35z" fill="#AEBCC9" />
+      <g transform="translate(95 95) scale(2.91) translate(-24 -24)">
+        <MoonDisc />
+      </g>
     </L>
   ),
   sun: (
@@ -81,12 +82,12 @@ const LUM: Record<RankId, ReactNode> = {
   ),
   stars: (
     <>
-      <L c="pth-figure" w={142} h={90}>
-        <path d="M85 51L105 30L79 10L57 28L36 11L11 33L36 54L85 51L108 80" fill="none" stroke="var(--link)" strokeWidth="1.5" />
-        {NODES.map(([x, y]) => <circle key={x + y} cx={x} cy={y} r="3" fill="var(--link)" />)}
+      <L c="pth-figure" w={98}>
+        <path d={`M${NODES.join('L')}zM39 32H59`} fill="none" stroke="var(--link)" strokeWidth="1.5" strokeLinejoin="round" />
+        {NODES.map(([x, y]) => <circle key={y + x * 200} cx={x} cy={y} r="3" fill="var(--link)" />)}
       </L>
-      <L c="pth-figure pth-lit" w={142} h={90}><circle cx="36" cy="11" r="4.5" fill="var(--spark)" /><circle cx="105" cy="30" r="4.5" fill="var(--spark)" /></L>
-      <L c="pth-figure pth-lit pth-later" w={142} h={90}><circle cx="11" cy="33" r="4.5" fill="var(--spark)" /><circle cx="79" cy="10" r="4.5" fill="var(--spark)" /><circle cx="85" cy="51" r="4.5" fill="var(--spark)" /></L>
+      <L c="pth-figure pth-lit" w={98}>{lit(0)}</L>
+      <L c="pth-figure pth-lit pth-later" w={98}>{lit(2)}</L>
       <L c="pth-star" w={96} h={96}>
         <path d="M48 4L61.2 33.8L93.6 37.2L69.4 58.9L76.2 90.8L48 74.5L19.8 90.8L26.6 58.9L2.4 37.2L34.8 33.8z" fill="#5C96F2" stroke="#5C96F2" strokeWidth="4" strokeLinejoin="round" />
         <path d="M48 52L48 4L34.8 33.8zM48 52L2.4 37.2L26.6 58.9zM48 52L19.8 90.8L48 74.5zM48 52L76.2 90.8L69.4 58.9zM48 52L93.6 37.2L61.2 33.8z" fill="#8FBDFF" />
@@ -131,8 +132,8 @@ const LAND: Record<RankId, ReactNode> = {
   ),
   sun: (
     <>
-      <L c="pth-drift"><path d={bar(246, 72, 300, 13) + bar(120, 86, 90, 9) + bar(-700, 80, 742, 11)} fill="var(--u1)" /></L>
-      <L><path d={bar(196, 90, 600, 22) + bar(-700, 98, 800, 18) + 'M-700 108H760V190H-700z'} fill="var(--ma)" /></L>
+      <L c="pth-drift"><path d={puffs(98, [40, 24, 52, 30])} fill="var(--u1)" /></L>
+      <L><path d={puffs(114, [26, 44, 20, 34])} fill="var(--ma)" /></L>
     </>
   ),
   moon: (

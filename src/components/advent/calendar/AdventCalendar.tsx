@@ -6,7 +6,7 @@ import { daysWord } from '../../../lib/i18n'
 import { formatDay } from '../../../lib/format'
 import { hapticNotify, hapticTap } from '../../../lib/telegram'
 import { afterFrame } from '../../../lib/afterFrame'
-import { burst, flyCoins, floatText, prefersReducedMotion, replay } from '../../../lib/fx'
+import { burst, flyCoins, prefersReducedMotion, replay } from '../../../lib/fx'
 import { showToast } from '../../../lib/toast'
 import { clarityEvent } from '../../../lib/clarity'
 import { msToMidnight } from '../../../lib/rewards'
@@ -100,12 +100,11 @@ export default function AdventCalendar({ onAdd, onAsk }: { onAdd?: () => void; o
     }, 360)
   }
 
-  const celebrate = (el: Element | null | undefined, coins: number, xp: number) => {
+  // Опыт отдельной подписью не летит: он в карточке под доской, а поверх окошка закрывал сам подарок.
+  const celebrate = (el: Element | null | undefined, coins: number) => {
     if (!el) return
     burst(el, { colors: FESTIVE_FX, count: 26, spread: 110, confetti: true })
-    burst(el, { shape: 'snow', count: 10, spread: 70, colors: ['#ffffff'] })
     if (coins > 0) flyCoins(el, Math.min(5, 3 + Math.round(coins / 10)))
-    if (xp > 0) window.setTimeout(() => floatText(el, `+${xp} XP`), 180)
   }
 
   /**
@@ -131,7 +130,7 @@ export default function AdventCalendar({ onAdd, onAsk }: { onAdd?: () => void; o
     clarityEvent(r.late ? 'advent_late' : 'advent_door')
     setOpening(day)
     window.setTimeout(() => setOpening((o) => (o === day ? null : o)), 1600)
-    celebrate(doorEls.current[day - 1], r.gift.coins + (r.streak?.coins ?? 0), r.gift.xp + (r.streak?.xp ?? 0))
+    celebrate(doorEls.current[day - 1], r.gift.coins + (r.streak?.coins ?? 0))
     let result = r
     afterFrame(() => {
       committing.current = false

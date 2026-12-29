@@ -8,10 +8,10 @@ import { getReward, type RewardDef } from '../../../lib/rewards'
 import { ADVENT_LATE_PRICE } from '../../../lib/season'
 import { ADVENT_DOORS, ADVENT_DUP_COINS, ADVENT_FINAL, doorPrize, type AdventAction, type AdventGift, type OpenResult } from '../../../lib/advent'
 import { CoinAmount } from '../../rewards/CoinAmount'
-import { RewardThumb } from '../../rewards/RewardPreview'
 import { Plaque } from '../../shop/Plaque'
 import { ADVENT_TIPS, FINAL_TIP, tipText } from '../tips'
 import { useAdventT } from '../text'
+import { GiftArt } from './GiftArt'
 import { GiftBox } from './GiftBox'
 import { YearRecap } from './YearRecap'
 
@@ -110,7 +110,6 @@ function Body({
             <GiftBox size={46} live />
           </span>
           <div className="min-w-0">
-            <div className="adv-rev-kicker">{t('final.title')}</div>
             <div className="adv-rev-name">{t('final.got')}</div>
           </div>
         </div>
@@ -121,7 +120,7 @@ function Body({
         </div>
         <Chips coins={gift?.coins ?? ADVENT_FINAL.coins} xp={gift?.xp ?? ADVENT_FINAL.xp} lang={lang} />
         {gift?.dup && <Note>{t('sheet.dup', { n: gift.coins - ADVENT_FINAL.coins })}</Note>}
-        <Tip text={tipText(FINAL_TIP, lang)} />
+        <p className="adv-rev-tip text-[14px] leading-snug text-white/90 [text-wrap:pretty]">{tipText(FINAL_TIP, lang)}</p>
       </div>
     )
   }
@@ -277,9 +276,9 @@ function PrizeItem({ reward, kicker, isNew, children }: { reward: RewardDef; kic
   return (
     <div className="adv-prize" data-advent-prize={reward.id}>
       <div className="adv-rev-hero">
-        <span className={`adv-rev-medal adv-medal-${reward.rarity} ${isNew ? 'is-new' : ''}`} aria-hidden>
+        <span className={`adv-rev-medal adv-medal-${reward.rarity} adv-medal-${reward.kind} ${isNew ? 'is-new' : ''}`} aria-hidden>
           <span className="adv-medal-thumb">
-            <RewardThumb reward={reward} />
+            <GiftArt reward={reward} />
           </span>
         </span>
         <div className="min-w-0">
@@ -339,8 +338,8 @@ function ItemRow({ reward }: { reward: RewardDef }) {
   const equipReward = useStore((s) => s.equipReward)
   return (
     <div className="adv-rev-item">
-      <span className="shrink-0">
-        <RewardThumb reward={reward} dim={!owned} />
+      <span className={`adv-item-art ${owned ? '' : 'opacity-60'}`}>
+        <GiftArt reward={reward} />
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-[15px] font-bold leading-tight text-white">{tr('reward.' + reward.id + '.name')}</span>

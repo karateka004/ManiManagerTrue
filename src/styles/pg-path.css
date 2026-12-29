@@ -48,21 +48,21 @@
 .pth-rank[data-v='trail'] { --from: var(--ta); --to: var(--tb); }
 .pth-rank.is-far { min-height: 282px; }
 /* Светило стоит над строками, справа от имени: ни подписей, ни табличек не касается.
-   В раскрытом месте справа от имени кнопка — ему нужно ещё столько же неба. */
+   В раскрытом месте под именем ещё кнопка — неба чуть больше. */
 .pth-rank:is([data-v='moon'], [data-v='sun'], [data-v='stars']) { padding-top: 62px; }
-.pth-rank:is([data-v='moon'], [data-v='sun'], [data-v='stars']):not(.is-far) { padding-top: 128px; }
-.pth-rank[data-v='galaxy'] { padding-top: 146px; }
-.pth-rank[data-v='galaxy']:not(.is-far) { padding-top: 214px; }
+.pth-rank:is([data-v='moon'], [data-v='sun'], [data-v='stars']):not(.is-far) { padding-top: 84px; }
+.pth-rank[data-v='galaxy'] { padding-top: 172px; }
+.pth-rank[data-v='galaxy']:not(.is-far) { padding-top: 188px; }
 .pth-rank[data-v].is-short { padding-top: 14px; }
 /* Вершине нужно место под последней строкой: там кнопка. */
-.pth-rank[data-v='summit'] { --pad: 112px; }
+.pth-rank[data-v='summit'] { --pad: 142px; }
 .pth-rank[data-v='summit'].is-far { --pad: 92px; }
 .pth-rank[data-v].is-short { --pad: 36px; }
 .pth-rank > :not(.pth-back) { position: relative; z-index: 1; }
 /* Дорога: впереди — пунктир одной линией на всё место, пройденная часть закрашена (.pth-lane, низ места — ::after). */
 .pth-rank::before { content: ''; position: absolute; z-index: 1; left: 35px; top: 0; bottom: 0; width: 2px; background: repeating-linear-gradient(var(--line) 0 5px, transparent 5px 11px); }
-.pth-rank[data-v='galaxy']::before { top: 154px; }
-.pth-rank[data-v='galaxy']:not(.is-far)::before { top: 222px; }
+.pth-rank[data-v='galaxy']::before { top: 180px; }
+.pth-rank[data-v='galaxy']:not(.is-far)::before { top: 196px; }
 .pth-rank:not(.is-far)::after { content: ''; position: absolute; z-index: 1; left: 34.5px; bottom: 0; width: 3px; height: var(--pad); background: var(--done); }
 
 /* Шапка остаётся на месте: экран открывается посередине пути. Сплошная — строки уходят под неё целиком. */
@@ -82,8 +82,8 @@
 [data-v='sun'] .pth-lum { transform: scale(.72); }
 [data-v='moon'] .pth-lum { transform: scale(.8); }
 .pth-lum > .pth-planet { right: -13px; top: 110px; }
-.pth-lum > .pth-figure { right: 4px; top: 10px; }
-.pth-lum > .pth-star { right: 8px; top: 72px; width: 52px; height: 52px; }
+.pth-lum > .pth-figure { right: 12px; top: 8px; }
+.pth-lum > .pth-star { right: 40px; top: 66px; width: 42px; height: 42px; }
 .pth-lum > .pth-comet { right: 24px; top: 30px; }
 .pth-lum > .pth-sun { right: 7px; top: -4px; }
 .pth-lum > .pth-moon { right: -5px; top: -17px; }
@@ -193,7 +193,8 @@ html.perf-low .pth-back * { animation: none; }
 .pth-more { display: inline-block; margin: -1px 0 0 5px; vertical-align: middle; opacity: .65; }
 .pth-stack { display: flex; flex: none; gap: 5px; }
 /* Поверх кнопки-ранга (.pth-head-hit), цвет — от неба: кнопка катсцены сама белая. */
-.pth .pth-again { position: relative; min-height: 44px; max-width: 48%; color: rgb(var(--c-ink) / .78); text-align: left; text-wrap: balance; }
+.pth .pth-again { pointer-events: auto; min-height: 44px; margin-bottom: -8px; color: rgb(var(--c-ink) / .78); text-align: left; }
+.pth-sub .pgh-dots i { white-space: normal; }
 .pth-good { color: rgb(var(--brand-700)); }
 .dark .pth-good { color: rgb(var(--brand-300)); }
 
@@ -258,11 +259,19 @@ html.perf-low .pth-back * { animation: none; }
 .lvl-land .pth { background: none; }
 .lvl-land :is(.pth-lum, .pth-stars) { display: none; }
 .lvl-land .pth-land { --ma: var(--f); --ua: var(--f); transform: scale(.7); transform-origin: 100% 100%; }
-/* Тень вниз закрашивает отступ листа под кнопками. */
-.lvl-field { position: relative; margin-top: -1px; background: var(--f); box-shadow: 0 90px 0 var(--f); }
+.lvl-field { position: relative; display: flow-root; margin-top: -1px; padding-bottom: 22px; background: var(--f); }
+/* Кнопки не уезжают за нижний край: длинный список уходит под них, тая у кромки.
+   Тень вниз закрашивает отступ листа под кнопками. */
+.lvl-foot { position: sticky; bottom: 0; z-index: 1; background: var(--f); box-shadow: 0 90px 0 var(--f); }
+.lvl-foot > div { padding-top: 2px; }
+.lvl-foot::before { content: ''; position: absolute; inset: auto 0 100%; height: 26px; background: linear-gradient(transparent, var(--f)); pointer-events: none; }
 /* Черту над первой наградой заменяет край земли. */
 .lvl-field .border-t { border-top-width: 0; }
+@media (max-height: 480px) {
+  .lvl-foot { position: static; }
+}
 @media (max-height: 640px) {
+  .lvl-sky .lvlup-badge { margin-block: -8px -10px; scale: .8; }
   .lvl-land { height: 60px; margin-top: 6px; }
   .lvl-land .pth-land { transform: scale(.55); }
 }

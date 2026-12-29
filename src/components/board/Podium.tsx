@@ -9,7 +9,8 @@ import type { BoardText } from './text'
 /** Порядок ступеней слева направо. */
 const ORDER = [2, 1, 3] as const
 const SOLO = { 1: 82, 2: 66, 3: 60 }
-const PILE = { 1: 54, 2: 46, 3: 46 }
+/** Стопка на ступени: двое крупнее, трое мельче — буквы видны у всех. */
+const PILE = { 1: [54, 46], 2: [46, 40], 3: [46, 40] }
 
 /** Лучи за первым местом — те же, что на плитке «Рейтинг», по которой сюда пришли. */
 const RAYS = (
@@ -58,14 +59,16 @@ function Step({ place, players, kind, bt, k }: { place: 1 | 2 | 3; players: Play
   const v = players[0].v
   const solo = players.length === 1 ? players[0] : null
   const title = solo && flexTitle(solo.e)
-  const size = Math.round((solo ? SOLO : PILE)[place] * k)
+  const size = Math.round((solo ? SOLO[place] : PILE[place][players.length > 2 ? 1 : 0]) * k)
+  // Трое: названный под стопкой — посередине и сверху, корона над ним.
+  const pile = players.length > 2 ? [players[1], players[0], players[2]] : players
   return (
     <div className="pgb-step" data-me={players.some((p) => p.me) ? '' : undefined} data-place={place}>
       {place === 1 && RAYS}
       <div className="pgb-pile">
         {place === 1 && CROWN}
-        {players.slice(0, 3).map((p, i) => (
-          <span key={p.e.id} className="pgb-one" style={i ? { marginLeft: -Math.round(size * 0.36) } : undefined}>
+        {pile.map((p, i) => (
+          <span key={p.e.id} className="pgb-one" style={{ marginLeft: i ? -Math.round(size * 0.22) : 0, zIndex: p === players[0] ? 1 : 0 }}>
             <Avatar e={p.e} size={size} live={place === 1 && !!solo} />
             {solo && (
               <span className="pgb-corner">
@@ -75,16 +78,15 @@ function Step({ place, players, kind, bt, k }: { place: 1 | 2 | 3; players: Play
           </span>
         ))}
       </div>
-      <div className="pgb-who">
+      {/* Делят место — по строке на имя: обрезается имя, а не «и ещё 2». */}
+      <div className={solo ? 'pgb-who' : 'pgb-who pgb-who1'}>
         <PodName p={players[0]} bt={bt} />
-        {players.length === 2 && (
-          <>
-            {' '}
-            {bt('and')} <PodName p={players[1]} bt={bt} />
-          </>
-        )}
-        {players.length > 2 && <span className="whitespace-nowrap"> {bt('more', { n: players.length - 1 })}</span>}
       </div>
+      {!solo && (
+        <div className="pgb-who pgb-who1">
+          {players.length > 2 ? bt('more', { n: players.length - 1 }) : <>{bt('and')} <PodName p={players[1]} bt={bt} /></>}
+        </div>
+      )}
       {title && <Plaque reward={title} className="pgb-plq" />}
       <div className="pgb-score">
         {bt.n(v)} {kind === 'xp' ? 'XP' : bt.w(kind === 'week' ? 'points' : 'friends', v)}

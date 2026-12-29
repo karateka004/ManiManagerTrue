@@ -243,7 +243,7 @@ function BoardBody({ view, bt, days, sunday, record, note }: {
             </div>
           </>
         )}
-        <p className="mt-4 px-2 text-center text-[12px] leading-relaxed text-ink-muted">{bt('privacy')}</p>
+        <p className="mt-4 text-balance px-2 text-center text-[12px] leading-relaxed text-ink-muted">{bt('privacy')}</p>
       </div>
       {me && <Pinned scroller={scroller} view={view} rows={Math.min(shown, list.length)} bt={bt} days={mine} />}
     </div>
