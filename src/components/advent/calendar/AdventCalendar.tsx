@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Gift, HelpCircle } from 'lucide-react'
 import { flushPersist, useStore } from '../../../store/transactions'
 import { daysWord } from '../../../lib/i18n'
@@ -363,10 +364,10 @@ export default function AdventCalendar({ onAdd, onAsk }: { onAdd?: () => void; o
         )}
       </div>
 
+      {/* В body, как рейтинг: внутри своего слоя шторка уходила под нижнюю панель. */}
       <Suspense fallback={null}>
-        {planSeen.current && (
-          <PlanningSheet open={plan.open} initialTab={plan.tab} onClose={() => setPlan((p) => ({ ...p, open: false }))} />
-        )}
+        {planSeen.current &&
+          createPortal(<PlanningSheet open={plan.open} initialTab={plan.tab} onClose={() => setPlan((p) => ({ ...p, open: false }))} />, document.body)}
       </Suspense>
     </section>
   )
