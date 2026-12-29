@@ -71,7 +71,7 @@ try {
 {
   const { card, frame } = useStore.getState().equipped
   heroSkinClass(card)
-  if (getReward(frame)?.frame?.ring[0] === 'v') loadRankSkins()
+  if (getReward(frame)?.frame) loadRankSkins()
 }
 
 // Даты операций кэшируются как локальные полуночи (lib/day) — после перелёта

@@ -70,6 +70,7 @@ export function RankEntry({ level, gains, actions, onClose }: { level: number; g
         scene.current = m.startScene({
           rank: id,
           root: root.current,
+          name: st('craft'),
           onReady: () => !off && setPhase('ask'),
           onPlay: () => {
             playedAt.current = performance.now()
@@ -87,6 +88,7 @@ export function RankEntry({ level, gains, actions, onClose }: { level: number; g
       scene.current?.destroy()
       scene.current = null
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, still])
 
   // Диктору — фокус на окне: он читает имя ранга и что вручено. Шапка и нижняя полоса Telegram — в цвет неба.

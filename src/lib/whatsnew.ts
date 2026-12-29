@@ -41,8 +41,8 @@ export const RELEASES: ReleaseNote[] = [
     items: [
       {
         text: {
-          ru: 'Было 10 уровней, стало 30. За Императором начинается небо: Луна, Солнце, Созвездие и Галактика. А на входе в небо\u00A0— короткая сцена: подбрось монету. Твой опыт и всё заработанное на месте.',
-          en: '10 levels became 30. The sky starts after Emperor: Moon, Sun, Constellation and Galaxy. Reaching the sky plays a short scene: toss a coin. Your XP and everything you earned stay with you.',
+          ru: 'Было 10 уровней, стало 30. За Императором начинается небо: Луна, Солнце, Созвездие и Галактика. А на входе в небо\u00A0— короткая сцена: запусти ракету. Твой опыт и всё заработанное на месте.',
+          en: '10 levels became 30. The sky starts after Emperor: Moon, Sun, Constellation and Galaxy. Reaching the sky plays a short scene: launch a rocket. Your XP and everything you earned stay with you.',
         },
       },
       {

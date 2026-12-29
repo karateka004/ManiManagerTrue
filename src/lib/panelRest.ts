@@ -1,4 +1,5 @@
 import { whenIdle } from './idle'
+import { WARM } from './tabActive'
 
 /**
  * Держать анимации скрытой вкладки в покое. Возвращает «перестать».
@@ -35,10 +36,13 @@ export function keepPanelAtRest(panel: HTMLElement): () => void {
   }
   soon()
   panel.addEventListener('animationstart', soon)
+  // Прогрев считает панель кусками уже после первого раза: анимации появляются с ними.
+  panel.addEventListener(WARM, soon)
   panel.addEventListener('transitionrun', soon)
   return () => {
     cancel()
     panel.removeEventListener('animationstart', soon)
+    panel.removeEventListener(WARM, soon)
     panel.removeEventListener('transitionrun', soon)
   }
 }

@@ -19,15 +19,6 @@
 .pgh-hero-tap { position: absolute; inset: 0; z-index: 1; border-radius: inherit; }
 .pgh-hero { transition: transform 260ms var(--ease-out); }
 .pgh-hero:has(.pgh-hero-tap:active) { transform: scale(0.985); }
-/* Рисунок обложек «Пути» и «Гильоша» заходит под текст — на герое тише. */
-.pgh-hero:is(.skin-moon, .skin-sun, .skin-stars, .skin-galaxy, .skin-guilloche)::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  background: linear-gradient(90deg, transparent 30%, rgb(8 9 12 / 0.42) 62%);
-  pointer-events: none;
-}
 
 /* Табличка титула (shop/Plaque) в строке героя: по содержимому, длинное имя переносится. */
 .pgh-plate.plq { flex: 0 1 auto; width: auto; max-width: 46%; min-height: 36px; padding: 7px 14px; font-size: 13px; overflow-wrap: anywhere; hyphens: auto; }

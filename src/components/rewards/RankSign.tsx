@@ -1,3 +1,4 @@
+import { CRATERS, MARIA, RAYS_OF, SMALL } from './moonMap'
 import { type ReactNode } from 'react'
 import { Hex, HEX, LEVEL_ICONS } from './RewardBadge'
 import { rankOf, type RankId } from '../../lib/ranks'
@@ -47,20 +48,39 @@ const SLOT: Record<Material, JSX.Element> = {
   ),
 }
 
+/** Кратеры; у крупного знака (`.rs-part`) видны ещё моря, лучи и мелочь (styles/rank-sign.css). */
+function MoonFace() {
+  return (
+    <>
+      <g className="rs-fine">
+        <path d={MARIA} fill="#DCE4EA" />
+        <path d={RAYS_OF} fill="#F8FAFC" />
+        {SMALL.map(([x, y, r]) => (
+          <g key={x + y}>
+            <circle cx={x + r * 0.16} cy={y + r * 0.18} r={r * 1.2} fill="#F8FAFC" />
+            <circle cx={x} cy={y} r={r} fill="#B4C0CB" />
+            <circle cx={x + r * 0.2} cy={y + r * 0.22} r={r * 0.78} fill="#C7D1DA" />
+          </g>
+        ))}
+      </g>
+      {CRATERS.map(([x, y, r]) => (
+        <g key={x}>
+          <circle className="rs-fine" cx={x + r * 0.09} cy={y + r * 0.1} r={r * 1.12} fill="#F8FAFC" />
+          <circle cx={x} cy={y} r={r} fill="#A5B3C0" />
+          <circle cx={x + r * 0.17} cy={y + r * 0.2} r={r * 0.8} fill="#C7D1DA" />
+        </g>
+      ))}
+    </>
+  )
+}
+
 /** Части знака снизу вверх: рисунок и класс движения у крупного (styles/rank-sign.css). */
 const PARTS: Record<Material, [art: JSX.Element, move?: string][]> = {
   moon: [
     [
       <>
         <circle cx="24" cy="24" r="22" fill="#E9EEF2" />
-        <g fill="#C7D1DA">
-          <circle cx="12.5" cy="14" r="3.6" />
-          <circle cx="22" cy="6.8" r="2.1" />
-          <circle cx="7" cy="27" r="2" />
-          <circle cx="15" cy="38" r="3.9" />
-          <circle cx="28.5" cy="42" r="1.8" />
-        </g>
-        <path d="M12.5 10.4a3.6 3.6 0 0 1 0 7.2a5 5 0 0 0 0-7.2zM15 34.1a3.9 3.9 0 0 1 0 7.8a5.4 5.4 0 0 0 0-7.8z" fill="#A5B3C0" />
+        <MoonFace />
         <path d="M31.5 3.3A22 22 0 0 1 31.5 44.7A25 25 0 0 0 31.5 3.3z" fill="#AEBCC9" />
       </>,
       'rs-rock',

@@ -1,6 +1,6 @@
 /**
- * Катсцена входа в ранг (часы страницы — 2.01.2027): полный проход Луны с броском,
- * сам бросок (касание, смахивание, клавиатура, «не заметил»), пропуск в разные
+ * Катсцена входа в ранг (часы страницы — 2.01.2027): полный проход Луны с запуском,
+ * сам запуск (касание, смахивание, клавиатура, «не заметил»), пропуск в разные
  * моменты, двойное касание, Escape, сворачивание посреди, Солнце · Созвездие ·
  * Галактика, «меньше движения», 320 px, альбомная, шрифт 130 %, один раз.
  * Запуск: vite preview --port 4180 → node scripts/e2e/rank-scene.cjs  (SHOTS=1 — снимки в shots/).
@@ -65,22 +65,22 @@ const settled = (page) => page.evaluate(() => {
   const browser = await chromium.launch()
   {
     const { ctx, page } = await app(browser, 11)
-    ok(await phase(page, 'ask'), 'Луна: приглашение подбросить монету')
+    ok(await phase(page, 'ask'), 'Луна: ракета на старте, приглашение')
     await page.waitForTimeout(1500); await shot(page, 'ask')
-    ok(/Подбрось монету/.test(await page.locator('.rs-ask').innerText()) && await page.getByRole('button', { name: 'Подбросить монету' }).count() === 1, 'слова и кнопка для диктора')
+    ok(/Ракета готова/.test(await page.locator('.rs-ask').innerText()) && await page.getByRole('button', { name: 'Запустить ракету' }).count() === 1, 'слова и кнопка для диктора')
     ok(await page.locator('.rs-foot').evaluate((e) => e.hasAttribute('inert')), 'невидимые кнопки итога недоступны клавиатуре')
     await hits(page)
     const y0 = await page.evaluate(() => scrollY)
     const t0 = Date.now()
     await page.touchscreen.tap(195, 600)
-    ok(await phase(page, 'play', 1000), 'касание бросает монету')
-    ok((await hits(page)).join().startsWith('hit:light,hit:medium'), 'палец чувствует нажатие и бросок')
+    ok(await phase(page, 'play', 1000), 'касание запускает ракету')
+    ok((await hits(page)).join().startsWith('hit:light,hit:medium'), 'палец чувствует нажатие и пуск')
     await page.mouse.wheel(0, 500)
     ok(await phase(page, 'done', 12000), 'полёт дошёл до итога')
     const took = Date.now() - t0
     ok(took > 6000 && took < 9000, 'полёт — 6–8 секунд', took)
     const h = await hits(page)
-    ok(h.join() === 'hit:soft,hit:light,hit:heavy,hit:rigid', 'вибрация: облака, монета замерла, число, табличка', h)
+    ok(h.join() === 'hit:light,hit:heavy,hit:soft,hit:rigid,hit:heavy,hit:rigid', 'вибрация: зажигание, отрыв, облака, разделение, число, табличка', h)
     ok(await settled(page), 'итог собран: слои сцены убраны, анимаций не осталось')
     ok(await page.evaluate(() => scrollY) === y0, 'страница под сценой не прокрутилась')
     const txt = await page.locator('.rs').innerText()
@@ -117,20 +117,20 @@ const settled = (page) => page.evaluate(() => {
     const cdp = await ctx.newCDPSession(page)
     const T = (type, y) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x: 195, y }] })
     await T('touchStart', 640); for (let y = 625; y > 560; y -= 15) await T('touchMove', y)
-    ok(await phase(page, 'play', 500), 'смахивание вверх бросает, не дожидаясь отпускания'); await T('touchEnd')
+    ok(await phase(page, 'play', 500), 'смахивание вверх запускает, не дожидаясь отпускания'); await T('touchEnd')
     await page.waitForTimeout(700); await page.keyboard.press('Escape'); await page.waitForTimeout(400)
     ok(await now(page) === null, 'Escape («Назад») посреди полёта закрывает'); ok(!page.errs.length, 'ошибок нет', page.errs); await ctx.close()
   }
   {
     const { ctx, page } = await app(browser, 11)
     await phase(page, 'ask'); await page.waitForTimeout(1300)
-    await page.getByRole('button', { name: 'Подбросить монету' }).focus(); await page.keyboard.press('Enter')
-    ok(await phase(page, 'play', 600), 'Enter на кнопке бросает'); await ctx.close()
+    await page.getByRole('button', { name: 'Запустить ракету' }).focus(); await page.keyboard.press('Enter')
+    ok(await phase(page, 'play', 600), 'Enter на кнопке запускает'); await ctx.close()
   }
   {
     const { ctx, page } = await app(browser, 11)
     await phase(page, 'ask')
-    ok(await phase(page, 'play', 10000), 'не нажал — монета летит сама')
+    ok(await phase(page, 'play', 10000), 'не нажал — ракета стартует сама')
     // Свернули посреди: сцена стоит, вернулись — продолжилась.
     const hide = (v) => page.evaluate((v) => { Object.defineProperty(document, 'visibilityState', { value: v, configurable: true }); document.dispatchEvent(new Event('visibilitychange')) }, v)
     const at = () => page.evaluate(() => document.querySelector('.rs-body').getAnimations()[0]?.currentTime)
@@ -188,8 +188,8 @@ const settled = (page) => page.evaluate(() => {
       const { ctx, page } = await app(browser, level, o)
       if (level === 11) {
         await phase(page, 'ask'); await page.waitForTimeout(1500)
-        const gap = await page.evaluate(() => document.querySelector('.rs-body').getBoundingClientRect().top - document.querySelector('.rs-ask').getBoundingClientRect().bottom)
-        ok(gap > 0, `${m}: приглашение не налезает на монету`, gap); await shot(page, `ask-${o.width || 390}`)
+        const gap = await page.evaluate(() => innerHeight - parseFloat(document.querySelector('.rs-toss i').style.bottom) + 10 - document.querySelector('.rs-ask').getBoundingClientRect().bottom)
+        ok(gap > 0, `${m}: приглашение не налезает на нос ракеты`, gap); await shot(page, `ask-${o.width || 390}`)
       }
       await page.locator('.rs-skip').click()
       ok(await phase(page, 'done', 3000) && await settled(page), `${m}, ${level}: итог`)
