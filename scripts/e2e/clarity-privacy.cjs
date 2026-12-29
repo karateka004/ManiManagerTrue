@@ -146,7 +146,8 @@ const SECRET_NAME = 'Тайноимя'
   // Суммы ищем среди строк записи (тексты узлов), а не в служебных числах протокола
   // (размеры окна, номера узлов): «777» как ширина экрана — не утечка.
   const strings = all.match(/"(?:[^"\\]|\\.)*"/g) || []
-  const leak = strings.filter((x) => /777/.test(x) && !/^"(style|class|d|viewBox|points|transform)=/.test(x))
+  // computedOffset — доля кадра в анимации шторки, которую Clarity пишет числом: 21/27 = 0,777…
+  const leak = strings.filter((x) => /777/.test(x.replace(/computedOffset\\?":[\d.]+/g, '')) && !/^"(style|class|d|viewBox|points|transform)=/.test(x))
   ok(leak.length === 0, 'сумм нет в записи' + (leak.length ? ': ' + leak.slice(0, 5).join(' ') : ''))
   // Распакованная запись целиком — посмотреть глазами, что уходит.
   fs.mkdirSync(CACHE, { recursive: true })
