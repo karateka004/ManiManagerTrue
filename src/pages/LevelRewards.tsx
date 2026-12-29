@@ -175,7 +175,6 @@ export function LevelRewardsScreen({ onBack }: { onBack: () => void }) {
         )
       })}
       <Roofs />
-      <div className="pth-ground" />
     </div>
   )
 }
