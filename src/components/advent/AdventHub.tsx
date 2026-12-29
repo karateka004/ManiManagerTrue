@@ -1,4 +1,4 @@
-import { useMemo, type CSSProperties } from 'react'
+import { useMemo } from 'react'
 import dayjs from 'dayjs'
 import { Flame, Gift, Snowflake } from 'lucide-react'
 import { useStore } from '../../store/transactions'
@@ -7,17 +7,17 @@ import '../../lib/dict/progress'
 import { hapticTap } from '../../lib/telegram'
 import { freezesLeft, isDoorOpen } from '../../lib/season'
 import { effectiveStreak, missedDays, streakWeek } from '../../lib/streak'
-import { TILE_RGB, TileBadge } from '../ui/Tile'
+import { TileBadge } from '../ui/Tile'
 import { TileScene } from '../rewards/TileScene'
 import { useAdventT } from './text'
 import { useSeason } from './useSeason'
 
 /**
  * В декабре на месте «Серии дня» — та же серия, но забирает её окошко дня
- * (календарь — прямо под плитками). Пока окошко ждёт, поле горит праздничным
- * красным и в углу — «Открыть»; тап — прокрутка к календарю и вспышка окошка.
- * Открыто — счёт серии и заморозки (подарок окошек 7 и 21).
- * Разметка повторяет Tile (как StreakTile): у горячего состояния своё поле.
+ * (календарь — прямо под плитками). Пока окошко ждёт, на снимке подарок и в
+ * углу — «Открыть»; тап — прокрутка к календарю и вспышка окошка. Открыто —
+ * горящая спичка серии, счёт и заморозки (подарок окошек 7 и 21).
+ * Разметка повторяет Tile (как StreakTile): у ожидания свой бейдж.
  */
 export function AdventTile({ onOpen }: { onOpen: () => void }) {
   const advent = useStore((s) => s.advent)
@@ -53,12 +53,11 @@ export function AdventTile({ onOpen }: { onOpen: () => void }) {
         onOpen()
       }}
       data-advent-tile
-      style={{ '--tile-a': waiting ? '255 255 255' : TILE_RGB.orange } as CSSProperties}
       className="press-soft relative flex min-h-[154px] w-full flex-col overflow-hidden rounded-4xl bg-surface-raised text-left shadow-soft"
     >
-      <div className={`relative h-[106px] w-full overflow-hidden ${waiting ? 'advent-hot' : 'tile-art'}`}>
-        <TileScene scene="flame" festive />
-        <div className="absolute right-2.5 top-2.5">
+      <div className="relative h-[106px] w-full overflow-hidden">
+        <TileScene scene={waiting ? 'advent' : 'flame'} />
+        <div className="absolute left-2.5 top-2.5">
           {waiting ? (
             <span className="sheen flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-extrabold text-[#a51a30] shadow-soft">
               <Gift size={12} strokeWidth={2.6} />

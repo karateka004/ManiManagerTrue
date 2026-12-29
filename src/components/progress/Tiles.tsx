@@ -15,7 +15,7 @@ import { levelsWord, useHubT } from './text'
 /** То, что продаётся за монеты: стартовое бесплатное в коллекцию не считаем. */
 const GOODS = SHOP_REWARDS.filter((r) => rewardPrice(r) > 0)
 
-export const ShopTile = memo(function ShopTile({ festive, onOpen }: { festive: boolean; onOpen: () => void }) {
+export const ShopTile = memo(function ShopTile({ onOpen }: { onOpen: () => void }) {
   const t = useT()
   const h = useHubT()
   const coins = useStore((s) => s.coins)
@@ -24,8 +24,6 @@ export const ShopTile = memo(function ShopTile({ festive, onOpen }: { festive: b
   return (
     <Tile
       scene="coins"
-      festive={festive}
-      accent="amber"
       title={t('shop.title')}
       // Всё куплено — витрины дня в Магазине уже нет, обещать скидку нельзя.
       subtitle={got === GOODS.length ? h('tile.shop_all') : h('tile.deal', { pct: DAILY_DISCOUNT_PCT })}
@@ -43,7 +41,7 @@ export const ShopTile = memo(function ShopTile({ festive, onOpen }: { festive: b
   )
 })
 
-export const PathTile = memo(function PathTile({ festive, onOpen }: { festive: boolean; onOpen: () => void }) {
+export const PathTile = memo(function PathTile({ onOpen }: { onOpen: () => void }) {
   const h = useHubT()
   const lang = useStore((s) => s.lang)
   const { level } = usePath()
@@ -51,8 +49,6 @@ export const PathTile = memo(function PathTile({ festive, onOpen }: { festive: b
   return (
     <Tile
       scene="path"
-      festive={festive}
-      accent="violet"
       title={h('tile.path')}
       subtitle={
         // Сколько наград ждёт, говорит карточка уровня — здесь того же числа не повторяем.

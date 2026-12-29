@@ -57,66 +57,11 @@
 }
 .badge-bump { animation: badge-bump 460ms var(--ease-spring); }
 
-/* ---------- Плитки «Прогресса» (ui/Tile, rewards/TileScene) ----------
-   Поле обложки — градиент цвета плитки; сцена живёт на обёртках <g>.
-   Появление (падение монет, рост пьедестала) — один раз; дальше петли
-   (блёстки, пламя) играют ~10 секунд и замирают в исходной позе.
-   Бесконечные петли SVG держали главный поток занятым на 24% при CPU ×6
-   (трансформации SVG не уходят в композитор) — батарея и рывки прокрутки на
-   слабых Android. Каждая петля начинается и кончается исходным видом, поэтому
-   остановка не дёргается. На паузе в свёрнутом Telegram, выключены на слабых
-   телефонах и при «меньше движения». */
-.tile-art { background: linear-gradient(150deg, rgb(var(--tile-a) / 0.30) 0%, rgb(var(--tile-a) / 0.07) 100%); }
-.dark .tile-art { background: linear-gradient(150deg, rgb(var(--tile-a) / 0.34) 0%, rgb(var(--tile-a) / 0.08) 100%); }
-
-.ts-drop, .ts-rise, .ts-bob, .ts-twinkle, .ts-flicker, .ts-ember {
-  transform-box: fill-box;
-  transform-origin: 50% 50%;
-}
-@keyframes ts-drop {
-  0% { transform: translateY(-30px); }
-  70% { transform: translateY(2px); }
-  100% { transform: none; }
-}
-.ts-drop { animation: ts-drop 620ms var(--ease-spring) var(--d, 0ms) backwards; }
-@keyframes ts-rise { from { transform: scaleY(0.15); } }
-.ts-rise { transform-origin: 50% 100%; animation: ts-rise 640ms var(--ease-spring) var(--d, 0ms) backwards; }
-@keyframes ts-bob {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-3px); }
-}
-.ts-bob { animation: ts-bob 3.2s ease-in-out var(--d, 0ms) 3; }
-@keyframes ts-twinkle {
-  0%, 100% { transform: none; opacity: 1; }
-  50% { transform: scale(0.7) rotate(18deg); opacity: 0.55; }
-}
-.ts-twinkle { animation: ts-twinkle 2.4s ease-in-out var(--d, 0ms) 4; }
-@keyframes ts-flicker {
-  0%, 100% { transform: scale(1, 1) skewX(0deg); }
-  25% { transform: scale(1.04, 0.95) skewX(-2deg); }
-  50% { transform: scale(0.97, 1.05) skewX(1.5deg); }
-  75% { transform: scale(1.02, 0.98) skewX(-1deg); }
-}
-.ts-flicker { transform-origin: 50% 100%; animation: ts-flicker 1.7s ease-in-out var(--d, 0ms) 6; }
-/* Искра последний раз гаснет и остаётся погасшей (forwards): возвращение
-   точки на место в конце выглядело бы как вспышка. */
-@keyframes ts-ember {
-  0% { transform: translateY(6px); opacity: 0; }
-  25% { opacity: 1; }
-  100% { transform: translateY(-24px); opacity: 0; }
-}
-.ts-ember { animation: ts-ember 2.6s ease-out var(--d, 0ms) 4 both; }
-/* Сцена после ухода с вкладки — сразу в итоговой позе (TileScene). */
-.ts-still, .ts-still * { animation: none !important; }
-.ts-still .ts-ember { opacity: 0; }
-html.anim-paused .ts-bob, html.anim-paused .ts-twinkle, html.anim-paused .ts-flicker,
-html.anim-paused .ts-ember,
-/* Скрытая вкладка (lib/panelRest): блёстки и блики ждут показа, а не играют впустую. */
-.tab-panel[data-off] .ts-bob, .tab-panel[data-off] .ts-twinkle, .tab-panel[data-off] .ts-flicker,
-.tab-panel[data-off] .ts-ember,
+/* ---------- Плитки «Прогресса» (ui/Tile, rewards/TileScene) ---------- */
+/* Целая спичка поверх горящей: день засчитан — растворяется, и та «загорается». */
+.tile-match { transition: opacity 420ms ease-out; }
+/* Скрытая вкладка (lib/panelRest): блик бейджа ждёт показа, а не играет впустую. */
 .tab-panel[data-off] .sheen::after { animation-play-state: paused; }
-html.perf-low .ts-bob, html.perf-low .ts-twinkle, html.perf-low .ts-flicker,
-html.perf-low .ts-ember { animation: none; }
 
 /* ---------- Особое задание (Прогресс): светящаяся рамка ----------
    Под карточкой крутится подложка с бегущим светом — только transform, на
@@ -181,9 +126,9 @@ html.perf-low .breathe {
 /* Меньше движения (общий список — в styles/motion.css). */
 @media (prefers-reduced-motion: reduce) {
   .breathe, .badge-land, .badge-bump,
-  .ts-drop, .ts-rise, .ts-bob, .ts-twinkle, .ts-flicker, .ts-ember,
   .quest-glow::before {
     animation: none !important;
   }
   .sheen::after { display: none; }
+  .tile-match { transition: none; }
 }

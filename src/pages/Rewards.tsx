@@ -392,13 +392,11 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
 
       {fresh ? quests : <WeekCard />}
 
-      {/* Плитки 2×2: Магазин · Рейтинг · Серия · Путь — с живыми сценами и данными. */}
+      {/* Плитки 2×2: Магазин · Рейтинг · Серия · Путь — снимок и данные. */}
       <div className="stagger mx-4 mt-4 grid grid-cols-2 gap-3">
-        <ShopTile festive={fest} onOpen={openShop} />
+        <ShopTile onOpen={openShop} />
         <Tile
           scene="podium"
-          festive={fest}
-          accent="sky"
           title={h('tile.rating')}
           subtitle={
             rank
@@ -412,8 +410,8 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
           onClick={openLeaderboard}
         />
         {/* В декабре — окошко адвента: оно засчитывает и день серии. */}
-        {sea.phase === 'live' ? <AdventTile onOpen={openAdvent} /> : <StreakTile festive={fest} />}
-        <PathTile festive={fest} onOpen={openPath} />
+        {sea.phase === 'live' ? <AdventTile onOpen={openAdvent} /> : <StreakTile />}
+        <PathTile onOpen={openPath} />
       </div>
 
       {/* Адвент-календарь: с 24 ноября (окошки закрыты) по 14 января. */}

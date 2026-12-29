@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Check, Coins } from 'lucide-react'
 import dayjs from 'dayjs'
 import { useStore } from '../../store/transactions'
@@ -14,7 +14,7 @@ import { burst, flyCoins, floatText, BRAND_FX } from '../../lib/fx'
 import { showToast } from '../../lib/toast'
 import { clarityEvent } from '../../lib/clarity'
 import { getReward, STREAK_GIFTS } from '../../lib/rewards'
-import { TILE_RGB, TileBadge } from '../ui/Tile'
+import { TileBadge } from '../ui/Tile'
 import { TileScene } from './TileScene'
 
 /**
@@ -22,14 +22,14 @@ import { TileScene } from './TileScene'
  * («Забрать +N», как до 2.16) или первая запись за сутки (lib/streakCredit) —
  * что раньше. Награда одна: второй способ в тот же день ничего не добавляет.
  *
- * Пока день не засчитан, поле обложки горит сплошным градиентом, в углу —
- * «Забрать +N». Под заголовком — длина серии и ближайший подарок (7, 14, 30-й
+ * Пока день не засчитан, спичка на снимке целая, в углу — «Забрать +N»;
+ * засчитан — она загорается. Под заголовком — длина серии и ближайший подарок (7, 14, 30-й
  * день), до «Недели» — ещё семь последних дней полосками.
  *
- * Разметка повторяет Tile вручную: у горячего состояния своё поле и свой цвет
- * сцены — протаскивать этот частный случай в общий Tile незачем.
+ * Разметка повторяет Tile вручную: у состояния «ждёт» свой бейдж и снимок —
+ * протаскивать этот частный случай в общий Tile незачем.
  */
-export function StreakTile({ festive }: { festive?: boolean }) {
+export function StreakTile() {
   const streak = useStore((s) => s.streak)
   const claimDailyStreak = useStore((s) => s.claimDailyStreak)
   const equipReward = useStore((s) => s.equipReward)
@@ -118,16 +118,11 @@ export function StreakTile({ festive }: { festive?: boolean }) {
       onClick={onClick}
       aria-disabled={done}
       data-streak-tile={done ? 'done' : 'wait'}
-      style={{ '--tile-a': done ? TILE_RGB.orange : '255 255 255' } as CSSProperties}
       className="press-soft relative flex min-h-[154px] w-full flex-col overflow-hidden rounded-4xl bg-surface-raised text-left shadow-soft"
     >
-      <div
-        className={`relative h-[106px] w-full overflow-hidden ${
-          done ? 'tile-art' : 'bg-gradient-to-br from-amber-400 to-orange-500'
-        }`}
-      >
-        <TileScene scene="flame" festive={festive} />
-        <div className="absolute right-2.5 top-2.5">
+      <div className="relative h-[106px] w-full overflow-hidden">
+        <TileScene scene="flame" unlit={!done} />
+        <div className="absolute left-2.5 top-2.5">
           {done ? (
             <TileBadge>
               <Check size={13} strokeWidth={3} className={justDone ? 'pop' : ''} />

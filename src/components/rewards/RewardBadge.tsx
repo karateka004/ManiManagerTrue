@@ -9,8 +9,7 @@ import {
   Moon, Sun, Stars, Orbit,
   type LucideProps,
 } from 'lucide-react'
-import { MAX_LEVEL } from '../../lib/levels'
-import { RARITY, type AccentPalette, type Rarity } from '../../lib/rewards'
+import { type AccentPalette, type Rarity } from '../../lib/rewards'
 
 /**
  * Значок награды: вместо буквы-заглушки и эмодзи — самостоятельный бейдж
@@ -91,7 +90,7 @@ export const HEX =
   'M24 2.6c1.6 0 3.1.4 4.5 1.2l12 6.9a9 9 0 0 1 4.5 7.8v13.8a9 9 0 0 1-4.5 7.8l-12 6.9a9 9 0 0 1-9 0l-12-6.9a9 9 0 0 1-4.5-7.8V18.5a9 9 0 0 1 4.5-7.8l12-6.9A9 9 0 0 1 24 2.6z'
 
 /** Иконка уровня 1..10 — та же система символов, что у титулов за уровень. */
-const LEVEL_ICONS: ComponentType<LucideProps>[] = [
+export const LEVEL_ICONS: ComponentType<LucideProps>[] = [
   Sprout, PiggyBank, Coins, Calculator, Briefcase,
   TrendingUp, Crown, GraduationCap, Gem, Landmark,
 ]
@@ -104,19 +103,9 @@ const RARITY_GRADIENT: Record<Rarity, [string, string]> = {
   legendary: ['#FFC24D', '#F0851B'],
 }
 
-/** Градиент по уровню: чем выше, тем «дороже» выглядит. */
-function levelRarity(level: number): Rarity {
-  if (level >= 9) return 'legendary'
-  if (level >= 6) return 'epic'
-  if (level >= 3) return 'rare'
-  return 'common'
-}
-
 interface Props {
-  /** id награды (для титулов) — определяет иконку. */
-  rewardId?: string
-  /** Уровень 1..30 — альтернатива rewardId для бейджа уровня. */
-  level?: number
+  /** id награды — определяет иконку. */
+  rewardId: string
   rarity?: Rarity
   size?: number
   /** Приглушить (заблокированная награда). */
@@ -126,26 +115,16 @@ interface Props {
    * градиентом редкости — так в магазине сразу видно, что именно покупаешь.
    */
   palette?: AccentPalette
-  /**
-   * Блик: светлая полоса один раз пробегает по жетону (герой «Прогресса»,
-   * экран нового уровня). Число — задержка, мс. Чтобы блик пробежал снова,
-   * жетон перемонтируют (key).
-   */
-  shine?: boolean | number
 }
 
-export function RewardBadge({ rewardId, level, rarity, size = 40, dim, palette, shine }: Props) {
-  // Выше 10-го значок — от 10-го, число — настоящее (свои знаки рангов — на «Пути»).
-  const lvl = level ? Math.min(Math.max(1, Math.floor(level)), MAX_LEVEL) : null
-  const Icon = rewardId ? ICON_BY_ID[rewardId] : lvl ? LEVEL_ICONS[Math.min(lvl, LEVEL_ICONS.length) - 1] : undefined
-  const finalRarity: Rarity = rarity ?? (lvl ? levelRarity(lvl) : 'common')
+export function RewardBadge({ rewardId, rarity: finalRarity = 'common', size = 40, dim, palette }: Props) {
+  const Icon = ICON_BY_ID[rewardId]
   // У палитр градиент строится из их же оттенков (400 → 700).
   const [from, to] = palette
     ? [`rgb(${palette[400]})`, `rgb(${palette[700]})`]
     : RARITY_GRADIENT[finalRarity]
-  const accent = RARITY[finalRarity].color
   // Уникальный id градиента: несколько бейджей на экране не должны мешать друг другу.
-  const gid = `bg-${rewardId ?? 'lvl' + lvl}-${finalRarity}${palette ? '-p' : ''}`
+  const gid = `bg-${rewardId}-${finalRarity}${palette ? '-p' : ''}`
 
   return (
     <div
@@ -159,18 +138,6 @@ export function RewardBadge({ rewardId, level, rarity, size = 40, dim, palette, 
             <stop offset="0%" stopColor={from} />
             <stop offset="100%" stopColor={to} />
           </linearGradient>
-          {shine !== undefined && shine !== false && (
-            <>
-              <clipPath id={gid + '-clip'}>
-                <path d={HEX} />
-              </clipPath>
-              <linearGradient id={gid + '-glint'} x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="#fff" stopOpacity="0" />
-                <stop offset="50%" stopColor="#fff" stopOpacity="0.55" />
-                <stop offset="100%" stopColor="#fff" stopOpacity="0" />
-              </linearGradient>
-            </>
-          )}
         </defs>
         {/* Скруглённый шестиугольник — форма «жетона», узнаваемая и спокойная */}
         <path d={HEX} fill={`url(#${gid})`} />
@@ -180,21 +147,6 @@ export function RewardBadge({ rewardId, level, rarity, size = 40, dim, palette, 
           fill="#fff"
           opacity="0.16"
         />
-        {/* Блик — внутри формы жетона (clipPath), прозрачный, пока не бежит:
-            при «меньше движения» его просто не видно. */}
-        {shine !== undefined && shine !== false && (
-          <g clipPath={`url(#${gid}-clip)`}>
-            <rect
-              className="badge-glint"
-              x="17"
-              y="-6"
-              width="14"
-              height="60"
-              fill={`url(#${gid}-glint)`}
-              style={typeof shine === 'number' ? { animationDelay: `${shine}ms` } : undefined}
-            />
-          </g>
-        )}
       </svg>
 
       {/* Символ поверх жетона */}
@@ -205,22 +157,6 @@ export function RewardBadge({ rewardId, level, rarity, size = 40, dim, palette, 
           <Star size={Math.round(size * 0.44)} strokeWidth={2.1} />
         )}
       </div>
-
-      {/* Номер уровня в углу — читается даже в мелком размере */}
-      {lvl != null && size >= 34 && (
-        <span
-          className="absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full border-2 text-[9px] font-extrabold tabular"
-          style={{
-            width: Math.round(size * 0.42),
-            height: Math.round(size * 0.42),
-            background: accent,
-            borderColor: 'rgb(var(--c-surface-raised))',
-            color: '#fff',
-          }}
-        >
-          {lvl}
-        </span>
-      )}
     </div>
   )
 }
