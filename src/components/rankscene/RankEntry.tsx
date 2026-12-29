@@ -222,7 +222,7 @@ export function RankEntry({ level, gains, actions, onClose }: { level: number; g
 }
 
 /** Верх и низ неба — цвета шапки и нижней полосы Telegram. */
-const EDGE: Record<SceneRank, [string, string]> = { moon: ['#070b11', '#1c3046'], sun: ['#120a04', '#4a2d0e'], stars: ['#050a18', '#1a2f66'], galaxy: ['#050409', '#2a2140'] }
+const EDGE: Record<SceneRank, [string, string]> = { moon: ['#081c26', '#1b5966'], sun: ['#2a1420', '#7f4a1d'], stars: ['#0d1540', '#23479a'], galaxy: ['#0b0a1a', '#33297a'] }
 
 /** Твоя строка: под ником — табличка с новым именем. */
 function Me({ level, metal }: { level: number; metal: string }) {

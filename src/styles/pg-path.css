@@ -3,73 +3,166 @@
    ===================================================================== */
 
 /* ---------- Небо «Пути» ----------
-   Цвет меняется от крыш к галактике. Каждый ранг красит свой отрезок между
-   двумя общими границами (--s0…--s6), поэтому швов нет при любой высоте. */
+   Шесть мест (path/Sky.tsx). У каждого своё небо (верх → низ), ближний слой его
+   нижнего края закрашен верхом следующего: места сходятся по силуэту, без швов. */
 .pth {
-  --s0: 216 210 236; --s1: 206 208 239; --s2: 220 226 242; --s3: 236 233 228; --s4: 211 224 235; --s5: 230 222 230; --s6: 247 221 194;
-  --m-galaxy: 208 203 235; --m-stars: 203 214 243; --m-sun: 248 231 196; --m-moon: 218 229 238; --m-summit: 217 225 236; --m-trail: 243 224 214;
-  --roof: 148 134 143; --roof-far: 186 170 176; --window: 255 243 214;
-  --star: rgb(92 98 150 / .5);
-  --line: rgb(20 22 20 / .24);
-  --done: rgb(176 118 20);
-  --scrim: 240 240 238; --node: 255 255 255;
+  --ga: #cfc7f4; --gb: #e3dcfb; --g1: #c1b6ef; --g2: #ab9ee2; --g3: #a9bff4;
+  --sa: #bdd0fb; --sb: #dbe5ff; --s1: #ccd0f8; --s2: #ecd5e6;
+  --ua: #ffe4c2; --ub: #ffd28c; --u1: #ffe9c6;
+  --ma: #cbe7e5; --mb: #aed8dc; --m1: #d9eef0; --m2: #eaf5fa;
+  --pa: #c9dcf3; --pb: #e4ecf9; --p1: #b3c8e6; --p2: #94aed6; --p3: #7089ba; --p4: #fff; --p5: #cfdcef;
+  --ta: #e2d2ee; --tb: #fcdcc6; --t1: #d8b2cb; --t2: #cba2c0; --t3: #96659c; --t4: #774c84;
+  --ra: #c395bb;
+  --f1: #b083ad; --f2: #9d709f; --f3: #8c6093;
+  --w1: #fbe6da; --w2: #dcb3bc; --w3: #ea8a78; --w4: #b9575f; --w5: #6f4a80; --w6: #5b3a6c; --win: #ffcf6e; --off: #b98a9f;
+  --spark: #fff; --link: #6f8fe0;
+  --line: rgb(20 22 20 / .3);
+  --done: #b87a1a;
+  --node: 255 255 255;
   position: relative;
   color: rgb(var(--c-ink));
-  background: rgb(var(--roof));
+  background: var(--w5);
   overflow-anchor: none;
 }
 .dark .pth {
-  --s0: 11 11 15; --s1: 21 20 44; --s2: 25 32 66; --s3: 42 41 54; --s4: 41 62 84; --s5: 70 68 98; --s6: 122 82 78;
-  --m-galaxy: 15 13 27; --m-stars: 18 34 78; --m-sun: 72 46 32; --m-moon: 32 50 68; --m-summit: 52 63 90; --m-trail: 92 72 92;
-  --roof: 9 12 16; --roof-far: 19 21 29; --window: 255 207 115;
-  --star: rgb(255 255 255);
-  --line: rgb(255 255 255 / .3);
-  --done: rgb(240 198 103);
-  --scrim: 13 16 22; --node: 19 26 35;
+  --ga: #0b0a1a; --gb: #281e57; --g1: #33297a; --g2: #241c5a; --g3: #101a4c;
+  --sa: #15215f; --sb: #23479a; --s1: #37408f; --s2: #4c3468;
+  --ua: #4a2430; --ub: #7f4a1d; --u1: #9c6236;
+  --ma: #0d2d37; --mb: #1b5966; --m1: #2b7181; --m2: #235a75;
+  --pa: #17365f; --pb: #42639a; --p1: #3a5a91; --p2: #5e79b0; --p3: #3a4d83; --p4: #eaf0f8; --p5: #aebfdc;
+  --ta: #39245f; --tb: #864f77; --t1: #6b4684; --t2: #5a3976; --t3: #35205a; --t4: #251543;
+  --ra: #432a6b;
+  --f1: #573a7d; --f2: #452c68; --f3: #35205a;
+  --w1: #a57aa0; --w2: #6f4b7e; --w3: #d9776a; --w4: #8c3f56; --w5: #1b1032; --w6: #120a24; --win: #ffd27a; --off: #6f4b7e;
+  --spark: #fff3d3; --link: #8fb0f5;
+  --line: rgb(255 255 255 / .34);
+  --done: #f0c667;
+  --node: 19 26 35;
 }
-.pth-rank { position: relative; overflow: hidden; padding: 10px 16px; background: linear-gradient(rgb(var(--from)), rgb(var(--mid)) 50%, rgb(var(--to))); }
-.pth-rank[data-v='galaxy'] { --from: var(--s0); --mid: var(--m-galaxy); --to: var(--s1); padding-top: 104px; }
-.pth-rank[data-v='stars'] { --from: var(--s1); --mid: var(--m-stars); --to: var(--s2); }
-.pth-rank[data-v='sun'] { --from: var(--s2); --mid: var(--m-sun); --to: var(--s3); }
-.pth-rank[data-v='moon'] { --from: var(--s3); --mid: var(--m-moon); --to: var(--s4); }
-.pth-rank[data-v='summit'] { --from: var(--s4); --mid: var(--m-summit); --to: var(--s5); }
-.pth-rank[data-v='trail'] { --from: var(--s5); --mid: var(--m-trail); --to: var(--s6); }
-.pth-rank.is-far { min-height: 186px; }
+.pth-rank { --pad: 58px; position: relative; overflow: hidden; margin-top: -1px; padding: 14px 16px var(--pad); background: linear-gradient(var(--from), var(--to)); }
+.pth-rank[data-v='galaxy'] { --from: var(--ga); --to: var(--gb); }
+.pth-rank[data-v='stars'] { --from: var(--sa); --to: var(--sb); }
+.pth-rank[data-v='sun'] { --from: var(--ua); --to: var(--ub); }
+.pth-rank[data-v='moon'] { --from: var(--ma); --to: var(--mb); }
+.pth-rank[data-v='summit'] { --from: var(--pa); --to: var(--pb); }
+.pth-rank[data-v='trail'] { --from: var(--ta); --to: var(--tb); }
+.pth-rank.is-far { min-height: 282px; }
+/* Светило стоит над строками, справа от имени: ни подписей, ни табличек не касается.
+   В раскрытом месте справа от имени кнопка — ему нужно ещё столько же неба. */
+.pth-rank:is([data-v='moon'], [data-v='sun'], [data-v='stars']) { padding-top: 62px; }
+.pth-rank:is([data-v='moon'], [data-v='sun'], [data-v='stars']):not(.is-far) { padding-top: 128px; }
+.pth-rank[data-v='galaxy'] { padding-top: 146px; }
+.pth-rank[data-v='galaxy']:not(.is-far) { padding-top: 214px; }
+.pth-rank[data-v].is-short { padding-top: 14px; }
+/* Вершине нужно место под последней строкой: там кнопка. */
+.pth-rank[data-v='summit'] { --pad: 112px; }
+.pth-rank[data-v='summit'].is-far { --pad: 92px; }
+.pth-rank[data-v].is-short { --pad: 36px; }
 .pth-rank > :not(.pth-back) { position: relative; z-index: 1; }
+/* Дорога: впереди — пунктир одной линией на всё место, пройденная часть закрашена (.pth-lane, низ места — ::after). */
+.pth-rank::before { content: ''; position: absolute; z-index: 1; left: 35px; top: 0; bottom: 0; width: 2px; background: repeating-linear-gradient(var(--line) 0 5px, transparent 5px 11px); }
+.pth-rank[data-v='galaxy']::before { top: 154px; }
+.pth-rank[data-v='galaxy']:not(.is-far)::before { top: 222px; }
+.pth-rank:not(.is-far)::after { content: ''; position: absolute; z-index: 1; left: 34.5px; bottom: 0; width: 3px; height: var(--pad); background: var(--done); }
 
-/* Шапка остаётся на месте: экран открывается посередине пути. */
+/* Шапка остаётся на месте: экран открывается посередине пути. Сплошная — строки уходят под неё целиком. */
 .pth-top { position: sticky; top: 0; z-index: 5; height: 0; }
-.pth-top > div { padding-bottom: 24px; background: linear-gradient(rgb(var(--scrim)) calc(100% - 25px), rgb(var(--scrim) / 0)); pointer-events: none; }
-.pth-top > div > * { pointer-events: auto; }
+.pth-top > div { padding-bottom: 12px; background: rgb(var(--c-surface)); box-shadow: 0 1px 0 var(--hairline); }
 
 .pth-back { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
-.pth-back > * { position: absolute; }
-.pth-stars { inset: -30px 0; width: 100%; height: calc(100% + 60px); color: var(--star); }
-.pth-moon { right: -92px; top: 34px; opacity: .5; }
-.is-far .pth-moon { right: -72px; top: 14px; transform: scale(.76); transform-origin: 50% 0; }
-.pth-sun { right: -62px; top: 50%; margin-top: -78px; }
-.pth-sun::before { content: ''; position: absolute; inset: -16px -100px -16px -120px; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 178 72 / .5), rgb(255 178 72 / 0)); }
-.pth-figure { right: 10px; top: 16px; width: 112px; color: rgb(64 86 160); }
-.dark .pth-figure { color: #cfe0ff; }
-.pth-swirl { right: -58px; bottom: 74px; width: 236px; height: 88px; border-radius: 50%; transform: rotate(-20deg); background: radial-gradient(closest-side, rgb(255 236 190 / .95), rgb(233 180 92 / .55) 14%, rgb(122 91 208 / .4) 46%, rgb(80 60 170 / 0)); }
-/* Пройденный свёрнут в полоску: светило в неё не помещается, знаков рангов достаточно. */
-.is-short :is(.pth-moon, .pth-sun, .pth-figure, .pth-swirl) { display: none; }
-/* Раскрытый пройденный: справа кнопки, рисунок им уступает. */
-.is-past :is(.pth-moon, .pth-sun, .pth-figure, .pth-swirl) { opacity: .28; }
-.pth-peaks { inset: auto 0 0; width: 100%; height: 118px; fill: rgb(120 128 156 / .3); -webkit-mask-image: linear-gradient(#000 45%, transparent 96%); mask-image: linear-gradient(#000 45%, transparent 96%); }
-.dark .pth-peaks { fill: rgb(16 22 36 / .42); }
-.pth-peaks .pth-snow { fill: rgb(255 255 255 / .5); }
-.dark .pth-peaks .pth-snow { fill: rgb(214 226 244 / .3); }
-.pth-roofs { display: block; width: 100%; height: 150px; margin-bottom: -1px; background: rgb(var(--s6)); fill: rgb(var(--roof)); }
-.pth-roof-far { fill: rgb(var(--roof-far)); }
-.pth-window { fill: rgb(var(--window)); }
-.pth-ground { height: 112px; }
+.pth-l { position: absolute; left: 0; top: 0; overflow: visible; }
+.pth-land { position: absolute; right: 0; bottom: 0; width: 390px; height: 120px; }
+/* Звёзды — плиткой: узлов в DOM нет. Они у краёв: рядом с текстом точка читалась бы опечаткой. */
+.pth-stars { position: absolute; inset: 0; opacity: .8; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='390' height='260' fill='%23fff'%3E%3Cpath fill-opacity='.7' d='M21 34h1.5v1.5h-1.5zM306 12h1.5v1.5h-1.5zM356 78h1.5v1.5h-1.5zM318 96h1.5v1.5h-1.5zM376 112h1.5v1.5h-1.5zM52 118h1.5v1.5h-1.5zM12 171h1.5v1.5h-1.5zM362 171h1.5v1.5h-1.5zM24 226h1.5v1.5h-1.5zM372 240h1.5v1.5h-1.5zM54 64h1.5v1.5h-1.5zM384 20h1.5v1.5h-1.5zM310 150h1.5v1.5h-1.5z'/%3E%3C/svg%3E") 100% 0 / 390px 260px; }
+.pth-blink { bottom: auto; height: 260px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='390' height='260' fill='%23fff'%3E%3Cpath d='M366 68h2.2v2.2h-2.2zM326 132h2.2v2.2h-2.2zM9 96h2.2v2.2h-2.2zM380 12h2.2v2.2h-2.2zM50 200h2.2v2.2h-2.2z'/%3E%3C/svg%3E"); }
+/* На узком экране светило сдвигается за край: имени нужна ширина. */
+.pth-lum { position: absolute; inset: 0; right: min(0px, (100vw - 390px) / 2); transform-origin: 100% 0; }
+.pth-lum > .pth-l { left: auto; right: 0; }
+[data-v='galaxy'] .pth-lum { transform: scale(.9); }
+[data-v='sun'] .pth-lum { transform: scale(.72); }
+[data-v='moon'] .pth-lum { transform: scale(.8); }
+.pth-lum > .pth-planet { right: -13px; top: 110px; }
+.pth-lum > .pth-figure { right: 4px; top: 10px; }
+.pth-lum > .pth-star { right: 8px; top: 72px; width: 52px; height: 52px; }
+.pth-lum > .pth-comet { right: 24px; top: 30px; }
+.pth-lum > .pth-sun { right: 7px; top: -4px; }
+.pth-lum > .pth-moon { right: -5px; top: -17px; }
+/* Пройденный свёрнут в полоску: светило в неё не помещается, край места — мельче, ниже строк, и стоит. */
+.is-short :is(.pth-lum, .pth-walk, .pth-flag, .pth-pole) { display: none; }
+.is-short .pth-land, .is-short + .pth-town > .pth-tail { transform: translateX(-60px) scale(.42); transform-origin: 100% 100%; }
+.is-short + .pth-town > .pth-tail { transform-origin: 100% 0; }
+.pth-town { position: relative; inset: auto; height: 262px; margin-top: -1px; overflow: hidden; background: var(--ra); }
+.pth-town > .pth-tail { left: auto; right: 0; }
+/* Дорога доходит до конька крыши. */
+.pth-town::after { content: ''; position: absolute; left: 34.5px; top: 0; width: 3px; height: 42px; background: var(--done); }
+
+/* Движение мест: тихое, на композиторе и только пока место на экране (`data-on`). */
+.pth-drift { animation: pth-drift 26s ease-in-out infinite; }
+.pth-back2 { animation-direction: reverse; animation-duration: 34s; }
+@keyframes pth-drift { 0%, 100% { transform: translate3d(-9px, 0, 0); } 50% { transform: translate3d(13px, 0, 0); } }
+.pth-spin { animation: pth-spin 80s linear infinite; }
+@keyframes pth-spin { to { transform: rotate(360deg); } }
+.pth-blink { animation: pth-blink 11s ease-in-out infinite; }
+@keyframes pth-blink { 0%, 100% { opacity: .35; } 28% { opacity: 1; } 52% { opacity: .45; } 78% { opacity: .9; } }
+.pth-lit { animation: pth-lit 10s ease-in-out infinite; }
+.pth-later { animation-delay: -5s; }
+@keyframes pth-lit { 0%, 60%, 100% { opacity: 0; } 24%, 36% { opacity: 1; } }
+.pth-comet { opacity: 0; animation: pth-comet 13s linear 3s infinite; }
+@keyframes pth-comet { 0% { transform: translate3d(70px, -26px, 0); opacity: 0; } 1.5% { opacity: 1; } 7% { transform: translate3d(-190px, 71px, 0); opacity: 0; } 100% { transform: translate3d(-190px, 71px, 0); opacity: 0; } }
+.pth-orbit { transform-origin: 100px 68px; transform: translate3d(60.2px, -2.5px, 0) scale(1.16); animation: pth-orbit 14s linear infinite; }
+@keyframes pth-orbit {
+  0% { transform: translate3d(78.0px, -25.3px, 0) scale(1.00); opacity: 1; }
+  6.25% { transform: translate3d(74.8px, -15.0px, 0) scale(1.08); opacity: 1; }
+  12.5% { transform: translate3d(60.2px, -2.5px, 0) scale(1.16); opacity: 1; }
+  18.75% { transform: translate3d(36.4px, 10.5px, 0) scale(1.20); opacity: 1; }
+  25% { transform: translate3d(7.1px, 21.9px, 0) scale(1.22); opacity: 1; }
+  31.25% { transform: translate3d(-23.3px, 29.9px, 0) scale(1.20); opacity: 1; }
+  37.5% { transform: translate3d(-50.1px, 33.4px, 0) scale(1.16); opacity: 1; }
+  43.75% { transform: translate3d(-69.3px, 31.8px, 0) scale(1.08); opacity: 1; }
+  50% { transform: translate3d(-78.0px, 25.3px, 0) scale(1.00); opacity: 1; }
+  56.25% { transform: translate3d(-74.8px, 15.0px, 0) scale(0.92); opacity: 1; }
+  62.5% { transform: translate3d(-60.2px, 2.5px, 0) scale(0.84); opacity: 1; }
+  68.75% { transform: translate3d(-36.4px, -10.5px, 0) scale(0.80); opacity: 0; }
+  75% { transform: translate3d(-7.1px, -21.9px, 0) scale(0.78); opacity: 0; }
+  81.25% { transform: translate3d(23.3px, -29.9px, 0) scale(0.80); opacity: 0; }
+  87.5% { transform: translate3d(50.1px, -33.4px, 0) scale(0.84); opacity: 1; }
+  93.75% { transform: translate3d(69.3px, -31.8px, 0) scale(0.92); opacity: 1; }
+  100% { transform: translate3d(78.0px, -25.3px, 0) scale(1.00); opacity: 1; }
+}
+/* Флаг на вершине: полотнище держится за древко. */
+.pth-flag { transform-origin: 322px -10px; animation: pth-flag 6.5s ease-in-out infinite; }
+@keyframes pth-flag { 0%, 100% { transform: scaleX(1); } 14% { transform: scaleX(.8) skewY(7deg); } 30% { transform: scaleX(1) skewY(-5deg); } 52% { transform: scaleX(.86) skewY(5deg); } 74% { transform: scaleX(1.05) skewY(-3deg); } }
+/* Огонёк идёт по дороге к горам. */
+.pth-walk { animation: pth-walk 15s linear infinite; }
+@keyframes pth-walk {
+  0% { transform: translate3d(-24px, 60px, 0); opacity: 0; }
+  10% { opacity: 1; }
+  30% { transform: translate3d(24px, 14px, 0); }
+  42% { transform: translate3d(28px, 2px, 0) scale(.95); }
+  56% { transform: translate3d(-10px, -18px, 0) scale(.82); }
+  64% { transform: translate3d(-4px, -28px, 0) scale(.72); }
+  78% { transform: translate3d(54px, -41px, 0) scale(.6); }
+  88% { transform: translate3d(66px, -53px, 0) scale(.5); opacity: 1; }
+  93%, 100% { transform: translate3d(50px, -60px, 0) scale(.45); opacity: 0; }
+}
+/* Окна загораются по очереди. */
+.pth-win { animation: pth-win 14s linear infinite; }
+.pth-win1 { animation-delay: -4.7s; }
+.pth-win2 { animation-delay: -9.3s; }
+@keyframes pth-win { 0%, 58%, 100% { opacity: 1; } 61%, 92% { opacity: .12; } 95% { opacity: 1; } }
+.pth-smoke { transform-origin: 123px 50px; animation: pth-smoke 8s ease-out infinite; }
+@keyframes pth-smoke { 0% { transform: translate3d(0, 10px, 0) scale(.4); opacity: 0; } 22% { opacity: .9; } 80%, 100% { transform: translate3d(12px, -30px, 0) scale(1.35); opacity: 0; } }
+.pth-back:not([data-on]) .pth-l,
+.pth-back:not([data-on]) .pth-blink,
+.is-short .pth-l,
+html.anim-paused .pth-back *,
+.tab-panel[data-off] .pth-back * { animation-play-state: paused; }
+html.perf-low .pth-back * { animation: none; }
 
 /* ---------- Дорога и ступени ---------- */
 .pth-lane { position: relative; display: grid; width: 40px; flex: none; align-self: stretch; place-items: center; }
-/* Линия длиннее строки на поля ранга: между рангами она не рвётся. */
-.pth-lane::before { content: ''; position: absolute; left: 50%; top: -11px; bottom: -11px; width: 2px; margin-left: -1px; background: repeating-linear-gradient(var(--line) 0 5px, transparent 5px 11px); }
-.pth-lane.is-done::before { width: 3px; margin-left: -1.5px; background: var(--done); }
+/* Линия длиннее строки: между строками и рангами она не рвётся. */
+.pth-lane.is-done::before { content: ''; position: absolute; left: 50%; top: -15px; bottom: -11px; width: 3px; margin-left: -1.5px; background: var(--done); }
 .pth-node { position: relative; display: block; border-radius: 50%; }
 .pth-num { display: grid; min-width: 32px; height: 32px; place-items: center; border-radius: 99px; background: rgb(var(--node)); box-shadow: inset 0 0 0 1.5px var(--line); font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .is-next .pth-num { min-width: 40px; height: 40px; background: rgb(var(--c-ink)); color: rgb(var(--c-surface)); font-size: 16px; font-weight: 800; box-shadow: none; }
@@ -86,20 +179,21 @@
 .pth .is-next .pth-title { min-width: 200px; min-height: 50px; font-size: 18px; font-weight: 800; }
 .pth-kicker { margin-bottom: 5px; font-size: 13px; font-weight: 700; line-height: 1.35; }
 .pth-sub { font-size: 13px; line-height: 1.4; color: rgb(var(--c-ink) / .74); }
+/* На тёмных местах подпись ярче: у горизонта небо светлеет. */
+.dark .pth-sub { color: rgb(var(--c-ink) / .88); }
 .is-next .pth-line { margin-top: 6px; }
 .is-next .pth-body { padding-bottom: 16px; }
 .pth-rest { margin-top: -6px; padding-bottom: 8px; }
 .pth-rest > .pth-sub { max-width: 230px; }
-.pth-end { padding: 6px 0 22px 52px; }
+.pth-end { max-width: 320px; padding: 6px 0 22px 52px; }
 
 .pth-head { min-height: 58px; padding-right: 4px; }
 .pth-head-hit { position: absolute; inset: 0; border-radius: 16px; }
 .pth-head-hit:active { background: rgb(var(--c-ink) / .06); }
 .pth-more { display: inline-block; margin: -1px 0 0 5px; vertical-align: middle; opacity: .65; }
-.pth-stack { display: flex; flex: none; }
-.pth-stack > * { margin-left: -9px; }
+.pth-stack { display: flex; flex: none; gap: 5px; }
 /* Поверх кнопки-ранга (.pth-head-hit), цвет — от неба: кнопка катсцены сама белая. */
-.pth .pth-again { position: relative; min-height: 44px; max-width: 48%; color: rgb(var(--c-ink) / .78); text-align: left; }
+.pth .pth-again { position: relative; min-height: 44px; max-width: 48%; color: rgb(var(--c-ink) / .78); text-align: left; text-wrap: balance; }
 .pth-good { color: rgb(var(--brand-700)); }
 .dark .pth-good { color: rgb(var(--brand-300)); }
 
@@ -120,8 +214,6 @@
 .dark .pth-you { background: rgb(15 19 25); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .13), 0 14px 40px rgb(0 0 0 / .4); }
 .pth-you-head { padding-left: 52px; min-height: 36px; }
 .pth-coin { position: absolute; left: -2px; top: -22px; width: 52px; height: 52px; }
-.pth-coin > img { position: absolute; left: 8px; top: 8px; }
-.pth-coin > svg { position: absolute; inset: 0; }
 .pth-coin circle.pth-coin-off { fill: rgb(var(--c-surface-raised)); stroke: rgb(220 214 200); }
 .dark .pth-coin circle.pth-coin-off { fill: rgb(15 19 25); stroke: rgb(62 66 72); }
 .pth-coin-on { stroke: rgb(214 150 32); }
@@ -138,72 +230,56 @@
 @media (prefers-reduced-motion: no-preference) {
   .pth-coin { animation: pth-toss 620ms var(--ease-out) 60ms backwards; }
   .pth-swap { animation: pth-swap 260ms var(--ease-out); }
-  /* Звёзды дальше таблички — отстают от прокрутки. Ведёт её сам браузер, без кода. */
-  @supports (animation-timeline: view()) {
-    .pth-stars { animation: pth-far linear both; animation-timeline: view(); }
-  }
 }
-.tab-panel[data-off] .pth-stars, html.perf-low .pth-stars { animation: none; }
 @keyframes pth-toss { from { transform: translate3d(0, 56px, 0); } }
 @keyframes pth-swap { from { transform: scale(.94); opacity: .3; } }
-@keyframes pth-far { from { transform: translate3d(0, -30px, 0); } to { transform: translate3d(0, 30px, 0); } }
 
 .pth-gold { color: #8a5b06; }
-.dark .pth-gold, .pth-velvet .pth-gold { color: #f0c667; }
-
-/* ---------- Бархат рангов ---------- */
-.pth-velvet {
-  color: #fff;
-  background-image: radial-gradient(80% 90% at 50% -10%, rgb(255 255 255 / .1), transparent 70%), linear-gradient(170deg, rgb(var(--v1)), rgb(var(--v2)));
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07), inset 0 1px 0 rgb(255 255 255 / .1);
-}
-[data-v='trail'], .pth-v-trail { --v1: 44 48 54; --v2: 24 26 30; }
-[data-v='summit'], .pth-v-summit { --v1: 38 38 62; --v2: 21 20 34; }
-[data-v='moon'], .pth-v-moon { --v1: 46 58 70; --v2: 22 28 35; }
-[data-v='sun'], .pth-v-sun { --v1: 70 45 16; --v2: 34 21 8; }
-[data-v='stars'], .pth-v-stars { --v1: 26 46 96; --v2: 11 20 46; }
-[data-v='galaxy'], .pth-v-galaxy { --v1: 40 34 56; --v2: 13 11 19; }
+:is(.dark, .lvl, .rs) .pth-gold { color: #f0c667; }
 
 /* Табличка без текста — в строке дороги имя титула написано рядом. Два класса: сильнее .plq. */
 .plq.pth-plq { width: 48px; min-height: 30px; flex: none; padding: 0; }
 
-/* ---------- Новый уровень ---------- */
-/* Кнопки праздника — у нижнего края и на низком экране: не под прокруткой. */
-.pth-foot { position: sticky; bottom: 0; z-index: 2; width: calc(100% + 40px); margin: auto -20px 0; padding: 0 20px calc(var(--safe-bottom, 0px) + 20px); background: linear-gradient(transparent, rgb(var(--v2)) 26px); }
-.pth-stitch {
-  width: 24px; flex: none;
-  background: repeating-linear-gradient(rgb(255 255 255 / .8) 0 8px, transparent 8px 13px) center / 2.6px 100% no-repeat rgb(0 0 0 / .3);
-  transform-origin: 50% 0;
+/* ---------- Новый уровень ----------
+   Лист — плакат места: --a верх неба, --b у горизонта, --f земля под наградами.
+   Лучи — из середины знака, к горизонту их закрывает небо. */
+.lvl { color: #fff; background: repeating-conic-gradient(from -5.625deg at 50% 79px, rgb(255 255 255 / .055) 0 11.25deg, transparent 0 22.5deg) var(--a); }
+.lvl-trail { --a: #39245f; --b: #925a7d; --f: #432a6b; }
+.lvl-summit { --a: #17365f; --b: #45679e; --f: #39245f; }
+.lvl-moon { --a: #0d2d37; --b: #1b5966; --f: #17365f; }
+.lvl-sun { --a: #4a2430; --b: #7f4a1d; --f: #45202a; }
+.lvl-stars { --a: #15215f; --b: #23479a; --f: #121a4e; }
+.lvl-galaxy { --a: #0b0a1a; --b: #281e57; --f: #15215f; }
+/* Хвост листа под краем экрана (BottomSheet). */
+.lvl[aria-hidden] { background: var(--f); }
+.lvl > div:first-child > div { background: rgb(255 255 255 / .3); }
+.lvl-sky { background: linear-gradient(transparent, var(--b)); }
+.lvl-land { height: 84px; margin: 14px -1.25rem 0; overflow: hidden; }
+.lvl-land .pth { background: none; }
+.lvl-land :is(.pth-lum, .pth-stars) { display: none; }
+.lvl-land .pth-land { --ma: var(--f); --ua: var(--f); transform: scale(.7); transform-origin: 100% 100%; }
+/* Тень вниз закрашивает отступ листа под кнопками. */
+.lvl-field { position: relative; margin-top: -1px; background: var(--f); box-shadow: 0 90px 0 var(--f); }
+/* Черту над первой наградой заменяет край земли. */
+.lvl-field .border-t { border-top-width: 0; }
+@media (max-height: 640px) {
+  .lvl-land { height: 60px; margin-top: 6px; }
+  .lvl-land .pth-land { transform: scale(.55); }
 }
-.pth-glow { position: absolute; left: 50%; top: 50%; width: 380px; height: 380px; margin: -190px 0 0 -190px; border-radius: 50%; background: radial-gradient(closest-side, rgb(var(--glow, 220 232 242) / .3), transparent); pointer-events: none; }
-[data-v='sun'], .pth-v-sun { --glow: 255 196 92; }
-[data-v='stars'], .pth-v-stars { --glow: 110 162 242; }
-[data-v='galaxy'], .pth-v-galaxy { --glow: 240 181 74; }
-/* Хвост листа под краем экрана (BottomSheet) — нижний цвет бархата, без второго градиента. */
-.pth-sheet[aria-hidden] { background: rgb(var(--v2)); box-shadow: none; }
-.pth-sheet > div:first-child > div { background: rgb(255 255 255 / .3); }
-@keyframes pth-drop { from { transform: translate3d(0, -46px, 0) scale(1.25); opacity: 0; } }
-@keyframes pth-grow { from { transform: scaleY(0); } }
-.pth-drop { animation: pth-drop 620ms cubic-bezier(.16, 1, .3, 1) 260ms backwards; }
-.pth-grow { animation: pth-grow 420ms cubic-bezier(.16, 1, .3, 1) backwards; }
 
 @media (max-width: 359px) {
   .pth-rank { padding-inline: 12px; }
   .pth-step, .pth-head, .pth-rest { gap: 9px; }
   .pth-lane { width: 38px; }
+  .pth-rank::before { left: 30px; }
+  .pth-rank:not(.is-far)::after { left: 29.5px; }
+  .pth-town::after { left: 29.5px; }
+  .pth-town > .pth-l { left: -5px; }
   .pth .is-next .pth-title { min-width: 0; font-size: 17px; }
   .pth .pth-title { min-width: 0; padding-inline: 10px; font-size: 14px; }
-  .pth-stack > * { margin-left: -14px; }
+  .pth-stack { gap: 2px; }
   .pth-you { padding-inline: 12px; }
 }
-/* Низкий экран и альбомная: стежки короче — кнопки остаются на экране. */
-@media (max-height: 700px) {
-  .pth-stitch { max-height: 26px; }
-}
-/* Альбомная: прилипшая кнопка закрыла бы сам знак и имя. */
-@media (max-height: 480px) {
-  .pth-foot { position: static; background: none; }
-}
 @media (prefers-reduced-motion: reduce) {
-  .pth-drop, .pth-grow { animation: none; }
+  .pth-back * { animation: none; }
 }

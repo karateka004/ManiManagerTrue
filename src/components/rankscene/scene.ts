@@ -33,7 +33,7 @@ export interface Scene {
   destroy: () => void
 }
 
-const TINT: Record<SceneRank, string> = { moon: '#DCE8F2', sun: '#FFD061', stars: '#9CC3FF', galaxy: '#F6C863' }
+const TINT: Record<SceneRank, string> = { moon: '#A9DFE2', sun: '#FFD56E', stars: '#8FBDFF', galaxy: '#F6C869' }
 
 function layer(parent: Element, w: number, h: number, x: number, y: number, paint: art.Painter | null, css = '', dpr = 2): HTMLElement {
   const el = document.createElement(paint ? 'canvas' : 'div')
@@ -59,7 +59,7 @@ export function paintSky(root: HTMLElement): HTMLElement {
   const world = root.querySelector('.rs-world')!
   const w = root.clientWidth
   const h = root.clientHeight
-  return layer(world, w, h * 1.14, 0, 0, art.stars(2, 180, 1.7), 'opacity:.42')
+  return layer(world, w, h * 1.14, 0, 0, art.stars(2, 120, 1.8), 'opacity:.42')
 }
 
 export function startScene({ rank, root, onReady, onPlay, onSettled, onDone }: SceneOptions): Scene {
@@ -119,7 +119,7 @@ export function startScene({ rank, root, onReady, onPlay, onSettled, onDone }: S
       }
 
   /** Затемнение поверх всего: начало сцены и склейка при пропуске. */
-  const veil = (ms: number) => L(front, W, H, 0, 0, null, 'background:#05080c;opacity:0').animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-out', fill: 'backwards' })
+  const veil = (ms: number) => L(front, W, H, 0, 0, null, 'background:#0B0A1A;opacity:0').animate([{ opacity: 1 }, { opacity: 0 }], { duration: ms, easing: 'ease-out', fill: 'backwards' })
 
   /** Общий финал: число впечатано, знак садится на место, появляется итог. */
   const finale = (t: Timeline, at: number, path: Key[]) => {
@@ -152,15 +152,12 @@ export function startScene({ rank, root, onReady, onPlay, onSettled, onDone }: S
     const purse = small ? 84 : 142
     const w = Math.max(W, 390)
     const x = (W - w) / 2
-    old.style.background = 'linear-gradient(#0b121b,#16232f 30%,#33404f 46%,#7d625c 58%,#d4935f 66%)'
-    const far = L(world, W * 1.1, H * 0.5, -W * 0.05, H * 0.51, art.roofs({ seed: 4, top: 70, jitter: 26, width: [22, 48], wall: ['#3d4555', '#2a3240'], rim: 'rgb(255 205 160/.16)', lit: 0.1, win: 3 }))
+    old.style.background = 'linear-gradient(#1f1445,#3f2a70 34%,#82507f 52%,#e09a7c 68%)'
+    const far = L(world, W * 1.1, H * 0.5, -W * 0.05, H * 0.51, art.roofs({ seed: 4, top: 66, jitter: 22, width: [18, 26], tones: ['#8A5C92', '#764C84', '#67407A', '#67407A'], lit: 0.2, win: 3.5 }))
     await breath()
-    const mid = L(world, W * 1.15, H * 0.5, -W * 0.08, H * 0.57, art.roofs({ seed: 11, top: 90, jitter: 34, width: [44, 86], wall: ['#1f2937', '#121922'], rim: 'rgb(190 210 235/.16)', lit: 0.34, win: 6 }))
+    const mid = L(world, W * 1.15, H * 0.5, -W * 0.08, H * 0.57, art.roofs({ seed: 11, top: 92, jitter: 26, width: [36, 46], tones: ['#A57AA0', '#6F4B7E', '#8C3F56', '#D9776A'], lit: 0.4, win: 7 }))
     await breath()
-    const near = L(world, W * 1.2, H * 0.4, -W * 0.1, H * 0.66, (c, a, b) => {
-      art.roofs({ seed: 31, top: 110, jitter: 30, width: [96, 150], wall: ['#0f151d', '#06090d'], rim: 'rgb(170 195 225/.2)', lit: 0.3, win: 11 })(c, a, b)
-      art.cat(...art.CAT)(c, a, b)
-    })
+    const near = L(world, W * 1.2, H * 0.4, -W * 0.1, H * 0.66, art.roofs({ seed: 31, top: 104, jitter: 24, width: [74, 92], tones: ['#3A2560', '#271745', '#1B1032', '#4C3177'], lit: 0.36, win: 12, cat: ['#120A24', '#33204F'] }))
     await breath()
     const back = L(world, w, 240, x, H - purse - 38, art.purseBack)
     const face = L(front, w, 240, x, H - purse + 2, art.purseFront)
@@ -168,7 +165,7 @@ export function startScene({ rank, root, onReady, onPlay, onSettled, onDone }: S
     const coin = L(body, S, S, 0, 0, null)
     const dip = L(coin, S, S, 0, 0, null)
     const spin = L(dip, S, S, 0, 0, null, 'transform-style:preserve-3d')
-    for (let z = -3; z <= 3; z++) layer(spin, S, S, 0, 0, null, `border-radius:50%;background:${z % 2 ? '#a96a10' : '#d79a2c'};transform:translateZ(${z * 1.3}px)`)
+    for (let z = -3; z <= 3; z++) layer(spin, S, S, 0, 0, null, `border-radius:50%;background:${z % 2 ? '#A9651B' : '#E09A33'};transform:translateZ(${z * 1.3}px)`)
     const lit = 'backface-visibility:hidden;-webkit-backface-visibility:hidden;'
     layer(spin, S, S, 0, 0, art.coinFace, `${lit}transform:translateZ(5.2px)`, 3)
     const tail = layer(spin, S, S, 0, 0, null, `${lit}transform:rotateX(180deg) translateZ(5.2px)`)
@@ -215,9 +212,9 @@ export function startScene({ rank, root, onReady, onPlay, onSettled, onDone }: S
     const rush = L(front, W, H * 1.6, 0, 0, art.clouds(9, 5, W * 0.24), 'visibility:hidden', 1)
     await breath()
     const wind = L(world, W, H * 1.6, 0, 0, art.streaks, 'visibility:hidden', 1)
-    const haze = L(front, W, H, 0, 0, null, 'background:linear-gradient(#c9d6e3,#9fb1c4);opacity:0')
+    const haze = L(front, W, H, 0, 0, null, 'background:linear-gradient(#DDF0F2,#8FBFCB);opacity:0')
     const rope = L(world, 3, H * 1.1, W / 2 - 1.5, cy, null, 'overflow:hidden;opacity:0')
-    const thread = layer(rope, 3, H * 2.2, 0, -H * 1.1, null, 'background:repeating-linear-gradient(rgb(var(--brand-300)) 0 9px,transparent 9px 16px);border-radius:2px')
+    const thread = layer(rope, 3, H * 2.2, 0, -H * 1.1, null, 'background:repeating-linear-gradient(#FFD27A 0 9px,transparent 9px 16px);border-radius:2px')
     if (gone) return
 
     let tossed = false
@@ -299,21 +296,23 @@ export function startScene({ rank, root, onReady, onPlay, onSettled, onDone }: S
     const crown = L(body, c, c, o, o, art.corona, 'opacity:0', 1.5)
     body.prepend(crown)
     await breath()
-    const disc = L(body, S * 0.93, S * 0.93, S * 0.035, S * 0.035, null, 'border-radius:50%;background:radial-gradient(circle at 34% 30%,#121a24,#040609 70%);opacity:0')
+    const disc = L(body, S * 0.93, S * 0.93, S * 0.035, S * 0.035, null, 'border-radius:50%;background:radial-gradient(circle at 36% 38%,#33203A 0 56%,#1E1226 56.6%);opacity:0')
     const f = S * 1.9
     const spark = L(body, f, f, S * 0.82 - f / 2, S * 0.165 - f / 2, art.flare, 'opacity:0', 1.5)
-    const flash = L(world, W, H, 0, 0, null, 'background:radial-gradient(circle at 60% 34%,#fffaf0,#ffd691 45%,#d8862c);opacity:0')
+    // Первый луч разрастается в сплошной свет, а тот собирается в диск нового солнца.
+    const light = L(world, 600, 600, W / 2 - 300, H * 0.37 - 300, null, 'border-radius:50%;background:#FFD56E;opacity:0')
+    const cover = Math.hypot(W / 2, H * 0.63) / 296
     if (gone) return
     const y = Y(H * 0.37)
     const t = (tl = new Timeline(2350 + FINALE))
     t.go($('.rs-prev'), [[0, { o: 1 }], [1000, { o: 1 }], [1001, { o: 0 }]])
-    t.go(disc, [[300, { o: 0 }], [950, { o: 1 }, 'soft'], [1650, { x: 0, y: 0 }], [2250, { x: -S * 0.62, y: S * 0.62, o: 1 }, 'in'], [2450, { x: -S * 0.9, y: S * 0.9, o: 0 }]])
-    t.go(crown, [[450, { o: 0, s: 0.72, r: -8 }], [1250, { o: 1, s: 1, r: 0 }, 'soft'], [1700, { s: 1.04, r: 4 }], [2700, { o: 0, s: 1.3, r: 14 }, 'soft']])
-    t.go(old, [[1650, { o: 1 }], [2100, { o: 0 }]])
+    t.go(disc, [[300, { o: 0 }], [950, { o: 1 }, 'soft'], [1650, {}], [2200, { x: -S * 0.7, y: S * 0.7, s: 0.02 }, 'io'], [2201, { o: 0 }]])
+    t.go(crown, [[450, { o: 0, s: 0.72, r: -8 }], [1250, { o: 1, s: 1, r: 0 }, 'soft'], [1880, { s: 1.04, r: 4 }], [2100, { s: 0.4, r: 20 }, 'io'], [2101, { o: 0 }]])
+    t.go(old, [[1900, { o: 1 }], [1901, { o: 0 }]])
     t.go(sky, [[0, { o: 0.9 }], [1650, { o: 0.9 }], [2050, { o: 0.15 }], [3400, { o: 0.42 }]])
-    t.go(spark, [[1500, { o: 0, s: 0.2 }], [1700, { o: 1, s: 1 }, 'in'], [1900, { o: 1, s: 1.35 }], [2350, { o: 0, s: 1.7 }, 'soft']])
-    t.go(flash, [[1640, { o: 0 }], [1880, { o: 0.92 }, 'in'], [2450, { o: 0 }, 'soft']])
-    t.go($('.rs-face'), [[1649, { o: 0, r: -70, s: 0.9 }], [1650, { o: 1 }], [2800, { r: 0, s: 1 }, 'out']])
+    t.go(spark, [[1500, { o: 0, s: 0.2 }], [1700, { o: 1, s: 1 }, 'in'], [1880, { s: 1.35 }], [2020, { s: 0.05 }, 'in'], [2021, { o: 0 }]])
+    t.go(light, [[1649, { o: 0, x: S * s * 0.32, y: -S * s * 0.335, s: 0.02 }], [1650, { o: 1 }], [1900, { x: 0, y: 0, s: cover }, 'in'], [1950, {}], [2340, { s: (S * 1.25) / 3 / 300 }, 'io'], [2350, { o: 0 }]])
+    t.go($('.rs-face'), [[1900, { o: 0, r: -70, s: 0.9 }], [1901, { o: 1 }], [2800, { r: 0, s: 1 }, 'out']])
     t.go($('.rs-glow'), [[1700, { o: 0, s: 0.6 }], [2500, { o: 1, s: 1 }, 'soft']])
     finale(t, 2350, [[0, { y, s: 1 }], [950, { s }, 'io'], [1650, { s: s * 1.03 }], [2300, { s: 1.25 }, 'io']])
     t.at(900, () => hapticTap('soft'))
@@ -368,7 +367,7 @@ export function startScene({ rank, root, onReady, onPlay, onSettled, onDone }: S
     const tilt = L(world, d, d, (W - d) / 2, H * 0.38 - d / 2, null, 'transform:rotate(-20deg) scaleY(.42)')
     const disc = L(tilt, d, d, 0, 0, art.spiral, 'opacity:0')
     await breath()
-    const flash = L(world, H, H, (W - H) / 2, H * 0.38 - H / 2, null, 'background:radial-gradient(closest-side,#fff1cc,rgb(246 200 99/.5) 26%,rgb(120 90 210/.25) 60%,transparent);opacity:0')
+    const light = L(world, 300, 300, W / 2 - 150, H * 0.38 - 150, null, 'border-radius:50%;background:#FFF3D3;opacity:0')
     if (gone) return
     const y = Y(H * 0.38)
     const t = (tl = new Timeline(2800 + FINALE))
@@ -377,7 +376,7 @@ export function startScene({ rank, root, onReady, onPlay, onSettled, onDone }: S
     t.go(old, [[150, { o: 1 }], [1200, { o: 0 }]])
     t.go(sky, [[0, { o: 0.9, s: 1.6 }], [1900, { s: 1 }, 'out'], [2800, { o: 0.9 }], [3900, { o: 0.42 }]])
     t.go(disc, [[250, { o: 0, s: 3.2, r: -40 }], [900, { o: 1, s: 1.5, r: 20 }, 'soft'], [1850, { s: 1, r: 75 }, 'soft'], [2700, { s: 0.2, r: 330, o: 1 }, 'in'], [2780, { o: 0 }]])
-    t.go(flash, [[2450, { o: 0, s: 0.5 }], [2720, { o: 0.9, s: 1 }, 'in'], [3300, { o: 0, s: 1.2 }, 'soft']])
+    t.go(light, [[2449, { o: 0, s: 0.05 }], [2450, { o: 1 }], [2720, { s: Math.min(W, H) / 330 }, 'in'], [2800, {}], [3100, { s: 0.3 }, 'io'], [3101, { o: 0 }]])
     t.go($('.rs-face'), [[2540, { o: 0, s: 0.1 }], [2600, { o: 1 }], [2780, { s: 1.12 }, 'soft'], [2920, { s: 1 }, 'soft']])
     t.go($('.rs-glow'), [[2600, { o: 0, s: 0.4 }], [3000, { o: 1, s: 1 }, 'out']])
     finale(t, 2800, [[0, { y, s: 1.2 }]])
@@ -427,14 +426,14 @@ export function startScene({ rank, root, onReady, onPlay, onSettled, onDone }: S
 const ASK = 8000
 /** От удара числа до конца: знак сел, табличка встала, кнопки на месте. */
 const FINALE = 1850
-const NIGHT = 'rgb(9 14 21/.88)'
+const NIGHT = 'rgb(8 30 40/.92)'
 
 /** Нить созвездия между двумя звёздами: растёт от первой ко второй. */
 function bar(fig: Element, [x0, y0]: art.Point, [x1, y1]: art.Point, k: number): HTMLElement {
   const dx = (x1 - x0) * k
   const dy = (y1 - y0) * k
   const len = Math.hypot(dx, dy)
-  const el = layer(fig, len, 1.6, x0 * k, y0 * k - 0.8, null, 'transform-origin:0 50%;background:linear-gradient(90deg,#fff,#9cc3ff 30%,#9cc3ff 70%,#fff);opacity:.75')
+  const el = layer(fig, len, 2, x0 * k, y0 * k - 1, null, 'transform-origin:0 50%;background:#8FBDFF;opacity:.8')
   el.dataset.tf = `rotate(${Math.atan2(dy, dx).toFixed(4)}rad)`
   el.style.transform = el.dataset.tf
   return el

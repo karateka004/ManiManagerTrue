@@ -73,7 +73,7 @@ export function You({
       <Coin ratio={lvl.isMax ? 1 : lvl.ratio} />
       <div className="pth-you-head">
         <div className="text-[13px] font-bold leading-snug">{pt('level_rank', { rank: t('rank.' + rankOf(path.level).id), n: path.level })}</div>
-        <div className="text-[13px] leading-snug text-ink-muted">
+        <div className="text-balance text-[13px] leading-snug text-ink-muted">
           {lvl.isMax ? pt('max', { n: path.level }) : `${pt('to_next', { n: lvl.toNext, level: pt.toLevel(lvl.level + 1) })}, ${pt('need_records', { n: recordsFor(lvl.toNext) })}`}
         </div>
       </div>
@@ -96,7 +96,7 @@ export function You({
       {path.ready.length > 1 && (
         <div className="pth-ready" data-claim-all>
           <div className="min-w-0 flex-[1_1_130px]">
-            <div className="text-[15px] font-bold leading-snug">{pt('all.title', { n: path.ready.length })}</div>
+            <div className="text-balance text-[15px] font-bold leading-snug">{pt('all.title', { n: path.ready.length })}</div>
             <div className="text-[13px] leading-snug text-ink-muted">{what}</div>
           </div>
           <ClaimButton onClick={(e) => onClaim(path.ready, e.currentTarget)}>{pt('all.cta')}</ClaimButton>

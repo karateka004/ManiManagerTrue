@@ -63,7 +63,7 @@ const shot = async (page, name) => { if (process.env.SHOTS) await page.screensho
     ok(await page.locator(`${P} [data-rank="trail"] [data-level]`).count() === 5 && await page.locator(`${P} [data-rank="moon"] [data-level]`).count() === 1, 'свой ранг — целиком, будущий — одним титулом')
     ok(await page.locator(`${P} [data-sample]`).count() === 1 && /Первопроходец/.test(await page.locator(`${P} [data-level]:has([data-sample])`).innerText()), 'ближайший титул — с образцом строки рейтинга')
     ok(await page.getByRole('button', { name: /Показать другу/ }).count() === 0, 'вне Telegram «Показать другу» нет')
-    ok(/Ещё 5 дней с\sзаписью/.test(txt) && !/сери/i.test(txt), 'не хватает дней — «Ещё 5 дней с записью», без «серии»')
+    ok(/Ещё 5\sдней с\sзаписью/.test(txt) && !/сери/i.test(txt), 'не хватает дней — «Ещё 5 дней с записью», без «серии»')
     await page.locator(`${P} [data-rank="moon"] .pth-head-hit`).click(); await page.waitForTimeout(400)
     ok(await page.locator(`${P} [data-rank="moon"] [data-level]`).count() === 5, 'касание имени раскрывает ранг')
     await page.locator(`${P} [data-rank="moon"] .pth-head-hit`).click(); await page.waitForTimeout(300)
