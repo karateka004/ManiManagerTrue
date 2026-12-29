@@ -206,8 +206,9 @@
 html.anim-paused .breathe,
 html.anim-paused .sheen::after,
 html.anim-paused .ts *,
-/* Разовые появления (упало, выросло) не держим: их доводит до конца lib/panelRest. */
-.tab-panel[data-off] .ts *:not(.ts-drop, .ts-rise, .ts-roll, .ts-road),
+/* Разовые появления (упало, выросло) не держим: их доводит до конца lib/panelRest. Перечнем, а не «*»:
+   с ним каждое переключение вкладки пересчитывало стиль всех узлов рисунков (640 вместо 90). */
+.tab-panel[data-off] :is(.ts-flip, .ts-rays, .ts-hop, .ts-glow, .ts-sway, .ts-ember, .ts-coal, .ts-smoke, .ts-walk, .ts-cloud, .ts-stars, .ts-lid, .ts-beam, .ts-snow),
 .tab-panel[data-off] .breathe {
   animation-play-state: paused !important;
 }

@@ -156,7 +156,7 @@
 .pth-back:not([data-on]) .pth-blink,
 .is-short .pth-l,
 html.anim-paused .pth-back *,
-.tab-panel[data-off] .pth-back * { animation-play-state: paused; }
+.tab-panel[data-off] :is(.pth-drift, .pth-spin, .pth-blink, .pth-lit, .pth-comet, .pth-orbit, .pth-flag, .pth-walk, .pth-win, .pth-smoke) { animation-play-state: paused; }
 html.perf-low .pth-back * { animation: none; }
 
 /* ---------- Дорога и ступени ---------- */
