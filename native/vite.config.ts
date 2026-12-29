@@ -4,6 +4,8 @@ import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 
 const here = (p: string) => fileURLToPath(new URL(p, import.meta.url))
+/** Как пишет путь сам Vite: на Windows — тоже с прямой чертой. */
+const module = (p: string) => here(p).replace(/\\/g, '/')
 
 /**
  * Модули, которых в приложении из магазина быть не должно, — на заглушки.
@@ -11,8 +13,8 @@ const here = (p: string) => fileURLToPath(new URL(p, import.meta.url))
  */
 function nativeStubs(): Plugin {
   const swap = new Map([
-    [here('../src/lib/clarity.ts'), here('./src/stubs/clarity.ts')],
-    [here('../src/lib/updateCheck.ts'), here('./src/stubs/updateCheck.ts')],
+    [module('../src/lib/clarity.ts'), module('./src/stubs/clarity.ts')],
+    [module('../src/lib/updateCheck.ts'), module('./src/stubs/updateCheck.ts')],
   ])
   const used = new Set<string>()
   return {

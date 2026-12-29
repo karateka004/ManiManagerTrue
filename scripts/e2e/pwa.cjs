@@ -57,7 +57,8 @@ const size = (b) => b.readUInt32BE(16) + 'x' + b.readUInt32BE(20)
   async function appWindow() {
     const dir = mkdtempSync(require('node:os').tmpdir() + '/koshel-pwa-')
     const port = 9340
-    const proc = spawn(chromium.executablePath(), ['--headless=new', '--no-sandbox', '--hide-scrollbars', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, `--app=${BASE}manifest.webmanifest`], { stdio: 'ignore' })
+    // CHROME= — другой браузер, если Chromium из Playwright не запускается.
+    const proc = spawn(process.env.CHROME || chromium.executablePath(), ['--headless=new', '--no-sandbox', '--hide-scrollbars', `--remote-debugging-port=${port}`, `--user-data-dir=${dir}`, `--app=${BASE}manifest.webmanifest`], { stdio: 'ignore' })
     for (let i = 0; ; i++) {
       try {
         const b = await chromium.connectOverCDP(`http://127.0.0.1:${port}`)
