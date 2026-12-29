@@ -99,17 +99,17 @@ export function RelabelPrompt({
         <ArrowRight size={15} strokeWidth={2.4} className="text-ink-subtle" />
         <CurrencyFlag code={to} size={24} />
       </div>
-      <div className="mt-3 text-[16px] font-bold leading-snug text-ink">
+      <div className="mt-3 text-balance text-[16px] font-bold leading-snug text-ink">
         {count > 0
           ? t('cur.relabel_title', { n: count, ops: opsWord(lang, count), from: fromSym })
           : t('cur.relabel_title_other', { from: fromSym })}
       </div>
-      <p className="mt-1 text-[14px] leading-snug text-ink-muted">{t('cur.relabel_text', { to: toSym })}</p>
-      <div className="mt-4 flex gap-2">
+      <p className="mt-1 text-pretty text-[14px] leading-snug text-ink-muted">{t('cur.relabel_text', { to: toSym })}</p>
+      <div className="mt-4 flex flex-wrap gap-2">
         <button
           type="button"
           onClick={move}
-          className="press flex-1 rounded-full bg-brand-500 px-3 py-2.5 text-[14px] font-bold text-white"
+          className="press flex-[1_1_40%] rounded-full bg-brand-500 px-3 py-2.5 text-[14px] font-bold text-white"
         >
           {t('cur.relabel_do', { to: toSym })}
         </button>
@@ -119,7 +119,7 @@ export function RelabelPrompt({
             hapticSelect()
             onDone()
           }}
-          className="press flex-1 rounded-full bg-surface-sunken px-3 py-2.5 text-[14px] font-bold text-ink"
+          className="press flex-[1_1_40%] rounded-full bg-surface-sunken px-3 py-2.5 text-[14px] font-bold text-ink"
         >
           {t('cur.relabel_keep', { from: fromSym })}
         </button>

@@ -14,7 +14,7 @@ const TEXT = {
     text: 'Новые функции, советы по бюджету и ролики — первым. Пара постов в месяц, без спама.',
     open: 'Открыть канал',
     close: 'Скрыть',
-    thanks: 'Ты в канале — спасибо!',
+    thanks: 'Ты в канале\u00A0— спасибо!',
     thanksSub: 'Новое в Кошеле теперь увидишь первым',
   },
   en: {
@@ -22,7 +22,7 @@ const TEXT = {
     text: 'New features, budgeting tips and videos — first. A couple of posts a month, no spam.',
     open: 'Open the channel',
     close: 'Hide',
-    thanks: 'You’re in — thanks!',
+    thanks: 'You’re in\u00A0— thanks!',
     thanksSub: 'You’ll see what’s new in Koshel first',
   },
 }

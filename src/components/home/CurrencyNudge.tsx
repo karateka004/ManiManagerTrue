@@ -105,23 +105,23 @@ export default function CurrencyNudge({
           <div className="text-[15px] font-bold leading-snug text-ink">
             {t('cur.nudge_title', { name: currencyNameInText(target, lang) })}
           </div>
-          <p className="mt-1 text-[13px] leading-snug text-ink-muted">
+          <p className="mt-1 text-[13px] leading-snug text-ink-muted [text-wrap:pretty]">
             {t('cur.nudge_text', { symbol: usd.symbol, current: currencyNameInText('USD', lang) })}
           </p>
         </div>
       </div>
-      <div className="mt-3.5 flex gap-2">
+      <div className="mt-3.5 flex flex-wrap gap-2">
         <button
           type="button"
           onClick={yes}
-          className="press flex-1 rounded-full bg-brand-500 px-3 py-2.5 text-[14px] font-bold text-white"
+          className="press flex-[1_1_40%] rounded-full bg-brand-500 px-3 py-2.5 text-[14px] font-bold text-white"
         >
           {t('cur.nudge_yes')}
         </button>
         <button
           type="button"
           onClick={no}
-          className="press flex-1 rounded-full bg-surface-sunken px-3 py-2.5 text-[14px] font-bold text-ink"
+          className="press flex-[1_1_40%] rounded-full bg-surface-sunken px-3 py-2.5 text-[14px] font-bold text-ink"
         >
           {t('cur.nudge_no', { symbol: usd.symbol })}
         </button>

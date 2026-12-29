@@ -92,6 +92,8 @@ html:not(.dark) .tour-ring { box-shadow: 0 0 0 2px rgb(var(--brand-500)), 0 0 0 
    пузыря торчали «− Расход» и «Отмена» её шапки. */
 .tour-tip[data-top] { max-width: 36rem; }
 .tour-tip p { text-wrap: pretty; }
+/* Места над шторкой мало (низкий экран, крупный шрифт) — без пояснения (ставит Tour). */
+.tour-tip[data-tight] p { display: none; }
 /* Лист: смена вида (подсказка → итог) сама перезапускает анимацию — другое имя. */
 .tour-sheet {
   max-width: 32rem;

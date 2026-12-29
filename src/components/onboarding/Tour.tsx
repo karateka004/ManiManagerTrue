@@ -583,8 +583,15 @@ export function Tour({ onDone, reason = 'new' }: { onDone: () => void; reason?: 
         busy = true
       } else if (seenStep !== cur && cardNow) {
         seenStep = cur
+        delete cardNow.dataset.tight
         cardH.current = cardNow.offsetHeight
         cardW.current = cardNow.offsetWidth
+      }
+      // Над шторкой не хватает места (низкий экран, крупный шрифт) — карточка без
+      // пояснения: иначе она закрывала верх карточки суммы.
+      if (def.card === 'top' && drawn === cur && cardNow && keep[0] && cardNow.dataset.tight === undefined && keep[0].y - 2 - cardH.current < safe.top + 4) {
+        cardNow.dataset.tight = ''
+        cardH.current = cardNow.offsetHeight
       }
       const place = placeCard(def.card, anchor, keep, cardH.current, vh, safe, stick)
       if (place.side) stick = place.side
@@ -861,7 +868,7 @@ export function Tour({ onDone, reason = 'new' }: { onDone: () => void; reason?: 
   const long = info[step]
   // Главная кнопка предложения — действие, а не урок. «Первую» — только тому,
   // у кого записей нет (по ссылке и из Настроек приходят и с записями).
-  const startLabel = useStore.getState().transactions.length === 0 ? tx.start : tx.startShow
+  const newbie = useStore.getState().transactions.length === 0
 
   return (
     <div className={`fixed inset-0 z-[55] ${leaving ? 'tour-out' : ''}`} style={{ pointerEvents: 'none' }} data-swipe-ignore>
@@ -940,10 +947,11 @@ export function Tour({ onDone, reason = 'new' }: { onDone: () => void; reason?: 
                     {reason === 'new' ? tx.offerTitle : tx.againTitle}
                   </div>
                   <p className="tour-sheet-text mx-auto mt-1.5 max-w-[320px] text-center text-[15px] leading-snug text-ink-muted">
-                    {reason === 'new' ? tx.offerText : tx.againText}
+                    {reason === 'new' ? tx.offerText : newbie ? tx.againText : tx.showText}
                   </p>
                   <ol className="tour-list stagger mt-5">
-                    {tx.plan.map((label, i) => {
+                    {tx.plan.map((name, i) => {
+                      const label = i === 0 && !newbie ? tx.planShow : name
                       const Icon = PLAN_ICONS[i]
                       return (
                         <li key={label} className="flex items-center gap-3 pl-3.5">
@@ -959,7 +967,7 @@ export function Tour({ onDone, reason = 'new' }: { onDone: () => void; reason?: 
                       список прокручивается, а обе кнопки всегда видны. */}
                   <div className="tour-actions">
                     <button type="button" onClick={start} className="tour-main press-soft">
-                      {startLabel}
+                      {newbie ? tx.start : tx.startShow}
                     </button>
                     <button type="button" onClick={requestExit} className="tour-second press-soft">
                       {tx.decline}
