@@ -113,11 +113,15 @@ export function LevelRewardsScreen({ onBack }: { onBack: () => void }) {
     // Один раз на показ экрана.
   }, [active])
 
-  // Свой ранг — сразу (и соседние, если ближайший титул не в нём), остальные за краем
-  // экрана — следом, по шагу за кадр. Пустой отрезок неба той же высоты, что и полный; при крупном шрифте она
+  // Свой ранг — сразу (пройденные ступени за краем экрана — вторым кадром), остальные — по одному за кадр: сначала тот, где ближайший титул, дальше от
+  // ближних к дальним. Пустой отрезок неба той же высоты, что и полный; при крупном шрифте она
   // другая — тогда страница подвигается на разницу, и «ты» остаётся на месте.
-  const [reach, setReach] = useState(next && next <= cur.to && next >= cur.from ? 0 : 1)
-  const whole = reach >= RANKS.length
+  const [order] = useState(() => {
+    const far = (r: Rank) => Math.abs(r.index - cur.index) - (next && next >= r.from && next <= r.to && r !== cur ? 0.5 : 0)
+    return [...RANKS].sort((a, b) => far(a) - far(b)).map((r) => r.index)
+  })
+  const [reach, setReach] = useState(0)
+  const whole = reach > RANKS.length
   useEffect(() => {
     if (!whole) return afterFrame(() => startTransition(() => setReach((n) => n + 1)))
   }, [reach, whole])
@@ -145,7 +149,7 @@ export function LevelRewardsScreen({ onBack }: { onBack: () => void }) {
         const now = r.index === cur.index
         const past = r.index < cur.index
         const full = now || open.includes(r.id)
-        if (Math.abs(r.index - cur.index) > reach) return <section key={r.id} className={clsx('pth-rank', !past && 'is-far')} data-v={r.id} />
+        if (!now && order.indexOf(r.index) >= reach) return <section key={r.id} className={clsx('pth-rank', !past && 'is-far')} data-v={r.id} />
         return (
           <section key={r.id} className={clsx('pth-rank', !now && !past && 'is-far', past && (full ? 'is-past' : 'is-short'))} data-v={r.id} data-rank={r.id}>
             <Sky rank={r.id} />
@@ -161,7 +165,7 @@ export function LevelRewardsScreen({ onBack }: { onBack: () => void }) {
                   )}
                   <ol>{steps.filter((s) => s.level > path.level).map(step)}</ol>
                   {you}
-                  <ol>{steps.filter((s) => s.level <= path.level).map(step)}</ol>
+                  <ol>{steps.filter((s) => s.level <= path.level).slice(0, reach ? undefined : 1).map(step)}</ol>
                 </>
               ) : (
                 <ol>{steps.map(step)}</ol>
