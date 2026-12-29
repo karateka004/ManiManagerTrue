@@ -178,9 +178,9 @@ function CardStage({ reward }: { reward: RewardDef }) {
         {/* Не влезли рядом — друг под другом; черту первого в строке срезает край. */}
         <div className="mt-4 overflow-hidden">
           <div className="-ml-[17px] flex flex-wrap gap-y-2.5">
-            {([['+', 'income'], ['−', 'expense']] as const).map(([sign, k]) => (
+            {([['+', 'income', 'common.income'], ['−', 'expense', 'common.expense']] as const).map(([sign, k, label]) => (
               <div key={k} className="border-l border-white/20 px-4">
-                <div className="caption text-white/65">{t('common.' + k)}</div>
+                <div className="caption text-white/65">{t(label)}</div>
                 <div className="tabular whitespace-nowrap text-sm font-bold">
                   {my[k] !== 0 && sign + '\u00A0'}
                   <Money value={my[k]} currency={my.cur} />

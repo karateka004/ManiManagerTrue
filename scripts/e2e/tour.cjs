@@ -192,8 +192,8 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
     ok(await sheetOpen(page), 'после обучения всё нажимается: баланс открывает запись')
     await page.keyboard.press('Escape'); await page.waitForTimeout(600)
     const steps = [...new Set(qs.map((x) => x.s))]
-    // «Предложили» отдельно не уходит: ответил за 3 с — шаг 1 покрывает и его (воркер берёт max).
-    ok(qs.every((x) => x.v === 2) && JSON.stringify(steps) === '[1,2,3,4]' && qs.at(-1).d === true && qs.at(-1).e === 1, '/qs: шаги 1–4 обучения и финиш', qs)
+    // «Предложили» (0) отдельно уходит, только если ответил позже 3 с (медленная машина); иначе его покрывает шаг 1.
+    ok(qs.every((x) => x.v === 2) && /^\[(0,)?1,2,3,4\]$/.test(JSON.stringify(steps)) && qs.at(-1).d === true && qs.at(-1).e === 1, '/qs: шаги 1–4 обучения и финиш', qs)
     ok(qs.every((x) => Object.keys(x).every((k) => ['initData', 's', 'e', 'i', 'd', 'x', 'v'].includes(k))), '/qs: без сумм')
     await page.reload(); await page.waitForTimeout(1200)
     ok(!(await card(page).count()), 'после перезапуска обучения нет')
