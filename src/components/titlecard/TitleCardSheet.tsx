@@ -4,6 +4,7 @@ import { Link2, Send, Share2 } from 'lucide-react'
 import { BottomSheet } from '../ui/BottomSheet'
 import { RankSign } from '../rewards/RankSign'
 import { metal } from '../shop/Plaque'
+import { Sky } from '../path/Sky'
 import { TITLES, titleLang, titleName } from '../../../shared/titles'
 import { BOT_USERNAME } from '../../lib/api'
 import { copyText } from '../../lib/clipboard'
@@ -20,6 +21,7 @@ import { clip, paintCard, toJpeg, type CardData, type Metal } from '../../lib/ti
 import { showToast } from '../../lib/toast'
 import { selectXp, useStore } from '../../store/transactions'
 import { cardText, daysPhrase, type CardText } from './text'
+import '../../styles/pg-path.css'
 import '../../styles/title-card.css'
 
 /** Рисуем, когда лист уже доехал: иначе полотно делит кадры с его выездом. */
@@ -72,14 +74,15 @@ function Body({ asked, lang, onDone }: { asked?: string; lang: 'ru' | 'en'; onDo
   const [card] = useState(() => cardOf(asked, lang, x))
   const [busy, setBusy] = useState<'send' | 'story' | null>(null)
   const working = useRef(false)
-  const sign = useRef<HTMLDivElement>(null)
+  /** Образцы для полотна: знак уровня и место ранга с «Пути», в тёмных красках. */
+  const art = useRef<HTMLDivElement>(null)
   const frame = useRef<HTMLDivElement>(null)
   /** Полотно для сообщения: рисуется один раз, его же видно в превью. */
   const painted = useRef<Promise<HTMLCanvasElement> | null>(null)
   /** Готовое сообщение: человек закрыл окно выбора чата и нажал снова — второй раз не грузим. */
   const ready = useRef<string | null>(null)
 
-  const paint = useCallback(() => (painted.current ??= paintCard(card.data, sign.current!, false)), [card])
+  const paint = useCallback(() => (painted.current ??= paintCard(card.data, art.current!, false)), [card])
 
   useEffect(() => {
     useStore.getState().track('card_open')
@@ -143,7 +146,7 @@ function Body({ asked, lang, onDone }: { asked?: string; lang: 'ru' | 'en'; onDo
     useStore.getState().track('card_story')
     clarityEvent('title_card_story')
     const text = card.title ? `${x.story_text}\u00A0— ${lang === 'en' ? `“${card.data.title}”` : `«${card.data.title}»`}.` : `${x.story_text_none}.`
-    const ok = await paintCard(card.data, sign.current!, true).then(toJpeg).then((b) => openStory(b, text, x.story_link)).catch(() => false)
+    const ok = await paintCard(card.data, art.current!, true).then(toJpeg).then((b) => openStory(b, text, x.story_link)).catch(() => false)
     if (!ok) showToast({ text: x.fail_story })
   })
 
@@ -157,8 +160,11 @@ function Body({ asked, lang, onDone }: { asked?: string; lang: 'ru' | 'en'; onDo
 
   return (
     <div className="tcard px-5" data-title-card>
-      <div ref={sign} className="tcard-sign" aria-hidden>
+      <div ref={art} className="tcard-art dark" aria-hidden>
         <RankSign level={card.level} size={260} />
+        <div className="pth">
+          <Sky rank={card.data.rank} />
+        </div>
       </div>
       <div ref={frame} className="tcard-frame" data-rank={card.data.rank} role="img" aria-label={`${card.data.title}. ${card.data.name}. ${card.data.why}`} {...MASK} />
       <p className="tcard-hint">{x.hint}</p>

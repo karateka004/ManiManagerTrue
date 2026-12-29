@@ -14,13 +14,14 @@ import { BottomSheet } from './ui/BottomSheet'
 import { RankSign } from './rewards/RankSign'
 import { RankEntry } from './rankscene/RankEntry'
 import { PathThumb } from './path/PathThumb'
+import { Sky } from './path/Sky'
 import { Plaque } from './shop/Plaque'
 import { usePathT, type PathKey } from './path/text'
 
 /**
  * Новый уровень. Вход в ранг выше прежних десяти (Луна, Солнце, Созвездие,
  * Галактика) — во весь экран, с катсценой (rankscene/RankEntry). Остальные
- * уровни — нижний лист, как шторки приложения.
+ * уровни — нижний лист: небо и край земли того же места, что на «Пути».
  *
  * Награды взятых уровней вручаются здесь же, если условие выполнено: праздник
  * даёт вещь, а не обещание. Надевает её человек сам — отдельной кнопкой.
@@ -49,7 +50,7 @@ export function LevelUpOverlay({ level, from = level - 1, onClose }: { level: nu
     return <RankEntry level={level} gains={<Gains gain={gain} level={level} />} actions={<Actions gain={gain} onClose={close} />} onClose={close} />
   }
   return (
-    <BottomSheet open={open} onClose={close} z={84} padBottom={20} maxHeight="94dvh" className={`pth-velvet pth-sheet pth-v-${rank.id}`}>
+    <BottomSheet open={open} onClose={close} z={84} padBottom={20} maxHeight="94dvh" className={`lvl lvl-${rank.id}`}>
       <div data-v={rank.id} data-levelup={level}>
         <Sheet {...props} />
       </div>
@@ -92,21 +93,30 @@ function Sheet({ level, rank, gain, onClose }: Body) {
   const sign = useCelebrate(RANK_FX[rank.id] ?? [...BRAND_FX, '#FCD34D'])
   const step = rankStep(level)
   return (
-    <div className="px-5 pt-1 text-center" role="group" aria-labelledby="lvlup-title">
-      <div ref={sign} className="lvlup-badge mx-auto w-fit">
-        <RankSign level={level} size={104} shine={900} />
+    <div className="text-center" role="group" aria-labelledby="lvlup-title">
+      <div className="lvl-sky px-5 pt-1">
+        <div ref={sign} className="lvlup-badge mx-auto w-fit">
+          <RankSign level={level} size={104} shine={900} />
+        </div>
+        <div className="mt-4 text-[14px] font-semibold text-white/75">{pt('level_rank', { rank: t('rank.' + rank.id), n: level })}</div>
+        <div id="lvlup-title" className="mt-0.5 text-[28px] font-extrabold leading-tight">
+          {t('level.t' + level)}
+        </div>
+        <div className="mx-auto mt-4 flex w-[200px] gap-1" aria-hidden>
+          {[1, 2, 3, 4, 5].map((i) => (
+            <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-white' : 'bg-white/20'}`} />
+          ))}
+        </div>
+        <div className="lvl-land dark" aria-hidden>
+          <div className="pth h-full">
+            <Sky rank={rank.id} />
+          </div>
+        </div>
       </div>
-      <div className="mt-4 text-[14px] font-semibold text-white/75">{pt('level_rank', { rank: t('rank.' + rank.id), n: level })}</div>
-      <div id="lvlup-title" className="mt-0.5 text-[28px] font-extrabold leading-tight">
-        {t('level.t' + level)}
+      <div className="lvl-field px-5">
+        <Gains gain={gain} level={level} />
+        <Actions gain={gain} onClose={onClose} />
       </div>
-      <div className="mx-auto mt-4 flex w-[200px] gap-1" aria-hidden>
-        {[1, 2, 3, 4, 5].map((i) => (
-          <span key={i} className={`h-1.5 flex-1 rounded-full ${i <= step ? 'bg-white' : 'bg-white/20'}`} />
-        ))}
-      </div>
-      <Gains gain={gain} level={level} />
-      <Actions gain={gain} onClose={onClose} />
     </div>
   )
 }
@@ -125,7 +135,7 @@ function Gains({ gain, level }: { gain: PrizeGain | null; level: number }) {
     </div>
   )
   return (
-    <div className="relative mt-5 w-full">
+    <div className="relative w-full">
       {gain && (
         <div className="border-t border-white/[.14]">
           {gain.rewards.map((id) => {
@@ -134,9 +144,9 @@ function Gains({ gain, level }: { gain: PrizeGain | null; level: number }) {
             if (r.kind !== 'title') return row(id, <PathThumb reward={id} rank={rankOf(level).id} big />, pt.item(id), pt(r.kind === 'card' ? 'up.card_sub' : 'up.frame_sub'))
             // Титул — табличкой с самим текстом: он и есть вещь.
             return (
-              <div key={id} className="fade-up flex flex-wrap items-center gap-x-3.5 gap-y-1.5 border-b border-white/[.14] py-3">
-                <Plaque reward={r} className="max-w-[230px]" />
-                <span className="text-left text-[13px] leading-snug text-white/70">{pt('up.title_sub')}</span>
+              <div key={id} className="fade-up flex items-center gap-3.5 border-b border-white/[.14] py-3">
+                <Plaque reward={r} className="max-w-[200px] shrink-0 basis-[58%]" />
+                <span className="min-w-0 text-balance text-left text-[13px] leading-snug text-white/70">{pt('up.title_sub')}</span>
               </div>
             )
           })}

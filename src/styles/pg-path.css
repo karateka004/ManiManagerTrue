@@ -102,7 +102,7 @@
 @keyframes pth-lit { 0%, 60%, 100% { opacity: 0; } 24%, 36% { opacity: 1; } }
 .pth-comet { opacity: 0; animation: pth-comet 13s linear 3s infinite; }
 @keyframes pth-comet { 0% { transform: translate3d(70px, -26px, 0); opacity: 0; } 1.5% { opacity: 1; } 7% { transform: translate3d(-190px, 71px, 0); opacity: 0; } 100% { transform: translate3d(-190px, 71px, 0); opacity: 0; } }
-.pth-orbit { transform-origin: 100px 68px; animation: pth-orbit 14s linear infinite; }
+.pth-orbit { transform-origin: 100px 68px; transform: translate3d(60.2px, -2.5px, 0) scale(1.16); animation: pth-orbit 14s linear infinite; }
 @keyframes pth-orbit {
   0% { transform: translate3d(78.0px, -25.3px, 0) scale(1.00); opacity: 1; }
   6.25% { transform: translate3d(74.8px, -15.0px, 0) scale(1.08); opacity: 1; }
@@ -228,28 +228,37 @@ html.perf-low .pth-back * { animation: none; }
 @keyframes pth-swap { from { transform: scale(.94); opacity: .3; } }
 
 .pth-gold { color: #8a5b06; }
-.dark .pth-gold, .pth-velvet .pth-gold { color: #f0c667; }
-
-/* ---------- Бархат рангов ---------- */
-.pth-velvet {
-  color: #fff;
-  background-image: radial-gradient(80% 90% at 50% -10%, rgb(255 255 255 / .1), transparent 70%), linear-gradient(170deg, rgb(var(--v1)), rgb(var(--v2)));
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / .07), inset 0 1px 0 rgb(255 255 255 / .1);
-}
-[data-v='trail'], .pth-v-trail { --v1: 44 48 54; --v2: 24 26 30; }
-[data-v='summit'], .pth-v-summit { --v1: 38 38 62; --v2: 21 20 34; }
-[data-v='moon'], .pth-v-moon { --v1: 46 58 70; --v2: 22 28 35; }
-[data-v='sun'], .pth-v-sun { --v1: 70 45 16; --v2: 34 21 8; }
-[data-v='stars'], .pth-v-stars { --v1: 26 46 96; --v2: 11 20 46; }
-[data-v='galaxy'], .pth-v-galaxy { --v1: 40 34 56; --v2: 13 11 19; }
+:is(.dark, .lvl, .rs) .pth-gold { color: #f0c667; }
 
 /* Табличка без текста — в строке дороги имя титула написано рядом. Два класса: сильнее .plq. */
 .plq.pth-plq { width: 48px; min-height: 30px; flex: none; padding: 0; }
 
-/* ---------- Новый уровень ---------- */
-/* Хвост листа под краем экрана (BottomSheet) — нижний цвет бархата, без второго градиента. */
-.pth-sheet[aria-hidden] { background: rgb(var(--v2)); box-shadow: none; }
-.pth-sheet > div:first-child > div { background: rgb(255 255 255 / .3); }
+/* ---------- Новый уровень ----------
+   Лист — плакат места: --a верх неба, --b у горизонта, --f земля под наградами.
+   Лучи — из середины знака, к горизонту их закрывает небо. */
+.lvl { color: #fff; background: repeating-conic-gradient(from -5.625deg at 50% 79px, rgb(255 255 255 / .055) 0 11.25deg, transparent 0 22.5deg) var(--a); }
+.lvl-trail { --a: #39245f; --b: #925a7d; --f: #432a6b; }
+.lvl-summit { --a: #17365f; --b: #45679e; --f: #39245f; }
+.lvl-moon { --a: #0d2d37; --b: #1b5966; --f: #17365f; }
+.lvl-sun { --a: #4a2430; --b: #7f4a1d; --f: #45202a; }
+.lvl-stars { --a: #15215f; --b: #23479a; --f: #121a4e; }
+.lvl-galaxy { --a: #0b0a1a; --b: #281e57; --f: #15215f; }
+/* Хвост листа под краем экрана (BottomSheet). */
+.lvl[aria-hidden] { background: var(--f); }
+.lvl > div:first-child > div { background: rgb(255 255 255 / .3); }
+.lvl-sky { background: linear-gradient(transparent, var(--b)); }
+.lvl-land { height: 84px; margin: 14px -1.25rem 0; overflow: hidden; }
+.lvl-land .pth { background: none; }
+.lvl-land :is(.pth-lum, .pth-stars) { display: none; }
+.lvl-land .pth-land { --ma: var(--f); --ua: var(--f); transform: scale(.7); transform-origin: 100% 100%; }
+/* Тень вниз закрашивает отступ листа под кнопками. */
+.lvl-field { position: relative; margin-top: -1px; background: var(--f); box-shadow: 0 90px 0 var(--f); }
+/* Черту над первой наградой заменяет край земли. */
+.lvl-field .border-t { border-top-width: 0; }
+@media (max-height: 640px) {
+  .lvl-land { height: 60px; margin-top: 6px; }
+  .lvl-land .pth-land { transform: scale(.55); }
+}
 
 @media (max-width: 359px) {
   .pth-rank { padding-inline: 12px; }
