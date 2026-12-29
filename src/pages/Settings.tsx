@@ -31,6 +31,7 @@ import { buildCsv } from '../lib/csv'
 import type { ParsedRow } from '../lib/csvImport'
 import { CategoryIcon } from '../components/icons/CategoryIcon'
 import { SegTrack } from '../components/ui/SegTrack'
+import { AmountInput } from '../components/planning/AmountInput'
 import { Group, Row } from '../components/ui/Group'
 import { ScreenHeader } from '../components/ui/ScreenHeader'
 import { Toggle } from '../components/ui/Toggle'
@@ -51,7 +52,7 @@ import { currencyName } from '../lib/currencyInfo'
 import { CurrencyFlag } from '../components/ui/CurrencyFlag'
 import { RelabelPrompt, countInCurrency, countOthersInCurrency } from '../components/RelabelPrompt'
 import { readPendingRelabel, writePendingRelabel, type PendingRelabel } from '../lib/relabelPending'
-import { useCatName, useT } from '../lib/i18n'
+import { opsWord, useCatName, useT } from '../lib/i18n'
 import type { Lang } from '../lib/i18n'
 import '../lib/dict/settings'
 import '../lib/dict/notify'
@@ -299,25 +300,24 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
       */}
       <section className="mx-4 mt-6">
         <SectionHead title={t('settings.quick_cur')} />
-        <div className="rounded-3xl bg-surface-sunken p-1">
-          <div className="grid grid-cols-3 gap-1">
-            {quickCurrencies.map((code, i) => (
-              <button
-                key={i}
-                onClick={() => {
-                  hapticSelect()
-                  setPicker({ open: true, target: i })
-                }}
-                aria-label={`${currencyName(code, lang)} (${code})`}
-                className="press-soft seg-on flex flex-col items-center gap-1 rounded-[20px] py-2.5 text-ink"
-              >
-                <CurrencyFlag code={code} size={22} />
-                <span className="text-[12px] font-semibold leading-none text-ink-subtle">{currencyTag(code)}</span>
-              </button>
-            ))}
-          </div>
+        {/* Три ячейки одной карточки, а не три «выбранные» плашки: каждую можно заменить. */}
+        <div className="card grid grid-cols-3 overflow-hidden">
+          {quickCurrencies.map((code, i) => (
+            <button
+              key={i}
+              onClick={() => {
+                hapticSelect()
+                setPicker({ open: true, target: i })
+              }}
+              aria-label={`${currencyName(code, lang)} (${code})`}
+              className="flex flex-col items-center gap-1.5 border-l border-hairline py-3 first:border-l-0 active:bg-surface-sunken"
+            >
+              <CurrencyFlag code={code} size={24} />
+              <span className="text-[13px] font-semibold leading-none text-ink">{currencyTag(code)}</span>
+            </button>
+          ))}
         </div>
-        <p className="caption mt-2 px-1 leading-snug text-ink-subtle">{t('settings.quick_cur_hint')}</p>
+        <p className="caption mt-2 text-pretty px-1 leading-snug text-ink-subtle">{t('settings.quick_cur_hint')}</p>
       </section>
 
       {/* Шапка Главной: дата или цель, и какая цель */}
@@ -332,9 +332,11 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
       >
         {homeHeaderMode === 'goal' &&
           (goals.length === 0 ? (
-            <p className="caption mt-2 px-1 text-ink-subtle">{t('settings.hh_no_goals')}</p>
+            <p className="caption mt-2 text-pretty px-1 text-ink-subtle">{t('settings.hh_no_goals')}</p>
           ) : (
-            <Group className="mt-3" footer={t('settings.hh_pick_goal')}>
+            <>
+            <p className="caption mb-2 mt-3 px-1 text-ink-subtle">{t('settings.hh_pick_goal')}</p>
+            <Group>
               {goals.map((g) => {
                 const active = (homeHeaderGoalId ?? goals[0]?.id) === g.id
                 return (
@@ -350,6 +352,7 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
                 )
               })}
             </Group>
+            </>
           ))}
       </Segment>
 
@@ -360,7 +363,7 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
             title={t('settings.budgets')}
             value={
               <span className="text-ink-muted">
-                {budgetsCount > 0 ? t('settings.budgets_active', { n: budgetsCount }) : t('settings.budgets_none')}
+                {budgetsCount > 0 ? budgetsCount : t('settings.budgets_none')}
               </span>
             }
             trailing={
@@ -385,7 +388,7 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
               />
             ))}
         </Group>
-        {budgetsOpen && <p className="caption mt-2 px-1 leading-snug text-ink-subtle">{t('settings.budget_hint')}</p>}
+        {budgetsOpen && <p className="caption mt-2 text-pretty px-1 leading-snug text-ink-subtle">{t('settings.budget_hint')}</p>}
         {budgetsCount > 0 && (
           <p className="caption mt-2 px-1 text-ink-subtle">
             {t('settings.active_limits_sum')}{' '}
@@ -400,7 +403,7 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
       <Group
         className="mx-4 mt-6"
         title={t('settings.custom_categories')}
-        action={customCats.length > 0 ? t('settings.cats_count', { n: customCats.length }) : undefined}
+        action={customCats.length > 0 ? customCats.length : undefined}
       >
         {customCats.map((c) => (
           <Row
@@ -425,7 +428,7 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
 
       {/* Данные */}
       <Group className="mx-4 mt-6" title={t('settings.data')}>
-        <Row title={t('settings.total_ops')} value={<span className="text-ink-muted">{count.toLocaleString('ru-RU')}</span>} />
+        <Row title={t('settings.total_ops')} value={<span className="text-ink-muted">{count.toLocaleString(lang === 'en' ? 'en' : 'ru')}</span>} />
         <Row
           title={t('settings.demo')}
           subtitle={t('settings.demo_hint')}
@@ -463,13 +466,9 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
             список: в Telegram открывается системным выбором. */}
         {tg.isInTelegram && remindersEnabled && (
           <label className="row cursor-pointer" data-reminder-hour>
-            <span className="row-main">
-              <span className="min-w-0 flex-1">
-              <span className="block truncate text-[15px] font-semibold leading-snug text-ink">{lang === 'en' ? 'Reminder time' : 'Время напоминаний'}</span>
-              <span className="caption mt-0.5 block leading-snug text-ink-subtle">
-                {lang === 'en' ? 'The weekly summary comes at the same hour on Sundays' : 'В этот же час по воскресеньям\u00A0— итог недели'}
-              </span>
-              </span>
+            {/* Заголовок и выбор — строкой (тесно — выбор уходит под заголовок), пояснение — во всю ширину под ними. */}
+            <span className="row-main flex-wrap justify-between gap-y-1.5">
+            <span className="text-[15px] font-semibold leading-snug text-ink">{lang === 'en' ? 'Reminder time' : 'Время напоминаний'}</span>
             <select
               value={remHour === null ? '' : String(remHour)}
               onChange={async (e) => {
@@ -484,13 +483,16 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
                   showToast({ text: t('settings.save_failed'), sub: t('settings.save_failed_sub') })
                 }
               }}
-              className="ml-3 shrink-0 rounded-xl bg-surface-sunken px-3 py-2 text-[14px] font-semibold text-ink"
+              className="max-w-full rounded-xl bg-surface-sunken px-3 py-2 text-[14px] font-semibold text-ink"
             >
               <option value="">{lang === 'en' ? 'Evening, 6–9 pm' : 'Вечером, 18–21'}</option>
               {[7, 8, 9, 10, 12, 14, 17, 18, 19, 20, 21, 22, 23].map((h) => (
                 <option key={h} value={h}>{`${String(h).padStart(2, '0')}:00`}</option>
               ))}
             </select>
+            <span className="caption w-full text-pretty leading-snug text-ink-subtle">
+              {lang === 'en' ? 'The weekly summary comes at the same hour on Sundays' : 'В этот же час по воскресеньям\u00A0— итог недели'}
+            </span>
             </span>
           </label>
         )}
@@ -518,7 +520,7 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
       {/* О приложении */}
       <Group className="mx-4 mt-6" title={t('settings.about')}>
         <div className="row">
-          <p className="row-main text-[14px] leading-relaxed text-ink-muted">
+          <p className="row-main text-pretty text-[14px] leading-relaxed text-ink-muted">
             {t('settings.about_text')}
             {clarityAvailable() && ' ' + t('settings.about_clarity')}
           </p>
@@ -691,23 +693,20 @@ function BudgetRow({ icon, name, color, value, onChange, currencySymbol }: Budge
   return (
     <div className="row tab-enter">
       <CatBadge icon={icon} color={color} />
-      <div className="row-main">
-        <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-ink">{name}</span>
-        <div className="flex shrink-0 items-center gap-1 rounded-full bg-surface-sunken px-3 py-1.5">
-          <input
-            type="number"
-            inputMode="decimal"
-            min={0}
+      <div className="row-main flex-wrap justify-between gap-x-2 gap-y-1">
+        <span className="max-w-full break-words text-[15px] font-medium leading-snug text-ink">{name}</span>
+        <div className="ml-auto flex shrink-0 items-center gap-1 rounded-full bg-surface-sunken px-3 py-1.5">
+          <AmountInput
             placeholder="—"
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={setDraft}
             onBlur={() => {
               const n = parseFloat(draft.replace(',', '.'))
               const safe = Number.isFinite(n) && n > 0 ? n : 0
               onChange(safe)
               setDraft(safe > 0 ? String(safe) : '')
             }}
-            className="w-20 bg-transparent text-right text-[15px] font-semibold tabular-nums text-ink placeholder:text-ink-subtle focus:outline-none"
+            className="w-20 bg-transparent text-right text-[15px] max-[359px]:w-[72px] font-semibold tabular-nums text-ink placeholder:text-ink-subtle focus:outline-none"
           />
           <span className="caption text-ink-subtle">{currencySymbol}</span>
         </div>
@@ -717,15 +716,16 @@ function BudgetRow({ icon, name, color, value, onChange, currencySymbol }: Budge
 }
 
 /**
- * Строка-действие раздела «Данные». Пока действие не запускали — шеврон;
- * после — короткий результат справа («Готово», «Найдено 12»).
+ * Строка-действие раздела «Данные»; чем кончилось («Отправлено в чат»,
+ * «Добавлено: 12») — подписью под названием: справа на 320 px не помещалось.
  */
 function ActionRow({ label, result, onClick }: { label: string; result?: string; onClick?: () => void }) {
   return (
     <Row
       title={label}
-      value={result !== undefined ? <span className="text-ink-muted">{result}</span> : undefined}
-      chevron={!!onClick && result === undefined}
+      subtitle={result}
+      wrap
+      chevron={!!onClick}
       onClick={onClick}
     />
   )
@@ -815,7 +815,7 @@ function ExportRow() {
  * Загрузка операций из CSV.
  *
  * В два касания, без отдельного окна подтверждения: сначала файл разбирается и
- * строка показывает, что нашлось, вторым касанием операции добавляются. Молча
+ * строка становится зелёным «Добавить 12 операций», второе касание добавляет. Молча
  * вливать чужой файл в историю нельзя, а полноценная шторка предпросмотра здесь
  * была бы тяжелее самой задачи.
  */
@@ -829,6 +829,7 @@ function ImportRow() {
   // Чанк разбора не загрузился (сеть пропала после открытия Настроек).
   const [failed, setFailed] = useState(false)
   const t = useT()
+  const lang = useStore((s) => s.lang)
   const catName = useCatName()
 
   const pick = () => {
@@ -873,11 +874,9 @@ function ImportRow() {
     setPending(null)
   }
 
-  const result = pending
-    ? t('settings.import_found', { n: pending.rows.length })
-    : failed
-      ? t('settings.export_failed')
-      : done
+  const result = failed
+    ? t('settings.export_failed')
+    : done
       ? done.added > 0
         ? t('settings.import_added', { n: done.added })
         : t('settings.import_none')
@@ -885,11 +884,23 @@ function ImportRow() {
 
   return (
     <>
-      <ActionRow
-        label={pending ? t('settings.import_confirm') : t('settings.import')}
-        result={result}
-        onClick={pending ? commit : pick}
-      />
+      {pending ? (
+        <Row
+          icon={<Check size={18} strokeWidth={2.6} className="text-brand-600 dark:text-brand-300" />}
+          title={
+            <span className="text-brand-600 dark:text-brand-300">
+              {t('settings.import_confirm', {
+                n: pending.rows.length,
+                // «Добавить 1 операцию» — винительный.
+                word: opsWord(lang, pending.rows.length).replace(/я$/, 'ю'),
+              })}
+            </span>
+          }
+          onClick={commit}
+        />
+      ) : (
+        <ActionRow label={t('settings.import')} result={result} onClick={pick} />
+      )}
       <input
         ref={inputRef}
         type="file"

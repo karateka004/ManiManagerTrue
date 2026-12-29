@@ -173,7 +173,7 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
         </div>
         <button
           onClick={() => { hapticTap(); onOpenSettings() }}
-          className="press flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-surface-raised pl-3 pr-3.5 text-[14px] font-semibold text-ink shadow-soft"
+          className="press flex h-10 shrink-0 items-center gap-1.5 rounded-full bg-surface-raised pl-3 pr-3.5 text-[14px] font-semibold text-ink shadow-soft max-[359px]:text-[13px]"
         >
           <Settings size={17} strokeWidth={2.2} className="text-ink-muted" />
           {t('nav.settings')}
@@ -184,7 +184,7 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
       <div className="mt-3 flex items-center gap-3.5 px-5">
         <Avatar size={56} />
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[17px] font-bold leading-tight text-ink" {...MASK}>{name}</div>
+          <div className="line-clamp-2 break-words text-[17px] font-bold leading-tight text-ink" {...MASK}>{name}</div>
           <div className="caption mt-1 flex min-w-0 items-center gap-1.5 text-ink-subtle">
             {username && <span className="truncate">@{username}</span>}
             {username && equippedTitle && <span aria-hidden>·</span>}
@@ -208,7 +208,7 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
           title={t('profile.balance')}
           value={<PerCurrency totals={stats.totals} pick={(r) => r.income - r.expense} signed />}
         />
-        <Row title={t('profile.ops')} value={stats.count.toLocaleString('ru-RU')} />
+        <Row title={t('profile.ops')} value={stats.count.toLocaleString(lang === 'en' ? 'en' : 'ru')} />
         {stats.topCat && (
           <Row
             title={t('profile.top_short')}
@@ -217,7 +217,7 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
           />
         )}
         {stats.firstDate && (
-          <Row title={t('profile.first_entry')} value={dayjs(stats.firstDate).format('D MMMM YYYY')} />
+          <Row title={t('profile.first_entry')} value={dayjs(stats.firstDate).format(lang === 'en' ? 'MMMM D, YYYY' : 'D MMMM YYYY')} />
         )}
       </Group>
       {/* Итоги года картинкой в историю Telegram — без сумм; кнопки нет, где Telegram не умеет. */}
@@ -229,13 +229,15 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
         {/* Уровень — строкой с полосой; подробности и награды на «Прогрессе». */}
         <Row
           lead={
-            <span className="mr-3 shrink-0">
+            // Знак шире иконок меню, но по одной оси с ними: названия строк — на одной линии.
+            <span className="-ml-[7px] mr-[5px] shrink-0">
               <RankSign level={lvl.level} size={34} />
             </span>
           }
           title={t('level.t' + lvl.level)}
           subtitle={pt('level_rank', { rank: t('rank.' + rankOf(lvl.level).id), n: lvl.level })}
-          value={<span className="text-ink-muted">{lvl.xp.toLocaleString('ru-RU')} XP</span>}
+          wrap
+          value={<span className="text-ink-muted max-[359px]:hidden">{lvl.xp.toLocaleString(lang === 'en' ? 'en' : 'ru')} XP</span>}
           chevron
           onClick={() => { hapticTap(); onOpenRewards() }}
         >
@@ -265,6 +267,7 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
           icon={<Settings size={18} strokeWidth={2} />}
           title={t('nav.settings')}
           subtitle={t('profile.settings_sub')}
+          wrap
           chevron
           onClick={() => { hapticTap(); onOpenSettings() }}
         />
@@ -340,7 +343,7 @@ function PlusCard({ onOpen }: { onOpen?: () => void }) {
           {onOpen ? t('beta') : t('soon')}
         </span>
       </span>
-      <span className="plus-dim caption mt-1.5 block text-white/70">{t('tagline')}</span>
+      <span className="plus-dim caption mt-1.5 block text-balance text-white/70">{t('tagline')}</span>
       {onOpen && <span className="mt-3 flex flex-wrap gap-1.5">
         {PLUS_PILLS.map(({ icon: Icon, key }) => (
           <span

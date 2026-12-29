@@ -29,8 +29,8 @@ const TEXT = {
   beta: { ru: 'Тест', en: 'Beta' },
   soon_label: { ru: 'Кошель+ — скоро', en: 'Koshel+ — coming soon' },
   tagline: {
-    ru: 'Голос, фото чеков и текст своими словами — разбирает ИИ',
-    en: 'Voice, receipt photos and free text — read by AI',
+    ru: 'Голос, фото чеков и текст своими словами\u00A0— разбирает\u00A0ИИ',
+    en: 'Voice, receipt photos and free text\u00A0— read by\u00A0AI',
   },
   pill_voice: { ru: 'Голосовые', en: 'Voice' },
   pill_photo: { ru: 'Фото чеков', en: 'Receipts' },

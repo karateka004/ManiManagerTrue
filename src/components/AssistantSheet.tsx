@@ -67,6 +67,9 @@ function historyOf(messages: Msg[]): AskTurn[] {
 
 /** Готовые вопросы на пустом экране: чистое поле ввода отвечать не помогает. */
 const STARTERS = ['ai.q1', 'ai.q2', 'ai.q3', 'ai.q4', 'ai.q5'] as const
+/** Без бюджета «на сегодня» и без цели «когда накоплю» отвечать нечем — не предлагаем. */
+const NEEDS_BUDGET = 'ai.q3'
+const NEEDS_GOAL = 'ai.q5'
 
 const ERROR_KEY: Record<AskError, string> = {
   quota: 'ai.err_quota',
@@ -117,10 +120,12 @@ export function AssistantSheet({ open, onClose, initialQuestion }: Props) {
     if (initialQuestion) void ask(initialQuestion, [])
   }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Новое сообщение всегда должно быть видно.
+  // Последний вопрос — у верха листа: ответ читают с начала. Пустой экран не прокручиваем.
   useEffect(() => {
     const el = listRef.current
-    if (el) el.scrollTop = el.scrollHeight
+    const mine = el?.querySelectorAll<HTMLElement>('[data-mine]')
+    const last = mine?.[mine.length - 1]
+    if (el && last) el.scrollTop = last.offsetTop - 8
   }, [messages, busy])
 
   const ask = async (question: string, fresh?: AskTurn[]) => {
@@ -155,7 +160,7 @@ export function AssistantSheet({ open, onClose, initialQuestion }: Props) {
     <BottomSheet open={open} onClose={onClose} layout="flex" height="92vh" maxHeight="92vh" padBottom={null}>
       <Head t={t} onClose={onClose} />
 
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-2">
+      <div ref={listRef} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-2">
         {messages.length === 0 ? (
           <Empty t={t} onPick={ask} busy={busy} />
         ) : (
@@ -201,11 +206,13 @@ function Head({ t, onClose }: { t: TFunc; onClose: () => void }) {
 
 /** Пустой экран: что это такое, готовые вопросы и честная строчка про приватность. */
 function Empty({ t, onPick, busy }: { t: TFunc; onPick: (q: string) => void; busy: boolean }) {
+  const hasBudget = useStore((s) => s.monthlyBudget > 0)
+  const hasGoal = useStore((s) => s.goals.length > 0)
   return (
     <div className="flex flex-col gap-4 py-6">
-      <p className="text-[15px] leading-relaxed text-ink-subtle">{t('ai.intro')}</p>
+      <p className="text-pretty text-[15px] leading-relaxed text-ink-muted">{t('ai.intro')}</p>
       <div className="flex flex-col gap-2">
-        {STARTERS.map((key) => (
+        {STARTERS.filter((key) => (key !== NEEDS_BUDGET || hasBudget) && (key !== NEEDS_GOAL || hasGoal)).map((key) => (
           <button
             key={key}
             disabled={busy}
@@ -216,7 +223,7 @@ function Empty({ t, onPick, busy }: { t: TFunc; onPick: (q: string) => void; bus
           </button>
         ))}
       </div>
-      <p className="text-[12px] leading-relaxed text-ink-subtle">{t('ai.privacy')}</p>
+      <p className="text-pretty text-[12px] leading-relaxed text-ink-subtle">{t('ai.privacy')}</p>
     </div>
   )
 }
@@ -231,15 +238,15 @@ function CardBubble({ card }: { card: AskCard }) {
   return (
     <div className="bubble-in-l flex justify-start">
       <div className="w-full max-w-[92%] rounded-3xl rounded-bl-lg bg-surface-sunken px-4 py-3 text-ink">
-        {card.title && <div className="text-[16px] font-extrabold leading-snug">{card.title}</div>}
-        {card.lead && <p className="mt-1 text-[15px] leading-relaxed">{card.lead}</p>}
+        {card.title && <div className="text-balance text-[16px] font-extrabold leading-snug">{card.title}</div>}
+        {card.lead && <p className="mt-1 text-pretty text-[15px] leading-relaxed">{card.lead}</p>}
         {card.sections.map((s, i) => {
           const Icon = s.icon ? SECTION_ICON[s.icon] : null
           return (
             <div key={i} className="mt-3">
-              <div className="flex items-center gap-1.5 text-[13px] font-bold text-ink-muted">
-                {Icon && <Icon size={15} strokeWidth={2.2} className="shrink-0 text-ink-subtle" />}
-                <span className="min-w-0 truncate">{s.heading}</span>
+              <div className="flex items-start gap-1.5 text-[13px] font-bold leading-snug text-ink-muted">
+                {Icon && <Icon size={15} strokeWidth={2.2} className="mt-[.15em] shrink-0 text-ink-subtle" />}
+                <span className="min-w-0">{s.heading}</span>
               </div>
               <div className="mt-1.5 border-l-2 border-hairline pl-3">
                 {s.rows.map((r, j) => (
@@ -255,7 +262,7 @@ function CardBubble({ card }: { card: AskCard }) {
         {card.tip && (
           <div className="mt-3 flex gap-2 text-[14px] leading-snug text-ink-muted">
             <Lightbulb size={16} strokeWidth={2.2} className="mt-0.5 shrink-0 text-ink-subtle" />
-            <span>{card.tip}</span>
+            <span className="min-w-0 text-pretty">{card.tip}</span>
           </div>
         )}
       </div>
@@ -282,7 +289,7 @@ function Followups({ items, onPick }: { items: string[]; onPick: (q: string) => 
 
 function Mine({ text }: { text: string }) {
   return (
-    <div className="bubble-in-r flex justify-end">
+    <div className="bubble-in-r flex justify-end" data-mine>
       <div className="max-w-[85%] rounded-3xl rounded-br-lg bg-brand-500 px-4 py-2.5 text-[15px] font-semibold text-white">
         {text}
       </div>

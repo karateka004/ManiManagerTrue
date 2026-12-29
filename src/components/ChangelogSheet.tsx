@@ -64,16 +64,16 @@ const Release = memo(function Release({ r, isNew }: { r: ReleaseNote; isNew: boo
   const lang = useStore((s) => s.lang)
   return (
     <div className="rounded-3xl bg-surface-sunken/60 p-4">
-      <div className="mb-2 flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2">
-          <span className="truncate text-sm font-bold text-ink">{r.title[lang]}</span>
+      <div className="mb-2 flex items-start justify-between gap-3">
+        <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+          <span className="text-balance text-[15px] font-bold leading-snug text-ink">{r.title[lang]}</span>
           {isNew && (
-            <span className="shrink-0 rounded-full bg-brand-500 px-1.5 py-0.5 text-[9px] font-bold uppercase tracking-wide text-white">
+            <span className="shrink-0 rounded-full bg-brand-500 px-2 py-0.5 text-[11px] font-bold text-white">
               {t('changelog.new')}
             </span>
           )}
         </div>
-        <span className="shrink-0 text-[11px] tabular text-ink-subtle">v{r.version}</span>
+        <span className="mt-0.5 shrink-0 text-[12px] tabular text-ink-subtle">v{r.version}</span>
       </div>
       <div className="flex flex-col gap-2">
         {r.items.map((it, i) => (
@@ -81,7 +81,7 @@ const Release = memo(function Release({ r, isNew }: { r: ReleaseNote; isNew: boo
             {/* Точка вместо эмодзи у каждого пункта: 150 разных пиктограмм
                 в одном списке читались как рябь, а не как перечень. */}
             <span className="mt-[9px] h-1 w-1 shrink-0 rounded-full bg-ink-subtle" aria-hidden />
-            <span className="text-[13px] leading-snug text-ink-muted">{it.text[lang]}</span>
+            <span className="min-w-0 text-pretty text-[14px] leading-snug text-ink-muted">{it.text[lang]}</span>
           </div>
         ))}
       </div>
