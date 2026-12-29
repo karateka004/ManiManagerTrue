@@ -174,20 +174,35 @@ function BigBalance({ value, currency }: { value: number; currency: Currency }) 
   // Скрытую вкладку не мерим: замер внутри неё форсирует её раскладку.
   const active = useTabActive()
   // Цифры одной ширины — при той же длине мерить заново незачем.
-  const length = formatMoney(value, currency, { sign: value < 0 }).length
+  const key = `${formatMoney(value, currency, { sign: value < 0 }).length} ${currency}`
+  const fitted = useRef('')
   useLayoutEffect(() => {
     const el = box.current
     const line = el?.firstElementChild as HTMLElement | null
     if (!el || !line || !active) return
+    let frame = 0
     const fit = () => {
-      line.style.fontSize = ''
+      fitted.current = key
+      if (line.style.fontSize) line.style.fontSize = ''
       const k = el.clientWidth / el.scrollWidth
       if (k < 1) line.style.fontSize = `${Math.floor(k * 100) / 100}em`
     }
-    fit()
-    window.addEventListener('resize', fit)
-    return () => window.removeEventListener('resize', fit)
-  }, [length, currency, active])
+    // Замер — в самом кадре, до отрисовки: раскладку он делает всё равно. Сразу после записи
+    // операции замер считал страницу лишний раз (30 мс под CPU ×4).
+    const later = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(fit)
+    }
+    if (fitted.current !== key) later()
+    window.addEventListener('resize', later)
+    // Шрифт пришёл позже первого кадра — ширина цифр другая.
+    document.fonts?.addEventListener?.('loadingdone', later)
+    return () => {
+      cancelAnimationFrame(frame)
+      window.removeEventListener('resize', later)
+      document.fonts?.removeEventListener?.('loadingdone', later)
+    }
+  }, [key, active])
   return (
     <div ref={box} className="mt-1 text-display-lg text-white">
       <div>
