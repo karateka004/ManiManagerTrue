@@ -31,9 +31,10 @@ const COLUMNS: Record<SectionId, [wide: number, narrow: number]> = {
 /**
  * Полки раздела: вещи стоят на доске, под доской — подписи. Доска у ряда одна на
  * всю ширину экрана, поэтому ряды режем сами, а высота места под вещь задана
- * видом (`--ah`): иначе вещи разной высоты стояли бы на разных досках.
+ * видом (`--ah`): иначе вещи разной высоты стояли бы на разных досках. Память (memo):
+ * порция дорисовывает один раздел, остальные не перерисовываются.
  */
-export function Shelves({
+export const Shelves = memo(function Shelves({
   id,
   items,
   narrow,
@@ -59,7 +60,7 @@ export function Shelves({
       ))}
     </>
   )
-}
+})
 
 const Cell = memo(function Cell({
   reward,
@@ -76,7 +77,7 @@ const Cell = memo(function Cell({
   return (
     <button type="button" data-item={reward.id} data-state={state} className="shop-cell" onClick={() => onOpen(reward)}>
       <span className="shop-art" aria-hidden={reward.kind === 'title' || undefined}>
-        <Good reward={reward} at="shelf" ring={ring} />
+        <Good reward={reward} ring={ring} />
       </span>
       <span className="shop-label">
         {/* На табличке название уже выбито — под ней редкость. */}

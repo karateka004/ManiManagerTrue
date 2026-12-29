@@ -24,7 +24,8 @@ export const Deal = memo(function Deal({ items, until, onOpen }: { items: ShelfI
   return (
     <section className="shop-velvet mx-4 mt-4" aria-label={st('deal')}>
       <span className="shop-spot" aria-hidden />
-      <div className="relative flex items-center justify-between gap-3 px-4 pt-4">
+      <span className="shop-awning" aria-hidden />
+      <div className="relative flex items-center justify-between gap-3 px-4 pt-[26px]">
         <h2 className="text-[15px] font-semibold" {...UNMASK}>
           {st('deal')} <span className="font-medium text-white/70">−{DAILY_DISCOUNT_PCT}%</span>
         </h2>
@@ -35,9 +36,9 @@ export const Deal = memo(function Deal({ items, until, onOpen }: { items: ShelfI
       </div>
       <button type="button" data-deal={main.reward.id} className="shop-deal-main" onClick={() => onOpen(main.reward)}>
         <span className="shop-obj" aria-hidden>
-          <Good reward={main.reward} at="deal" ring={132} />
+          <Good reward={main.reward} big ring={124} />
         </span>
-        <span className="relative flex w-full items-end justify-between gap-3 px-4 pb-4 text-left">
+        <span className="shop-deal-info relative flex w-full items-end justify-between gap-3 px-4 pb-4 pt-3 text-left">
           <span className="min-w-0">
             <span className="block text-[18px] font-extrabold leading-tight">{t('reward.' + main.reward.id + '.name')}</span>
             <span className="mt-1 block text-[13px] font-medium leading-snug text-white/75">{t('reward.' + main.reward.id + '.hint')}</span>

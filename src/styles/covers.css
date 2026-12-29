@@ -1,0 +1,329 @@
+/* =====================================================================
+   Рисунки обложек карты-героя. Ленивый CSS: грузит lib/rankSkins (loadCovers), когда
+   обложку рисуют; пока едет, видна ровная подложка (--cv) из skins.css.
+
+   Поле рисунка — 360×224, прижато к правому нижнему углу, ширина — --cz от карты. Карта
+   на Главной показывает нижние ~158. Слева и под итогами — тихо: яркость фона под белым
+   текстом не выше 0,08; яркое — правее 255 и у нижнего края.
+   Слои: фон карты → ::before → ::after (двигаются только transform и opacity) → затемнение
+   под текстом. Миниатюры ([aria-hidden]) стоят, живут карта, хаб и примерка (.cover-live).
+   ===================================================================== */
+/* [class] — чтобы слои были сильнее правил карточек, на которых лежит обложка. */
+.hero-surface[class*='skin-'][class]::before,
+.hero-surface[class*='skin-'][class]::after {
+  position: absolute;
+  z-index: -3;
+  inset: auto 0 var(--cb, 0) auto;
+  width: var(--cz, 100%);
+  aspect-ratio: 45 / 28;
+  background: 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
+.hero-surface[class*='skin-'][class]::after { z-index: -2; }
+
+/* Полночь: спящий город и башня с часами */
+.hero-surface.skin-midnight {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M160 224V204H180V194H200V206H218V186H238V198H256V160H282V224zM328 224V168H360V224z' fill='%231d3470'/><path d='M191 194H200V224H191zM230 186H238V224H230zM273 160H282V224H273z' fill='%23162a5e'/><path d='M300 118H336V224H300z' fill='%2335559f'/><path d='M322 118H336V224H322z' fill='%23223c7c'/><path d='M296 112H340V120H296z' fill='%234a6dbd'/><path d='M322 112H340V120H322z' fill='%232f4d94'/><path d='M300 112L318 78L336 112z' fill='%232a4688'/><path d='M318 78L336 112H324z' fill='%231a3068'/><path d='M317 66H319V80H317z' fill='%234a6dbd'/><circle cx='318' cy='138' r='13.5' fill='%231a3068'/><circle cx='318' cy='138' r='11.5' fill='%23FBE6C8'/><path d='M322.5 127.400A11.5 11.5 0 0 1 311 147.200A15 15 0 0 0 322.5 127.400z' fill='%23E3B79B'/><path d='M317 129.500H319V139H317z' fill='%23223c7c'/><circle cx='318' cy='138.5' r='1.6' fill='%23223c7c'/><path d='M190 224V212H214V206H232V214H256V188H280V202H300V224z' fill='%230f1e47'/><path d='M270 188H280V224H270zM225 206H232V224H225z' fill='%230a1535'/><path d='M326 224V196H344V186H360V224z' fill='%230f1e47'/><path d='M312 166h4v6h-4zM312 182h4v6h-4zM334 204h4v6h-4z' fill='%23FFD27A'/></svg>"), var(--cv);
+}
+.hero-surface.skin-midnight[class]::before {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M262 196h4v6h-4zM270 208h4v6h-4zM350 194h4v6h-4zM264 170h4v6h-4z' fill='%23FFD27A'/><path d='M324 166h4v6h-4z' fill='%23C98528'/></svg>");
+  animation: cv-window 16s linear infinite;
+}
+.hero-surface.skin-midnight[class]::after {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M270 196h4v6h-4zM286 208h4v6h-4zM350 208h4v6h-4zM272 170h4v6h-4z' fill='%23F0B24A'/><path d='M324 182h4v6h-4z' fill='%23C98528'/></svg>");
+  animation: cv-window 21s linear -7s infinite;
+}
+
+/* Титан: шлифованная плита и болт */
+.hero-surface.skin-titan {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M196 224L262 0L300 0L234 224z' fill='%232f3841'/><path d='M246 224L312 0L360 0L360 224z' fill='%23363f49'/><path d='M286 227L366 225L436 287L336 297z' fill='%230d1013' fill-opacity='.5'/><path d='M348.5 100.7L381 157L370 157L343 110.2z' fill='%237e8d9b'/><path d='M381 157L348.5 213.3L343 203.8L370 157z' fill='%234b5763'/><path d='M348.5 213.3L283.5 213.3L289 203.8L343 203.8z' fill='%23333c46'/><path d='M283.5 213.3L251 157L262 157L289 203.8z' fill='%23414c57'/><path d='M251 157L283.5 100.7L289 110.2L262 157z' fill='%238b9baa'/><path d='M283.5 100.7L348.5 100.7L343 110.2L289 110.2z' fill='%23b4c2ce'/><path d='M343 110.2L370 157L343 203.8L289 203.8L262 157L289 110.2z' fill='%235c6975'/><path d='M324 110.2L343 110.2L370 157L343 203.8L292 203.8z' fill='%234d5965'/><circle cx='319' cy='161' r='27' fill='%232b333c'/></svg>"), var(--cv);
+}
+.hero-surface.skin-titan[class]::before {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M329.5 133.6L343 157L329.5 180.4L302.5 180.4L289 157L302.5 133.6z' fill='%23a9b7c4'/><path d='M316 157L329.5 133.6L343 157z' fill='%23a3b2bf'/><path d='M316 157L343 157L329.5 180.4z' fill='%238593a1'/><path d='M316 157L329.5 180.4L302.5 180.4z' fill='%2393a2af'/><path d='M316 157L302.5 180.4L289 157z' fill='%23a3b2bf'/><path d='M316 157L289 157L302.5 133.6z' fill='%238593a1'/><path d='M316 157L302.5 133.6L329.5 133.6z' fill='%2393a2af'/><circle cx='316' cy='157' r='15' fill='%23c3cfd9'/><path d='M320.8 148.8L325.5 157L320.8 165.2L311.3 165.2L306.5 157L311.3 148.8z' fill='%2329313a'/></svg>");
+  transform-origin: 87.8% 70.1%;
+  animation: cv-bolt 14s cubic-bezier(.5,0,.2,1) infinite;
+}
+.hero-surface.skin-titan[class]::after {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M289 110.2L308 110.2L274 177.8L262 157z' fill='%23e9f1f7'/></svg>");
+  opacity: .3;
+  animation: cv-glint 14s ease-in-out infinite;
+}
+
+/* Рассвет: солнце над холмами */
+.hero-surface.skin-dawn {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><circle cx='306' cy='176' r='152' fill='%234a2232'/><circle cx='306' cy='176' r='112' fill='%23642c37'/><circle cx='306' cy='176' r='70' fill='%23803b38'/></svg>"), var(--cv);
+}
+.hero-surface.skin-dawn[class]::before {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><circle cx='306' cy='172' r='42' fill='%23FFD27A'/><path d='M321 132.800A42 42 0 0 1 280 205A52 52 0 0 0 321 132.800z' fill='%23F0A646'/></svg>");
+  animation: cv-rise 18s ease-in-out infinite;
+}
+.hero-surface.skin-dawn[class]::after {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M0 200C40 192 70 200 108 192C150 182 182 194 214 184C250 172 270 190 300 184C326 179 340 166 360 170V224H0z' fill='%236b3040'/><path d='M300 184C326 179 340 166 360 170V196C338 190 322 196 300 184z' fill='%238a4246'/><path d='M0 212C46 200 88 212 140 204C190 196 226 210 262 198C296 187 326 200 360 190V224H0z' fill='%2347202f'/><path d='M262 198C296 187 326 200 360 190V208C326 214 292 200 262 198z' fill='%235a2937'/><path d='M0 220C60 210 120 220 180 214C240 208 300 220 360 208V224H0z' fill='%232a121d'/><g fill='%23C9735A' fill-opacity='.8'><rect x='262' y='141' width='32' height='6' rx='3'/><rect x='274' y='150' width='14' height='5' rx='2.5'/><rect x='322' y='152' width='46' height='6' rx='3'/></g></svg>");
+}
+
+/* Оникс: друза чёрных кристаллов */
+.hero-surface.skin-onyx {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M180 224L252 0L360 0L360 224z' fill='%232a2d35'/><path d='M236 224L330 0L360 0L360 224z' fill='%2330343d'/><path d='M250 224L360 196L360 224z' fill='%230c0d10'/><path d='M263.8 238.1L249.1 201.7L256.9 202.1L270.4 235.4z' fill='%234a505c'/><path d='M270.4 235.4L256.9 202.1L265 197L279.1 231.9z' fill='%2323262d'/><path d='M279.1 231.9L265 197L268.7 191.4L284.2 229.9z' fill='%2315171b'/><path d='M249.1 201.7L251.3 180.6L256.9 202.1z' fill='%236b7382'/><path d='M256.9 202.1L251.3 180.6L265 197z' fill='%23343842'/><path d='M265 197L251.3 180.6L268.7 191.4z' fill='%2315171b'/><path d='M339.5 231.9L358.6 155.1L368.1 162.8L350.2 234.6z' fill='%23565d6b'/><path d='M350.2 234.6L368.1 162.8L382.8 163.8L364.2 238.1z' fill='%232a2e36'/><path d='M364.2 238.1L382.8 163.8L392.5 160.1L372.5 240.1z' fill='%2317191e'/><path d='M358.6 155.1L380.5 130.8L368.1 162.8z' fill='%238a93a3'/><path d='M368.1 162.8L380.5 130.8L382.8 163.8z' fill='%233b404b'/><path d='M382.8 163.8L380.5 130.8L392.5 160.1z' fill='%2317191e'/><path d='M295 236.8L291.4 134L306.6 140.3L310 236.3z' fill='%2359606e'/><path d='M310 236.3L306.6 140.3L326 136.2L329.5 235.6z' fill='%232b2f38'/><path d='M329.5 235.6L326 136.2L337.2 127.8L341 235.2z' fill='%23121317'/><path d='M291.4 134L310.7 94.2L306.6 140.3z' fill='%2398a2b3'/><path d='M306.6 140.3L310.7 94.2L326 136.2z' fill='%23434956'/><path d='M326 136.2L310.7 94.2L337.2 127.8z' fill='%23121317'/><path d='M276.3 238.7L264.8 179.6L274.5 182L285.2 236.9z' fill='%236a7281'/><path d='M285.2 236.9L274.5 182L285.8 177.6L296.9 234.7z' fill='%2331353f'/><path d='M296.9 234.7L285.8 177.6L291.7 171.5L303.7 233.3z' fill='%23191b20'/><path d='M264.8 179.6L272.6 153.8L274.5 182z' fill='%23a7b0bf'/><path d='M274.5 182L272.6 153.8L285.8 177.6z' fill='%234a505d'/><path d='M285.8 177.6L272.6 153.8L291.7 171.5z' fill='%23191b20'/><path d='M329.2 236.1L337.4 189.5L343.8 194L336.2 237.3z' fill='%236a7281'/><path d='M336.2 237.3L343.8 194L353.3 194L345.4 239z' fill='%2331353f'/><path d='M345.4 239L353.3 194L359.4 191.2L350.8 239.9z' fill='%2317191e'/><path d='M337.4 189.5L350.4 172.8L343.8 194z' fill='%23a7b0bf'/><path d='M343.8 194L350.4 172.8L353.3 194z' fill='%234a505d'/><path d='M353.3 194L350.4 172.8L359.4 191.2z' fill='%2317191e'/></svg>"), var(--cv);
+}
+.hero-surface.skin-onyx[class]::before {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M295 236.8L291.4 134L310.7 94.2L306.6 140.3L310 236.3z' fill='%23d3dbe6'/><path d='M329.2 236.1L337.4 189.5L350.4 172.8L343.8 194L336.2 237.3z' fill='%23d3dbe6'/></svg>");
+  opacity: .3;
+  animation: cv-glint 13s ease-in-out infinite;
+}
+.hero-surface.skin-onyx[class]::after {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M276.3 238.7L264.8 179.6L272.6 153.8L274.5 182L285.2 236.9z' fill='%23d3dbe6'/><path d='M339.5 231.9L358.6 155.1L380.5 130.8L368.1 162.8L350.2 234.6z' fill='%23d3dbe6'/></svg>");
+  opacity: .3;
+  animation: cv-glint 13s ease-in-out -6.5s infinite;
+}
+
+/* Чёрное золото: скол с золотой жилой */
+.hero-surface.skin-blackgold {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M206 224L236 142L214 60L250 0L360 0L360 224z' fill='%232b2417'/><path d='M236 142L214 60L250 0L306 0L300 74z' fill='%23372e1d'/><path d='M206 224L236 142L276 150L258 224z' fill='%231b160e'/><path d='M300 74L306 0L360 0L360 92z' fill='%23241e13'/><path d='M276 150L300 74L360 92L360 170L316 176z' fill='%2317130c'/><path d='M258 224L276 150L316 176L328 224z' fill='%232f2719'/><path d='M316 176L360 170L360 224L328 224z' fill='%23211b11'/><path d='M310 0L317 0L306 76L297 72z' fill='%23FFD27A'/><path d='M317 0L322 0L312 78L306 76z' fill='%23C98528'/><path d='M297 72L306 76L283 150L270 146z' fill='%23F0B24A'/><path d='M306 76L312 78L291 156L283 150z' fill='%23A9651B'/><path d='M270 146L283 150L270 224L256 224z' fill='%23FFD27A'/><path d='M283 150L291 156L279 224L270 224z' fill='%23C98528'/><path d='M283 150L291 156L320 172L316 180z' fill='%23F0B24A'/><path d='M316 180L320 172L360 166L360 172z' fill='%23FFD27A'/><path d='M316 180L360 172L360 176L318 185z' fill='%23A9651B'/><path d='M270 146L276 136L292 140L296 152L286 162L272 160z' fill='%23F0B24A'/><path d='M270 146L276 136L292 140L284 148z' fill='%23FFE9B8'/><path d='M284 148L292 140L296 152L286 162z' fill='%23C98528'/></svg>"), var(--cv);
+}
+.hero-surface.skin-blackgold[class]::before {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M310 0L317 0L306 76L297 72zM270 146L276 136L292 140L284 148z' fill='%23FFF6DC'/></svg>");
+  opacity: .35;
+  animation: cv-glint 12s ease-in-out infinite;
+}
+.hero-surface.skin-blackgold[class]::after {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M270 146L283 150L270 224L256 224zM316 180L320 172L360 166L360 172z' fill='%23FFF6DC'/></svg>");
+  opacity: .35;
+  animation: cv-glint 12s ease-in-out -4s infinite;
+}
+
+/* Северное сияние над горами */
+.hero-surface.skin-aurora {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M250 86.8L269 7.5L276 11.4L260.7 85.1zM271.4 85.4L292.6 -2.7L299.5 5.8L282.1 87.7zM303.6 96.4L319.7 29.2L326.7 39L314.3 101.5zM335.7 109.4L354.1 32.7L361.1 39.6L346.4 110.9zM357.1 110.5L372.9 44.7L379.9 46.9L367.9 108zM389.3 99.2L409.1 16.6L416.1 17.3L400 94.1z' fill='%234a3f98'/><path d='M260.7 85.1L282 -3.7L289 2.8L271.4 85.4zM292.9 91.5L308.3 27.3L315.2 36.6L303.6 96.4zM314.3 101.5L334.5 17.5L341.4 27.9L325 106.1zM346.4 110.9L366.4 27.6L373.4 33L357.1 110.5zM378.6 104.1L399.3 17.8L406.2 19L389.3 99.2z' fill='%23393280'/><path d='M282.1 87.7L297.8 22.3L304.8 30.7L292.9 91.5zM325 106.1L346.2 17.6L353.2 27.1L335.7 109.4zM367.9 108L386 32.4L393 33.7L378.6 104.1z' fill='%232a2768'/><path d='M238 74h1.8v1.8h-1.8zM212 82h1.8v1.8h-1.8zM250 122h1.8v1.8h-1.8zM344 152h1.8v1.8h-1.8zM286 158h1.8v1.8h-1.8z' fill='%23CDEBE4'/></svg>"), var(--cv);
+}
+.hero-surface.skin-aurora[class]::before {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M262 150.6L280 75.6L286.7 83L272.3 152.8zM282.6 152.6L302.6 69.3L309.3 72.7L292.9 150.2zM313.4 140.6L328.7 77.1L335.4 76.1L323.7 135.2zM344.3 127.7L361.7 55.1L368.4 59.6L354.6 127.1zM364.9 128.7L379.8 66.6L386.5 74.6L375.1 132.5zM395.7 143.1L414.5 64.9L421.1 75.4L406 148z' fill='%232fae93'/><path d='M272.3 152.8L292.4 68.7L299.1 74.5L282.6 152.6zM303.1 146L317.7 85.2L324.4 84.1L313.4 140.6zM323.7 135.2L342.8 55.7L349.5 56.7L334 130.6zM354.6 127.1L373.5 48.2L380.2 55.4L364.9 128.7zM385.4 137.5L405 56L411.7 67.2L395.7 143.1z' fill='%2323917f'/><path d='M292.9 150.2L307.7 88.4L314.4 88.5L303.1 146zM334 130.6L354.1 46.9L360.8 49.9L344.3 127.7zM375.1 132.5L392.3 60.9L399 71L385.4 137.5z' fill='%231a746b'/><path d='M262 150.6L262.8 147.2L273.1 149.4L272.3 152.8zM272.3 152.8L273.1 149.4L283.4 149.2L282.6 152.6zM282.6 152.6L283.4 149.2L293.7 146.8L292.9 150.2zM292.9 150.2L293.7 146.8L303.9 142.6L303.1 146zM303.1 146L303.9 142.6L314.2 137.2L313.4 140.6zM313.4 140.6L314.2 137.2L324.5 131.8L323.7 135.2zM323.7 135.2L324.5 131.8L334.8 127.2L334 130.6zM334 130.6L334.8 127.2L345.1 124.3L344.3 127.7zM344.3 127.7L345.1 124.3L355.4 123.7L354.6 127.1zM354.6 127.1L355.4 123.7L365.7 125.3L364.9 128.7zM364.9 128.7L365.7 125.3L375.9 129.1L375.1 132.5zM375.1 132.5L375.9 129.1L386.2 134.1L385.4 137.5zM385.4 137.5L386.2 134.1L396.5 139.7L395.7 143.1zM395.7 143.1L396.5 139.7L406.8 144.6L406 148z' fill='%238df0cf'/></svg>");
+  transform-origin: 80% 100%;
+  animation: cv-sway 14s ease-in-out infinite;
+}
+.hero-surface.skin-aurora[class]::after {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M0 208L60 196L112 206L168 188L206 204L232 192L270 164L298 188L326 148L360 180V224H0z' fill='%23123d4c'/><path d='M270 164L298 188L288 206L276 186zM326 148L360 180V212L338 180zM168 188L206 204L190 210z' fill='%230c2c39'/><path d='M270 164L281 173.500L276 180L270 174L264 179L258.5 172.500zM326 148L343 164L335 172L327 164L318 172L311.5 169z' fill='%23E3EEF1'/><path d='M270 164L281 173.500L276 180L271 171zM326 148L343 164L335 172L329 161z' fill='%239FBFCB'/><path d='M0 218L70 208L150 218L226 204L280 214L360 198V224H0z' fill='%23071c26'/><path d='M258 211l7-20 7 20zM274 214l5-15 5 15zM342 206l7-22 7 22zM330 210l5-14 5 14z' fill='%2304121a'/></svg>");
+}
+
+/* Голограмма: под сеткой треугольников едут полосы цвета, их двигает и палец (--holo-x) */
+.hero-surface.skin-holo[class]::before {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='70 0 648 224'><path d='M0 224L70 0L118 0L48 224z' fill='%2333C1D6'/><path d='M48 224L118 0L166 0L96 224z' fill='%234A7FE8'/><path d='M96 224L166 0L214 0L144 224z' fill='%238A5FE0'/><path d='M144 224L214 0L262 0L192 224z' fill='%23D05BB8'/><path d='M192 224L262 0L310 0L240 224z' fill='%23F27F7F'/><path d='M240 224L310 0L358 0L288 224z' fill='%23F5B85E'/><path d='M288 224L358 0L406 0L336 224z' fill='%2333C1D6'/><path d='M336 224L406 0L454 0L384 224z' fill='%234A7FE8'/><path d='M384 224L454 0L502 0L432 224z' fill='%238A5FE0'/><path d='M432 224L502 0L550 0L480 224z' fill='%23D05BB8'/><path d='M480 224L550 0L598 0L528 224z' fill='%23F27F7F'/><path d='M528 224L598 0L646 0L576 224z' fill='%23F5B85E'/><path d='M576 224L646 0L694 0L624 224z' fill='%2333C1D6'/><path d='M624 224L694 0L742 0L672 224z' fill='%234A7FE8'/><path d='M672 224L742 0L790 0L720 224z' fill='%238A5FE0'/></svg>");
+  right: calc(var(--cz,100%)*-.4);
+  width: calc(var(--cz,100%)*1.8);
+  aspect-ratio: 81/28;
+  translate: var(--holo-x,0) 0;
+  transition: translate .5s var(--ease-out);
+  animation: cv-slide 26s ease-in-out infinite;
+}
+.hero-surface.skin-holo[class]::after {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M0 0H180V224H0z' fill='%2312141b'/><path d='M232 196.3L264 196.3L248 224zM216 224L248 224L232 196.3zM200 196.3L232 196.3L216 224zM184 224L216 224L200 196.3zM168 196.3L200 196.3L184 224zM152 224L184 224L168 196.3zM136 196.3L168 196.3L152 224zM200 196.3L232 196.3L216 168.6zM184 168.6L216 168.6L200 196.3zM168 196.3L200 196.3L184 168.6zM152 168.6L184 168.6L168 196.3zM136 196.3L168 196.3L152 168.6zM232 140.9L264 140.9L248 168.6zM216 168.6L248 168.6L232 140.9zM200 140.9L232 140.9L216 168.6zM184 168.6L216 168.6L200 140.9zM168 140.9L200 140.9L184 168.6zM152 168.6L184 168.6L168 140.9zM136 140.9L168 140.9L152 168.6zM232 140.9L264 140.9L248 113.1zM216 113.1L248 113.1L232 140.9zM200 140.9L232 140.9L216 113.1zM184 113.1L216 113.1L200 140.9zM168 140.9L200 140.9L184 113.1zM152 113.1L184 113.1L168 140.9zM136 140.9L168 140.9L152 113.1zM232 85.4L264 85.4L248 113.1zM216 113.1L248 113.1L232 85.4zM200 85.4L232 85.4L216 113.1zM184 113.1L216 113.1L200 85.4zM168 85.4L200 85.4L184 113.1zM152 113.1L184 113.1L168 85.4zM136 85.4L168 85.4L152 113.1zM216 57.7L248 57.7L232 85.4zM200 85.4L232 85.4L216 57.7zM184 57.7L216 57.7L200 85.4zM168 85.4L200 85.4L184 57.7zM152 57.7L184 57.7L168 85.4zM136 85.4L168 85.4L152 57.7zM232 30L264 30L248 57.7zM216 57.7L248 57.7L232 30zM200 30L232 30L216 57.7zM184 57.7L216 57.7L200 30zM168 30L200 30L184 57.7zM152 57.7L184 57.7L168 30zM136 30L168 30L152 57.7zM232 30L264 30L248 2.3zM216 2.3L248 2.3L232 30zM200 30L232 30L216 2.3zM184 2.3L216 2.3L200 30zM168 30L200 30L184 2.3zM152 2.3L184 2.3L168 30zM136 30L168 30L152 2.3zM232 -25.4L264 -25.4L248 2.3zM216 2.3L248 2.3L232 -25.4zM200 -25.4L232 -25.4L216 2.3zM184 2.3L216 2.3L200 -25.4zM168 -25.4L200 -25.4L184 2.3zM152 2.3L184 2.3L168 -25.4zM136 -25.4L168 -25.4L152 2.3z' fill='%2312141b'/><path d='M216 168.6L248 168.6L232 196.3zM248 113.1L280 113.1L264 140.9zM248 57.7L280 57.7L264 85.4zM248 2.3L280 2.3L264 30z' fill='%2312141b' fill-opacity='.9'/><path d='M248 168.6L280 168.6L264 196.3zM232 196.3L264 196.3L248 168.6zM264 85.4L296 85.4L280 113.1zM232 85.4L264 85.4L248 57.7zM264 30L296 30L280 57.7zM280 2.3L312 2.3L296 30zM264 -25.4L296 -25.4L280 2.3zM248 2.3L280 2.3L264 -25.4z' fill='%2312141b' fill-opacity='.8'/><path d='M264 196.3L296 196.3L280 224zM280 168.6L312 168.6L296 196.3zM264 140.9L296 140.9L280 168.6zM344 57.7L376 57.7L360 85.4zM280 57.7L312 57.7L296 85.4zM328 30L360 30L344 57.7zM296 30L328 30L312 57.7zM248 57.7L280 57.7L264 30zM344 2.3L376 2.3L360 30zM312 2.3L344 2.3L328 30zM264 30L296 30L280 2.3zM360 -25.4L392 -25.4L376 2.3zM328 -25.4L360 -25.4L344 2.3zM296 -25.4L328 -25.4L312 2.3z' fill='%2312141b' fill-opacity='.7'/><path d='M248 224L280 224L264 196.3zM344 168.6L376 168.6L360 196.3zM312 168.6L344 168.6L328 196.3zM328 140.9L360 140.9L344 168.6zM248 168.6L280 168.6L264 140.9zM312 113.1L344 113.1L328 140.9zM280 113.1L312 113.1L296 140.9zM360 85.4L392 85.4L376 113.1zM328 85.4L360 85.4L344 113.1zM296 85.4L328 85.4L312 113.1zM248 113.1L280 113.1L264 85.4zM312 57.7L344 57.7L328 85.4zM264 85.4L296 85.4L280 57.7zM360 30L392 30L376 57.7zM280 57.7L312 57.7L296 30z' fill='%2312141b' fill-opacity='.6'/><path d='M360 196.3L392 196.3L376 224zM328 196.3L360 196.3L344 224zM296 196.3L328 196.3L312 224zM264 196.3L296 196.3L280 168.6zM360 140.9L392 140.9L376 168.6zM296 140.9L328 140.9L312 168.6zM344 113.1L376 113.1L360 140.9zM264 140.9L296 140.9L280 113.1zM296 30L328 30L312 2.3zM280 2.3L312 2.3L296 -25.4z' fill='%2312141b' fill-opacity='.5'/><path d='M280 113.1L312 113.1L296 85.4zM296 85.4L328 85.4L312 57.7zM344 57.7L376 57.7L360 30zM360 30L392 30L376 2.3zM328 30L360 30L344 2.3zM344 2.3L376 2.3L360 -25.4zM312 2.3L344 2.3L328 -25.4z' fill='%2312141b' fill-opacity='.4'/><path d='M280 224L312 224L296 196.3zM280 168.6L312 168.6L296 140.9zM296 140.9L328 140.9L312 113.1zM360 85.4L392 85.4L376 57.7zM328 85.4L360 85.4L344 57.7zM312 57.7L344 57.7L328 30z' fill='%2312141b' fill-opacity='.3'/><path d='M296 196.3L328 196.3L312 168.6zM360 140.9L392 140.9L376 113.1zM344 113.1L376 113.1L360 85.4zM312 113.1L344 113.1L328 85.4z' fill='%2312141b' fill-opacity='.2'/><path d='M344 224L376 224L360 196.3zM312 224L344 224L328 196.3zM360 196.3L392 196.3L376 168.6zM328 196.3L360 196.3L344 168.6zM344 168.6L376 168.6L360 140.9zM312 168.6L344 168.6L328 140.9zM328 140.9L360 140.9L344 113.1z' fill='%2312141b' fill-opacity='.1'/></svg>");
+  inset: 0;
+  width: auto;
+  aspect-ratio: auto;
+  border-radius: inherit;
+  box-shadow: inherit;
+  background-position: 100% calc(100% - var(--cb,0px));
+  background-size: var(--cz,100%) auto;
+}
+
+/* Кожа: карман со строчкой и монетой */
+.hero-surface.skin-leather[class]::before {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><circle cx='309' cy='159' r='29' fill='%23A9651B'/><circle cx='306' cy='158' r='29' fill='%23FFD27A'/><circle cx='306' cy='158' r='21.5' fill='%23F0B24A'/><path d='M287 168A21.5 21.5 0 0 1 317 139.500A25 25 0 0 0 287 168z' fill='%23C98528'/></svg>");
+  animation: cv-peek 14s ease-in-out infinite;
+}
+.hero-surface.skin-leather[class]::after {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M246 224V182C246 174 252 170 260 171C294 175.5 324 175.5 360 170V224z' fill='%237d4726'/><path d='M246 224V182C246 174 252 170 260 171C294 175.5 324 175.5 360 170V177C324 182.5 294 182.5 264 178C256 177 253 180 253 187V224z' fill='%2399603a'/><path d='M318 224L334 176.500L360 173.500V224z' fill='%23653719'/><path d='M261 224V194C261 188 264 186 270 187C298 191 326 191 360 185' fill='none' stroke='%23F0D2A0' stroke-width='2' stroke-linecap='round' stroke-dasharray='6 5'/></svg>");
+}
+
+/* Бархат: портьера с кистью */
+.hero-surface.skin-velvet {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 420'><path d='M0 0H26V420H0zM52 0H78V420H52zM104 0H130V420H104zM156 0H182V420H156zM208 0H234V420H208z' fill='%23fff' fill-opacity='.022'/><path d='M214 0C214 190 285 282 283 352L288.2 352C290.2 282 236 190 236 0z' fill='%235e1629'/><path d='M283 352C281 382 276 390 276 420H284C284 390 287.2 382 288.2 352z' fill='%238a2440'/><path d='M236 0C236 190 290.2 282 288.2 352L293.4 352C295.4 282 254 190 254 0z' fill='%238a2440'/><path d='M288.2 352C286.2 382 284 390 284 420H293C293 390 292.4 382 293.4 352z' fill='%236c1a30'/><path d='M254 0C254 190 295.4 282 293.4 352L298.6 352C300.6 282 276 190 276 0z' fill='%236c1a30'/><path d='M293.4 352C291.4 382 293 390 293 420H303C303 390 297.6 382 298.6 352z' fill='%23a32e4b'/><path d='M276 0C276 190 300.6 282 298.6 352L303.8 352C305.8 282 292 190 292 0z' fill='%23a32e4b'/><path d='M298.6 352C296.6 382 303 390 303 420H312C312 390 302.8 382 303.8 352z' fill='%236c1a30'/><path d='M292 0C292 190 305.8 282 303.8 352L309 352C311 282 312 190 312 0z' fill='%236c1a30'/><path d='M303.8 352C301.8 382 312 390 312 420H323C323 390 308 382 309 352z' fill='%238a2440'/><path d='M312 0C312 190 311 282 309 352L314.2 352C316.2 282 330 190 330 0z' fill='%238a2440'/><path d='M309 352C307 382 323 390 323 420H334C334 390 313.2 382 314.2 352z' fill='%235e1629'/><path d='M330 0C330 190 316.2 282 314.2 352L319.4 352C321.4 282 346 190 346 0z' fill='%235e1629'/><path d='M314.2 352C312.2 382 334 390 334 420H346C346 390 318.4 382 319.4 352z' fill='%237a2039'/><path d='M346 0C346 190 321.4 282 319.4 352L324.6 352C326.6 282 364 190 364 0z' fill='%237a2039'/><path d='M319.4 352C317.4 382 346 390 346 420H364C364 390 323.6 382 324.6 352z' fill='%235e1629'/><path d='M279 345C292 355 312 353 328 343L329 351C313 361 292 363 279 353z' fill='%23F0B24A'/><path d='M306 351C314 349.5 321 347 328 343L329 351C322 356 314 359 306 359.5z' fill='%23C98528'/></svg>"), var(--cv);
+}
+.hero-surface.skin-velvet[class]::before {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M283 158C283 164 284 168 284 172' fill='none' stroke='%23C98528' stroke-width='2.5'/><circle cx='284' cy='175' r='4.6' fill='%23FFD27A'/><path d='M286 170.900A4.6 4.6 0 0 1 282.5 179.300A6 6 0 0 0 286 170.900z' fill='%23C98528'/><path d='M279 179H289L291.5 201H276.500z' fill='%23F0B24A'/><path d='M285.5 179H289L291.5 201H286z' fill='%23C98528'/><path d='M278.7 181.500H289.300L289.6 184H278.400z' fill='%23A9651B'/></svg>");
+  transform-origin: 78.6% 70.5%;
+  animation: cv-swing 11s ease-in-out infinite;
+}
+
+/* Гильош: розетка банкноты */
+.hero-surface.skin-guilloche {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><g fill='none' stroke='%23E6CB88' stroke-width='.8' stroke-opacity='.26'><path d='M-12 210.6L0 214L12 217.4L24 219.6L36 219.8L48 218.1L60 214.8L72 211.3L84 208.8L96 208L108 209.4L120 212.3L132 215.9L144 218.8L156 220L168 219.1L180 216.5L192 213L204 209.8L216 208.1L228 208.5L240 210.8L252 214.2L264 217.6L276 219.7L288 219.8L300 217.9L312 214.6L324 211.2L336 208.7L348 208L360 209.5L372 212.5'/><path d='M-12 213.5L0 217L12 219.4L24 219.9L36 218.4L48 215.3L60 211.8L72 209L84 208L96 209.1L108 211.9L120 215.4L132 218.5L144 219.9L156 219.4L168 216.9L180 213.4L192 210.1L204 208.2L216 208.3L228 210.4L240 213.7L252 217.2L264 219.5L276 219.9L288 218.2L300 215.1L312 211.6L324 208.9L336 208L348 209.2L360 212.1L372 215.6'/><path d='M-12 216.6L0 219.2L12 220L24 218.7L36 215.7L48 212.2L60 209.3L72 208L84 208.8L96 211.5L108 215L120 218.2L132 219.9L144 219.5L156 217.3L168 213.9L180 210.5L192 208.4L204 208.2L216 210L228 213.3L240 216.8L252 219.3L264 220L276 218.6L288 215.5L300 212L312 209.2L324 208L336 208.9L348 211.7L360 215.2L372 218.3'/><path d='M-12 219L0 220L12 219L24 216.2L36 212.6L48 209.6L60 208.1L72 208.6L84 211.1L96 214.5L108 217.8L120 219.8L132 219.7L144 217.7L156 214.3L168 210.9L180 208.5L192 208.1L204 209.7L216 212.8L228 216.4L240 219.1L252 220L264 218.8L276 216L288 212.4L300 209.4L312 208L324 208.7L336 211.2L348 214.7L360 218L372 219.8'/><path d='M-12 220L0 219.2L12 216.6L24 213.1L36 209.9L48 208.1L60 208.4L72 210.7L84 214.1L96 217.4L108 219.6L120 219.8L132 218L144 214.8L156 211.3L168 208.7L180 208L192 209.4L204 212.4L216 215.9L228 218.8L240 220L252 219.1L264 216.4L276 212.9L288 209.8L300 208.1L312 208.5L324 210.8L336 214.3L348 217.6L360 219.7L372 219.8'/><path d='M-12 219.4L0 217L12 213.5L24 210.2L36 208.3L48 208.3L60 210.3L72 213.6L84 217.1L96 219.4L108 219.9L120 218.3L132 215.2L144 211.7L156 209L168 208L180 209.1L192 212L204 215.5L216 218.5L228 220L240 219.3L252 216.8L264 213.3L276 210.1L288 208.2L300 208.3L312 210.5L324 213.8L336 217.2L348 219.5L360 219.9L372 218.2'/></g></svg>"), var(--cv);
+}
+.hero-surface.skin-guilloche[class]::before {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><g fill='none' stroke='%23E6CB88' stroke-width='.8' stroke-opacity='.62'><ellipse cx='306' cy='156' rx='58' ry='21' transform='rotate(0 306 156)'/><ellipse cx='306' cy='156' rx='58' ry='21' transform='rotate(11.3 306 156)'/><ellipse cx='306' cy='156' rx='58' ry='21' transform='rotate(22.5 306 156)'/><ellipse cx='306' cy='156' rx='58' ry='21' transform='rotate(33.8 306 156)'/><ellipse cx='306' cy='156' rx='58' ry='21' transform='rotate(45 306 156)'/><ellipse cx='306' cy='156' rx='58' ry='21' transform='rotate(56.3 306 156)'/><ellipse cx='306' cy='156' rx='58' ry='21' transform='rotate(67.5 306 156)'/><ellipse cx='306' cy='156' rx='58' ry='21' transform='rotate(78.8 306 156)'/><ellipse cx='306' cy='156' rx='58' ry='21' transform='rotate(90 306 156)'/><ellipse cx='306' cy='156' rx='58' ry='21' transform='rotate(101.3 306 156)'/><ellipse cx='306' cy='156' rx='58' ry='21' transform='rotate(112.5 306 156)'/><ellipse cx='306' cy='156' rx='58' ry='21' transform='rotate(123.8 306 156)'/><ellipse cx='306' cy='156' rx='58' ry='21' transform='rotate(135 306 156)'/><ellipse cx='306' cy='156' rx='58' ry='21' transform='rotate(146.3 306 156)'/><ellipse cx='306' cy='156' rx='58' ry='21' transform='rotate(157.5 306 156)'/><ellipse cx='306' cy='156' rx='58' ry='21' transform='rotate(168.8 306 156)'/></g></svg>");
+  transform-origin: 85% 69.64%;
+  animation: cv-turn 90s linear infinite;
+}
+.hero-surface.skin-guilloche[class]::after {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><circle cx='306' cy='156' r='25' fill='%2310332d'/><g fill='none' stroke='%23F6DFA4' stroke-width='.9' stroke-opacity='.8'><ellipse cx='306' cy='156' rx='24' ry='9' transform='rotate(0 306 156)'/><ellipse cx='306' cy='156' rx='24' ry='9' transform='rotate(18 306 156)'/><ellipse cx='306' cy='156' rx='24' ry='9' transform='rotate(36 306 156)'/><ellipse cx='306' cy='156' rx='24' ry='9' transform='rotate(54 306 156)'/><ellipse cx='306' cy='156' rx='24' ry='9' transform='rotate(72 306 156)'/><ellipse cx='306' cy='156' rx='24' ry='9' transform='rotate(90 306 156)'/><ellipse cx='306' cy='156' rx='24' ry='9' transform='rotate(108 306 156)'/><ellipse cx='306' cy='156' rx='24' ry='9' transform='rotate(126 306 156)'/><ellipse cx='306' cy='156' rx='24' ry='9' transform='rotate(144 306 156)'/><ellipse cx='306' cy='156' rx='24' ry='9' transform='rotate(162 306 156)'/><circle cx='306' cy='156' r='25'/></g><circle cx='306' cy='156' r='8' fill='%23F0B24A'/><path d='M309 148.600A8 8 0 0 1 301.5 162.600A10 10 0 0 0 309 148.600z' fill='%23C98528'/></svg>");
+  transform-origin: 85% 69.64%;
+  animation: cv-turn 60s linear infinite reverse;
+}
+
+/* Ёлочные огни */
+.hero-surface.skin-lights {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M176 224L190 176L204 224zM214 224L232 164L250 224zM236 224L247 186L258 224zM340 224L356 160L372 224z' fill='%23154530'/><path d='M190 176L204 224H193zM232 164L250 224H236zM247 186L258 224H249z' fill='%230f3423'/><path d='M302 206H314V222H302z' fill='%236E4326'/><path d='M309 206H314V222H309z' fill='%234E2E18'/><path d='M308 148L352 206Q308 213 264 206z' fill='%232C8456'/><path d='M308 148L352 206Q332.2 209.4 315.04 209.5z' fill='%231A5A3B'/><path d='M308 122L343 180Q308 187 273 180z' fill='%23339361'/><path d='M308 122L343 180Q327.25 183.4 313.6 183.5z' fill='%231F6644'/><path d='M308 98L334 152Q308 159 282 152z' fill='%233CA36C'/><path d='M308 98L334 152Q322.3 155.4 312.16 155.5z' fill='%2324734C'/><path d='M0 224V220C60 214 120 222 190 217C250 212 300 220 360 211V224z' fill='%23DCE9F2'/><path d='M308 217.500L360 213.500V224H330z' fill='%23A9C2D6'/><path d='M290 141C302 149 316 148 326 138M280 170C298 180 322 178 338 164M270 198C294 208 328 207 348 192' fill='none' stroke='%230E3A27' stroke-width='2'/><path d='M308 87.5L310.5 93.6L317 94.1L312 98.3L313.6 104.7L308 101.2L302.4 104.7L304 98.3L299 94.1L305.5 93.6z' fill='%23FFD27A'/><path d='M308 97L308 87.5L310.5 93.6zM308 97L317 94.1L312 98.3zM308 97L313.6 104.7L308 101.2zM308 97L302.4 104.7L304 98.3zM308 97L299 94.1L305.5 93.6z' fill='%23D9922E'/></svg>"), var(--cv);
+}
+.hero-surface.skin-lights[class]::before {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><circle cx='292' cy='143' r='4.2' fill='%23FF6B5E'/><path d='M293.6 139.1A4.2 4.2 0 0 1 289.6 146.4A5.5 5.5 0 0 0 293.6 139.1z' fill='%23C23A3A'/><circle cx='319' cy='144.5' r='4.2' fill='%23FFD27A'/><path d='M320.6 140.6A4.2 4.2 0 0 1 316.6 147.9A5.5 5.5 0 0 0 320.6 140.6z' fill='%23D9922E'/><circle cx='299' cy='177' r='4.2' fill='%235CC8E8'/><path d='M300.6 173.1A4.2 4.2 0 0 1 296.6 180.4A5.5 5.5 0 0 0 300.6 173.1z' fill='%232E8FB5'/><circle cx='333' cy='169.5' r='4.2' fill='%23FF6B5E'/><path d='M334.6 165.6A4.2 4.2 0 0 1 330.6 172.9A5.5 5.5 0 0 0 334.6 165.6z' fill='%23C23A3A'/><circle cx='285' cy='203.5' r='4.2' fill='%23FFD27A'/><path d='M286.6 199.6A4.2 4.2 0 0 1 282.6 206.9A5.5 5.5 0 0 0 286.6 199.6z' fill='%23D9922E'/><circle cx='324' cy='204' r='4.2' fill='%237BE0A6'/><path d='M325.6 200.1A4.2 4.2 0 0 1 321.6 207.4A5.5 5.5 0 0 0 325.6 200.1z' fill='%233FA873'/></svg>");
+  animation: cv-blink 12s ease-in-out infinite;
+}
+.hero-surface.skin-lights[class]::after {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><circle cx='306' cy='147' r='4.2' fill='%237BE0A6'/><path d='M307.6 143.1A4.2 4.2 0 0 1 303.6 150.4A5.5 5.5 0 0 0 307.6 143.1z' fill='%233FA873'/><circle cx='283' cy='172' r='4.2' fill='%23FFD27A'/><path d='M284.6 168.1A4.2 4.2 0 0 1 280.6 175.4A5.5 5.5 0 0 0 284.6 168.1z' fill='%23D9922E'/><circle cx='316' cy='176.5' r='4.2' fill='%23FF6B5E'/><path d='M317.6 172.6A4.2 4.2 0 0 1 313.6 179.9A5.5 5.5 0 0 0 317.6 172.6z' fill='%23C23A3A'/><circle cx='272' cy='198.5' r='4.2' fill='%23FF6B5E'/><path d='M273.6 194.6A4.2 4.2 0 0 1 269.6 201.9A5.5 5.5 0 0 0 273.6 194.6z' fill='%23C23A3A'/><circle cx='304' cy='206' r='4.2' fill='%235CC8E8'/><path d='M305.6 202.1A4.2 4.2 0 0 1 301.6 209.4A5.5 5.5 0 0 0 305.6 202.1z' fill='%232E8FB5'/><circle cx='342' cy='196.5' r='4.2' fill='%23FFD27A'/><path d='M343.6 192.6A4.2 4.2 0 0 1 339.6 199.9A5.5 5.5 0 0 0 343.6 192.6z' fill='%23D9922E'/></svg>");
+  animation: cv-blink 12s ease-in-out -6s infinite;
+}
+
+/* Новогодняя ночь */
+.hero-surface.skin-newyear {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 18'><path d='M0 3Q30 13 60 3Q90 13 120 3Q150 13 180 3Q210 13 240 3Q270 13 300 3Q330 13 360 3' fill='none' stroke='%230a1838' stroke-width='1.5'/><path d='M10 5.8c3 2 3 7.5 0 8c-3-.5-3-6 0-8z' fill='%23FF6B5E'/><path d='M30 8c3 2 3 7.5 0 8c-3-.5-3-6 0-8z' fill='%23FFD27A'/><path d='M50 5.8c3 2 3 7.5 0 8c-3-.5-3-6 0-8z' fill='%235CC8E8'/><path d='M70 5.8c3 2 3 7.5 0 8c-3-.5-3-6 0-8z' fill='%237BE0A6'/><path d='M90 8c3 2 3 7.5 0 8c-3-.5-3-6 0-8z' fill='%23FF6B5E'/><path d='M110 5.8c3 2 3 7.5 0 8c-3-.5-3-6 0-8z' fill='%23FFD27A'/><path d='M130 5.8c3 2 3 7.5 0 8c-3-.5-3-6 0-8z' fill='%235CC8E8'/><path d='M150 8c3 2 3 7.5 0 8c-3-.5-3-6 0-8z' fill='%237BE0A6'/><path d='M170 5.8c3 2 3 7.5 0 8c-3-.5-3-6 0-8z' fill='%23FF6B5E'/><path d='M190 5.8c3 2 3 7.5 0 8c-3-.5-3-6 0-8z' fill='%23FFD27A'/><path d='M210 8c3 2 3 7.5 0 8c-3-.5-3-6 0-8z' fill='%235CC8E8'/><path d='M230 5.8c3 2 3 7.5 0 8c-3-.5-3-6 0-8z' fill='%237BE0A6'/><path d='M250 5.8c3 2 3 7.5 0 8c-3-.5-3-6 0-8z' fill='%23FF6B5E'/><path d='M270 8c3 2 3 7.5 0 8c-3-.5-3-6 0-8z' fill='%23FFD27A'/><path d='M290 5.8c3 2 3 7.5 0 8c-3-.5-3-6 0-8z' fill='%235CC8E8'/><path d='M310 5.8c3 2 3 7.5 0 8c-3-.5-3-6 0-8z' fill='%237BE0A6'/><path d='M330 8c3 2 3 7.5 0 8c-3-.5-3-6 0-8z' fill='%23FF6B5E'/><path d='M350 5.8c3 2 3 7.5 0 8c-3-.5-3-6 0-8z' fill='%23FFD27A'/></svg>"), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><circle cx='326' cy='116' r='19' fill='%23FBE6C8'/><path d='M333 98.400A19 19 0 0 1 315 131.500A24 24 0 0 0 333 98.400z' fill='%23E3B79B'/><path d='M120 224C170 206 220 210 262 196C300 184 330 190 360 180V224z' fill='%2325477F'/><path d='M190 214l8-24 8 24zM210 210l6-18 6 18z' fill='%2317315F'/><path d='M262 180h26v22h-26z' fill='%23C8524A'/><path d='M279.2 180H288v22H279.2z' fill='%2397353A'/><path d='M257 182L275 166L293 182z' fill='%23EAF3F9'/><path d='M275 166L293 182H278.1z' fill='%23A9C2D6'/><path d='M312 176h30v26h-30z' fill='%23D98B57'/><path d='M331.8 176H342v26H331.8z' fill='%23A95F33'/><path d='M307 178L327 160L347 178z' fill='%23EAF3F9'/><path d='M327 160L347 178H330.6z' fill='%23A9C2D6'/><path d='M282 164h5v10h-5z' fill='%237E1D28'/><path d='M334 158h5v10h-5z' fill='%237A4A2B'/><path d='M267 187h5v6h-5zM276 187h5v6h-5zM318 184h5v6h-5zM327 184h5v6h-5z' fill='%23FFE3A1'/><path d='M150 224C200 212 246 208 290 202C320 198 344 200 360 196V224z' fill='%23DCE9F2'/><path d='M290 202C320 198 344 200 360 196V224H312z' fill='%23A9C2D6'/></svg>"), var(--cv);
+  background-position: 0 0, 100% calc(100% - var(--cb, 0px)), 0 0;
+  background-size: 100% auto, var(--cz, 100%) auto, auto;
+}
+.hero-surface.skin-newyear[class]::before {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M254 7h2v2h-2zM232 16h2v2h-2zM262 32h2v2h-2zM245 52h2v2h-2zM282 63h2v2h-2zM245 73h2v2h-2zM251 93h2v2h-2zM323 97h2v2h-2zM248 112h2v2h-2zM318 131h2v2h-2zM207 146h2v2h-2zM286 152h2v2h-2zM348 165h2v2h-2zM287 187h2v2h-2zM349 193h2v2h-2zM257 207h2v2h-2z' fill='%23EAF3F9'/></svg>");
+  width: var(--cz,100%);
+  aspect-ratio: 45/56;
+  background-size: 100% 50%;
+  background-repeat: repeat-y;
+  opacity: .55;
+  animation: cv-snow 24s linear infinite;
+}
+.hero-surface.skin-newyear[class]::after {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M241 9h3.2v3.2h-3.2zM339 41h3.2v3.2h-3.2zM209 56h3.2v3.2h-3.2zM225 89h3.2v3.2h-3.2zM314 99h3.2v3.2h-3.2zM329 133h3.2v3.2h-3.2zM224 164h3.2v3.2h-3.2zM216 181h3.2v3.2h-3.2zM333 212h3.2v3.2h-3.2z' fill='%23EAF3F9'/></svg>");
+  width: var(--cz,100%);
+  aspect-ratio: 45/56;
+  background-size: 100% 50%;
+  background-repeat: repeat-y;
+  opacity: .6;
+  animation: cv-snow 15s linear infinite;
+}
+
+/* Луна */
+.hero-surface.skin-moon {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><circle cx='312' cy='168' r='150' fill='%2324323f'/><circle cx='312' cy='168' r='108' fill='%232f4253'/><circle cx='312' cy='168' r='72' fill='%23384e61'/></svg>"), var(--cv);
+}
+.hero-surface.skin-moon[class]::before {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><circle cx='312' cy='168' r='50' fill='%23E9EEF2'/><g fill='%23C7D1DA'><circle cx='288' cy='146' r='8'/><circle cx='310' cy='129' r='4.8'/><circle cx='275' cy='174' r='4.5'/><circle cx='308' cy='178' r='6'/><circle cx='330' cy='152' r='3.5'/></g><path d='M288 138a8 8 0 0 1 0 16a11 11 0 0 0 0-16zM308 172a6 6 0 0 1 0 12a8 8 0 0 0 0-12z' fill='%23A5B3C0'/><path d='M329 121A50 50 0 0 1 329 215A57 57 0 0 0 329 121z' fill='%23AEBCC9'/></svg>");
+  transform-origin: 86.7% 75%;
+  animation: cv-rock 20s ease-in-out infinite;
+}
+.hero-surface.skin-moon[class]::after {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='-36 0 432 224'><g fill='%235b7489'><rect x='266' y='176' width='66' height='9' rx='4.5'/><rect x='284' y='188' width='92' height='10' rx='5'/></g><path d='M-36 224V212C10 206 60 212 104 206C120 198 142 196 158 204C174 192 200 190 218 200C236 190 262 190 278 202C296 192 324 192 340 204C360 196 380 196 396 202V224z' fill='%231b2833'/><path d='M-36 224V219C40 212 90 220 150 214C170 208 190 208 206 215C236 206 262 210 280 216C310 208 350 210 396 214V224z' fill='%23111a22'/></svg>");
+  right: -10%;
+  width: calc(var(--cz,100%)*1.2);
+  aspect-ratio: 27/14;
+  animation: cv-drift 26s ease-in-out infinite;
+}
+
+/* Солнце */
+.hero-surface.skin-sun {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><circle cx='324' cy='184' r='170' fill='%234f280b'/><circle cx='324' cy='184' r='130' fill='%23643410'/><circle cx='324' cy='184' r='92' fill='%23824413'/></svg>"), var(--cv);
+}
+.hero-surface.skin-sun[class]::before {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M324 114L334.8 137.2L313.2 137.2zM359 123.4L356.7 148.9L338 138.1zM384.6 149L369.9 170L359.1 151.3zM394 184L370.8 194.8L370.8 173.2zM384.6 219L359.1 216.7L369.9 198zM359 244.6L338 229.9L356.7 219.1zM324 254L313.2 230.8L334.8 230.8zM289 244.6L291.3 219.1L310 229.9zM263.4 219L278.1 198L288.9 216.7zM254 184L277.2 173.2L277.2 194.8zM263.4 149L288.9 151.3L278.1 170zM289 123.4L310 138.1L291.3 148.9z' fill='%23EE9427'/></svg>");
+  transform-origin: 90% 82.1%;
+  animation: cv-turn 72s linear infinite;
+}
+.hero-surface.skin-sun[class]::after {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><circle cx='324' cy='184' r='50' fill='%23FFD56E'/><path d='M341.1 137A50 50 0 0 1 295.3 225A61 61 0 0 0 341.1 137z' fill='%23F3B443'/></svg>");
+}
+
+/* Созвездие: звезда-оригами */
+.hero-surface.skin-stars {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M150 224L250 0L360 0L360 224z' fill='%231f3f82'/><path d='M240 224L340 0L360 0L360 224z' fill='%23254892'/><path d='M226 76L258 96L292 80L344 98L310 158L350 206M310 158L262 206' fill='none' stroke='%238FBDFF' stroke-opacity='.5' stroke-width='1.4'/></svg>"), var(--cv);
+}
+.hero-surface.skin-stars[class]::before {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M316.3 115.4L326.3 143.2L354.3 152.2L331 170.3L331.1 199.7L306.7 183.2L278.7 192.4L287 164.1L269.6 140.3L299 139.3z' fill='%235C96F2'/><path d='M310 160L316.3 115.4L299 139.3zM310 160L354.3 152.2L326.3 143.2zM310 160L331.1 199.7L331 170.3zM310 160L278.7 192.4L306.7 183.2zM310 160L269.6 140.3L287 164.1z' fill='%238FBDFF'/><path d='M310 160L316.3 115.4L326.3 143.2zM310 160L354.3 152.2L331 170.3zM310 160L331.1 199.7L306.7 183.2zM310 160L278.7 192.4L287 164.1zM310 160L269.6 140.3L299 139.3z' fill='%233568CE'/></svg>");
+  transform-origin: 86.1% 71.4%;
+  animation: cv-rock 18s ease-in-out infinite;
+}
+.hero-surface.skin-stars[class]::after {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M226 71L227.5 73.9L230.8 74.5L228.5 76.8L228.9 80L226 78.6L223.1 80L223.5 76.8L221.2 74.5L224.5 73.9z' fill='%239CC3FF'/><path d='M226 76L226 71L224.5 73.9zM226 76L230.8 74.5L227.5 73.9zM226 76L228.9 80L228.5 76.8zM226 76L223.1 80L226 78.6zM226 76L221.2 74.5L223.5 76.8z' fill='%23CFE2FF'/><path d='M226 76L226 71L227.5 73.9zM226 76L230.8 74.5L228.5 76.8zM226 76L228.9 80L226 78.6zM226 76L223.1 80L223.5 76.8zM226 76L221.2 74.5L224.5 73.9z' fill='%236FA0F0'/><path d='M260.2 88.8L261.1 93.7L265.5 95.9L261.2 98.2L260.4 103.1L256.9 99.7L252 100.5L254.1 96.1L251.9 91.7L256.7 92.3z' fill='%239CC3FF'/><path d='M258 96L260.2 88.8L256.7 92.3zM258 96L265.5 95.9L261.1 93.7zM258 96L260.4 103.1L261.2 98.2zM258 96L252 100.5L256.9 99.7zM258 96L251.9 91.7L254.1 96.1z' fill='%23CFE2FF'/><path d='M258 96L260.2 88.8L261.1 93.7zM258 96L265.5 95.9L261.2 98.2zM258 96L260.4 103.1L256.9 99.7zM258 96L252 100.5L254.1 96.1zM258 96L251.9 91.7L256.7 92.3z' fill='%236FA0F0'/><path d='M295.4 75L294.9 78.9L297.8 81.7L293.9 82.5L292.2 86L290.3 82.6L286.4 82.1L289 79.1L288.3 75.3L291.9 76.9z' fill='%239CC3FF'/><path d='M292 80L295.4 75L291.9 76.9zM292 80L297.8 81.7L294.9 78.9zM292 80L292.2 86L293.9 82.5zM292 80L286.4 82.1L290.3 82.6zM292 80L288.3 75.3L289 79.1z' fill='%23CFE2FF'/><path d='M292 80L295.4 75L294.9 78.9zM292 80L297.8 81.7L293.9 82.5zM292 80L292.2 86L290.3 82.6zM292 80L286.4 82.1L289 79.1zM292 80L288.3 75.3L291.9 76.9z' fill='%236FA0F0'/><path d='M350.2 93L348.2 97.8L350.7 102.4L345.5 101.9L341.9 105.7L340.8 100.6L336 98.4L340.5 95.7L341.1 90.5L345.1 94z' fill='%239CC3FF'/><path d='M344 98L350.2 93L345.1 94zM344 98L350.7 102.4L348.2 97.8zM344 98L341.9 105.7L345.5 101.9zM344 98L336 98.4L340.8 100.6zM344 98L341.1 90.5L340.5 95.7z' fill='%23CFE2FF'/><path d='M344 98L350.2 93L348.2 97.8zM344 98L350.7 102.4L345.5 101.9zM344 98L341.9 105.7L340.8 100.6zM344 98L336 98.4L340.5 95.7zM344 98L341.1 90.5L345.1 94z' fill='%236FA0F0'/><path d='M356 203.6L353.3 206.8L354.2 211L350.2 209.4L346.6 211.5L346.9 207.3L343.7 204.4L347.8 203.4L349.5 199.5L351.8 203.1z' fill='%239CC3FF'/><path d='M350 206L356 203.6L351.8 203.1zM350 206L354.2 211L353.3 206.8zM350 206L346.6 211.5L350.2 209.4zM350 206L343.7 204.4L346.9 207.3zM350 206L349.5 199.5L347.8 203.4z' fill='%23CFE2FF'/><path d='M350 206L356 203.6L353.3 206.8zM350 206L354.2 211L350.2 209.4zM350 206L346.6 211.5L346.9 207.3zM350 206L343.7 204.4L347.8 203.4zM350 206L349.5 199.5L351.8 203.1z' fill='%236FA0F0'/><path d='M269 205.4L265.1 207.9L264.7 212.4L261.2 209.5L256.7 210.6L258.4 206.3L256 202.4L260.6 202.6L263.6 199.2L264.7 203.6z' fill='%239CC3FF'/><path d='M262 206L269 205.4L264.7 203.6zM262 206L264.7 212.4L265.1 207.9zM262 206L256.7 210.6L261.2 209.5zM262 206L256 202.4L258.4 206.3zM262 206L263.6 199.2L260.6 202.6z' fill='%23CFE2FF'/><path d='M262 206L269 205.4L265.1 207.9zM262 206L264.7 212.4L261.2 209.5zM262 206L256.7 210.6L258.4 206.3zM262 206L256 202.4L260.6 202.6zM262 206L263.6 199.2L264.7 203.6z' fill='%236FA0F0'/></svg>");
+  animation: cv-blink 11s ease-in-out infinite;
+}
+
+/* Галактика: планета с кольцом и спутником */
+.hero-surface.skin-galaxy {
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><path d='M120 224C190 214 250 190 296 150C330 120 348 70 352 0H360V224z' fill='%2333245c'/><path d='M196 224C258 206 304 172 330 120C342 96 350 60 360 40V224z' fill='%233e2d6e'/><path d='M232 78h2v2h-2zM262 90h2v2h-2zM292 74h2v2h-2zM342 84h2v2h-2zM280 212h2v2h-2zM346 212h2v2h-2z' fill='%23EADFFF'/><g transform='rotate(-18 314 160)' fill='none'><path d='M252 160A62 19 0 0 1 376 160' stroke='%23B87A25' stroke-width='7'/></g><circle cx='314' cy='160' r='40' fill='%237A63CE'/><path d='M279.2 140.3A40 40 0 0 1 289.4 128.5C306 135 330 130 344 133.5A40 40 0 0 1 350.3 143.2C326 140 302 148 279.2 140.3z' fill='%239A86E6'/><path d='M274.6 167C298 174 324 166 353 169A40 40 0 0 1 349.6 178.3C324 176 300 184 277.6 176.6z' fill='%239A86E6'/><path d='M326 121.8A40 40 0 0 1 294.4 194.9A51 51 0 0 0 326 121.8z' fill='%234B378F'/><g transform='rotate(-18 314 160)' fill='none'><path d='M252 160A62 19 0 0 0 376 160' stroke='%23F6C869' stroke-width='7'/><path d='M252 160A62 19 0 0 0 376 160' stroke='%23C98528' stroke-width='2'/></g></svg>"), var(--cv);
+}
+.hero-surface.skin-galaxy[class]::before {
+  content: '';
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 360 224'><circle cx='254.7' cy='153.5' r='6' fill='%23FFF3D3'/><path d='M256.7 147.9A6 6 0 0 1 251.7 158.7A7.5 7.5 0 0 0 256.7 147.9z' fill='%23E3B79B'/></svg>");
+  transform-origin: 70.8% 68.5%;
+  animation: cv-orbit 18s linear infinite;
+}
+
+/* Суммы стоят поверх рисунка — длинная, в нескольких валютах, на хабе «Прогресса»:
+   между рисунком и текстом ложится затемнение. Длина суммы — по числу знаков табло. */
+.hero-surface[class*='skin-'] > .relative:has(.flex-col .caption-sm, .text-display-lg .odo > span > :nth-child(10))::before,
+.pgh-hero[class*='skin-'] > button + div::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: -32px;
+  background: rgb(9 11 15 / 0.58);
+  pointer-events: none;
+}
+.pgh-hero[class*='skin-'] > button + div::before { background: rgb(9 11 15 / 0.68); }
+@media (max-width: 374px) {
+  .hero-surface[class*='skin-'] > .relative:has(.text-display-lg .odo > span > :nth-child(8))::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -32px;
+    background: rgb(9 11 15 / 0.5);
+    pointer-events: none;
+  }
+}
+/* «Сверить» — над рисунком: своя тёмная подложка. */
+.hero-surface[class*='skin-']:not(.pgh-hero) > .relative button { background-color: rgb(9 11 15 / 0.5); }
+
+@keyframes cv-rise{0%,100%{transform:none}50%{transform:translateY(-3.4%)}}
+@keyframes cv-window{0%,38%,74%,100%{opacity:1}40%,72%{opacity:.12}}
+@keyframes cv-bolt{0%,30%{transform:none}48%,72%{transform:rotate(60deg)}90%,100%{transform:rotate(120deg)}}
+@keyframes cv-glint{0%,24%,62%,100%{opacity:0}40%,46%{opacity:.55}}
+@keyframes cv-sway{0%,100%{transform:none}30%{transform:skewX(-5deg) scaleY(1.05)}65%{transform:skewX(4deg) scaleY(.96)}}
+@keyframes cv-slide{0%,100%{transform:none}50%{transform:translateX(18%)}}
+@keyframes cv-peek{0%,44%,100%{transform:none}56%,82%{transform:translateY(-5%)}}
+@keyframes cv-swing{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(6deg)}}
+@keyframes cv-turn{to{transform:rotate(360deg)}}
+@keyframes cv-blink{0%,28%,100%{opacity:1}46%,82%{opacity:.25}}
+@keyframes cv-snow{to{transform:translateY(50%)}}
+@keyframes cv-rock{0%,100%{transform:rotate(-3deg)}50%{transform:rotate(4deg)}}
+@keyframes cv-drift{0%,100%{transform:none}50%{transform:translateX(-7%)}}
+@keyframes cv-orbit{0%{transform:translate(0%,0%) scale(1)}6.3%{transform:translate(2.1%,-9.7%) scale(.8)}12.5%{transform:translate(6.4%,-17.4%) scale(.6)}18.8%{transform:translate(12.2%,-22.1%) scale(.6)}25%{transform:translate(18.7%,-22.9%) scale(.6)}31.3%{transform:translate(24.8%,-19.8%) scale(.8)}37.5%{transform:translate(29.7%,-13.3%) scale(1.1)}43.8%{transform:translate(32.5%,-4.3%) scale(1.3)}50%{transform:translate(32.9%,5.8%) scale(1.6)}56.3%{transform:translate(30.8%,15.5%) scale(1.8)}62.5%{transform:translate(26.6%,23.2%) scale(2)}68.8%{transform:translate(20.8%,27.9%) scale(2)}75%{transform:translate(14.3%,28.7%) scale(2)}81.3%{transform:translate(8.1%,25.6%) scale(1.8)}87.5%{transform:translate(3.3%,19.1%) scale(1.6)}93.8%{transform:translate(.4%,10.1%) scale(1.3)}100%{transform:translate(0%,0%) scale(1)}}
+
+/* Миниатюры стоят. Каждый рисунок-слой — отдельная загрузка (~1,5 мс), поэтому блики
+   и второй набор окон и снега у них не рисуем вовсе. */
+.hero-surface[aria-hidden]:not(.cover-live)[class]::before,
+.hero-surface[aria-hidden]:not(.cover-live)[class]::after { animation: none; }
+.hero-surface[aria-hidden]:not(.cover-live):is(.skin-onyx, .skin-blackgold)::before,
+.hero-surface[aria-hidden]:not(.cover-live):is(.skin-onyx, .skin-blackgold, .skin-titan, .skin-midnight, .skin-newyear)::after { content: none; }

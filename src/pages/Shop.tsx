@@ -103,7 +103,11 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
   // Полки ниже экрана дорисовываются порциями; чип просит раздел, до которого
   // ещё не дошли, — рисуем всё сразу и прокручиваем.
   const total = sections.reduce((n, s) => n + s.items.length, 0)
-  const steps = useRowsInSteps(total)
+  // Вещь занимает вдвое больше места, чем строка рейтинга, а с витриной дня первых вещей на
+  // экране всего четыре.
+  const cards = sections.findIndex((s) => s.id === 'card')
+  const heavy = sections.slice(0, cards + 1).reduce((n, s) => n + s.items.length, 0)
+  const steps = useRowsInSteps(total, dealItems.length > 0 ? -540 : -300, heavy)
   const [jump, setJump] = useState<{ id: SectionId } | null>(null)
   const limit = jump ? Infinity : steps
   const barRef = useRef<HTMLDivElement>(null)

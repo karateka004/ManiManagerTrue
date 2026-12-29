@@ -1,15 +1,9 @@
 /**
- * Обложки и рамки «Пути» и новых товаров — ленивым CSS (styles/skins-ranks.css):
- * рисунки в стартовом CSS были бы у всех, а надеты у немногих. Зовут те, кто их
- * рисует (heroSkinClass, FrameRing), и main.tsx — если вещь надета, до первой
- * отрисовки. Не загрузился (сеть) — вещь остаётся без рисунка, попробуем в
- * следующий раз.
+ * Рисунки обложек (styles/covers.css) и кольца рамок «Пути» (styles/skins-ranks.css) —
+ * ленивым CSS: в стартовом они были бы у всех, а надеты у немногих. Зовут те, кто их
+ * рисует (heroSkinClass, FrameRing), и main.tsx — если вещь надета, до первой отрисовки.
+ * Второй раз файл не запрашивается. Не загрузился (сеть) — вещь остаётся без рисунка.
  */
-let asked = false
-export function loadRankSkins(): void {
-  if (asked) return
-  asked = true
-  import('../styles/skins-ranks.css').catch(() => {
-    asked = false
-  })
-}
+const ignore = () => {}
+export const loadRankSkins = () => void import('../styles/skins-ranks.css').catch(ignore)
+export const loadCovers = () => void import('../styles/covers.css').catch(ignore)

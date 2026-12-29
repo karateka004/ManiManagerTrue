@@ -16,7 +16,7 @@ export function RewardThumb({ reward, dim }: { reward: RewardDef; dim?: boolean 
       // Сама обложка, крупно и без «текста»: яркие полоски-заглушки были
       // заметнее фона, и все тёмные карты выглядели одинаково.
       <span
-        className={`hero-surface block h-[36px] w-[56px] rounded-[10px] ${heroSkinClass(reward.id)}`}
+        className={`hero-surface block [--cs:0.32px] [--cz:165%] h-[36px] w-[56px] rounded-[10px] ${heroSkinClass(reward.id)}`}
         style={{ filter }}
         aria-hidden
       >

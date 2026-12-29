@@ -1,20 +1,15 @@
 /* =====================================================================
-   Обложки карты-героя и особые рамки аватара (Магазин 2.1).
+   Обложки карты-героя и особые рамки аватара (Магазин).
 
-   Обложка — класс `skin-<id>` на `.hero-surface` (баланс на Главной, уровень
-   на «Прогрессе», экран нового уровня, примерка в Магазине). Правило для
-   всех: светлота фона под текстом не выше 0,08 — белые подписи (white/70)
-   должны читаться на худшем участке. Цвета у обложек свои, акцент на них не
-   действует; классика — прежняя карта в цветах акцента.
-
-   Живые слои (сияние, голограмма) — псевдоэлементы, двигается только их
-   transform. Без mix-blend-mode и без анимации фильтров: на слабом Android
-   это рывки. На Главной живая обложка проходит один цикл при появлении и
-   останавливается; бесконечно — только в примерке (`.skin-live`).
+   Обложка — класс `skin-<id>` на `.hero-surface` (баланс на Главной, уровень на
+   «Прогрессе», примерка и полка в Магазине). Здесь, в стартовом CSS, — только её
+   подложка (--cv) и кромка (--ce): они стоят с первого кадра. Рисунок — в ленивом
+   covers.css (lib/rankSkins). Правило для всех: светлота фона под текстом не выше
+   0,08. Цвета у обложек свои, акцент на них не действует; классика — в цветах акцента.
    ===================================================================== */
 
 :root {
-  /* Зерно — то же, что у классической карты: убирает пластиковую гладкость. */
+  /* Зерно плашки «Кошель+». */
   --hero-noise: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 0 0 0 .6 0'/></filter><rect width='100%' height='100%' filter='url(%23n)' opacity='.22'/></svg>");
 }
 
@@ -24,66 +19,101 @@
   overflow: hidden;
 }
 
-/* ---------- Полночь (rare) ---------- */
-.hero-surface.skin-midnight {
+/* ---------- Классика: мешочек с монетой ----------
+   Мешочек — маска по контуру, под ней грани цветов акцента: купленные палитры
+   красят и его. Монета — золотая, тихо покачивается. --cs — масштаб для миниатюр. */
+.hero-surface:not([class*='skin-'], .plus-surface) {
+  background-color: rgb(8 12 10);
   background-image:
-    var(--hero-noise),
-    radial-gradient(1.2px 1.2px at 78% 22%, rgb(255 255 255 / 0.55), transparent 60%),
-    radial-gradient(1px 1px at 88% 40%, rgb(255 255 255 / 0.4), transparent 60%),
-    radial-gradient(1.4px 1.4px at 70% 12%, rgb(255 255 255 / 0.45), transparent 60%),
-    radial-gradient(1px 1px at 93% 16%, rgb(255 255 255 / 0.35), transparent 60%),
-    radial-gradient(65% 85% at 100% 0%, rgb(86 120 255 / 0.34), transparent 62%),
-    radial-gradient(50% 60% at 15% 110%, rgb(64 90 200 / 0.16), transparent 70%),
-    linear-gradient(160deg, #101a33 0%, #070a14 80%);
-  background-blend-mode: overlay, normal, normal, normal, normal, normal, normal, normal;
+    radial-gradient(circle at calc(100% - 58px) calc(100% - 46px), rgb(var(--brand-600) / 0.42) 0 74px, rgb(var(--brand-700) / 0.42) 74.6px 116px, rgb(var(--brand-800) / 0.42) 116.6px 164px, transparent 164.6px),
+    linear-gradient(115deg, rgb(var(--brand-900) / 0.5), rgb(var(--brand-900)));
+  background-blend-mode: normal;
+}
+.hero-surface:not([class*='skin-'], .plus-surface)::before,
+.hero-surface:not([class*='skin-'], .plus-surface)::after {
+  content: '';
+  position: absolute;
+  z-index: -2;
+  right: calc(12 * var(--cs, 1px));
+  bottom: calc(14 * var(--cs, 1px) + var(--cb, 0px));
+  width: calc(84 * var(--cs, 1px));
+  height: calc(92 * var(--cs, 1px));
+  background: linear-gradient(rgb(var(--brand-300)) 0 0) 0 29% / 100% 9% no-repeat, linear-gradient(105deg, rgb(var(--brand-400)) 0 40%, rgb(var(--brand-500)) 40.5% 68%, rgb(var(--brand-600)) 68.5%);
+  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 92'><path d='M29 25C27 15 22 9 15 5C23 8 29 6 32 1C36 6 48 6 52 1C55 6 61 8 69 5C62 9 57 15 55 25V31C74 41 84 58 82 74C81 86 73 92 60 92H24C11 92 3 86 2 74C0 58 10 41 29 31z'/></svg>") 0 0 / 100% 100%;
+  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 92'><path d='M29 25C27 15 22 9 15 5C23 8 29 6 32 1C36 6 48 6 52 1C55 6 61 8 69 5C62 9 57 15 55 25V31C74 41 84 58 82 74C81 86 73 92 60 92H24C11 92 3 86 2 74C0 58 10 41 29 31z'/></svg>") 0 0 / 100% 100%;
+  pointer-events: none;
+}
+.hero-surface:not([class*='skin-'], .plus-surface)::after {
+  right: calc(70 * var(--cs, 1px));
+  bottom: calc(12 * var(--cs, 1px) + var(--cb, 0px));
+  width: calc(36 * var(--cs, 1px));
+  height: calc(36 * var(--cs, 1px));
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><circle cx='18' cy='18' r='18' fill='%23FFD27A'/><path d='M27 2.400A18 18 0 0 1 9 33.600A18 18 0 0 0 27 2.400z' fill='%23C98528'/><circle cx='18' cy='18' r='12' fill='%23F0B24A'/><path d='M12 7.600A12 12 0 0 0 24 28.400A14 14 0 0 1 12 7.600z' fill='%23FFE3A1'/></svg>") 0 0 / 100% 100%;
+  -webkit-mask: none;
+  mask: none;
+  animation: cover-coin 14s ease-in-out infinite;
+}
+@keyframes cover-coin { 50% { transform: translateX(-20%) rotate(-32deg); } }
+/* Суммы поверх рисунка (длинная, несколько валют, хаб «Прогресса») — он гаснет. */
+.hero-surface:not([class*='skin-'], .plus-surface):is(.pgh-hero, :has(.flex-col .caption-sm, .text-display-lg .odo > span > :nth-child(10)))::before,
+.hero-surface:not([class*='skin-'], .plus-surface):is(.pgh-hero, :has(.flex-col .caption-sm, .text-display-lg .odo > span > :nth-child(10)))::after { opacity: 0.16; }
+@media (max-width: 374px) {
+  .hero-surface { --cs: 0.76px; }
+  .hero-surface:not([class*='skin-'], .plus-surface):has(.text-display-lg .odo > span > :nth-child(8))::before,
+  .hero-surface:not([class*='skin-'], .plus-surface):has(.text-display-lg .odo > span > :nth-child(8))::after { opacity: 0.16; }
 }
 
-/* ---------- Титан (rare) ----------
-   Вместо «Карбона»: мелкое плетение на экранах с DPR 2,6 давало муар. */
-.hero-surface.skin-titan {
-  background-image:
-    var(--hero-noise),
-    linear-gradient(115deg, transparent 0 46%, rgb(255 255 255 / 0.07) 52%, transparent 60%),
-    radial-gradient(80% 100% at 100% 0%, rgb(200 210 225 / 0.16), transparent 60%),
-    linear-gradient(160deg, #2a2f36 0%, #15181c 55%, #0b0c0e 100%);
-  background-blend-mode: overlay, normal, normal, normal;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 0 0 1px rgb(255 255 255 / 0.06);
+/* Тёмный ореол цифр: на подложке не виден, а поверх рисунка (крупный шрифт, узкий экран) читаются. */
+.hero-surface > .relative { text-shadow: 0 0 3px rgb(9 11 15 / 0.8), 0 0 8px rgb(9 11 15 / 0.6); }
+/* Узкая карта с крупным шрифтом: текст выше 52 % своей ширины — значит, достал до рисунка.
+   Остаток высоты (отступ в процентах считается от ширины) растягивается в затемнение на всю
+   карту; обычный шрифт — остатка нет, нет и затемнения. */
+.hero-surface:not(.pgh-hero) > .relative:not(:has([data-total-main], .flex-col))::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -32px;
+  margin-top: 52%;
+  background: rgb(9 11 15 / 0.6);
+  transform: scaleY(99);
+}
+/* «Все валюты ≈» — тёмной полосой под рисунком: он поднимается на её высоту (--cb). */
+.hero-surface:has([data-total-main]) { --cb: 55px; }
+.hero-surface [data-total-main] { position: relative; }
+.hero-surface [data-total-main]::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -24px -20px;
+  background: rgb(9 11 15 / 0.66);
 }
 
-/* ---------- Рассвет (rare) ----------
-   Сливовая база и янтарный свет — не красный: красный в приложении = расход. */
-.hero-surface.skin-dawn {
-  background-image:
-    var(--hero-noise),
-    radial-gradient(70% 95% at 100% 0%, rgb(255 166 102 / 0.4), transparent 62%),
-    radial-gradient(55% 70% at 70% 0%, rgb(255 120 140 / 0.14), transparent 70%),
-    linear-gradient(160deg, #35202c 0%, #150d12 78%);
-  background-blend-mode: overlay, normal, normal, normal;
+/* ---------- Остальные обложки: подложка и кромка ---------- */
+.hero-surface[class*='skin-'] {
+  background-color: #0b0c10;
+  background-image: var(--cv);
+  background-repeat: no-repeat;
+  background-position: 100% calc(100% - var(--cb, 0px)), 0 0;
+  background-size: var(--cz, 100%) auto, auto;
+  background-blend-mode: normal;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(var(--ce));
 }
-
-/* ---------- Оникс (epic) ----------
-   Широкие размытые прожилки: тонкие на тёмном выглядели трещинами экрана. */
-.hero-surface.skin-onyx {
-  background-image:
-    var(--hero-noise),
-    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 358 178' preserveAspectRatio='none'><defs><filter id='b' x='-20%' y='-20%' width='140%' height='140%'><feGaussianBlur stdDeviation='3'/></filter></defs><g fill='none' stroke='white' stroke-linecap='round'><path filter='url(%23b)' d='M190 -20 C 230 40, 250 70, 300 110 S 350 170, 390 200' stroke-opacity='.10' stroke-width='14'/><path filter='url(%23b)' d='M140 210 C 200 170, 240 160, 290 130 S 350 90, 390 95' stroke-opacity='.07' stroke-width='18'/><path d='M262 -10 C 272 30, 300 58, 318 96 S 330 150, 352 196' stroke-opacity='.16' stroke-width='.9'/></g></svg>"),
-    radial-gradient(60% 80% at 92% 18%, rgb(255 255 255 / 0.06), transparent 62%),
-    linear-gradient(160deg, #1b1b1d 0%, #0d0d0f 80%);
-  background-size: auto, 100% 100%, auto, auto;
-  background-blend-mode: overlay, normal, normal, normal;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(255 255 255 / 0.05);
-}
-
-/* ---------- Чёрное золото (epic) ---------- */
-.hero-surface.skin-blackgold {
-  background-image:
-    var(--hero-noise),
-    linear-gradient(118deg, transparent 0 55%, rgb(255 214 140 / 0.1) 62%, transparent 70%),
-    radial-gradient(60% 80% at 100% 0%, rgb(214 172 82 / 0.26), transparent 62%),
-    linear-gradient(160deg, #17140e 0%, #0a0a0b 70%);
-  background-blend-mode: overlay, normal, normal, normal;
-  box-shadow: inset 0 0 0 1px rgb(214 172 82 / 0.4), inset 0 1px 0 rgb(255 230 170 / 0.18);
-}
+.hero-surface.skin-midnight { --cv: linear-gradient(115deg,#0a1430,#17295c); --ce: 143 180 255/.16; }
+.hero-surface.skin-titan { --cv: linear-gradient(115deg,#15191e,#2b333c); --ce: 200 214 228/.18; }
+.hero-surface.skin-dawn { --cv: linear-gradient(115deg,#22101c,#43202f); --ce: 255 196 107/.16; }
+.hero-surface.skin-onyx { --cv: linear-gradient(115deg,#0c0d10,#25282f); --ce: 255 255 255/.12; }
+.hero-surface.skin-blackgold { --cv: linear-gradient(115deg,#0a0908,#211b11); --ce: 240 178 74/.4; }
+.hero-surface.skin-aurora { --cv: linear-gradient(115deg,#05141c,#0b2f3a); --ce: 94 220 196/.16; }
+.hero-surface.skin-holo { --cv: linear-gradient(115deg,#0b0c11,#12141b 60%); --ce: 255 255 255/.14; }
+.hero-surface.skin-leather { --cv: linear-gradient(115deg,#331a0d,#5c3219); --ce: 255 220 180/.18; }
+.hero-surface.skin-velvet { --cv: linear-gradient(115deg,#22080f,#471222); --ce: 255 170 190/.14; }
+.hero-surface.skin-guilloche { --cv: linear-gradient(115deg,#071916,#154039); --ce: 232 206 140/.26; }
+.hero-surface.skin-lights { --cv: linear-gradient(115deg,#07170f,#123a26); --ce: 255 226 160/.14; }
+.hero-surface.skin-newyear { --cv: linear-gradient(115deg,#081231,#1a3568); --ce: 200 220 255/.16; }
+.hero-surface.skin-moon { --cv: linear-gradient(115deg,#10171e,#27394a); --ce: 220 232 244/.16; }
+.hero-surface.skin-sun { --cv: linear-gradient(115deg,#1d0e04,#4d270b); --ce: 255 200 97/.2; }
+.hero-surface.skin-stars { --cv: linear-gradient(115deg,#0a1431,#1c3a78); --ce: 150 185 255/.18; }
+.hero-surface.skin-galaxy { --cv: linear-gradient(115deg,#0b0716,#2a1d4d); --ce: 246 200 105/.22; }
 
 /* ---------- Кошель+ (плашка в Профиле) ----------
    Та же глубокая поверхность, что у героя, но со своим светом — тёплым
@@ -114,141 +144,6 @@
 /* Золото на светлом фоне шторки — темнее, иначе тонет в белом. */
 .plus-gold-ink { color: #b98712; }
 .dark .plus-gold-ink { color: #f5c451; }
-
-/* ---------- Северное сияние (legendary) ----------
-   Ленты только в правой части карты, слева и снизу — затемнение под текстом
-   (первый вариант со сполохами по всей карте не прошёл по контрасту). */
-.hero-surface.skin-aurora {
-  background-image: var(--hero-noise), linear-gradient(160deg, #06131c 0%, #040b11 100%);
-  background-blend-mode: overlay, normal;
-}
-.hero-surface.skin-aurora::before {
-  content: '';
-  position: absolute;
-  inset: -30% -25% -30% 10%;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    radial-gradient(26% 20% at 78% 22%, rgb(45 212 191 / 0.72), transparent 70%),
-    radial-gradient(30% 16% at 70% 38%, rgb(52 211 153 / 0.3), transparent 72%),
-    radial-gradient(22% 18% at 88% 46%, rgb(139 92 246 / 0.55), transparent 70%);
-  transform: rotate(-14deg);
-  animation: aurora-drift 14s ease-in-out 1 alternate both;
-}
-.hero-surface.skin-aurora::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  pointer-events: none;
-  background:
-    linear-gradient(90deg, rgb(3 9 14 / 0.72) 0%, rgb(3 9 14 / 0.4) 48%, transparent 78%),
-    linear-gradient(0deg, rgb(3 9 14 / 0.55) 0%, transparent 45%);
-}
-@keyframes aurora-drift {
-  from { transform: rotate(-14deg) translate3d(-3%, 2%, 0); }
-  to { transform: rotate(-8deg) translate3d(3%, -2%, 0); }
-}
-
-/* ---------- Голограмма (legendary) ----------
-   Тёмная плёнка, а не серебро. Перелив проходит один раз, дальше его
-   двигает палец (--holo-x ставит BalanceCard по касанию). */
-.hero-surface.skin-holo {
-  background-image: var(--hero-noise), linear-gradient(160deg, #15171e 0%, #0b0c10 80%);
-  background-blend-mode: overlay, normal;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), inset 0 0 0 1px rgb(255 255 255 / 0.07);
-}
-.hero-surface.skin-holo::before {
-  content: '';
-  position: absolute;
-  inset: -50%;
-  z-index: -1;
-  pointer-events: none;
-  background: linear-gradient(
-    115deg,
-    transparent 40%,
-    rgb(96 230 255 / 0.2) 46%,
-    rgb(186 120 255 / 0.22) 51%,
-    rgb(255 120 200 / 0.18) 56%,
-    rgb(255 214 120 / 0.16) 61%,
-    transparent 67%
-  );
-  transform: translate3d(var(--holo-x, 14%), 0, 0);
-  transition: transform 500ms var(--ease-out);
-  animation: holo-sweep 6s ease-in-out 1;
-}
-@keyframes holo-sweep {
-  from { transform: translate3d(-18%, 0, 0); }
-  to { transform: translate3d(14%, 0, 0); }
-}
-
-/* ---------- Ёлочные огни (epic, адвент 2.12) ----------
-   Хвоя и размытые тёплые огоньки в правом верхнем углу (боке), слева под
-   текстом — тёмная хвоя: огоньки не ложатся на цифры. Статичная. */
-.hero-surface.skin-lights {
-  background-image:
-    var(--hero-noise),
-    radial-gradient(16px 16px at 88% 16%, rgb(255 209 102 / 0.55), transparent 72%),
-    radial-gradient(11px 11px at 76% 28%, rgb(255 96 96 / 0.5), transparent 72%),
-    radial-gradient(20px 20px at 95% 40%, rgb(61 220 151 / 0.34), transparent 72%),
-    radial-gradient(9px 9px at 68% 12%, rgb(120 210 255 / 0.5), transparent 72%),
-    radial-gradient(13px 13px at 83% 50%, rgb(255 190 110 / 0.36), transparent 72%),
-    radial-gradient(24px 24px at 97% 8%, rgb(255 140 90 / 0.3), transparent 72%),
-    radial-gradient(7px 7px at 72% 42%, rgb(255 230 160 / 0.6), transparent 72%),
-    radial-gradient(62% 82% at 100% 0%, rgb(255 196 110 / 0.16), transparent 64%),
-    linear-gradient(160deg, #10291d 0%, #07120c 80%);
-  background-blend-mode: overlay, normal, normal, normal, normal, normal, normal, normal, normal, normal;
-  box-shadow: inset 0 1px 0 rgb(255 230 170 / 0.12);
-}
-
-/* ---------- Новогодняя ночь (legendary, главный подарок адвента) ----------
-   Полночная синь, луна в углу, огоньки гирлянды вдоль верхнего края и снег.
-   Снег — псевдоэлемент на двойную высоту плитки узора, едет вниз ровно на одну
-   плитку (бесшовно): на Главной один проход, в примерке — без остановки. */
-.hero-surface.skin-newyear {
-  background-image:
-    var(--hero-noise),
-    radial-gradient(3.5px 3.5px at 7% 6%, #ffd166, transparent 80%),
-    radial-gradient(3.5px 3.5px at 17% 9%, #ff6b6b, transparent 80%),
-    radial-gradient(3.5px 3.5px at 27% 7%, #4cc9f0, transparent 80%),
-    radial-gradient(3.5px 3.5px at 37% 9.5%, #3ddc97, transparent 80%),
-    radial-gradient(3.5px 3.5px at 47% 7%, #ffd166, transparent 80%),
-    radial-gradient(3.5px 3.5px at 57% 9%, #ff6b6b, transparent 80%),
-    radial-gradient(3.5px 3.5px at 67% 6.5%, #4cc9f0, transparent 80%),
-    radial-gradient(3.5px 3.5px at 77% 9%, #3ddc97, transparent 80%),
-    radial-gradient(3.5px 3.5px at 87% 7%, #ffd166, transparent 80%),
-    radial-gradient(3.5px 3.5px at 96% 9%, #ff6b6b, transparent 80%),
-    radial-gradient(30% 46% at 90% 18%, rgb(255 238 190 / 0.2), transparent 70%),
-    radial-gradient(70% 90% at 100% 0%, rgb(76 110 255 / 0.24), transparent 64%),
-    linear-gradient(160deg, #0c1a3d 0%, #050a1b 80%);
-  background-blend-mode: overlay, normal, normal, normal, normal, normal, normal, normal, normal, normal, normal, normal, normal, normal;
-}
-.hero-surface.skin-newyear::before {
-  content: '';
-  position: absolute;
-  inset: -120px 0 0 0;
-  z-index: -1;
-  pointer-events: none;
-  background-image:
-    radial-gradient(1.7px 1.7px at 8% 14%, rgb(255 255 255 / 0.85), transparent 75%),
-    radial-gradient(1.3px 1.3px at 23% 61%, rgb(255 255 255 / 0.7), transparent 75%),
-    radial-gradient(2px 2px at 41% 33%, rgb(255 255 255 / 0.75), transparent 75%),
-    radial-gradient(1.4px 1.4px at 58% 82%, rgb(255 255 255 / 0.65), transparent 75%),
-    radial-gradient(1.8px 1.8px at 72% 22%, rgb(255 255 255 / 0.8), transparent 75%),
-    radial-gradient(1.2px 1.2px at 86% 55%, rgb(255 255 255 / 0.6), transparent 75%),
-    radial-gradient(1.6px 1.6px at 95% 90%, rgb(255 255 255 / 0.7), transparent 75%);
-  background-size: 150px 120px;
-  animation: ny-snow 9s linear 1;
-}
-@keyframes ny-snow {
-  from { transform: translate3d(0, 0, 0); }
-  to { transform: translate3d(0, 120px, 0); }
-}
-
-/* Примерка в Магазине: живые обложки играют без остановки. */
-.hero-surface.skin-live.skin-aurora::before { animation-iteration-count: infinite; animation-duration: 9s; }
-.hero-surface.skin-live.skin-holo::before { animation: holo-sweep 4.5s ease-in-out infinite alternate; }
-.hero-surface.skin-live.skin-newyear::before { animation: ny-snow 6s linear infinite; }
 
 /* Текст редкости — свои оттенки: цвет точки редкости (#F59E0B и т. п.)
    на белом даёт контраст 2–4:1. Здесь 5–7,6:1 в обеих темах. */
@@ -328,10 +223,12 @@
 html.anim-paused .frame-ring::before,
 html.anim-paused .frame-ring::after,
 html.anim-paused .hero-surface::before,
+html.anim-paused .hero-surface::after,
 html.anim-paused .typing-dot,
 .tab-panel[data-off] .frame-ring::before,
 .tab-panel[data-off] .frame-ring::after,
-.tab-panel[data-off] .hero-surface::before {
+.tab-panel[data-off] .hero-surface::before,
+.tab-panel[data-off] .hero-surface::after {
   animation-play-state: paused !important;
 }
 
@@ -339,7 +236,8 @@ html.anim-paused .typing-dot,
    слоёв и вечных анимаций — только статичная картинка. */
 html.perf-low .frame-ring::before,
 html.perf-low .frame-ring::after,
-html.perf-low .hero-surface::before {
+html.perf-low .hero-surface::before,
+html.perf-low .hero-surface::after {
   animation: none !important;
 }
 html.perf-low .frame-anim-pulse::after { display: none; }
@@ -347,7 +245,8 @@ html.perf-low .frame-anim-pulse::after { display: none; }
 @media (prefers-reduced-motion: reduce) {
   .frame-ring::before,
   .frame-ring::after,
-  .hero-surface::before {
+  .hero-surface::before,
+  .hero-surface::after {
     animation: none !important;
   }
   .hero-surface.skin-holo::before { transition: none; }
