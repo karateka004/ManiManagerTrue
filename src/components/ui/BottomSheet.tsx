@@ -159,7 +159,6 @@ function Sheet({
       const from = x
       rest(to)
       free()
-      el.style.willChange = ''
       if (reducedMotion() || !el.animate) {
         // «Меньше движения»: лист встаёт сразу, проявляется и гаснет только затемнение.
         const a = shade.current?.animate?.({ opacity: [dim(from), dim(to)] }, { duration: 200 })
@@ -189,7 +188,6 @@ function Sheet({
       const el = slide.current
       if (!el || !shade.current) return
       if (!SCRUB || !el.animate) {
-        el.style.willChange = 'transform'
         rest(at)
         return
       }
@@ -347,7 +345,8 @@ function Sheet({
       {/* Без backdrop-blur: прозрачность затемнения идёт за пальцем, и размытие всего
           экрана пересчитывалось бы на каждом кадре — на Android это рывки. */}
       <div ref={shade} onClick={onClose} className="fixed inset-0 bg-black/40" style={{ zIndex: z }} />
-      <div ref={slide} className="fixed inset-x-0 bottom-0" style={{ zIndex: z + 1 }}>
+      {/* Лист — слоем и в покое: правка внутри (набор суммы) не перерисовывает страницу под ним. */}
+      <div ref={slide} className="fixed inset-x-0 bottom-0" style={{ zIndex: z + 1, willChange: 'transform' }}>
         <div
           ref={panel}
           role="dialog"

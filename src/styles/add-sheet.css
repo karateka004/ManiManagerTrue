@@ -38,6 +38,10 @@
 .keypad-fold > div > * {
   transition: opacity 220ms ease, transform 300ms var(--ease-out);
 }
+/* Клавиши — сразу слоями: нажатие (lib/motion, `scale`) иначе заводило слой на каждое
+   касание, а это раскладка и рисование всей шторки — при быстром наборе до полусотни
+   лишних отрисовок. */
+.keypad-fold button { will-change: scale; }
 .keypad-fold.is-folded { grid-template-rows: 0fr; }
 .keypad-fold.is-folded > div > * {
   opacity: 0;
