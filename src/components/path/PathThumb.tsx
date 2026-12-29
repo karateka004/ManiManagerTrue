@@ -17,7 +17,7 @@ export function PathThumb({ reward, rank, big = false }: { reward: string | null
   const r = getReward(reward)
   if (!r) return <Coins className="pth-gold shrink-0" size={big ? 26 : 22} strokeWidth={2} aria-hidden />
   if (r.kind === 'card')
-    return <span className={clsx('hero-surface block shrink-0 rounded-[10px]', big ? 'h-10 w-[62px]' : 'h-[33px] w-[52px]', heroSkinClass(r.id))} aria-hidden />
+    return <span className={clsx('hero-surface block shrink-0 rounded-[10px] [--cs:0.3px] [--cz:165%]', big ? 'h-10 w-[62px]' : 'h-[33px] w-[52px]', heroSkinClass(r.id))} aria-hidden />
   if (r.kind === 'frame') return <FrameThumb id={r.id} size={42} />
   return (
     <span className={`plq plq-${METAL[rank] ?? BY_RARITY[r.rarity]} pth-plq`} aria-hidden>

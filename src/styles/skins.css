@@ -65,6 +65,18 @@
 
 /* Тёмный ореол цифр: на подложке не виден, а поверх рисунка (крупный шрифт, узкий экран) читаются. */
 .hero-surface > .relative { text-shadow: 0 0 3px rgb(9 11 15 / 0.8), 0 0 8px rgb(9 11 15 / 0.6); }
+/* Узкая карта с крупным шрифтом: текст выше 52 % своей ширины — значит, достал до рисунка.
+   Остаток высоты (отступ в процентах считается от ширины) растягивается в затемнение на всю
+   карту; обычный шрифт — остатка нет, нет и затемнения. */
+.hero-surface > .relative:not(:has([data-total-main], .flex-col))::after {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 0 -32px;
+  margin-top: 52%;
+  background: rgb(9 11 15 / 0.6);
+  transform: scaleY(99);
+}
 /* «Все валюты ≈» — тёмной полосой под рисунком: он поднимается на её высоту (--cb). */
 .hero-surface:has([data-total-main]) { --cb: 55px; }
 .hero-surface [data-total-main] { position: relative; }

@@ -12,7 +12,7 @@ addDict({
   'shop.title': { ru: 'Магазин', en: 'Shop' },
   'shop.featured': { ru: 'Витрина дня', en: 'Deal of the day' },
   'shop.effect_try': {
-    ru: 'Играет на первой записи дня и на доходе. Нажми — покажу ещё раз',
+    ru: 'Играет на первой записи дня и на доходе. Нажми\u00A0— покажу ещё\u00A0раз',
     en: 'Plays on your first entry of the day and on income. Tap to replay',
   },
   'streak.title': { ru: 'Серия дня', en: 'Daily streak' },

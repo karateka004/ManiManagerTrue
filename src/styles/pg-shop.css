@@ -123,10 +123,7 @@
 }
 .shop-chip[aria-current='true'] { background: rgb(var(--c-ink)); color: rgb(var(--c-surface)); box-shadow: none; }
 
-/* ---------- Полки ----------
-   Ряд вне экрана браузер не раскладывает и не рисует (content-visibility); высота-заглушка
-   близка к настоящей, а раз показанный ряд помнит свою. Чип-якорь раскрывает все ряды
-   (.is-open): до раздела прокручиваем точно. */
+/* ---------- Полки ---------- */
 .shop-section { padding-top: 16px; }
 .shop-row {
   --ah: 112px;
@@ -134,10 +131,7 @@
   display: grid;
   column-gap: 14px;
   padding: 12px 16px 14px;
-  content-visibility: auto;
-  contain-intrinsic-size: auto 100% auto calc(var(--ah) + 98px);
 }
-.is-open .shop-row { content-visibility: visible; }
 .shop-row-frame { --ah: 92px; }
 .shop-row-title { --ah: 54px; }
 .shop-row-accent { --ah: 72px; column-gap: 8px; }
@@ -251,6 +245,12 @@
 .shop-pips { display: inline-flex; gap: 4px; padding: 5px 0; }
 .shop-pips i { width: 6px; height: 6px; transform: rotate(45deg); border-radius: 1px; background: currentColor; opacity: 0.25; }
 .shop-pips i.on { opacity: 1; }
+
+/* В три столбца табличка узкая: длинное слово («Хладнокровный») — мельче и с переносом. */
+.shop-row-ny .plq,
+.shop-row-mine .plq { padding-inline: 4px; font-size: 13px; letter-spacing: -0.035em; overflow-wrap: anywhere; hyphens: auto; }
+.shop-row-ny .plq::before, .shop-row-ny .plq::after,
+.shop-row-mine .plq::before, .shop-row-mine .plq::after { display: none; }
 
 /* ---------- Карточка вещи ---------- */
 .shop-stage { height: 226px; align-items: flex-end; padding: 0 16px 30px; border-radius: 22px; }

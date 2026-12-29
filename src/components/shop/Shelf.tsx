@@ -31,9 +31,10 @@ const COLUMNS: Record<SectionId, [wide: number, narrow: number]> = {
 /**
  * Полки раздела: вещи стоят на доске, под доской — подписи. Доска у ряда одна на
  * всю ширину экрана, поэтому ряды режем сами, а высота места под вещь задана
- * видом (`--ah`): иначе вещи разной высоты стояли бы на разных досках.
+ * видом (`--ah`): иначе вещи разной высоты стояли бы на разных досках. Память (memo):
+ * порция дорисовывает один раздел, остальные не перерисовываются.
  */
-export function Shelves({
+export const Shelves = memo(function Shelves({
   id,
   items,
   narrow,
@@ -59,7 +60,7 @@ export function Shelves({
       ))}
     </>
   )
-}
+})
 
 const Cell = memo(function Cell({
   reward,
