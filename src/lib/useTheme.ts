@@ -20,9 +20,15 @@ const SHADES = [50, 100, 200, 300, 400, 500, 600, 700, 800, 900] as const
  * или незнакомая палитра — без оверрайдов, берутся значения из index.css.
  * Пишем только изменившееся: запись в стиль <html> пересчитывает весь документ.
  */
+/** Текст на кнопке цвета акцента: на «Золотом» белый не читается (2,15 : 1) — тёмный. Правило — в index.css. */
+export const onBrand = (accent: string) => (accent === 'accent_gold' ? '42 26 2' : '')
+
 function paintAccent(accent: string) {
   const root = document.documentElement
   const palette = accent === 'accent_mint' ? undefined : ACCENT_PALETTES[accent]
+  const ink = onBrand(accent)
+  if (ink) root.style.setProperty('--on-brand', ink)
+  else if (root.style.getPropertyValue('--on-brand')) root.style.removeProperty('--on-brand')
   for (const sh of SHADES) {
     const name = `--brand-${sh}`
     const want = palette ? palette[sh] : ''

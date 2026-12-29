@@ -292,3 +292,6 @@
 .budget-fixed-stripe {
   background: repeating-linear-gradient(-45deg, rgb(138 150 143 / 0.55) 0 4px, rgb(138 150 143 / 0.2) 4px 8px);
 }
+
+/* Текст на цвете акцента: у «Золотого» — тёмный (`onBrand` в lib/useTheme). */
+:is(.bg-brand-500, .bg-brand-600).text-white { color: rgb(var(--on-brand, 255 255 255)); }

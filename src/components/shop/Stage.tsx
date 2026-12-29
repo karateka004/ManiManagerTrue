@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode 
 import { useStore, selectTotalsByCurrency } from '../../store/transactions'
 import type { AccentPalette, RewardDef } from '../../lib/rewards'
 import { heroSkinClass } from '../../lib/useHeroSkin'
+import { onBrand } from '../../lib/useTheme'
 import { formatMoney } from '../../lib/format'
 import { playSaveEffect } from '../../lib/saveEffect'
 import { fmtNum } from '../../lib/fmtNum'
@@ -125,7 +126,7 @@ function AccentStage({ reward }: { reward: RewardDef }) {
   const sum = formatMoney(my.balance, my.cur, { sign: my.balance < 0 })
   return (
     <>
-      <div style={paletteVars(reward.palette)} className="rounded-3xl bg-surface-sunken/60 p-3">
+      <div style={{ ...paletteVars(reward.palette), '--on-brand': onBrand(reward.id) || '255 255 255' } as CSSProperties} className="rounded-3xl bg-surface-sunken/60 p-3">
         <div className="shop-accent-card hero-surface rounded-2xl px-4 py-4">
           <div className="relative">
             <div className="caption text-white/70">{t(my.label)}</div>
@@ -135,12 +136,7 @@ function AccentStage({ reward }: { reward: RewardDef }) {
           </div>
         </div>
         <div className="mt-3 flex items-center gap-2.5">
-          {/* Белое на янтаре не читается (2,2 : 1) — на «Золотом» текст тёмный. */}
-          <span
-            className={`flex-1 rounded-full bg-brand-500 px-2 py-2.5 text-center text-[15px] font-bold ${reward.id === 'accent_gold' ? 'text-[#2a1a02]' : 'text-white'}`}
-          >
-            {t('add.save_expense')}
-          </span>
+          <span className="flex-1 rounded-full bg-brand-500 px-2 py-2.5 text-center text-[15px] font-bold text-white">{t('add.save_expense')}</span>
           <span className="relative h-[26px] w-[44px] shrink-0 rounded-full bg-brand-500">
             <span className="absolute right-[3px] top-[3px] h-5 w-5 rounded-full bg-white shadow" />
           </span>
