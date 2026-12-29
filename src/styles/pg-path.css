@@ -51,8 +51,8 @@
    В раскрытом месте справа от имени кнопка — ему нужно ещё столько же неба. */
 .pth-rank:is([data-v='moon'], [data-v='sun'], [data-v='stars']) { padding-top: 62px; }
 .pth-rank:is([data-v='moon'], [data-v='sun'], [data-v='stars']):not(.is-far) { padding-top: 128px; }
-.pth-rank[data-v='galaxy'] { padding-top: 104px; }
-.pth-rank[data-v='galaxy']:not(.is-far) { padding-top: 172px; }
+.pth-rank[data-v='galaxy'] { padding-top: 146px; }
+.pth-rank[data-v='galaxy']:not(.is-far) { padding-top: 214px; }
 .pth-rank[data-v].is-short { padding-top: 14px; }
 /* Вершине нужно место под последней строкой: там кнопка. */
 .pth-rank[data-v='summit'] { --pad: 112px; }
@@ -61,8 +61,8 @@
 .pth-rank > :not(.pth-back) { position: relative; z-index: 1; }
 /* Дорога: впереди — пунктир одной линией на всё место, пройденная часть закрашена (.pth-lane, низ места — ::after). */
 .pth-rank::before { content: ''; position: absolute; z-index: 1; left: 35px; top: 0; bottom: 0; width: 2px; background: repeating-linear-gradient(var(--line) 0 5px, transparent 5px 11px); }
-.pth-rank[data-v='galaxy']::before { top: 112px; }
-.pth-rank[data-v='galaxy']:not(.is-far)::before { top: 180px; }
+.pth-rank[data-v='galaxy']::before { top: 154px; }
+.pth-rank[data-v='galaxy']:not(.is-far)::before { top: 222px; }
 .pth-rank:not(.is-far)::after { content: ''; position: absolute; z-index: 1; left: 34.5px; bottom: 0; width: 3px; height: var(--pad); background: var(--done); }
 
 /* Шапка остаётся на месте: экран открывается посередине пути. Сплошная — строки уходят под неё целиком. */
@@ -81,7 +81,7 @@
 [data-v='galaxy'] .pth-lum { transform: scale(.9); }
 [data-v='sun'] .pth-lum { transform: scale(.72); }
 [data-v='moon'] .pth-lum { transform: scale(.8); }
-.pth-lum > .pth-planet { right: -13px; top: 65px; }
+.pth-lum > .pth-planet { right: -13px; top: 110px; }
 .pth-lum > .pth-figure { right: 4px; top: 10px; }
 .pth-lum > .pth-star { right: 8px; top: 72px; width: 52px; height: 52px; }
 .pth-lum > .pth-comet { right: 24px; top: 30px; }
