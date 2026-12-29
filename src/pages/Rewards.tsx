@@ -53,6 +53,7 @@ import { LimitedQuestCard } from '../components/rewards/LimitedQuest'
 import { showToast } from '../lib/toast'
 import { ReferralBlock } from '../components/rewards/ReferralBlock'
 import { ShopScreen } from './Shop'
+import { warmArt } from '../components/shop/warmArt'
 import { LevelRewardsScreen } from './LevelRewards'
 import { LevelHero } from '../components/progress/LevelHero'
 import { WeekCard } from '../components/progress/WeekCard'
@@ -515,6 +516,8 @@ function RewardsWhenShown({
   setNow: Dispatch<SetStateAction<number>>
 }) {
   const active = useContext(TabShownContext)
+  // Рисунки Магазина и рамок — готовы к первому касанию.
+  useEffect(() => (active ? warmArt() : undefined), [active])
   // Последняя recheckSub страницы: эффект ниже живёт от показа до скрытия.
   const recheck = useRef(recheckSub)
   recheck.current = recheckSub

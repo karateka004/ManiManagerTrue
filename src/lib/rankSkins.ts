@@ -5,5 +5,5 @@
  * Второй раз файл не запрашивается. Не загрузился (сеть) — вещь остаётся без рисунка.
  */
 const ignore = () => {}
-export const loadRankSkins = () => void import('../styles/skins-ranks.css').catch(ignore)
-export const loadCovers = () => void import('../styles/covers.css').catch(ignore)
+export const loadRankSkins = (): Promise<unknown> => import('../styles/skins-ranks.css').catch(ignore)
+export const loadCovers = (): Promise<unknown> => import('../styles/covers.css').catch(ignore)

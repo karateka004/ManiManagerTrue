@@ -107,7 +107,7 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
   // экране всего четыре.
   const cards = sections.findIndex((s) => s.id === 'card')
   const heavy = sections.slice(0, cards + 1).reduce((n, s) => n + s.items.length, 0)
-  const steps = useRowsInSteps(total, dealItems.length > 0 ? -540 : -300, heavy)
+  const steps = useRowsInSteps(total, dealItems.length > 0 ? -1200 : -300, heavy)
   const [jump, setJump] = useState<{ id: SectionId } | null>(null)
   const limit = jump ? Infinity : steps
   const barRef = useRef<HTMLDivElement>(null)
