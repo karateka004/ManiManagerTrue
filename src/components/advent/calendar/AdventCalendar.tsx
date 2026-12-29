@@ -1,5 +1,5 @@
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { Gift, HelpCircle, Sparkles } from 'lucide-react'
+import { Gift, HelpCircle } from 'lucide-react'
 import { flushPersist, useStore } from '../../../store/transactions'
 import { daysWord } from '../../../lib/i18n'
 import { dayjs } from '../../../lib/format'
@@ -266,10 +266,7 @@ export default function AdventCalendar({ onAdd, onAsk }: { onAdd?: () => void; o
       <CardSnow />
       <div className="adv-head">
         <div className="min-w-0">
-          <div className="adv-kicker">
-            <Sparkles size={13} strokeWidth={2.6} />
-            {t('cal.kicker')}
-          </div>
+          <div className="adv-kicker">{t('cal.kicker')}</div>
           <div className="adv-status" data-advent-status>
             {status}
           </div>
