@@ -57,9 +57,129 @@
 }
 .badge-bump { animation: badge-bump 460ms var(--ease-spring); }
 
-/* ---------- Плитки «Прогресса» (ui/Tile, rewards/TileScene) ---------- */
-/* Целая спичка поверх горящей: день засчитан — растворяется, и та «загорается». */
-.tile-match { transition: opacity 420ms ease-out; }
+/* ---------- Плитки «Прогресса» (ui/Tile, rewards/TileScene) ----------
+   Плакат кодом: фон — здесь, фигуры — слоями <svg>. Вечное движение — только
+   transform/opacity, круги длинные (несколько движений внутри одного круга): конец
+   круга будит главный поток. Паузы — внизу, вместе с остальным вечным. */
+.ts { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.ts-l { position: absolute; right: 0; bottom: 0; width: 200px; height: 106px; overflow: visible; }
+.ts-coins { background: linear-gradient(115deg, #2e1b0c, #6d441a); }
+.ts-podium { background: linear-gradient(115deg, #08262b, #17696a); }
+.ts-flame { background: linear-gradient(115deg, #220a0f, #64191d); }
+.ts-path { background: linear-gradient(180deg, #1f1445, #5b3a80 62%, #b06f8e); }
+.ts-advent { background: linear-gradient(115deg, #0d2140, #235a83); }
+
+/* Появление: упало, выросло, проложилась дорога. */
+@keyframes ts-drop {
+  0% { transform: translateY(-96px); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  62% { transform: translateY(0); animation-timing-function: cubic-bezier(0.2, 0.6, 0.5, 1); }
+  78% { transform: translateY(-5px); animation-timing-function: cubic-bezier(0.5, 0, 0.8, 0.6); }
+  100% { transform: translateY(0); }
+}
+.ts-drop { animation: ts-drop 520ms backwards; }
+@keyframes ts-rise { from { transform: scaleY(0.04); } }
+.ts-rise { transform-origin: 50% 97px; animation: ts-rise 460ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+@keyframes ts-roll { from { transform: translateX(-120px) rotate(-200deg); } }
+.ts-roll { transform-origin: 110px 79px; animation: ts-roll 900ms cubic-bezier(0.2, 0.7, 0.3, 1) 420ms backwards; }
+@keyframes ts-road { from { clip-path: inset(100% 0 0 0); } to { clip-path: inset(0); } }
+.ts-road { animation: ts-road 900ms cubic-bezier(0.3, 0, 0.3, 1) 200ms backwards; }
+.ts-d1 { animation-delay: 60ms; }
+.ts-d2 { animation-delay: 150ms; }
+.ts-d3 { animation-delay: 240ms; }
+.ts-d4 { animation-delay: 330ms; }
+.ts-d5 { animation-delay: 430ms; }
+.ts-d6 { animation-delay: 540ms; }
+.ts-d7 { animation-delay: 620ms; }
+
+/* Монета раз в круг подлетает, переворачивается и ложится обратно. */
+@keyframes ts-flip {
+  0%, 38% { transform: translateY(0) rotateX(0); animation-timing-function: cubic-bezier(0.15, 0.6, 0.5, 1); }
+  42.5% { transform: translateY(-34px) rotateX(180deg); animation-timing-function: cubic-bezier(0.5, 0, 0.85, 0.4); }
+  47%, 86% { transform: translateY(0) rotateX(360deg); animation-timing-function: cubic-bezier(0.15, 0.6, 0.5, 1); }
+  88% { transform: translateY(-6px) rotateX(360deg); animation-timing-function: cubic-bezier(0.5, 0, 0.85, 0.4); }
+  90%, 100% { transform: translateY(0) rotateX(360deg); }
+}
+.ts-flip { transform-origin: 151px 53px; animation: ts-flip 9s linear 1.4s infinite; }
+
+/* Лучи — медленный оборот; кубок подпрыгивает, за ним волной второй и третий. */
+@keyframes ts-spin { to { transform: rotate(360deg); } }
+.ts-rays { transform-origin: 152px 42px; animation: ts-spin 72s linear infinite; }
+@keyframes ts-hop {
+  0%, 30% { transform: none; animation-timing-function: ease-in; }
+  32% { transform: scale(1.06, 0.92); animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  36% { transform: translateY(-11px) rotate(-5deg); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.4); }
+  40% { transform: scale(1.05, 0.94); animation-timing-function: ease-out; }
+  43%, 100% { transform: none; }
+}
+.ts-hop { transform-origin: 153px 53px; animation: ts-hop 8s linear 1s infinite; }
+.ts-hop2 { transform-origin: 126px 66px; animation-delay: 1.25s; }
+.ts-hop3 { transform-origin: 182px 75px; animation-delay: 1.45s; }
+
+/* Костёр: три языка колышутся каждый в своём ритме; весь — чуть выше края, чтобы поленья были целиком. */
+.ts-flame .ts-l { bottom: 5px; }
+.ts-fire { position: absolute; inset: 0; transform-origin: calc(100% - 48px) 92px; transition: transform 620ms cubic-bezier(0.16, 1, 0.3, 1), opacity 260ms ease-out; }
+.ts-fire[data-unlit] { transform: scale(0.1); opacity: 0; }
+.ts-glow { position: absolute; right: -52px; bottom: -58px; width: 200px; height: 200px; background: radial-gradient(closest-side, rgb(255 122 48 / 0.42), rgb(255 122 48 / 0)); animation: ts-breath 6.5s ease-in-out infinite; }
+@keyframes ts-breath { 0%, 100% { opacity: 0.7; } 22% { opacity: 1; } 45% { opacity: 0.62; } 70% { opacity: 0.95; } }
+@keyframes ts-sway {
+  0%, 100% { transform: none; }
+  14% { transform: skewX(-5deg) scaleY(1.05); }
+  30% { transform: skewX(4deg) scaleY(0.95); }
+  47% { transform: skewX(-2deg) scaleY(1.08); }
+  63% { transform: skewX(6deg) scaleY(0.97); }
+  82% { transform: skewX(-4deg) scaleY(1.03); }
+}
+.ts-sway { transform-origin: 152px 92px; animation: ts-sway 5.2s ease-in-out infinite; }
+.ts-sway2 { animation-duration: 4.3s; animation-direction: reverse; }
+.ts-sway3 { animation-duration: 3.6s; }
+@keyframes ts-ember {
+  0% { transform: translateY(24px); opacity: 0; }
+  12% { opacity: 1; }
+  46% { transform: translate(-7px, -34px); opacity: 0; }
+  100% { transform: translate(-7px, -34px); opacity: 0; }
+}
+.ts-ember { animation: ts-ember 5.6s ease-out infinite both; }
+.ts-ember2 { animation-delay: 2.7s; }
+/* Не разожжён: угли тлеют, вьётся дымок. */
+.ts-coal { animation: ts-breath 5s ease-in-out infinite; }
+@keyframes ts-smoke {
+  0% { transform: translateY(10px) scaleX(0.7); opacity: 0; }
+  25% { opacity: 1; }
+  70%, 100% { transform: translateY(-14px) scaleX(1.5); opacity: 0; }
+}
+.ts-smoke { transform-origin: 153px 84px; animation: ts-smoke 6s ease-out infinite both; }
+
+/* Дорога в горы: огонёк поднимается к перевалу, облака и звёзды — едва. */
+@keyframes ts-walk {
+  0% { transform: translate(4px, 8px); opacity: 0; }
+  6% { opacity: 1; }
+  22% { transform: translate(-26px, -10px) scale(0.86); }
+  30% { transform: translate(-28px, -13px) scale(0.8); }
+  50% { transform: translate(-6px, -23px) scale(0.6); }
+  56% { transform: translate(-3px, -26px) scale(0.52); }
+  68% { transform: translate(-12px, -30px) scale(0.4); opacity: 1; }
+  74%, 100% { transform: translate(-15px, -31px) scale(0.3); opacity: 0; }
+}
+.ts-walk { transform-origin: 166px 102px; animation: ts-walk 12s linear 1.2s infinite both; }
+@keyframes ts-cloud { 0%, 100% { transform: translateX(-10px); } 50% { transform: translateX(12px); } }
+.ts-cloud { animation: ts-cloud 26s ease-in-out infinite; }
+.ts-stars { animation: ts-breath 9s ease-in-out infinite; }
+
+/* Подарок адвента: крышка приподнимается, изнутри свет; снег. */
+@keyframes ts-lid {
+  0%, 40% { transform: none; }
+  44% { transform: rotate(-3deg); }
+  47% { transform: rotate(3deg); }
+  52%, 66% { transform: translateY(-11px) rotate(-7deg); }
+  72%, 100% { transform: none; }
+}
+.ts-lid { transform-origin: 153px 59px; animation: ts-lid 7s ease-in-out infinite; }
+@keyframes ts-beam { 0%, 48%, 72%, 100% { opacity: 0; } 54%, 64% { opacity: 1; } }
+.ts-beam { animation: ts-beam 7s ease-in-out infinite both; }
+@keyframes ts-snow { to { transform: translateY(106px); } }
+.ts-snow { animation: ts-snow 14s linear infinite; }
+.ts-snow2 { bottom: 106px; }
+
 /* Скрытая вкладка (lib/panelRest): блик бейджа ждёт показа, а не играет впустую. */
 .tab-panel[data-off] .sheen::after { animation-play-state: paused; }
 
@@ -114,14 +234,20 @@
 /* Telegram свёрнут или вкладка скрыта — бесконечное на паузе; слабое устройство — без него. */
 html.anim-paused .breathe,
 html.anim-paused .quest-glow::before,
+html.anim-paused .ts *,
+/* Разовые появления (упало, выросло) не держим: их доводит до конца lib/panelRest. */
+.tab-panel[data-off] .ts *:not(.ts-drop, .ts-rise, .ts-roll, .ts-road),
 .tab-panel[data-off] .breathe,
 .tab-panel[data-off] .quest-glow::before {
   animation-play-state: paused !important;
 }
 html.perf-low .quest-glow::before,
-html.perf-low .breathe {
+html.perf-low .breathe,
+html.perf-low .ts * {
   animation: none !important;
 }
+html.perf-low .ts-beam,
+html.perf-low .ts-ember { opacity: 0; }
 
 /* Меньше движения (общий список — в styles/motion.css). */
 @media (prefers-reduced-motion: reduce) {
@@ -130,5 +256,6 @@ html.perf-low .breathe {
     animation: none !important;
   }
   .sheen::after { display: none; }
-  .tile-match { transition: none; }
+  .ts * { animation: none !important; transition: none; }
+  .ts-beam, .ts-ember { opacity: 0; }
 }

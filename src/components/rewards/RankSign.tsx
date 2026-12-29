@@ -1,71 +1,134 @@
-import moon from '../../assets/photo/sign-moon.webp'
-import moonS from '../../assets/photo/sign-moon-s.webp'
-import galaxy from '../../assets/photo/sign-galaxy.webp'
-import galaxyS from '../../assets/photo/sign-galaxy-s.webp'
-import stars from '../../assets/photo/sign-stars.webp'
-import starsS from '../../assets/photo/sign-stars-s.webp'
-import summit from '../../assets/photo/sign-summit.webp'
-import summitS from '../../assets/photo/sign-summit-s.webp'
-import sun from '../../assets/photo/sign-sun.webp'
-import sunS from '../../assets/photo/sign-sun-s.webp'
-import trail from '../../assets/photo/sign-trail.webp'
-import trailS from '../../assets/photo/sign-trail-s.webp'
-import { HEX, LEVEL_ICONS } from './RewardBadge'
+import { type ReactNode } from 'react'
+import { Hex, HEX, LEVEL_ICONS } from './RewardBadge'
 import { rankOf, type RankId } from '../../lib/ranks'
+import '../../styles/rank-sign.css'
 
 /**
- * Знак уровня — фотография вещи из материала ранга (3.0): бронзовый и стальной
- * шестиугольники, лунный камень, золотое солнце, сапфир, оникс с кольцом.
+ * Знак уровня — тот же плакатный рисунок кодом, что у плиток «Прогресса» (3.0):
+ * ровные грани в два-три тона, свет слева сверху. Бронзовый и стальной
+ * шестиугольники, Луна, Солнце, звезда-оригами, планета с кольцом.
  *
- * Снимок — файл (крупный 480 px и мелкий 132 px для строк): браузер разбирает
- * его один раз на ранг, сколько бы строк рейтинга ни было. Число и иконка —
- * живые, поверх: гравировка — тёмный знак и светлая кромка под ним.
+ * Градиентов нет, поэтому нет и id в <defs>: знаков на экране бывает полсотни
+ * (строки рейтинга). Крупный знак живой: лучи крутятся, по кольцу летит спутник.
+ * Каждая подвижная часть — свой внешний <svg> (движение ведёт композитор).
  */
-const ART: Record<RankId, [big: string, small: string]> = {
-  trail: [trail, trailS],
-  summit: [summit, summitS],
-  moon: [moon, moonS],
-  sun: [sun, sunS],
-  stars: [stars, starsS],
-  galaxy: [galaxy, galaxyS],
-}
-
 type Material = Exclude<RankId, 'trail' | 'summit'>
+
+const rad = (deg: number) => (deg * Math.PI) / 180
+const at = (r: number, deg: number, cy = 24) => `${(24 + r * Math.sin(rad(deg))).toFixed(2)} ${(cy - r * Math.cos(rad(deg))).toFixed(2)}`
+
+/** Лучи Солнца: 12 треугольников; звезда: пять лучей, каждый — светлая и тёмная грань. */
+const RAYS = Array.from({ length: 12 }, (_, i) => `M${at(23.6, i * 30)}L${at(15.5, i * 30 + 13)}L${at(15.5, i * 30 - 13)}z`).join('')
+const star = (side: 1 | -1) => Array.from({ length: 5 }, (_, i) => `M24 25.5L${at(24, i * 72, 25.5)}L${at(12.6, i * 72 + side * 36, 25.5)}z`).join('')
+const STAR_L = star(-1)
+const STAR_D = star(1)
+const STAR = Array.from({ length: 10 }, (_, i) => `${i ? 'L' : 'M'}${at(i % 2 ? 12.6 : 24, i * 36, 25.5)}`).join('') + 'z'
+
+/** Кольцо планеты: дальняя и ближняя половины. */
+const RING = 'rotate(-18 24 24.5)'
+const RING_FAR = 'M1.6 24.5A22.4 7.2 0 0 1 46.4 24.5'
+const RING_NEAR = 'M1.6 24.5A22.4 7.2 0 0 0 46.4 24.5'
 
 /** Силуэты закрытых уровней — цветом текста. */
 const SLOT: Record<Material, JSX.Element> = {
   moon: <circle cx="24" cy="24" r="22" />,
-  sun: <path d="M24 0.4L27.39 6.93L33.03 2.2L33.67 9.53L40.69 7.31L38.47 14.33L45.8 14.97L41.07 20.61L47.6 24L41.07 27.39L45.8 33.03L38.47 33.67L40.69 40.69L33.67 38.47L33.03 45.8L27.39 41.07L24 47.6L20.61 41.07L14.97 45.8L14.33 38.47L7.31 40.69L9.53 33.67L2.2 33.03L6.93 27.39L0.4 24L6.93 20.61L2.2 14.97L9.53 14.33L7.31 7.31L14.33 9.53L14.97 2.2L20.61 6.93Z" />,
-  stars: <path d="M13 2.5L35 2.5L45.5 13L45.5 35L35 45.5L13 45.5L2.5 35L2.5 13Z" />,
-  galaxy: (
+  sun: (
     <>
-      <circle cx="24" cy="22.5" r="18" />
-      <path transform="rotate(-20 24 26)" d="M1.5 27A22.5 8.5 0 0 0 46.5 27" fill="none" stroke="currentColor" strokeWidth="3.6" />
+      <path d={RAYS} />
+      <circle cx="24" cy="24" r="16" />
     </>
   ),
+  stars: <path d={STAR} />,
+  galaxy: (
+    <>
+      <circle cx="24" cy="24" r="16.5" />
+      <path transform={RING} d={RING_NEAR} fill="none" stroke="currentColor" strokeWidth="3" />
+    </>
+  ),
+}
+
+/** Части знака снизу вверх: рисунок и класс движения у крупного (styles/rank-sign.css). */
+const PARTS: Record<Material, [art: JSX.Element, move?: string][]> = {
+  moon: [
+    [
+      <>
+        <circle cx="24" cy="24" r="22" fill="#E9EEF2" />
+        <g fill="#C7D1DA">
+          <circle cx="12.5" cy="14" r="3.6" />
+          <circle cx="22" cy="6.8" r="2.1" />
+          <circle cx="7" cy="27" r="2" />
+          <circle cx="15" cy="38" r="3.9" />
+          <circle cx="28.5" cy="42" r="1.8" />
+        </g>
+        <path d="M12.5 10.4a3.6 3.6 0 0 1 0 7.2a5 5 0 0 0 0-7.2zM15 34.1a3.9 3.9 0 0 1 0 7.8a5.4 5.4 0 0 0 0-7.8z" fill="#A5B3C0" />
+        <path d="M31.5 3.3A22 22 0 0 1 31.5 44.7A25 25 0 0 0 31.5 3.3z" fill="#AEBCC9" />
+      </>,
+      'rs-rock',
+    ],
+  ],
+  sun: [
+    [<path d={RAYS} fill="#EE9427" />, 'rs-spin'],
+    [
+      <>
+        <circle cx="24" cy="24" r="16" fill="#FFD56E" />
+        <path d="M29.5 9A16 16 0 0 1 14.5 36.9A19.5 19.5 0 0 0 29.5 9z" fill="#F3B443" />
+      </>,
+    ],
+  ],
+  stars: [
+    [
+      <>
+        <path d={STAR} fill="#5C96F2" stroke="#5C96F2" strokeWidth="1.6" strokeLinejoin="round" />
+        <path d={STAR_L} fill="#8FBDFF" />
+        <path d={STAR_D} fill="#3568CE" />
+        <circle cx="24" cy="25.5" r="11.2" fill="#14316F" />
+      </>,
+      'rs-rock',
+    ],
+    [
+      <g fill="#8FBDFF">
+        <circle cx="39" cy="4.5" r="1.5" />
+        <circle cx="4.5" cy="7.5" r="1.1" />
+        <circle cx="44.5" cy="41" r="1.2" />
+      </g>,
+      'rs-blink',
+    ],
+  ],
+  galaxy: [
+    [<path transform={RING} d={RING_FAR} fill="none" stroke="#B87A25" strokeWidth="3" />],
+    [
+      <>
+        <circle cx="24" cy="24" r="16.5" fill="#7A63CE" />
+        <path d="M9.7 15.8A16.5 16.5 0 0 1 14 11C21 13.5 31 11.5 36.5 13.2A16.5 16.5 0 0 1 39 17C29 15.5 19 19 9.7 15.8z" fill="#9A86E6" />
+        <path d="M29 8.3A16.5 16.5 0 0 1 16 38.4A21 21 0 0 0 29 8.3z" fill="#4B378F" />
+      </>,
+    ],
+    [<path transform={RING} d={RING_NEAR} fill="none" stroke="#F6C869" strokeWidth="3" />],
+    [<circle cx="24" cy="24.5" r="2.2" fill="#FFF3D3" />, 'rs-orbit'],
+  ],
 }
 
 interface NumAt {
   x: number
   y: number
   size: number
-  /** Цвет числа и кромка под ним. */
+  /** Цвет числа и сдвинутая тень под ним. */
   ink?: string
-  lit?: string
+  cast?: string
 }
 
 /** Где и чем писать число (viewBox 48). */
 const NUM: Record<Material, NumAt> = {
-  moon: { x: 24, y: 30.8, size: 19.5, ink: '#10151a', lit: '#f4f7fa' },
-  sun: { x: 24, y: 29.9, size: 16.5, ink: '#3d2204', lit: '#ffeab0' },
-  stars: { x: 24, y: 30.2, size: 17, ink: '#f2f6ff', lit: '#020a1f' },
-  galaxy: { x: 23.4, y: 28.6, size: 14.5, ink: '#f3d999', lit: '#000' },
+  moon: { x: 24, y: 30.8, size: 19.5, ink: '#26323D', cast: '#fff' },
+  sun: { x: 24, y: 29.9, size: 16.5, ink: '#5A3104', cast: '#FFEDB8' },
+  stars: { x: 24, y: 30.8, size: 14.5, ink: '#fff', cast: '#081A45' },
+  galaxy: { x: 24, y: 28.6, size: 14.5, ink: '#fff', cast: '#35246E' },
 }
 
-/** Гравировка на шестиугольниках: знак, кромка, плашка номера. */
-const HEX_INK = {
-  trail: { ink: '#331704', lit: 'rgb(255 214 170 / 0.55)', plate: '#3a1d0a' },
-  summit: { ink: '#1b2126', lit: 'rgb(255 255 255 / 0.6)', plate: '#2a3137' },
+/** Шестиугольники 1–10: тона граней, знак с тенью, плашка номера. */
+const HEXES = {
+  trail: { base: '#C8763F', lit: '#E59C64', dark: '#96502A', ink: '#FFF1E2', cast: '#7C3F1E', plate: '#5E2F16' },
+  summit: { base: '#8E9FAE', lit: '#B7C5D0', dark: '#64768A', ink: '#fff', cast: '#526273', plate: '#37444F' },
 }
 
 interface Props {
@@ -87,10 +150,11 @@ interface Props {
 export function RankSign({ level, size = 40, slot, bare, shine }: Props) {
   const id = rankOf(level).id
   const hex = id === 'trail' || id === 'summit'
+  const box = { width: size, height: size, viewBox: '0 0 48 48' }
   if (slot) {
-    const p = hex ? { x: 24, y: 30.2, size: 17.5 } : { ...NUM[id], ink: undefined, lit: undefined }
+    const p = hex ? { x: 24, y: 30.2, size: 17.5 } : { ...NUM[id], ink: undefined, cast: undefined }
     return (
-      <svg className="shrink-0" width={size} height={size} viewBox="0 0 48 48" fill="currentColor" aria-hidden>
+      <svg className="shrink-0 overflow-visible" {...box} fill="currentColor" aria-hidden>
         <g style={{ opacity: 'var(--slot-a, .1)' }}>{hex ? <path d={HEX} /> : SLOT[id]}</g>
         {!bare && (
           <g style={{ opacity: 'var(--slot-n, .55)' }}>
@@ -100,15 +164,30 @@ export function RankSign({ level, size = 40, slot, bare, shine }: Props) {
       </svg>
     )
   }
+  const parts: [ReactNode, string?][] = hex ? [[<Hex {...HEXES[id]} />]] : PARTS[id]
+  // Крупный знак — слоями, чтобы двигались; мелкий (строки списков) — одним рисунком.
+  const live = size > 44 && parts.some(([, move]) => move)
   return (
     <span className="relative block shrink-0" style={{ width: size, height: size }} aria-hidden>
-      <img src={ART[id][size > 44 ? 0 : 1]} width={size} height={size} alt="" draggable={false} decoding="async" className="block" />
+      {live ? (
+        parts.map(([art, move], i) => (
+          <svg key={i} {...box} className={`rs-part ${move ?? ''}`}>
+            {art}
+          </svg>
+        ))
+      ) : (
+        <svg {...box} className="block overflow-visible">
+          {parts.map(([art], i) => (
+            <g key={i}>{art}</g>
+          ))}
+        </svg>
+      )}
       {hex && shine !== undefined && shine !== false && <Glint size={size} delay={typeof shine === 'number' ? shine : undefined} />}
       {!bare &&
         (hex ? (
-          <Engraved level={level} size={size} {...HEX_INK[id]} />
+          <Mark level={level} size={size} {...HEXES[id]} />
         ) : (
-          <svg className="absolute inset-0" width={size} height={size} viewBox="0 0 48 48">
+          <svg className="absolute inset-0" {...box}>
             <Num n={level} {...NUM[id]} />
           </svg>
         ))}
@@ -116,16 +195,17 @@ export function RankSign({ level, size = 40, slot, bare, shine }: Props) {
   )
 }
 
-/** Уровни 1–10: символ уровня гравировкой и номер на плашке в углу (в мелком знаке номера нет). */
-function Engraved({ level, size, ink, lit, plate }: { level: number; size: number; ink: string; lit: string; plate: string }) {
+/** Уровни 1–10: символ уровня со сдвинутой тенью и номер на плашке в углу (в мелком знаке номера нет). */
+function Mark({ level, size, ink, cast, plate }: { level: number; size: number; ink: string; cast: string; plate: string }) {
   const Icon = LEVEL_ICONS[Math.max(1, Math.floor(level)) - 1]
   const px = Math.round(size * 0.44)
-  const at = 'absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2'
+  const mid = 'absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2'
+  const off = Math.max(1, size / 36)
   const n = Math.round(size * 0.42)
   return (
     <>
-      <Icon className={at} style={{ color: lit, marginTop: Math.max(0.75, size / 60) }} size={px} strokeWidth={2.2} />
-      <Icon className={at} style={{ color: ink }} size={px} strokeWidth={2.2} />
+      <Icon className={mid} style={{ color: cast, marginLeft: off, marginTop: off }} size={px} strokeWidth={2.2} />
+      <Icon className={mid} style={{ color: ink }} size={px} strokeWidth={2.2} />
       {size >= 34 && (
         <span
           className="tabular absolute -bottom-0.5 -right-0.5 flex items-center justify-center rounded-full border-2 font-extrabold text-white"
@@ -157,16 +237,16 @@ function Glint({ size, delay }: { size: number; delay?: number }) {
   )
 }
 
-function Num({ n, x, y, size, ink, lit }: NumAt & { n: number }) {
-  const at = { x, textAnchor: 'middle' as const, fontSize: size, fontWeight: 800, letterSpacing: -0.7 }
+function Num({ n, x, y, size, ink, cast }: NumAt & { n: number }) {
+  const text = { textAnchor: 'middle' as const, fontSize: size, fontWeight: 800, letterSpacing: -0.7 }
   return (
     <>
-      {lit && (
-        <text {...at} y={y + 0.8} fill={lit} fillOpacity={0.6}>
+      {cast && (
+        <text {...text} x={x + 0.8} y={y + 0.8} fill={cast}>
           {n}
         </text>
       )}
-      <text {...at} y={y} fill={ink}>
+      <text {...text} x={x} y={y} fill={ink}>
         {n}
       </text>
     </>

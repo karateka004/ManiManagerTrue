@@ -27,22 +27,20 @@
 }
 .plq::before { left: 6px; }
 .plq::after { right: 6px; }
-/* Металл — снимок шлифованного листа (scripts/art/build.py), одна текстура в шести красках.
-   Под ним ровный тон того же металла: пока файл едет, табличка уже цветная и текст читается.
-   Надпись — гравировка: светлая кромка снизу у тёмного текста, тёмная сверху у светлого. */
-.plq { background-position: center; background-size: cover; text-shadow: 0 1px 0 rgb(255 255 255 / 0.32); }
-.plq-steel { background-color: #8b9498; background-image: url(../assets/photo/metal-steel.webp); color: #0d1213; }
-.plq-silver { background-color: #bcc4ca; background-image: url(../assets/photo/metal-silver.webp); color: #1d252c; }
-.plq-copper { background-color: #a9693f; background-image: url(../assets/photo/metal-bronze.webp); color: #240f02; }
-.plq-gold { background-color: #c49a48; background-image: url(../assets/photo/metal-gold.webp); color: #2f1b02; }
+/* Металл — три ровные грани наискось, свет слева (рисунок — как у знаков уровней).
+   Надпись — со сдвинутой кромкой: светлой под тёмным текстом, тёмной под светлым. */
+.plq { text-shadow: 0 1px 0 rgb(255 255 255 / 0.35); }
+.plq-steel { background: linear-gradient(112deg, #b9c4ca 0 30%, #a3b0b8 30% 74%, #8b99a3 74%); color: #12181b; }
+.plq-silver { background: linear-gradient(112deg, #eef3f6 0 30%, #d9e1e7 30% 74%, #bfcad3 74%); color: #1f2830; }
+.plq-copper { background: linear-gradient(112deg, #eab184 0 30%, #dc9862 30% 74%, #c37d47 74%); color: #331703; }
+.plq-gold { background: linear-gradient(112deg, #ffdf94 0 30%, #f7c863 30% 74%, #e0a53c 74%); color: #3a2202; }
 .plq-enamel,
-.plq-lacquer { text-shadow: 0 -1px 0 rgb(0 0 0 / 0.6); }
-.plq-enamel { background-color: #1f4182; background-image: url(../assets/photo/metal-blue.webp); color: #f3f7ff; }
+.plq-lacquer { text-shadow: 0 1px 0 rgb(0 0 0 / 0.55); }
+.plq-enamel { background: linear-gradient(112deg, #3f74d6 0 30%, #2f5fbd 30% 74%, #214a9b 74%); color: #fff; }
 .plq-lacquer {
-  background-color: #1f2124;
-  background-image: url(../assets/photo/metal-black.webp);
-  color: #ecd39b;
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.22), inset 0 0 0 1px rgb(255 255 255 / 0.07);
+  background: linear-gradient(112deg, #33363d 0 30%, #25272d 30% 74%, #191a1f 74%);
+  color: #f3d591;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 0 0 1px rgb(255 255 255 / 0.07);
 }
 .plq-lacquer::before,
 .plq-lacquer::after { background: rgb(236 211 155 / 0.45); }

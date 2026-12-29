@@ -49,10 +49,11 @@
 }
 .pgb-block::after { content: ''; position: absolute; inset: 0 0 -1px; border-radius: inherit; background: linear-gradient(transparent 42%, rgb(var(--c-surface))); }
 .pgb-block > span { position: relative; z-index: 1; }
-.pgb-b1, .pgb-b2, .pgb-b3 { background-position: center; background-size: cover; text-shadow: 0 1px 0 rgb(255 255 255 / 0.35); box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.5); }
-.pgb-b1 { height: 98px; background-color: #c49a48; background-image: url(../assets/photo/metal-gold.webp); color: #3d2503; }
-.pgb-b2 { height: 74px; background-color: #bcc4ca; background-image: url(../assets/photo/metal-silver.webp); color: #28313a; }
-.pgb-b3 { height: 58px; background-color: #a9693f; background-image: url(../assets/photo/metal-bronze.webp); color: #331803; }
+/* Ступени: светлый верх, перед и тень справа — как на плитке «Рейтинг». */
+.pgb-b1, .pgb-b2, .pgb-b3 { text-shadow: 0 1px 0 rgb(255 255 255 / 0.35); }
+.pgb-b1 { height: 98px; background: linear-gradient(#ffe3a1, #ffe3a1) top / 100% 7px no-repeat, linear-gradient(90deg, #f3c15c 0 64%, #d89a35 64%); color: #3d2503; }
+.pgb-b2 { height: 74px; background: linear-gradient(#eef4f5, #eef4f5) top / 100% 7px no-repeat, linear-gradient(90deg, #c4d1d5 0 64%, #a0b1b8 64%); color: #28313a; }
+.pgb-b3 { height: 58px; background: linear-gradient(#f7c39d, #f7c39d) top / 100% 7px no-repeat, linear-gradient(90deg, #dd9361 0 64%, #bd7443 64%); color: #331803; }
 .pgb-bfree { background: rgb(var(--c-ink) / 0.08); box-shadow: none; text-shadow: none; color: rgb(var(--c-ink-muted)); }
 .pgb-free { border-radius: 999px; border: 2px dashed rgb(var(--c-ink) / 0.2); }
 
