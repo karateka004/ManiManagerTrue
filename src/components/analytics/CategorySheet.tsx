@@ -1,6 +1,7 @@
 import { useMemo } from 'react'
 import { DeltaChip } from '../ui/DeltaChip'
-import { BottomSheet } from '../ui/BottomSheet'
+import { X } from 'lucide-react'
+import { BottomSheet, SheetDragZone } from '../ui/BottomSheet'
 import { CategoryIcon } from '../icons/CategoryIcon'
 import { useStore, selectAllCategories, selectTransactionsByCategory, type Transaction } from '../../store/transactions'
 import { selectCategoryMonths, selectOverview } from '../../store/analytics'
@@ -9,6 +10,7 @@ import { useCatName, useT } from '../../lib/i18n'
 import '../../lib/dict/entry'
 import { hapticTap } from '../../lib/telegram'
 import { MASK } from '../../lib/clarity'
+import { monthShort } from './text'
 
 interface Props {
   /** Открытая категория; null — шторка закрыта. */
@@ -42,8 +44,10 @@ function Body({ categoryId, onClose, onEditTx }: { categoryId: string; onClose: 
   const rows = useStore((s) => selectTransactionsByCategory(s, categoryId))
   const categories = useStore(selectAllCategories)
   const o = useStore(selectOverview)
+  const lang = useStore((s) => s.lang)
   const t = useT()
   const catName = useCatName()
+  const day = (iso: string) => dayjs(iso).format(lang === 'en' ? 'MMMM D' : 'D MMMM')
 
   const cat = useMemo(() => categories.find((c) => c.id === categoryId), [categories, categoryId])
   const color = cat?.color ?? '#8A968F'
@@ -62,7 +66,7 @@ function Body({ categoryId, onClose, onEditTx }: { categoryId: string; onClose: 
 
   return (
     <div className="px-5 pb-2">
-      <div className="flex items-center gap-3">
+      <SheetDragZone className="flex items-center gap-3">
         <span
           className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl"
           style={{ background: color + '28', color }}
@@ -70,15 +74,24 @@ function Body({ categoryId, onClose, onEditTx }: { categoryId: string; onClose: 
           <CategoryIcon id={cat?.icon ?? 'other'} size={24} />
         </span>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[17px] font-bold text-ink">{catName(categoryId, cat?.name ?? categoryId)}</div>
-          <div className="tabular text-[13px] text-ink-subtle" {...MASK}>
+          <div className="line-clamp-2 text-[17px] font-extrabold leading-tight text-ink">{catName(categoryId, cat?.name ?? categoryId)}</div>
+          <div className="mt-0.5 tabular text-[13px] text-ink-subtle" {...MASK}>
             {formatMoney(amount, o.currency)}
           </div>
         </div>
         {delta !== null && delta !== 0 && (
           <DeltaChip delta={delta} />
         )}
-      </div>
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={onClose}
+          aria-label={t('common.close')}
+          className="press relative flex h-9 w-9 after:absolute after:-inset-1 shrink-0 items-center justify-center rounded-full bg-surface-sunken text-ink-muted"
+        >
+          <X size={18} strokeWidth={2.4} />
+        </button>
+      </SheetDragZone>
 
       {/* Полгода столбиков: столбик обязан считаться от родителя с высотой */}
       <div className="mt-5 section-title">
@@ -104,7 +117,7 @@ function Body({ categoryId, onClose, onEditTx }: { categoryId: string; onClose: 
                 />
               </div>
               <span className={`truncate text-[10px] font-bold ${last ? 'text-ink' : 'text-ink-subtle'}`}>
-                {m.label}
+                {monthShort(lang, new Date(m.start).getMonth())}
               </span>
             </div>
           )
@@ -126,10 +139,10 @@ function Body({ categoryId, onClose, onEditTx }: { categoryId: string; onClose: 
             >
               <div className="min-w-0 flex-1" {...MASK}>
                 <div className="note-full text-[14px] font-semibold leading-snug text-ink">
-                  {tx.note?.trim() || dayjs(tx.date).format('D MMMM')}
+                  {tx.note?.trim() || day(tx.date)}
                 </div>
                 {tx.note?.trim() && (
-                  <div className="text-[12px] text-ink-subtle">{dayjs(tx.date).format('D MMMM')}</div>
+                  <div className="text-[12px] text-ink-subtle">{day(tx.date)}</div>
                 )}
               </div>
               <span className="tabular shrink-0 text-[14px] font-extrabold text-ink">

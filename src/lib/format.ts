@@ -41,17 +41,21 @@ export function formatMoney(value: number, currency: Currency = 'USD', opts?: { 
 
   // Пробел перед символом валюты — НЕРАЗРЫВНЫЙ: иначе «148,64 €» переносится
   // так, что «€» уезжает на следующую строку и подпись выглядит сломанной.
-  const NBSP = String.fromCharCode(160)
+  const NBSP = '\u00A0'
 
+  // Коротко: «125к ₽», «6,7 млн ₽»; 999 500 — уже миллион, а не «1000к».
+  let v = abs
+  let unit = ''
   if (opts?.compact && abs >= 1000) {
-    const k = abs / 1000
-    const formatted = k >= 100 ? Math.round(k) : k.toFixed(1).replace(/\.0$/, '')
-    return `${sign}${formatted}${currentLang === 'ru' ? 'к' : 'k'}${NBSP}${meta.symbol}`
+    const m = abs >= 999_500
+    v /= m ? 1e6 : 1000
+    v = +v.toFixed(v < 100 ? 1 : 0)
+    unit = currentLang === 'ru' ? (m ? NBSP + 'млн' : 'к') : m ? 'M' : 'k'
   }
 
-  const formatted = numberFormat(meta.locale, abs % 1 === 0 ? 0 : 2, 2).format(abs)
+  const formatted = numberFormat(meta.locale, unit || v % 1 === 0 ? 0 : 2, 2).format(v)
 
-  return `${sign}${formatted}${NBSP}${meta.symbol}`
+  return `${sign}${formatted}${unit}${NBSP}${meta.symbol}`
 }
 
 /** Short date for transaction rows (e.g. "5 февр.") */

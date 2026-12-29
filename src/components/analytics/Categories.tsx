@@ -38,6 +38,7 @@ export const CategoriesWidget = memo(function CategoriesWidget({ o, onPick }: { 
   const list = kind === 'expense' ? o.categories : o.incomeCategories
   const total = kind === 'expense' ? o.spent : o.income
   const rows = all ? list : list.slice(0, SHOWN)
+  const showDelta = kind === 'expense' && list.some((c) => c.deltaPct !== null)
 
   // Дольки: длина по доле, между ними — зазор; крошечные — не тоньше видимого.
   const arcs = useMemo(() => {
@@ -123,7 +124,7 @@ export const CategoriesWidget = memo(function CategoriesWidget({ o, onPick }: { 
                 c={c}
                 first={i === 0}
                 name={catName(c.categoryId, c.name)}
-                showDelta={kind === 'expense'}
+                showDelta={showDelta}
                 currency={o.currency}
                 onPick={onPick}
               />
@@ -143,8 +144,8 @@ export const CategoriesWidget = memo(function CategoriesWidget({ o, onPick }: { 
               <ChevronDown size={15} strokeWidth={2.6} className={`transition-transform duration-300 ${all ? 'rotate-180' : ''}`} />
             </button>
           )}
-          {kind === 'expense' && !o.complete && o.prevSpent !== null && list.some((c) => c.deltaPct !== null) && (
-            <div className="pb-2 pt-1 text-center text-[11px] text-ink-subtle">{t('w.cat_note')}</div>
+          {showDelta && !o.complete && o.prevSpent !== null && (
+            <div className="text-balance pb-2 pt-1 text-center text-[11px] leading-snug text-ink-subtle">{t('w.cat_note')}</div>
           )}
         </>
       )}
@@ -193,17 +194,29 @@ function CatRow({
             <span className="block h-full rounded-full" style={{ width: `${Math.max(2, Math.min(100, c.pct))}%`, background: c.color }} />
           </span>
           <span className="w-9 shrink-0 text-right text-[11.5px] font-bold tabular text-ink-subtle">{c.pct >= 1 ? `${Math.round(c.pct)}%` : '<1%'}</span>
-          {showDelta && d !== null && (
-            <span
-              className={`shrink-0 rounded-full px-1.5 py-0.5 text-[10.5px] font-extrabold ${
-                Math.abs(d) < 5
-                  ? 'bg-ink/[.06] text-ink-subtle'
-                  : d > 0
-                    ? 'bg-expense/15 text-expense-deep dark:text-expense-soft'
-                    : 'bg-income/15 text-income-deep dark:text-income-light'
-              }`}
-            >
-              {Math.abs(d) < 5 ? t('w.usual') : `${d > 0 ? '+' : '−'}${Math.abs(d)}%`}
+          {/* Место под изменение — у всех строк одно: полоски одной длины и сравнимы. */}
+          {showDelta && (
+            <span className="flex min-w-[56px] shrink-0 justify-end">
+              {d !== null && (
+                <span
+                  className={`rounded-full px-1.5 py-0.5 text-[10.5px] font-extrabold ${
+                    Math.abs(d) < 5
+                      ? 'bg-ink/[.06] text-ink-subtle'
+                      : d > 0
+                        ? 'bg-expense/15 text-expense-deep dark:text-expense-soft'
+                        : 'bg-income/15 text-income-deep dark:text-income-light'
+                  }`}
+                >
+                  {Math.abs(d) < 5 ? (
+                    <>
+                      <span aria-hidden>≈</span>
+                      <span className="sr-only">{t('w.usual')}</span>
+                    </>
+                  ) : (
+                    `${d > 0 ? '+' : '−'}${Math.abs(d)}%`
+                  )}
+                </span>
+              )}
             </span>
           )}
         </span>

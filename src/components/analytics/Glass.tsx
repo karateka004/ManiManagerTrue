@@ -43,8 +43,9 @@ export function Widget({
       style={delay ? { animationDelay: `${delay}ms` } : undefined}
     >
       {(title || action) && (
-        <div className="mb-2 flex min-h-[28px] items-center justify-between gap-3 px-1.5">
-          {title && <h2 className="section-title truncate">{title}</h2>}
+        // Не помещаются рядом (узкий экран, крупный шрифт) — переключатель уходит строкой ниже.
+        <div className="mb-2 flex min-h-[28px] flex-wrap items-center justify-between gap-x-3 gap-y-1.5 px-1.5">
+          {title && <h2 className="section-title">{title}</h2>}
           {action}
         </div>
       )}

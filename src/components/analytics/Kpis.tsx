@@ -1,4 +1,4 @@
-import { memo, type ComponentType, type ReactNode } from 'react'
+import { memo, type ComponentType } from 'react'
 import { CalendarCheck, PiggyBank, Receipt, Sun, type LucideProps } from 'lucide-react'
 import { useStore } from '../../store/transactions'
 import type { Overview } from '../../lib/overview'
@@ -65,6 +65,11 @@ export const KpiGrid = memo(function KpiGrid({ o }: { o: Overview }) {
   )
 })
 
+/** Кегль числа — по его длине: миллионы и крупный шрифт не режутся многоточием. */
+function numSize(len: number): string {
+  return len <= 9 ? 'text-[21px] max-[359px]:text-[16.5px]' : len <= 11 ? 'text-[19px] max-[359px]:text-[14px]' : 'text-[16px] max-[359px]:text-[12.5px]'
+}
+
 function Tile({
   icon: Icon,
   label,
@@ -74,22 +79,22 @@ function Tile({
 }: {
   icon: ComponentType<LucideProps>
   label: string
-  value: ReactNode
+  value: string
   sub?: string
   tone?: 'good' | 'bad'
 }) {
   return (
-    <div className="glass min-w-0 px-4 pb-3.5 pt-3">
+    <div className="glass min-w-0 px-4 pb-3.5 pt-3 max-[359px]:px-3.5">
       <div className="flex items-center gap-1.5 text-ink-subtle">
-        <Icon size={14} strokeWidth={2.4} aria-hidden />
-        <span className="caption-sm truncate">{label}</span>
+        <Icon size={14} strokeWidth={2.4} aria-hidden className="shrink-0 max-[359px]:hidden" />
+        <span className="caption-sm">{label}</span>
       </div>
-      <div className="mt-1.5 truncate text-[21px] font-extrabold leading-tight tracking-tight tabular text-ink max-[359px]:text-[18px]" {...MASK}>
+      <div className={`mt-1.5 truncate font-extrabold leading-tight tracking-tight tabular text-ink ${numSize(value.length)}`} {...MASK}>
         {value}
       </div>
       {sub && (
         <div
-          className={`mt-0.5 line-clamp-2 text-[12px] font-semibold leading-snug ${
+          className={`mt-0.5 text-pretty text-[12px] font-semibold leading-snug ${
             tone === 'good' ? 'text-income-deep dark:text-income-light' : tone === 'bad' ? 'text-expense-deep dark:text-expense' : 'text-ink-subtle'
           }`}
           {...MASK}

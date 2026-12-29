@@ -19,10 +19,18 @@ export function DaySheet({ dayKey, onClose, onEditTx }: { dayKey: number | null;
   if (dayKey !== null) shown.current = dayKey
   const key = shown.current
   const lang = useStore((s) => s.lang)
-  const raw = key === null ? '' : dayjs(key).format(lang === 'en' ? 'dddd, MMMM D' : 'dddd, D MMMM')
-  const title = raw.charAt(0).toUpperCase() + raw.slice(1)
+  // Дата — заголовком, день недели — под ней: одной строкой «Понедельник, 18 января» не помещалось.
+  const d = dayjs(key ?? undefined)
+  const year = d.isSame(dayjs(), 'year') ? '' : lang === 'en' ? ', YYYY' : ' YYYY'
+  const weekday = d.format('dddd')
   return (
-    <BottomSheet open={dayKey !== null} onClose={onClose} title={title} maxHeight="80vh">
+    <BottomSheet
+      open={dayKey !== null}
+      onClose={onClose}
+      title={d.format((lang === 'en' ? 'MMMM D' : 'D MMMM') + year)}
+      subtitle={weekday.charAt(0).toUpperCase() + weekday.slice(1)}
+      maxHeight="80vh"
+    >
       {key !== null && <Body dayKey={key} onClose={onClose} onEditTx={onEditTx} />}
     </BottomSheet>
   )

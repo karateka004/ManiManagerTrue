@@ -49,7 +49,7 @@ export const HeroWidget = memo(function HeroWidget({ o, mode }: { o: Overview; m
   const ahead = o.complete ? 0 : o.spent - o.spentToDate
 
   const left = o.income - o.spent
-  const lastDay = dayjs(o.endKey - DAY / 2).format(lang === 'en' ? 'MMMM D' : 'D MMMM')
+  const lastDay = dayjs(o.endKey - DAY / 2).format(lang === 'en' ? 'MMMM\u00A0D' : 'D\u00A0MMMM')
 
   return (
     <Widget hero bodyClass="overflow-hidden" data-tour="spent">
@@ -75,13 +75,13 @@ export const HeroWidget = memo(function HeroWidget({ o, mode }: { o: Overview; m
           </div>
         ) : (
           cmp && (
-            <div className="mt-2 truncate text-[12.5px] text-ink-subtle" {...MASK}>
+            <div className="mt-2 text-balance text-[12.5px] leading-snug text-ink-subtle" {...MASK}>
               {cmp}
             </div>
           )
         )}
         {ahead > 0.5 && (
-          <div className={`${cmp || o.mixedCurrency ? 'mt-0.5' : 'mt-2'} truncate text-[12.5px] text-ink-subtle`} {...MASK}>
+          <div className={`${cmp || o.mixedCurrency ? 'mt-0.5' : 'mt-2'} text-balance text-[12.5px] leading-snug text-ink-subtle`} {...MASK}>
             {t('hero.ahead', { amount: money(ahead) })}
           </div>
         )}
@@ -90,7 +90,7 @@ export const HeroWidget = memo(function HeroWidget({ o, mode }: { o: Overview; m
       <DayChart o={o} />
 
       {/* Доходы и остаток — то же, что на Главной, но за выбранный период. */}
-      <div className="grid grid-cols-2 border-t border-hairline">
+      <div className="grid grid-cols-2 border-t border-hairline max-[359px]:grid-cols-1">
         <Stat label={t('hero.income')} tone={o.income > 0 ? 'good' : 'muted'}>
           {o.income > 0 ? '+' + money(o.income) : t('hero.no_income')}
         </Stat>
@@ -101,8 +101,8 @@ export const HeroWidget = memo(function HeroWidget({ o, mode }: { o: Overview; m
 
       {o.forecast.length > 0 && (
         <div className="border-t border-hairline px-5 pb-4 pt-3.5">
-          <div className="flex items-baseline justify-between gap-3">
-            <span className="min-w-0 truncate text-[13px] font-semibold text-ink-muted" {...MASK}>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+            <span className="text-[13px] font-semibold text-ink-muted" {...MASK}>
               {t('hero.forecast', { date: lastDay, amount: money(o.projected) })}
             </span>
             {/* Дни — вместе с сегодняшним, как «ещё 12 дн.» на Главной и в Планировании. */}
@@ -122,12 +122,15 @@ export const HeroWidget = memo(function HeroWidget({ o, mode }: { o: Overview; m
   )
 })
 
+/** Доходы и остаток: рядом, а на узком экране — строками, чтобы сумма была целиком. */
 function Stat({ label, children, tone, divider }: { label: string; children: ReactNode; tone?: 'good' | 'bad' | 'muted'; divider?: boolean }) {
   return (
-    <div className={`min-w-0 px-5 py-3 ${divider ? 'border-l border-hairline' : ''}`}>
+    <div className={`min-w-0 px-5 py-3 max-[359px]:flex max-[359px]:items-baseline max-[359px]:justify-between max-[359px]:gap-3 max-[359px]:py-2.5 ${
+        divider ? 'border-l border-hairline max-[359px]:border-l-0 max-[359px]:border-t' : ''
+      }`}>
       <div className="caption-sm text-ink-subtle">{label}</div>
       <div
-        className={`mt-0.5 truncate text-[15px] font-extrabold tabular ${
+        className={`mt-0.5 whitespace-nowrap text-[15px] font-extrabold tabular ${
           tone === 'good'
             ? 'text-income-deep dark:text-income-light'
             : tone === 'bad'
