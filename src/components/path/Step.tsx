@@ -21,6 +21,15 @@ export function Lane({ done, children }: { done: boolean; children?: ReactNode }
   return <span className={clsx('pth-lane', done && 'is-done')}>{children && <span className="pth-node">{children}</span>}</span>
 }
 
+/** «Звездочёт · 8 700 XP»: перенеслось — точка у края прячется, а не висит. */
+export function Dots({ text }: { text: string }) {
+  return (
+    <span className="pgh-dots block">
+      <span>{text.split(' · ').map((part) => <i key={part}>{part}</i>)}</span>
+    </span>
+  )
+}
+
 export type Claim = (keys: string[], from: Element) => void
 
 /**
@@ -40,10 +49,10 @@ export function Step({ step, level, next = false, onClaim }: { step: PathStep; l
     step.state === 'days'
       ? pt('days_left', { n: step.daysLeft })
       : step.state === 'locked'
-        ? `${name} · ${pt('xp', { n: step.minXp })}`
+        ? <Dots text={`${name} · ${pt('xp', { n: step.minXp })}`} />
         : // Вещь уже своя (титулы до «Пути») — ждут только монеты; у строки «80 монет» число уже в заголовке.
           step.state === 'ready' && reward
-          ? `${name} · ${pt('coins', { n: step.coins })}`
+          ? <Dots text={`${name} · ${pt('coins', { n: step.coins })}`} />
           : name
   const action =
     step.state === 'ready' ? (
@@ -103,13 +112,14 @@ function Need({ step, pt }: { step: PathStep; pt: PathT }) {
 function Nick({ reward }: { reward: RewardDef }) {
   const t = useT()
   const pt = usePathT()
+  const en = useStore((s) => s.lang) === 'en'
   return (
     <span className="min-w-0 flex-1">
       <bdi className="block truncate text-[14px] font-semibold leading-snug" {...MASK}>
         {tg.user?.first_name?.trim() || pt('you')}
       </bdi>
       <b className="block text-[12.5px] font-semibold leading-snug" style={{ color: `color-mix(in srgb, ${RARITY[reward.rarity].color} 72%, rgb(var(--c-ink)))` }}>
-        «{t('reward.' + reward.id + '.name')}»
+        {en ? '“' : '«'}{t('reward.' + reward.id + '.name')}{en ? '”' : '»'}
       </b>
     </span>
   )

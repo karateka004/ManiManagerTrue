@@ -19,7 +19,7 @@ import { CoinChip } from '../components/ui/CoinChip'
 import { ScreenHeader } from '../components/ui/ScreenHeader'
 import { RankSign } from '../components/rewards/RankSign'
 import { ReplayRank } from '../components/rankscene/replay'
-import { Lane, Step, type Claim } from '../components/path/Step'
+import { Dots, Lane, Step, type Claim } from '../components/path/Step'
 import { Roofs, Sky } from '../components/path/Sky'
 import { underTop, You } from '../components/path/You'
 import { usePathT, type PathT } from '../components/path/text'
@@ -263,10 +263,12 @@ function RankHead({
           {t('rank.' + rank.id)}
           {onToggle && !(past && !open) && <Icon size={17} strokeWidth={2.6} className="pth-more" aria-hidden />}
         </h2>
-        <div className="pth-sub">{sub}</div>
+        <div className="pth-sub">
+          <Dots text={sub} />
+        </div>
+        {open && isRankEntry(rank.from) && path.level >= rank.from && <ReplayRank level={rank.from} className="pth-again" />}
       </div>
       {side}
-      {open && isRankEntry(rank.from) && path.level >= rank.from && <ReplayRank level={rank.from} className="pth-again" />}
       {past && !open && !single && <Icon size={18} strokeWidth={2.4} className="pointer-events-none relative shrink-0 opacity-70" aria-hidden />}
     </div>
   )
