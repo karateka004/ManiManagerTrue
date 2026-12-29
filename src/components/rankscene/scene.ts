@@ -183,15 +183,17 @@ export function startScene({ rank, root, name, onReady, onPlay, onSettled, onDon
     let last = 0
     let slow = 0
     let asked = 0
+    let poor = false
     const paint = (now: number) => {
       if (gone) return
       raf = requestAnimationFrame(paint)
       const dt = last ? now - last : 16
       last = now
-      // Телефон не успевает — рисуем реже точками, а не кадрами.
-      slow = dt > 26 && dt < 200 ? slow + 1 : Math.max(0, slow - 0.5)
-      if (slow > 9 && stage.density > 1) {
-        stage.size(Math.max(1, stage.density * 0.72))
+      // Телефон не успевает — рисуем реже точками, а не кадрами; не тянет и так — полёта не будет, сразу итог.
+      slow = dt > 26 && dt < 1000 ? slow + (dt > 60 ? 3 : 1) : Math.max(0, slow - 0.5)
+      if (slow > 9) {
+        if (stage.density > 1) stage.size(Math.max(1, stage.density * 0.7))
+        else if (!t && dt > 50) poor = true
         slow = 0
       }
       hold += ((held ? 1 : 0) - hold) * 0.2
@@ -229,6 +231,7 @@ export function startScene({ rank, root, name, onReady, onPlay, onSettled, onDon
     const toss = () => {
       if (t || gone) return
       clearTimeout(idle)
+      if (poor) return end()
       hapticTap('medium')
       t = tl = new Timeline(TOUCH + FINALE)
       t.go(root.querySelector('.rs-ask'), [[0, { o: 1, y: 0 }], [260, { o: 0, y: -26 }, 'soft']])

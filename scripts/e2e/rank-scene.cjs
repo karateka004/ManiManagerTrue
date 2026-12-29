@@ -3,7 +3,8 @@
  * сам запуск (касание, смахивание, клавиатура, «не заметил»), пропуск в разные
  * моменты, двойное касание, Escape, сворачивание посреди, Солнце · Созвездие ·
  * Галактика, «меньше движения», 320 px, альбомная, шрифт 130 %, один раз.
- * Запуск: vite preview --port 4180 → node scripts/e2e/rank-scene.cjs  (SHOTS=1 — снимки в shots/).
+ * Запуск: vite preview --port 4180 → CHANNEL=chrome node scripts/e2e/rank-scene.cjs  (SHOTS=1 — снимки в shots/).
+ * Полёту нужна видеокарта — обычный Chrome: на программной отрисовке сцена сама уходит сразу в итог.
  */
 const { chromium } = require('playwright')
 const path = require('path')
@@ -62,7 +63,8 @@ const settled = (page) => page.evaluate(() => {
 })
 
 ;(async () => {
-  const browser = await chromium.launch()
+  // Полёт рисует видеокарта: без неё (SwiftShader) сцена честно уходит сразу в итог — проверять нечего.
+  const browser = await chromium.launch({ channel: process.env.CHANNEL, args: ['--enable-gpu', '--ignore-gpu-blocklist', ...(process.platform === 'win32' ? ['--use-angle=d3d11'] : [])] })
   {
     const { ctx, page } = await app(browser, 11)
     ok(await phase(page, 'ask'), 'Луна: ракета на старте, приглашение')
