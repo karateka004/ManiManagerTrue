@@ -278,11 +278,12 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
     celebrate(from, got.reduce((n, q) => n + q.def.xp, 0), got.reduce((n, q) => n + q.def.coins, 0))
     for (const q of got) claimQuest(q.def.id, q.def.xp, q.def.coins)
   }
-  const onFriendClaim = (q: QuestDef, from: Element) => {
-    if ((referral?.count ?? 0) < q.goal) return
+  const onFriendClaim = (list: QuestDef[], from: Element) => {
+    const got = list.filter((q) => (referral?.count ?? 0) >= q.goal)
+    if (got.length === 0) return
     hapticNotify('success')
-    celebrate(from, q.xp, q.coins)
-    claimQuest(q.id, q.xp, q.coins)
+    celebrate(from, got.reduce((n, q) => n + q.xp, 0), got.reduce((n, q) => n + q.coins, 0))
+    for (const q of got) claimQuest(q.id, q.xp, q.coins)
   }
 
   // Подписка: открыть канал и через момент перепроверить членство.

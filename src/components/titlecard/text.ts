@@ -1,7 +1,7 @@
 /** Тексты «Карточки титула» — едут со шторкой, а не в общем словаре. */
 const RU = {
   title: 'Карточка титула',
-  hint: 'Друг увидит имя, титул и уровень.\nСумм на карточке нет.',
+  hint: 'Друг увидит имя, титул и\u00A0уровень.\nСумм на карточке нет.',
   send: 'Отправить другу',
   story: 'В историю',
   copy: 'Скопировать ссылку',
@@ -26,7 +26,7 @@ export type CardText = Record<keyof typeof RU, string>
 
 const EN: CardText = {
   title: 'Title card',
-  hint: 'Your friend sees your name, title and level.\nNo amounts.',
+  hint: 'Your friend sees your name, title and\u00A0level.\nNo amounts.',
   send: 'Send to a friend',
   story: 'Add to story',
   copy: 'Copy link',

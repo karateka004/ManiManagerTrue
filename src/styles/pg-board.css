@@ -35,7 +35,8 @@
 }
 .pgb-pile { position: relative; display: flex; justify-content: center; }
 .pgb-one { position: relative; border-radius: 999px; }
-.pgb-one + .pgb-one { box-shadow: 0 0 0 3px #11565a; }
+/* Просвет вокруг того, кто сверху стопки. */
+.pgb-one:not(:only-child) { box-shadow: 0 0 0 3px #11565a; }
 .pgb-corner { position: absolute; right: -8px; bottom: -6px; }
 .pgb-who {
   margin-top: 9px;
@@ -44,17 +45,21 @@
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  overflow-wrap: anywhere;
+  text-overflow: ellipsis;
+  /* Двойное имя переносится по дефису, а не посреди слова. Кегль системный шрифт не
+     растит, как и у таблички под ним: ступень узкая. */
   font-size: 14.5px;
   font-weight: 700;
   line-height: 1.2;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
-/* Титул табличкой: первые трое и своя строка (вид — pg-plaque.css, здесь — размер). */
-.plq.pgb-plq { display: inline-grid; width: auto; max-width: 100%; min-height: 0; margin-top: 3px; padding: 4px 9px; border-radius: 6px; font-size: 13px; line-height: 1.15; letter-spacing: -0.01em; overflow-wrap: anywhere; }
+.pgb-who1 { display: block; white-space: nowrap; }
+.pgb-who + .pgb-who { margin-top: 0; }
+/* Титулы на подиуме — табличками (вид — pg-plaque.css, здесь — размер) одной высоты, ровно в
+   две строки: длинный титул не раздвигает ступень, короткий стоит по центру. Кегль системный
+   шрифт не растит (как гравировку): «Первопроходец» рвался посреди слова. */
 .plq.pgb-plq::before, .plq.pgb-plq::after { display: none; }
-/* На подиуме таблички одной высоты — ровно в две строки: длинный титул не раздвигает
-   ступень, короткий стоит по центру. Кегль системный шрифт не растит (как гравировку):
-   «Первопроходец» рвался посреди слова. */
 .pgb-step > .pgb-plq.plq {
   width: 100%;
   min-height: 35px;
@@ -71,7 +76,7 @@
 .pgb-tap { position: absolute; inset: 0; z-index: 2; border-radius: inherit; }
 .pgb-tap:active { background: rgb(var(--c-ink) / 0.06); }
 .pgb-send { flex: none; align-self: center; color: rgb(var(--c-ink-muted)); }
-.pgb-score { margin: 4px 0 15px; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; color: rgb(255 255 255 / 0.78); }
+.pgb-score { margin: 4px 0 15px; font-size: 12.5px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; color: rgb(255 255 255 / 0.78); }
 .pgb-block {
   position: relative;
   display: flex;
@@ -135,6 +140,7 @@
   .pgb-sign { position: relative; order: 0; width: 0; margin-right: -9px; }
   .pgb-sign > * { position: absolute; right: 9px; top: 1px; transform: scale(0.7); transform-origin: 100% 0; }
   .pgb-who { font-size: 13px; }
+  .pgb-score { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .pgb-step > .pgb-plq.plq { padding-inline: 1px; font-size: 11px; letter-spacing: -0.035em; }
 }
 

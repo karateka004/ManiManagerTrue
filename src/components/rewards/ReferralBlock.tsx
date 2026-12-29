@@ -10,10 +10,10 @@ import { openTelegramLink, hapticTap, hapticSelect } from '../../lib/telegram'
 import { useT } from '../../lib/i18n'
 import '../../lib/dict/progress'
 import { QUESTS, type QuestDef } from '../../lib/quests'
-import { ClaimButton } from '../ui/ClaimButton'
 import { Row } from '../ui/Group'
 import { showToast } from '../../lib/toast'
 import { MASK } from '../../lib/clarity'
+import { ReadyLine } from '../progress/bits'
 import { friendsWord, useHubT } from '../progress/text'
 
 // «2 дня назад» у друга — единственное место с fromNow: плагин едет с «Прогрессом»,
@@ -47,7 +47,7 @@ export function ReferralBlock({
   /** Засчитанные друзья; null — ещё не знаем (нет сети, не в Telegram). */
   count: number | null
   friends: ReferralFriend[]
-  onClaim: (q: QuestDef, from: Element) => void
+  onClaim: (list: QuestDef[], from: Element) => void
 }) {
   const t = useT()
   const h = useHubT()
@@ -57,6 +57,7 @@ export function ReferralBlock({
   // Забранная отметка — точно достигнутая, даже если ответа сервера ещё нет.
   const count = Math.max(loaded ?? 0, ...MARKS.filter((m) => claimed.includes(m.id)).map((m) => m.goal))
   const link = buildReferralLink()
+  const ready = MARKS.filter((m) => !claimed.includes(m.id) && count >= m.goal)
 
   const share = () => {
     hapticTap()
@@ -87,29 +88,32 @@ export function ReferralBlock({
           </span>
           {MARKS.map((m) => {
             const taken = claimed.includes(m.id)
-            const ready = !taken && count >= m.goal
+            const now = ready.includes(m)
             return (
-              <div key={m.id} className="flex min-w-0 flex-col items-center gap-1 text-center" data-friend-mark={taken ? 'taken' : ready ? 'ready' : 'ahead'}>
+              <div key={m.id} className="flex min-w-0 flex-col items-center gap-1 text-center" data-friend-mark={taken ? 'taken' : now ? 'ready' : 'ahead'}>
                 <span
                   className={`relative flex h-11 w-11 items-center justify-center rounded-full text-[15px] font-bold ${
-                    taken ? 'bg-brand-600 text-white' : ready ? 'pgh-node-ready bg-surface-raised text-ink' : 'pgh-node bg-surface-raised text-ink-muted'
+                    taken ? 'bg-brand-600 text-white' : now ? 'pgh-node-ready bg-surface-raised text-ink' : 'pgh-node bg-surface-raised text-ink-muted'
                   }`}
                   aria-hidden
                 >
                   {taken ? <Check size={18} strokeWidth={2.8} /> : m.goal}
                 </span>
                 <span className="caption-sm font-semibold text-ink">{h('fr.mark', { n: m.goal, word: friendsWord(lang, m.goal) })}</span>
-                {ready ? (
-                  <ClaimButton small onClick={(e) => onClaim(m, e.currentTarget)}>
-                    {h('claim')}
-                  </ClaimButton>
-                ) : (
-                  <span className="caption-sm tabular-nums text-ink-muted">{taken ? h('fr.got') : `+${m.xp} XP`}</span>
-                )}
+                <span className={`caption-sm tabular-nums ${now ? 'pgh-thread font-semibold' : 'text-ink-muted'}`}>{taken ? h('fr.got') : `+${m.xp}\u00A0XP`}</span>
               </div>
             )
           })}
         </div>
+        {ready.length > 0 && (
+          <ReadyLine
+            n={ready.length}
+            xp={ready.reduce((n, m) => n + m.xp, 0)}
+            coins={ready.reduce((n, m) => n + m.coins, 0)}
+            onClaim={(from) => onClaim(ready, from)}
+            className="mt-3 border-t border-hairline pt-3"
+          />
+        )}
         <p className="caption mt-3 leading-snug text-ink-muted [text-wrap:pretty]">{h('fr.each', { xp: REF_REWARD.xp, coins: REF_REWARD.coins })}</p>
         <div className="mb-3.5 mt-3 flex gap-2">
           <button

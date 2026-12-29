@@ -60,13 +60,13 @@ function ReadyRow({ ready, t, onClaim }: { ready: QuestProgress[]; t: TFunc; onC
   const pile = ready.slice(0, 2)
   return (
     <div className="flex flex-wrap items-center gap-x-3.5 gap-y-2.5 px-4 py-3" data-quests-ready={ready.length}>
-      <span className="flex shrink-0 max-[359px]:hidden" aria-hidden>
-        {pile.map((q, i) => (
+      <span className="flex shrink-0 gap-1 max-[359px]:hidden" aria-hidden>
+        {pile.map((q) => (
           <span
             key={q.def.id}
-            className={`flex h-10 w-10 items-center justify-center rounded-full bg-brand-600 text-white ring-2 ring-surface-raised ${i ? '-ml-4' : ''}`}
+            className="flex h-8 w-8 items-center justify-center rounded-full bg-brand-600 text-white"
           >
-            <QuestIcon id={q.def.id} size={17} />
+            <QuestIcon id={q.def.id} size={16} />
           </span>
         ))}
       </span>

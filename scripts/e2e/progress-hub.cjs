@@ -171,8 +171,8 @@ const RICH = {
 
   if (want('claim')) await run('claim', { date: NOW, tx: [T('18', 0), T('19', 1), T('20', 2)], telegram: true, friends: 3, ...RICH }, async (page) => {
     const before = await store(page)
-    ok((await hub(page, '[data-week-claim]').count()) === 1, 'три дня записаны — одна «Забрать» в «Неделе»')
-    await hub(page, '[data-week-claim]').click()
+    ok((await hub(page, '[data-week] [data-ready-claim]').count()) === 1, 'три дня записаны — одна «Забрать» в «Неделе»')
+    await hub(page, '[data-week] [data-ready-claim]').click()
     ok(await page.locator('.fx-coin').first().waitFor({ state: 'attached', timeout: 600 }).then(() => true, () => false), 'монеты полетели')
     await page.waitForTimeout(1500)
     let s = await store(page)
@@ -186,7 +186,7 @@ const RICH = {
     ok((await hub(page, '[data-quests-ready]').count()) === 0, 'строка готовых ушла')
     const marks = await hub(page, '[data-friend-mark]').evaluateAll((l) => l.map((e) => e.dataset.friendMark).join(' '))
     ok(marks === 'taken ready ahead', 'друзья: 1 получено, 3 — забрать, 5 — впереди', marks)
-    await hub(page, '[data-friend-mark=ready] button').click()
+    await hub(page, '[data-friends] [data-ready-claim]').click()
     await page.waitForTimeout(500)
     ok((await store(page)).claimedQuests.includes('invite_3'), 'отметка друзей забрана')
     const had = (await store(page)).equipped.title

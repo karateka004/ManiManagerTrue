@@ -46,7 +46,7 @@ const T = {
   en: {
     month: (m: string) => `My ${m}`,
     year: (y: number) => `My ${y}`,
-    sub: 'recap in Koshel',
+    sub: 'a look back with Koshel',
     records: ['entry', 'entries', 'entries'],
     days: ['day tracked', 'days tracked', 'days tracked'],
     free: ['no-spend day', 'no-spend days', 'no-spend days'],

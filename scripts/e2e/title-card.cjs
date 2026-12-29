@@ -154,7 +154,7 @@ const jpeg = (b64) => {
     await page.waitForTimeout(900)
     await page.screenshot({ path: path.join(OUT, 'card-board-dark.png') })
     const rows = await page.locator('.pgb-list').last().locator('.pgb-row').evaluateAll((l) => l.map((r) => ({ me: r.hasAttribute('data-me'), plq: !!r.querySelector('.plq'), tap: !!r.querySelector('[data-title-tap]') })))
-    ok(rows.filter((r) => r.me).every((r) => r.plq && r.tap) && rows.filter((r) => !r.me).every((r) => !r.plq && !r.tap), 'в списке табличка и касание — только у своей строки', rows)
+    ok(rows.every((r) => !r.plq && r.tap === r.me), 'в списке титул словами, касание — только у своей строки', rows)
     ok((await page.locator('.pgb-step .plq').count()) === 3, 'у первых трёх — таблички')
     const clipped = await page.locator('.pgb-sub, .pgb-plq').evaluateAll((l) => l.filter((x) => x.scrollWidth > x.clientWidth + 1 && x.clientWidth > 0).map((x) => x.textContent))
     ok(clipped.length === 0, 'титулы не обрезаны', clipped)
