@@ -1,3 +1,4 @@
+# С 3.0 приложение ждёт от воркера доску недели и /card: воркер выкатывать раньше фронта.
 name = "koshel-worker"
 main = "src/index.ts"
 compatibility_date = "2024-09-23"

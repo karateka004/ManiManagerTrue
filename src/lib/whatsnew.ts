@@ -36,7 +36,7 @@ export interface ReleaseNote {
 export const RELEASES: ReleaseNote[] = [
   {
     version: '3.0.0',
-    date: '2027-01-01',
+    date: '2026-12-29',
     title: { ru: 'Новый «Прогресс»: 30 уровней', en: 'New Progress: 30 levels' },
     items: [
       {
