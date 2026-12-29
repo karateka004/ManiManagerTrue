@@ -40,3 +40,14 @@ id = "ede4ce9e1e5c4e4eaff62f0d91e60857"
 
 # Токен бота НЕ хранится тут (это секрет). Выставляется один раз:
 #   wrangler secret put BOT_TOKEN
+
+# Логи воркера (Workers Logs, хранятся до 7 дней): сюда падают наши console.error — сбои бота,
+# напоминаний, крона. Записи о самих запросах выключены, а параметры из адресов вырезаются:
+# у старых клиентов в адресе бывает initData (данные входа Telegram). Не включать без нужды.
+[observability]
+enabled = true
+redact_query_string = true
+
+[observability.logs]
+enabled = true
+invocation_logs = false
