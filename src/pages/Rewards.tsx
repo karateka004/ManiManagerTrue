@@ -12,6 +12,7 @@ import {
   useRef,
   useState,
   type Dispatch,
+  type ReactNode,
   type SetStateAction,
 } from 'react'
 import {
@@ -61,6 +62,7 @@ import { useHubT } from '../components/progress/text'
 import { celebrate } from '../components/progress/bits'
 import { useBackButton } from '../lib/useBackButton'
 import { onRewardsReset, requestAdventFocus, rewardsNav, type RewardsScreen } from '../lib/rewardsNav'
+import { afterFrame } from '../lib/afterFrame'
 import { TabActiveContext, useTabActive } from '../lib/tabActive'
 import { festive, daysToNewYear } from '../lib/season'
 import { useSeason } from '../components/advent/useSeason'
@@ -431,9 +433,12 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
         />
       )}
 
-      {!fresh && quests}
-
-      {!fresh && <ReferralBlock count={referral?.count ?? null} friends={referral?.friends ?? []} onClaim={onFriendClaim} />}
+      {!fresh && (
+        <BelowFold>
+          {quests}
+          <ReferralBlock count={referral?.count ?? null} friends={referral?.friends ?? []} onClaim={onFriendClaim} />
+        </BelowFold>
+      )}
 
       <Suspense fallback={null}>
         {seenLeaderboard.current && <LeaderboardSheet open={leaderboardOpen} onClose={() => setLeaderboardOpen(false)} onAdd={onAdd} />}
@@ -441,6 +446,17 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
     </div>
   )
 })
+
+/**
+ * Ниже первого экрана. Вкладку открыли раньше, чем её посчитал прогрев, — эти блоки
+ * встают следом за первым кадром: всё сразу было одной задачей под 200 мс (CPU ×4).
+ */
+function BelowFold({ children }: { children: ReactNode }) {
+  const active = useTabActive()
+  const [on, setOn] = useState(!active)
+  useEffect(() => (on ? undefined : afterFrame(() => setOn(true))), [on])
+  return on && children
+}
 
 /**
  * Место в рейтинге по XP для строки «Таблица лидеров».
