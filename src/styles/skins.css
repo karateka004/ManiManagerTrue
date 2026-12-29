@@ -68,7 +68,7 @@
 /* Узкая карта с крупным шрифтом: текст выше 52 % своей ширины — значит, достал до рисунка.
    Остаток высоты (отступ в процентах считается от ширины) растягивается в затемнение на всю
    карту; обычный шрифт — остатка нет, нет и затемнения. */
-.hero-surface > .relative:not(:has([data-total-main], .flex-col))::after {
+.hero-surface:not(.pgh-hero) > .relative:not(:has([data-total-main], .flex-col))::after {
   content: '';
   position: absolute;
   z-index: -1;
