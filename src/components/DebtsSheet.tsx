@@ -2,9 +2,10 @@ import { useMemo, useState } from 'react'
 import { ArrowDownLeft, ArrowUpRight, Check, Plus, Trash2, Undo2 } from 'lucide-react'
 import { useStore, selectAnalyticsCurrency, type Debt } from '../store/transactions'
 import { BottomSheet, SheetHeader } from './ui/BottomSheet'
-import { useCurrencyOptions } from './planning/InvestmentsTab'
+import { CurrencyChips, useCurrencyOptions } from './planning/InvestmentsTab'
+import { AmountInput } from './planning/AmountInput'
 import { formatMoney, dayjs } from '../lib/format'
-import { getCurrency, type Currency } from '../lib/currencies'
+import { type Currency } from '../lib/currencies'
 import { hapticNotify, hapticSelect, hapticTap } from '../lib/telegram'
 import { showToast } from '../lib/toast'
 import { clarityEvent, MASK } from '../lib/clarity'
@@ -13,7 +14,7 @@ import { clarityEvent, MASK } from '../lib/clarity'
 const TEXT = {
   ru: {
     title: 'Долги',
-    hint: 'Запиши, кому дал в долг или у кого взял, — Кошель покажет остаток, а бот напомнит в день срока. На баланс и аналитику долги не влияют.',
+    hint: 'Запиши, кому дал в долг или у кого взял,\u00A0— Кошель покажет остаток, а бот напомнит в день срока. На баланс и аналитику долги не влияют.',
     lent: 'Мне должны',
     borrowed: 'Я должен',
     add: 'Добавить долг',
@@ -29,19 +30,18 @@ const TEXT = {
     notePh: 'Необязательно',
     save: 'Сохранить',
     cancel: 'Отмена',
-    left: 'осталось',
-    of: 'из',
+    of: 'из {sum}',
     repaidSum: 'возвращено {sum}',
-    until: 'до',
-    overdue: 'просрочено',
+    until: 'вернуть до {date}',
+    overdue: 'просрочено с {date}',
     today: 'срок сегодня',
     repay: 'Вернули часть',
     repayMine: 'Вернул часть',
-    repayPh: 'Сколько',
+    repayPh: 'Сумма',
     close: 'Вернули всё',
     closeMine: 'Вернул всё',
     closed: 'Закрытые',
-    closedOn: 'закрыт',
+    closedOn: 'закрыт {date}',
     reopen: 'Открыть снова',
     remove: 'Удалить',
     removed: 'Долг удалён',
@@ -50,7 +50,7 @@ const TEXT = {
   },
   en: {
     title: 'Debts',
-    hint: 'Note who you lent to or borrowed from — Koshel shows what’s left, and the bot reminds you on the due date. Debts don’t affect your balance or analytics.',
+    hint: 'Note who you lent to or borrowed from\u00A0— Koshel shows what’s left, and the bot reminds you on the due date. Debts don’t affect your balance or analytics.',
     lent: 'Owed to me',
     borrowed: 'I owe',
     add: 'Add a debt',
@@ -66,19 +66,18 @@ const TEXT = {
     notePh: 'Optional',
     save: 'Save',
     cancel: 'Cancel',
-    left: 'left',
-    of: 'of',
+    of: 'of {sum}',
     repaidSum: '{sum} repaid',
-    until: 'due',
-    overdue: 'overdue',
+    until: 'due {date}',
+    overdue: 'overdue since {date}',
     today: 'due today',
     repay: 'Partly repaid',
     repayMine: 'I repaid part',
-    repayPh: 'How much',
+    repayPh: 'Amount',
     close: 'Fully repaid',
     closeMine: 'I repaid it all',
     closed: 'Closed',
-    closedOn: 'closed',
+    closedOn: 'closed {date}',
     reopen: 'Reopen',
     remove: 'Delete',
     removed: 'Debt deleted',
@@ -89,7 +88,7 @@ const TEXT = {
 type T = (typeof TEXT)['ru']
 
 const parseAmount = (raw: string): number => {
-  const n = Number(raw.replace(/[\s  ]/g, '').replace(',', '.'))
+  const n = Number(raw.replace(',', '.'))
   return Number.isFinite(n) && n > 0 ? Math.round(n * 100) / 100 : NaN
 }
 const todayKey = () => dayjs().format('YYYY-MM-DD')
@@ -105,7 +104,7 @@ export default function DebtsSheet({ open, onClose }: { open: boolean; onClose: 
   return (
     <BottomSheet open={open} onClose={onClose} layout="flex" maxHeight="92vh" padBottom={0}>
       <SheetHeader title={t.title} onClose={onClose} />
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-1">
         <DebtsBody t={t} />
       </div>
     </BottomSheet>
@@ -133,14 +132,14 @@ function DebtsBody({ t }: { t: T }) {
   return (
     <div data-debts>
       {open.length > 0 && (
-        <div className="card mb-3 grid grid-cols-2">
+        <div className="card mb-3 grid grid-cols-2 max-[359px]:grid-cols-1">
           <div className="p-3">
             <div className="caption-sm text-ink-subtle">{t.lent}</div>
             <div className="tabular mt-0.5 text-[17px] font-extrabold text-income-deep dark:text-income-light" {...MASK}>{sums('lent')}</div>
           </div>
-          <div className="border-l border-hairline p-3">
+          <div className="border-l border-hairline p-3 max-[359px]:border-l-0 max-[359px]:border-t">
             <div className="caption-sm text-ink-subtle">{t.borrowed}</div>
-            <div className="tabular mt-0.5 text-[17px] font-extrabold text-expense-deep dark:text-expense-soft" {...MASK}>{sums('borrowed')}</div>
+            <div className="tabular mt-0.5 text-[17px] font-extrabold text-expense-deep dark:text-expense" {...MASK}>{sums('borrowed')}</div>
           </div>
         </div>
       )}
@@ -192,6 +191,8 @@ function DebtCard({ d, t }: { d: Debt; t: T }) {
   const today = todayKey()
   const overdue = !isClosed && !!d.due && d.due < today
   const dueToday = !isClosed && d.due === today
+  const lang = useStore((s) => s.lang)
+  const day = (v: string | number) => dayjs(v).format(lang === 'en' ? 'MMM\u00A0D' : 'D\u00A0MMM')
   const pct = d.amount > 0 ? Math.min(100, Math.round((d.repaid / d.amount) * 100)) : 0
 
   const remove = () => {
@@ -216,33 +217,32 @@ function DebtCard({ d, t }: { d: Debt; t: T }) {
 
   return (
     <div className={`card p-3 ${isClosed ? 'opacity-70' : ''}`} data-debt={d.dir}>
-      <button type="button" className="flex w-full items-center gap-3 text-left" onClick={() => { hapticSelect(); setOpenActions((v) => !v) }} aria-expanded={openActions}>
+      <button type="button" className="flex w-full items-start gap-3 text-left" onClick={() => { hapticSelect(); setOpenActions((v) => !v) }} aria-expanded={openActions}>
         <span
           className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${
-            lent ? 'bg-income/[.16] text-income-deep dark:text-income-light' : 'bg-expense/[.16] text-expense-deep dark:text-expense-soft'
+            lent ? 'bg-income/[.16] text-income-deep dark:text-income-light' : 'bg-expense/[.16] text-expense-deep dark:text-expense'
           }`}
         >
           {lent ? <ArrowUpRight size={19} strokeWidth={2.3} aria-hidden /> : <ArrowDownLeft size={19} strokeWidth={2.3} aria-hidden />}
         </span>
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-[15px] font-bold text-ink" {...MASK}>{d.person}</span>
-          <span className={`block truncate text-[12px] ${overdue ? 'font-semibold text-expense-deep dark:text-expense-soft' : dueToday ? 'font-semibold text-amber-600 dark:text-amber-400' : 'text-ink-subtle'}`}>
+          <span className="line-clamp-3 break-words text-[15px] font-bold leading-snug text-ink max-[359px]:text-[14px]" {...MASK}>{d.person}</span>
+          <span className={`block text-balance text-[12px] leading-snug ${overdue ? 'font-semibold text-expense-deep dark:text-expense' : dueToday ? 'font-semibold text-amber-600 dark:text-amber-400' : 'text-ink-subtle'}`}>
             {isClosed
-              ? `${t.closedOn} ${dayjs(d.closedAt).format('D MMM')}`
+              ? t.closedOn.replace('{date}', day(d.closedAt!))
               : d.due
-                ? overdue
-                  ? `${t.overdue} · ${t.until} ${dayjs(d.due).format('D MMM')}`
-                  : dueToday
-                    ? t.today
-                    : `${t.until} ${dayjs(d.due).format('D MMM')}`
+                ? dueToday
+                  ? t.today
+                  : (overdue ? t.overdue : t.until).replace('{date}', day(d.due))
                 : (lent ? t.lent : t.borrowed).toLowerCase()}
-            {d.note ? <span {...MASK}>{` · ${d.note}`}</span> : null}
           </span>
+          {/* Заметка — своей строкой; раскрыл карточку — целиком. */}
+          {d.note && <span className={`${openActions ? 'block' : 'line-clamp-2'} text-pretty text-[12px] leading-snug text-ink-subtle`} {...MASK}>{d.note}</span>}
         </span>
         <span className="shrink-0 text-right">
-          <span className="tabular block text-[15px] font-extrabold text-ink" {...MASK}>{formatMoney(isClosed ? d.amount : left, d.currency)}</span>
+          <span className="tabular block text-[15px] font-extrabold leading-snug text-ink" {...MASK}>{formatMoney(isClosed ? d.amount : left, d.currency)}</span>
           {!isClosed && d.repaid > 0 && (
-            <span className="tabular block text-[11px] text-ink-subtle" {...MASK}>{t.left} {t.of} {formatMoney(d.amount, d.currency)}</span>
+            <span className="tabular block text-[12px] leading-snug text-ink-subtle" {...MASK}>{t.of.replace('{sum}', formatMoney(d.amount, d.currency))}</span>
           )}
         </span>
       </button>
@@ -274,12 +274,10 @@ function DebtCard({ d, t }: { d: Debt; t: T }) {
           ) : (
             <>
               <div className="flex items-center gap-2">
-                <input
+                <AmountInput
                   value={part}
-                  onChange={(e) => setPart(e.target.value)}
+                  onChange={setPart}
                   onKeyDown={(e) => { if (e.key === 'Enter') repayPart() }}
-                  inputMode="decimal"
-                  autoComplete="off"
                   placeholder={t.repayPh}
                   aria-label={lent ? t.repay : t.repayMine}
                   className="tabular min-w-0 flex-1 rounded-full bg-surface-sunken px-4 py-2 text-[14px] font-semibold text-ink placeholder:font-normal placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-brand-400"
@@ -315,7 +313,7 @@ function ActionButton({ children, onClick, primary, danger }: { children: React.
       type="button"
       onClick={onClick}
       className={`press flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-[13px] font-bold ${
-        primary ? 'bg-brand-500 text-white' : danger ? 'bg-surface-sunken text-expense-deep dark:text-expense-soft' : 'bg-surface-sunken text-ink'
+        primary ? 'bg-brand-500 text-white' : danger ? 'bg-surface-sunken text-expense-deep dark:text-expense' : 'bg-surface-sunken text-ink'
       }`}
     >
       {children}
@@ -366,20 +364,11 @@ function AddDebtForm({ t, onDone }: { t: T; onDone: () => void }) {
       </label>
       <label className="mt-2.5 block">
         <span className="caption-sm mb-1 block px-1 text-ink-subtle">{t.amount}</span>
-        <input value={amount} onChange={(e) => setAmount(e.target.value)} inputMode="decimal" autoComplete="off" placeholder="0" className={`${field} tabular`} />
+        <AmountInput value={amount} onChange={setAmount} placeholder="0" className={`${field} tabular`} />
       </label>
       {options.length > 1 && (
-        <div className="mt-2 flex flex-wrap gap-1.5">
-          {options.map((code) => (
-            <button
-              key={code}
-              type="button"
-              onClick={() => { hapticSelect(); setCurrency(code) }}
-              className={`rounded-full px-3 py-1 text-xs font-semibold transition-colors ${currency === code ? 'bg-ink text-surface-raised' : 'bg-surface-sunken text-ink-muted'}`}
-            >
-              {getCurrency(code).symbol === code ? code : `${getCurrency(code).symbol} ${code}`}
-            </button>
-          ))}
+        <div className="mt-2">
+          <CurrencyChips options={options} value={currency} onChange={setCurrency} />
         </div>
       )}
       <label className="mt-2.5 block">

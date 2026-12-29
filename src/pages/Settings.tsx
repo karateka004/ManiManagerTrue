@@ -444,7 +444,7 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
           onClick={() => openTelegramLink(`https://t.me/${BOT_USERNAME}`)}
         />
         <Row
-          title={<span className="text-expense-deep dark:text-expense-soft">{t('settings.clear_all')}</span>}
+          title={<span className="text-expense-deep dark:text-expense">{t('settings.clear_all')}</span>}
           onClick={handleClear}
         />
       </Group>

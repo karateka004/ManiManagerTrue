@@ -258,7 +258,7 @@ function Row({
         <Icon size={16} strokeWidth={2.4} className={color ? '' : 'text-ink-subtle'} />
       </span>
       <div className="min-w-0 flex-1">
-        <div className="text-[14.5px] font-bold leading-snug text-ink" {...MASK}>
+        <div className="text-balance text-[14.5px] font-bold leading-snug text-ink" {...MASK}>
           {title}
         </div>
         <div className="mt-0.5 text-pretty text-[13px] leading-snug text-ink-subtle" {...MASK}>

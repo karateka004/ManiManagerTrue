@@ -203,7 +203,7 @@ function CatRow({
                     Math.abs(d) < 5
                       ? 'bg-ink/[.06] text-ink-subtle'
                       : d > 0
-                        ? 'bg-expense/15 text-expense-deep dark:text-expense-soft'
+                        ? 'bg-expense/15 text-expense-deep dark:text-expense'
                         : 'bg-income/15 text-income-deep dark:text-income-light'
                   }`}
                 >

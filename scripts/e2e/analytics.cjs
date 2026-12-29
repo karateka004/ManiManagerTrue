@@ -101,7 +101,7 @@ async function newApp(browser, { preset, scheme = 'dark', width = 390, height = 
 /** Открытая вкладка (скрытые панели — с data-off). */
 const panel = (page) => page.locator('.tab-panel:not([data-off])')
 const sheet = (page) => page.locator('[aria-modal=true]').last()
-const headTitle = (page) => panel(page).locator('[data-tour="analytics-head"] .text-\\[27px\\]').first().textContent()
+const headTitle = (page) => panel(page).locator('[data-tour="analytics-head"] button.text-left').first().textContent()
 const widget = (page, title) => panel(page).locator('section, div').filter({ has: page.getByText(title, { exact: true }) })
 
 async function toAnalytics(page) {

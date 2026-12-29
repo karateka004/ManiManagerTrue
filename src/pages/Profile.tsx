@@ -394,7 +394,7 @@ function PerCurrency({
           ? formatMoney(v, r.currency, { sign: true })
           : (v !== 0 && sign ? sign : '') + formatMoney(v, r.currency)
         return (
-          <span key={r.currency} className={`block ${signed && v < 0 ? 'text-expense-deep dark:text-expense-soft' : ''}`}>
+          <span key={r.currency} className={`block ${signed && v < 0 ? 'text-expense-deep dark:text-expense' : ''}`}>
             {text}
           </span>
         )
@@ -457,7 +457,7 @@ function FeedbackBlock({ t }: { t: TFunc }) {
               className="w-full resize-none rounded-2xl bg-surface-sunken px-3.5 py-3 text-[15px] text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-brand-300"
             />
             {state === 'error' && (
-              <div className="caption-sm mt-1 px-1 text-expense-deep dark:text-expense-soft">{t('profile.feedback_error')}</div>
+              <div className="caption-sm mt-1 px-1 text-expense-deep dark:text-expense">{t('profile.feedback_error')}</div>
             )}
             <button
               onClick={submit}

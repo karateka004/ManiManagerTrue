@@ -217,7 +217,7 @@ export const AskWidget = memo(function AskWidget({ o, mode, onAsk }: { o: Overvi
           }}
           className="press-soft flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left active:bg-surface-sunken/60"
         >
-          <span className="min-w-0 flex-1 text-[14px] font-semibold leading-snug text-ink" {...MASK}>
+          <span className="min-w-0 flex-1 text-balance text-[14px] font-semibold leading-snug text-ink" {...MASK}>
             {q}
           </span>
           <ArrowUpRight size={16} strokeWidth={2.4} className="shrink-0 text-ink-subtle" />

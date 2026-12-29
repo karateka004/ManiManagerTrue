@@ -15,7 +15,7 @@ export interface ScrubPoint {
 
 const TONE: Record<string, string> = {
   good: 'text-income-deep dark:text-income-light',
-  bad: 'text-expense-deep dark:text-expense-soft',
+  bad: 'text-expense-deep dark:text-expense',
   muted: 'text-ink-subtle',
 }
 

@@ -134,7 +134,7 @@ function Stat({ label, children, tone, divider }: { label: string; children: Rea
           tone === 'good'
             ? 'text-income-deep dark:text-income-light'
             : tone === 'bad'
-              ? 'text-expense-deep dark:text-expense-soft'
+              ? 'text-expense-deep dark:text-expense'
               : tone === 'muted'
                 ? 'text-ink-subtle'
                 : 'text-ink'

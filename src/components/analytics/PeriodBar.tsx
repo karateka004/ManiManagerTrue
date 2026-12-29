@@ -118,7 +118,10 @@ export function PeriodBar({ onCalendar }: { onCalendar: () => void }) {
         >
           <div
             key={label}
-            className={`truncate text-[27px] font-extrabold leading-tight tracking-tight text-ink max-[359px]:text-[23px] ${
+            // Свой период длиннее месяца — мельче и с переносом: год не должен уходить в многоточие.
+            className={`text-balance font-extrabold leading-tight tracking-tight text-ink ${
+              label.length > 15 ? 'text-[22px] max-[359px]:text-[19px]' : 'text-[27px] max-[359px]:text-[23px]'
+            } ${
               dir > 0 ? 'tab-in-r' : dir < 0 ? 'tab-in-l' : ''
             }`}
           >

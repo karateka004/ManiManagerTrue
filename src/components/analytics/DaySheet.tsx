@@ -53,7 +53,7 @@ function Body({ dayKey, onClose, onEditTx }: { dayKey: number; onClose: () => vo
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-2xl bg-surface-sunken/70 px-4 py-3">
           <div className="caption-sm text-ink-subtle">{t('day.spent')}</div>
-          <div className="mt-0.5 text-[17px] font-extrabold tabular text-expense-deep dark:text-expense-soft" {...MASK}>
+          <div className="mt-0.5 text-[17px] font-extrabold tabular text-expense-deep dark:text-expense" {...MASK}>
             {spent > 0 ? '−' + formatMoney(spent, currency) : '—'}
           </div>
         </div>
