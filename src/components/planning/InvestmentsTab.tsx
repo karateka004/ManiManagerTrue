@@ -15,6 +15,17 @@ import { hapticSelect, hapticTap, hapticNotify, confirmAction } from '../../lib/
 import { type TFunc } from '../../lib/i18n'
 import '../../lib/dict/invest'
 import { MASK } from '../../lib/clarity'
+import { AmountInput } from './AmountInput'
+
+/** «16,5» — десятые, по-русски через запятую. */
+const rateText = (v: number, lang: string, digits = 1) => v.toLocaleString(lang === 'en' ? 'en' : 'ru', { maximumFractionDigits: digits })
+
+/** «1 год», «2 года», «2,5 года», «5 лет». */
+function yearsWord(lang: string, n: number): string {
+  if (lang === 'en') return n === 1 ? 'year' : 'years'
+  const form = new Intl.PluralRules('ru').select(n)
+  return form === 'one' ? 'год' : form === 'many' ? 'лет' : 'года'
+}
 
 /** Иконка и оттенок под тип актива. */
 const KIND_META: Record<InvestmentKind, { icon: typeof Landmark; color: string }> = {
@@ -39,8 +50,8 @@ export function useCurrencyOptions(defaultCur: Currency): Currency[] {
   return [...new Set<Currency>([defaultCur, ...quick, ...accounts])]
 }
 
-/** Ряд чипов выбора валюты. */
-function CurrencyChips({
+/** Ряд чипов выбора валюты — один на цели, активы и долги. */
+export function CurrencyChips({
   options,
   value,
   onChange,
@@ -54,6 +65,7 @@ function CurrencyChips({
       {options.map((code) => (
         <button
           key={code}
+          type="button"
           onClick={() => { onChange(code); hapticSelect() }}
           className={`flex items-center gap-1.5 rounded-full py-1 pl-1 pr-3 text-xs font-semibold transition-colors ${
             value === code ? 'bg-ink text-surface-raised' : 'bg-surface-sunken text-ink-muted'
@@ -71,22 +83,18 @@ function CurrencyChips({
 function KindChips({ value, onChange, t }: { value: InvestmentKind; onChange: (k: InvestmentKind) => void; t: TFunc }) {
   return (
     <div className="flex flex-wrap gap-1.5">
-      {KINDS.map((k) => {
-        const meta = KIND_META[k]
-        const active = value === k
-        return (
-          <button
-            key={k}
-            onClick={() => { onChange(k); hapticSelect() }}
-            className={`flex items-center gap-1 rounded-full px-2.5 py-1.5 text-[11px] font-semibold transition-colors ${
-              active ? 'text-white' : 'bg-surface-sunken text-ink-muted'
-            }`}
-            style={active ? { background: meta.color } : undefined}
-          >
-            {t('inv.kind_' + k)}
-          </button>
-        )
-      })}
+      {KINDS.map((k) => (
+        <button
+          key={k}
+          type="button"
+          onClick={() => { onChange(k); hapticSelect() }}
+          className={`rounded-full px-3 py-1.5 text-xs font-semibold transition-colors ${
+            value === k ? 'bg-ink text-surface-raised' : 'bg-surface-sunken text-ink-muted'
+          }`}
+        >
+          {t('inv.kind_' + k)}
+        </button>
+      ))}
     </div>
   )
 }
@@ -103,6 +111,7 @@ export function InvestmentsTab({ t }: { t: TFunc }) {
   // человек смотрит на евровый счёт — значит и вклад скорее в евро.
   const defaultCurrency = useStore(selectAnalyticsCurrency)
   const addInvestment = useStore((s) => s.addInvestment)
+  const lang = useStore((s) => s.lang)
 
   const [adding, setAdding] = useState(false)
   const [calcOpen, setCalcOpen] = useState(false)
@@ -146,20 +155,20 @@ export function InvestmentsTab({ t }: { t: TFunc }) {
               </span>
             ))}
           </div>
-          <div className="mt-2 flex items-center gap-2 border-t border-hairline pt-2 text-[11px]">
+          <div className="mt-2 flex flex-wrap items-center gap-x-2 gap-y-0.5 border-t border-hairline pt-2 text-[12px]">
             <TrendingUp size={13} strokeWidth={2.4} className="shrink-0 text-income-deep dark:text-income-light" />
             <span className="text-ink-subtle">
               {t('inv.yearly')}:{' '}
               <span className="font-semibold text-income-deep dark:text-income-light">
                 {(Object.entries(summary.yearlyByCur) as [Currency, number][])
                   .filter(([, v]) => v > 0)
-                  .map(([cur, v]) => formatMoney(v, cur))
+                  .map(([cur, v]) => formatMoney(Math.round(v), cur))
                   .join(' · ') || '—'}
               </span>
             </span>
             {summary.avgRate > 0 && (
-              <span className="ml-auto shrink-0 tabular text-ink-subtle">
-                ⌀ {summary.avgRate.toFixed(1)}%
+              <span className="shrink-0 tabular text-ink-subtle">
+                {t('inv.avg_rate', { rate: rateText(summary.avgRate, lang) })}
               </span>
             )}
           </div>
@@ -232,6 +241,7 @@ export function InvestmentsTab({ t }: { t: TFunc }) {
 function InvestmentCard({ item, t }: { item: Investment; t: TFunc }) {
   const updateInvestment = useStore((s) => s.updateInvestment)
   const removeInvestment = useStore((s) => s.removeInvestment)
+  const lang = useStore((s) => s.lang)
   const curOptions = useCurrencyOptions(item.currency)
   const [amountDraft, setAmountDraft] = useState(String(item.amount))
   // Тип и валюту заводят на глаз и часто ошибаются («вписал на вклад, а это крипта»).
@@ -265,20 +275,20 @@ function InvestmentCard({ item, t }: { item: Investment; t: TFunc }) {
           <Icon size={18} strokeWidth={2} />
         </div>
         <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-semibold text-ink" {...MASK}>{item.title}</div>
-          <div className="text-[11px] text-ink-subtle">
+          <div className="line-clamp-2 text-[15px] font-semibold leading-snug text-ink" {...MASK}>{item.title}</div>
+          <div className="mt-0.5 text-[12px] text-ink-subtle">
             {t('inv.kind_' + item.kind)}
-            {item.rate > 0 && ` · ${item.rate}% ${t('inv.per_year')}`}
+            {item.rate > 0 && ` · ${rateText(item.rate, lang, 2)}% ${t('inv.per_year')}`}
           </div>
         </div>
         <button
           onClick={() => { hapticTap(); setEditing((v) => !v) }}
-          className={`shrink-0 ${editing ? 'text-brand-600 dark:text-brand-300' : 'text-ink-subtle'}`}
+          className={`relative shrink-0 after:absolute after:-inset-2 ${editing ? 'text-brand-600 dark:text-brand-300' : 'text-ink-subtle'}`}
           aria-label={t('inv.edit')}
         >
           <Pencil size={16} />
         </button>
-        <button onClick={onDelete} className="shrink-0 text-ink-subtle active:text-expense-deep dark:active:text-expense-soft" aria-label={t('common.delete')}>
+        <button onClick={onDelete} className="relative ml-1 shrink-0 text-ink-subtle after:absolute after:-inset-2 active:text-expense-deep dark:active:text-expense-soft" aria-label={t('common.delete')}>
           <Trash2 size={17} />
         </button>
       </div>
@@ -294,14 +304,12 @@ function InvestmentCard({ item, t }: { item: Investment; t: TFunc }) {
         </div>
       )}
 
-      <div className="mt-2 flex items-center gap-2">
-        <div className="flex flex-1 items-center gap-1 rounded-2xl bg-surface-sunken px-3 py-2">
-          <input
-            type="number"
-            inputMode="decimal"
-            min={0}
+      <div className="mt-2 flex flex-wrap items-center gap-2">
+        <div className="flex min-w-[130px] flex-1 items-center gap-1 rounded-2xl bg-surface-sunken px-3 py-2">
+          <AmountInput
+            aria-label={t('inv.amount_ph')}
             value={amountDraft}
-            onChange={(e) => setAmountDraft(e.target.value)}
+            onChange={setAmountDraft}
             onBlur={commitAmount}
             className="w-full bg-transparent text-sm font-bold text-ink focus:outline-none tabular"
           />
@@ -309,7 +317,7 @@ function InvestmentCard({ item, t }: { item: Investment; t: TFunc }) {
         </div>
         {yearly > 0 && (
           <span className="shrink-0 rounded-2xl bg-income/10 px-3 py-2 text-[11px] font-bold tabular text-income-deep dark:text-income-light">
-            +{formatMoney(yearly, item.currency)}/{t('inv.year_short')}
+            +{formatMoney(Math.round(yearly), item.currency)}/{t('inv.year_short')}
           </span>
         )}
       </div>
@@ -364,23 +372,17 @@ function AddInvestmentForm({
         className="mb-2 w-full rounded-2xl bg-surface-sunken px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-brand-300"
       />
       <div className="mb-2 flex gap-2">
-        <input
-          type="number"
-          inputMode="decimal"
-          min={0}
+        <AmountInput
           value={amount}
-          onChange={(e) => setAmount(e.target.value)}
+          onChange={setAmount}
           placeholder={t('inv.amount_ph')}
           className="min-w-0 flex-1 rounded-2xl bg-surface-sunken px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-brand-300 tabular"
         />
-        <input
-          type="number"
-          inputMode="decimal"
-          min={0}
+        <AmountInput
           value={rate}
-          onChange={(e) => setRate(e.target.value)}
+          onChange={setRate}
           placeholder={t('inv.rate_ph')}
-          className="w-24 shrink-0 rounded-2xl bg-surface-sunken px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-brand-300 tabular"
+          className="w-28 shrink-0 rounded-2xl bg-surface-sunken px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-brand-300 tabular"
         />
       </div>
 
@@ -390,6 +392,12 @@ function AddInvestmentForm({
       </div>
 
       <div className="flex gap-2">
+        <button
+          onClick={() => { onCancel(); hapticSelect() }}
+          className="press flex-1 rounded-full bg-surface-sunken px-3 py-3 text-[15px] font-semibold text-ink"
+        >
+          {t('common.cancel')}
+        </button>
         <button
           onClick={() => {
             if (!valid) return
@@ -403,15 +411,9 @@ function AddInvestmentForm({
             })
           }}
           disabled={!valid}
-          className="flex-1 rounded-full bg-brand-500 px-4 py-2.5 text-sm font-bold text-white active:scale-[0.99] disabled:opacity-40"
+          className="press flex-1 rounded-full bg-brand-500 px-3 py-3 text-[15px] font-bold text-white disabled:opacity-40"
         >
           {t('common.save')}
-        </button>
-        <button
-          onClick={() => { onCancel(); hapticSelect() }}
-          className="rounded-2xl bg-surface-sunken px-4 py-2.5 text-sm font-bold text-ink-muted active:scale-[0.99]"
-        >
-          {t('common.cancel')}
         </button>
       </div>
     </div>
@@ -453,7 +455,8 @@ function CompoundCalculator({
 }) {
   const [amount, setAmount] = useState(presetAmount > 0 ? String(Math.round(presetAmount)) : '')
   const [monthly, setMonthly] = useState('')
-  const [rate, setRate] = useState(presetRate > 0 ? presetRate.toFixed(1) : '10')
+  const lang = useStore((s) => s.lang)
+  const [rate, setRate] = useState(presetRate > 0 ? rateText(presetRate, lang) : '10')
   const [years, setYears] = useState('5')
 
   const num = (v: string) => {
@@ -470,24 +473,24 @@ function CompoundCalculator({
         <Field label={t('inv.calc_amount')} value={amount} onChange={setAmount} suffix={sym} />
         <Field label={t('inv.calc_monthly')} value={monthly} onChange={setMonthly} suffix={sym} />
         <Field label={t('inv.calc_rate')} value={rate} onChange={setRate} suffix="%" />
-        <Field label={t('inv.calc_years')} value={years} onChange={setYears} suffix={t('inv.year_short')} />
+        <Field label={t('inv.calc_years')} value={years} onChange={setYears} suffix={yearsWord(lang, num(years))} />
       </div>
 
       <div className="mt-3 rounded-2xl bg-surface-sunken/70 p-3">
-        <div className="caption-sm text-ink-subtle">{t('inv.calc_result')}</div>
-        <div className="tabular text-2xl font-bold text-ink">{formatMoney(res.total, currency)}</div>
-        <div className="mt-2 grid grid-cols-2 gap-2 text-[11px]">
+        <div className="caption-sm text-ink-subtle">{t('inv.calc_result', { n: num(years).toLocaleString(lang === 'en' ? 'en' : 'ru'), years: yearsWord(lang, num(years)) })}</div>
+        <div className="tabular mt-0.5 text-2xl font-bold text-ink max-[359px]:text-[19px]" {...MASK}>{formatMoney(Math.round(res.total), currency)}</div>
+        <div className="mt-2 flex flex-wrap gap-x-6 gap-y-1 text-[12px]">
           <div>
             <div className="text-ink-subtle">{t('inv.calc_invested')}</div>
-            <div className="tabular font-semibold text-ink">{formatMoney(res.invested, currency)}</div>
+            <div className="tabular font-semibold text-ink" {...MASK}>{formatMoney(Math.round(res.invested), currency)}</div>
           </div>
           <div>
             <div className="text-ink-subtle">{t('inv.calc_profit')}</div>
-            <div className="tabular font-semibold text-income-deep dark:text-income-light">+{formatMoney(res.profit, currency)}</div>
+            <div className="tabular font-semibold text-income-deep dark:text-income-light" {...MASK}>+{formatMoney(Math.round(res.profit), currency)}</div>
           </div>
         </div>
-        <div className="mt-2 border-t border-hairline pt-2 text-[11px] text-ink-subtle">
-          {t('inv.calc_apy', { apy: res.apy.toFixed(2) })}
+        <div className="mt-2 text-pretty border-t border-hairline pt-2 text-[12px] leading-snug text-ink-subtle">
+          {t('inv.calc_apy', { apy: rateText(res.apy, lang, 2) })}
         </div>
       </div>
     </div>
@@ -509,12 +512,9 @@ function Field({
     <label className="block">
       <span className="mb-1 block caption-sm text-ink-subtle">{label}</span>
       <span className="flex items-center gap-1 rounded-2xl bg-surface-sunken px-3 py-2">
-        <input
-          type="number"
-          inputMode="decimal"
-          min={0}
+        <AmountInput
           value={value}
-          onChange={(e) => onChange(e.target.value)}
+          onChange={onChange}
           placeholder="0"
           className="w-full min-w-0 bg-transparent text-sm font-semibold text-ink placeholder:text-ink-subtle focus:outline-none tabular"
         />

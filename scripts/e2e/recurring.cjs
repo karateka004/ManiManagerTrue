@@ -146,7 +146,7 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
   await page.waitForTimeout(1500)
   const w = page.locator(`${ACTIVE}`).getByText('Постоянные траты').locator('xpath=ancestor::section[1]')
   await w.scrollIntoViewIfNeeded().catch(() => {})
-  const wt = await w.innerText().catch(() => '')
+  const wt = (await w.innerText().catch(() => '')).replace(/\u00A0/g, ' ')
   ok(/Зал/.test(wt) && /отмечен тобой/.test(wt) && /7 января/.test(wt), 'виджет: «Зал», «отмечен тобой», следующий — 7 января', wt)
   await w.screenshot({ path: path.join(OUT, 'recurring-2-widget.png') }).catch(() => {})
   await w.locator('[data-rec-remove]').click()

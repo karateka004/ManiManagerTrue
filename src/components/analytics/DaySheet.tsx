@@ -19,10 +19,18 @@ export function DaySheet({ dayKey, onClose, onEditTx }: { dayKey: number | null;
   if (dayKey !== null) shown.current = dayKey
   const key = shown.current
   const lang = useStore((s) => s.lang)
-  const raw = key === null ? '' : dayjs(key).format(lang === 'en' ? 'dddd, MMMM D' : 'dddd, D MMMM')
-  const title = raw.charAt(0).toUpperCase() + raw.slice(1)
+  // Дата — заголовком, день недели — под ней: одной строкой «Понедельник, 18 января» не помещалось.
+  const d = dayjs(key ?? undefined)
+  const year = d.isSame(dayjs(), 'year') ? '' : lang === 'en' ? ', YYYY' : ' YYYY'
+  const weekday = d.format('dddd')
   return (
-    <BottomSheet open={dayKey !== null} onClose={onClose} title={title} maxHeight="80vh">
+    <BottomSheet
+      open={dayKey !== null}
+      onClose={onClose}
+      title={d.format((lang === 'en' ? 'MMMM D' : 'D MMMM') + year)}
+      subtitle={weekday.charAt(0).toUpperCase() + weekday.slice(1)}
+      maxHeight="80vh"
+    >
       {key !== null && <Body dayKey={key} onClose={onClose} onEditTx={onEditTx} />}
     </BottomSheet>
   )
@@ -45,7 +53,7 @@ function Body({ dayKey, onClose, onEditTx }: { dayKey: number; onClose: () => vo
       <div className="grid grid-cols-2 gap-3">
         <div className="rounded-2xl bg-surface-sunken/70 px-4 py-3">
           <div className="caption-sm text-ink-subtle">{t('day.spent')}</div>
-          <div className="mt-0.5 text-[17px] font-extrabold tabular text-expense-deep dark:text-expense-soft" {...MASK}>
+          <div className="mt-0.5 text-[17px] font-extrabold tabular text-expense-deep dark:text-expense" {...MASK}>
             {spent > 0 ? '−' + formatMoney(spent, currency) : '—'}
           </div>
         </div>
@@ -78,7 +86,7 @@ function Body({ dayKey, onClose, onEditTx }: { dayKey: number; onClose: () => vo
               </span>
               <span className="min-w-0 flex-1" {...MASK}>
                 <span className="note-full text-[14.5px] font-bold leading-snug text-ink">{note || name}</span>
-                <span className="block truncate text-[12px] text-ink-subtle">{note ? name : dayjs(x.date).format('HH:mm')}</span>
+                <span className="block text-[12px] text-ink-subtle">{note ? name : dayjs(x.date).format('HH:mm')}</span>
               </span>
               <span
                 className={`shrink-0 text-[15px] font-extrabold tabular ${x.type === 'income' ? 'text-income-deep dark:text-income-light' : 'text-ink'}`}

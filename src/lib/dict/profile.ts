@@ -16,8 +16,8 @@ addDict({
   /* Ассистент: вопросы про свои деньги прямо в приложении */
   'ai.title': { ru: 'Ассистент', en: 'Assistant' },
   'ai.intro': {
-    ru: 'Спроси про свои деньги обычными словами — посчитаю по твоим записям. Можно уточнять: «а в прошлом месяце?»',
-    en: 'Ask about your money in plain words — I count from your entries. Follow-ups work too: “and last month?”',
+    ru: 'Спроси про свои деньги обычными словами\u00A0— посчитаю по твоим записям. Можно уточнять: «а в прошлом месяце?»',
+    en: 'Ask about your money in plain words\u00A0— I count from your entries. Follow-ups work too: “and last month?”',
   },
   'ai.placeholder': { ru: 'Спроси про деньги', en: 'Ask about your money' },
   'ai.send': { ru: 'Спросить', en: 'Ask' },
@@ -27,8 +27,8 @@ addDict({
   'ai.q4': { ru: 'Почему изменились расходы?', en: 'Why did my spending change?' },
   'ai.q5': { ru: 'Когда накоплю на цель?', en: 'When will I reach my goal?' },
   'ai.err_quota': {
-    ru: 'На сегодня вопросы закончились — отвечу завтра.',
-    en: 'No more questions for today — I will answer again tomorrow.',
+    ru: 'На сегодня вопросы закончились\u00A0— отвечу завтра.',
+    en: 'No more questions for today\u00A0— I will answer again tomorrow.',
   },
   'ai.err_unavailable': {
     ru: 'Не получилось ответить. Попробуй ещё раз.',
@@ -39,8 +39,8 @@ addDict({
     en: 'I did not get that. Ask about spending, income or what is left.',
   },
   'ai.err_record': {
-    ru: 'Похоже на трату. Записать её быстрее кнопкой «+» — или сообщением боту.',
-    en: 'That looks like an expense. Adding it is faster with “+” — or by texting the bot.',
+    ru: 'Похоже на трату. Записать её быстрее кнопкой «+»\u00A0— или сообщением боту.',
+    en: 'That looks like an expense. Adding it is faster with “+”\u00A0— or by texting the bot.',
   },
   // Строка обязана оставаться правдой: меняешь объём отправляемого — правь и здесь.
   'ai.privacy': {
@@ -57,7 +57,7 @@ addDict({
   },
   'profile.planning': { ru: 'Планирование', en: 'Planning' },
   'profile.balance': { ru: 'Баланс', en: 'Balance' },
-  'profile.ops': { ru: 'Операций', en: 'Operations' },
+  'profile.ops': { ru: 'Операций', en: 'Entries' },
   'profile.feedback': { ru: 'Оставить отзыв', en: 'Send feedback' },
   'profile.feedback_thanks': { ru: 'Спасибо! Отзыв отправлен.', en: 'Thanks! Feedback sent.' },
   'profile.feedback_placeholder': {

@@ -1,5 +1,5 @@
 import { memo, useMemo } from 'react'
-import { ArrowUpRight, MessageCircle, X } from 'lucide-react'
+import { ArrowUpRight, MessageCircle, Repeat, X } from 'lucide-react'
 import { useStore, selectAllCategories, selectAnalyticsCurrency, selectRecurring, type PeriodMode, type State, type Transaction } from '../../store/transactions'
 import type { Overview } from '../../lib/overview'
 import { dayjs, formatMoney } from '../../lib/format'
@@ -24,7 +24,7 @@ export const RhythmWidget = memo(function RhythmWidget({ o }: { o: Overview }) {
   return (
     <Widget
       title={t('w.rhythm')}
-      action={<span className="truncate text-[13px] font-semibold text-ink-subtle">{t('w.rhythm_note')}</span>}
+      action={<span className="text-[13px] font-semibold text-ink-subtle">{t('w.rhythm_note')}</span>}
       delay={200}
       bodyClass="px-4 pb-3.5 pt-4"
     >
@@ -41,7 +41,7 @@ export const RhythmWidget = memo(function RhythmWidget({ o }: { o: Overview }) {
           </div>
         ))}
       </div>
-      <div className="mt-2.5 truncate text-center text-[12px] text-ink-subtle" {...MASK}>
+      <div className="mt-2.5 text-balance text-center text-[12px] leading-snug text-ink-subtle" {...MASK}>
         {t('w.rhythm_peak', {
           // По-русски день — со строчной («Дороже всего — пятница»), по-английски — нет.
           day: lang === 'en' ? weekdaysFull(lang)[top] : weekdaysFull(lang)[top].toLowerCase(),
@@ -80,6 +80,7 @@ export const RecurringWidget = memo(function RecurringWidget({ data }: { data: S
   // Строк — не больше шести, а итог за месяц и год — по всем платежам.
   const rows = all.slice(0, MAX_RECURRING_ROWS)
   const monthly = all.reduce((a, r) => a + r.amount, 0)
+  const hint = t('w.rec_hint').split('{icon}')
 
   return (
     <Widget title={t('w.recurring')} delay={220} bodyClass="px-4 py-1">
@@ -89,11 +90,11 @@ export const RecurringWidget = memo(function RecurringWidget({ data }: { data: S
             <CategoryIcon id={r.icon} size={18} />
           </span>
           <div className="min-w-0 flex-1">
-            <div className="truncate text-[14px] font-bold text-ink" {...MASK}>
+            <div className="line-clamp-2 text-[14px] font-bold leading-snug text-ink" {...MASK}>
               {r.title || catName(r.categoryId, r.name)}
             </div>
             <div className={`text-[12px] ${r.due ? 'font-semibold text-expense-deep dark:text-expense' : 'text-ink-subtle'}`}>
-              {r.due ? t('w.rec_due') : t('w.rec_next', { date: dayjs(r.nextDay).format(lang === 'en' ? 'MMMM D' : 'D MMMM') })}
+              {r.due ? t('w.rec_due') : t('w.rec_next', { date: dayjs(r.nextDay).format(lang === 'en' ? 'MMMM\u00A0D' : 'D\u00A0MMMM') })}
               {r.manual && <span className="font-normal text-ink-subtle"> · {t('w.rec_manual')}</span>}
             </div>
           </div>
@@ -113,7 +114,7 @@ export const RecurringWidget = memo(function RecurringWidget({ data }: { data: S
           )}
         </div>
       ))}
-      <div className="grid grid-cols-2 border-t border-hairline py-3">
+      <div className="flex flex-wrap justify-between gap-x-3 gap-y-2 border-t border-hairline py-3">
         <div>
           <div className="caption-sm text-ink-subtle">{t('w.rec_month')}</div>
           <div className="text-[15px] font-extrabold tabular text-ink" {...MASK}>
@@ -127,7 +128,14 @@ export const RecurringWidget = memo(function RecurringWidget({ data }: { data: S
           </div>
         </div>
       </div>
-      {!demo && !all.some((r) => r.manual) && <p className="border-t border-hairline py-3 text-[12px] leading-snug text-ink-subtle">{t('w.rec_hint')}</p>}
+      {!demo && !all.some((r) => r.manual) && (
+        <p className="text-pretty border-t border-hairline py-3 text-[12px] leading-snug text-ink-subtle">
+          {hint[0]}
+          {/* Тот же знак, что на кнопке в правке траты. */}
+          <Repeat size={13} strokeWidth={2.2} aria-hidden className="inline align-[-2px] text-ink-muted" />
+          {hint[1]}
+        </p>
+      )}
     </Widget>
   )
 })
@@ -209,7 +217,7 @@ export const AskWidget = memo(function AskWidget({ o, mode, onAsk }: { o: Overvi
           }}
           className="press-soft flex w-full items-center gap-3 rounded-2xl px-3 py-3 text-left active:bg-surface-sunken/60"
         >
-          <span className="min-w-0 flex-1 text-[14px] font-semibold leading-snug text-ink" {...MASK}>
+          <span className="min-w-0 flex-1 text-balance text-[14px] font-semibold leading-snug text-ink" {...MASK}>
             {q}
           </span>
           <ArrowUpRight size={16} strokeWidth={2.4} className="shrink-0 text-ink-subtle" />

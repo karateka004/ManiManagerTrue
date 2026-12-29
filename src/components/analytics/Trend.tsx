@@ -19,10 +19,10 @@ function niceCeil(v: number): number {
   return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 2.5 ? 2.5 : m <= 5 ? 5 : 10) * p
 }
 
-/** Подпись сетки: «1 500», «15к», «1,5м» — без валюты, она в шапке. */
+/** Подпись сетки: «1 500», «15к», «1,5 млн» — без валюты, она в шапке. */
 function axisNum(v: number, lang: string): string {
   const en = lang === 'en'
-  if (v >= 1_000_000) return (v / 1_000_000).toLocaleString(en ? 'en' : 'ru', { maximumFractionDigits: 1 }) + (en ? 'm' : 'м')
+  if (v >= 1_000_000) return (v / 1_000_000).toLocaleString(en ? 'en' : 'ru', { maximumFractionDigits: 1 }) + (en ? 'M' : '\u00A0млн')
   if (v >= 10_000) return (v / 1000).toLocaleString(en ? 'en' : 'ru', { maximumFractionDigits: 1 }) + (en ? 'k' : 'к')
   return Math.round(v).toLocaleString(en ? 'en' : 'ru')
 }
@@ -130,12 +130,18 @@ export const TrendWidget = memo(function TrendWidget({ data }: { data: State }) 
         <>
           {/* Легенда не влезает рядом (узкий экран) — уходит строкой ниже, а не сжимает сумму. */}
           <div className="flex flex-wrap items-end justify-between gap-x-3 gap-y-2">
-            <div className="shrink-0">
-              <div className="text-[17px] font-extrabold tabular text-ink" {...MASK}>
-                {stats.avg > 0 ? t('w.trend_avg', { amount: money(stats.avg) }) : '—'}
+            {stats.avg > 0 ? (
+              <div className="shrink-0">
+                <div className="text-[17px] font-extrabold tabular text-ink" {...MASK}>
+                  {t('w.trend_avg', { amount: money(stats.avg) })}
+                </div>
+                <div className="caption-sm text-ink-subtle">{t('w.trend_spent_per', { per })}</div>
               </div>
-              <div className="caption-sm text-ink-subtle">{t('w.trend_spent_per', { per })}</div>
-            </div>
+            ) : (
+              <p className="max-w-[230px] text-pretty text-[13px] leading-snug text-ink-subtle">
+                {t(gran === 'month' ? 'w.trend_first_month' : gran === 'week' ? 'w.trend_first_week' : 'w.trend_first_year')}
+              </p>
+            )}
             <div className="flex shrink-0 items-center gap-3 text-[11.5px] font-semibold text-ink-subtle">
               {stats.anyIncome && (
                 <span className="flex items-center gap-1.5">
@@ -191,7 +197,7 @@ export const TrendWidget = memo(function TrendWidget({ data }: { data: State }) 
               <ScrubLayer s={scrub} />
             </div>
             {/* Значения сетки — справа, мелко: только чтобы прикинуть масштаб. */}
-            <div className="relative w-9 shrink-0 text-right text-[10px] font-semibold tabular text-ink-subtle" aria-hidden {...MASK}>
+            <div className="relative w-10 shrink-0 text-right text-[10px] font-semibold tabular text-ink-subtle" aria-hidden {...MASK}>
               {[1, 0.5].map((k) => (
                 <span key={k} className="absolute right-0 -translate-y-1/2" style={{ top: `${(1 - k) * 100}%` }}>
                   {axisNum(stats.top * k, lang)}
@@ -204,7 +210,7 @@ export const TrendWidget = memo(function TrendWidget({ data }: { data: State }) 
           </div>
           {/* Подписи — по центру своего столбика, без обрезки: идут через одну,
               места хватает на «21 сен». В клетку одного столбика оно не влезало. */}
-          <div className="relative mr-9 mt-2 h-3.5">
+          <div className="relative mr-10 mt-2 h-3.5">
             {buckets.map((b, i) =>
               i % every === (n - 1) % every ? (
                 <span

@@ -1,7 +1,7 @@
 import { memo, useDeferredValue, useEffect, useMemo, useRef, useState, type MutableRefObject } from 'react'
-import { Target, Plus, Trash2, Link2, Wand2, Pencil, Check } from 'lucide-react'
-import { InvestmentsTab, useCurrencyOptions } from './planning/InvestmentsTab'
-import { CurrencyFlag } from './ui/CurrencyFlag'
+import { Target, Plus, Trash2, Link2, Wand2, Pencil, Check, Repeat } from 'lucide-react'
+import { CurrencyChips, InvestmentsTab, useCurrencyOptions } from './planning/InvestmentsTab'
+import { AmountInput } from './planning/AmountInput'
 import { BottomSheet, SheetHeader } from './ui/BottomSheet'
 import { SegTrack } from './ui/SegTrack'
 import {
@@ -118,7 +118,7 @@ function PlanningBody({ session, initialTab, last }: { session: number; initialT
 const TabContent = memo(function TabContent({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) => void }) {
   const t = useT()
   return (
-    <div className="tab-enter min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6">
+    <div className="tab-enter min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-6 pt-1">
       {tab === 'limits' && <LimitsTab t={t} />}
       {tab === 'budget' && <BudgetTab t={t} onTab={onTab} />}
       {tab === 'goals' && <GoalsTab t={t} />}
@@ -132,7 +132,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
     <button
       onClick={onClick}
       aria-pressed={active}
-      className={`seg-item min-w-0 px-1 py-1.5 text-[13px] ${active ? 'seg-on' : ''}`}
+      className={`seg-item min-w-0 px-1 py-1.5 text-[13px] max-[359px]:px-0 max-[359px]:text-[12px] ${active ? 'seg-on' : ''}`}
     >
       {children}
     </button>
@@ -162,11 +162,12 @@ function floorNice(v: number): number {
 const PT = {
   ru: {
     over_label: 'Сверх бюджета',
-    over_hint: 'до конца месяца\u00A0— только необходимое',
+    over_hint: 'До конца месяца\u00A0— только необходимое',
     raise: 'Поднять бюджет до {sum}',
     no_forecast: 'появится после трёх дней учёта',
     no_forecast_early: 'появится с\u00A03-го числа',
     limits_over: 'Превышен: {names}',
+    limits_over_two: 'Превышены: {names}',
     limits_over_n: 'Превышено: {n} из {total}',
     left_month: 'Осталось на {month}',
     spent_of: 'Потрачено {spent} из {budget}',
@@ -178,14 +179,14 @@ const PT = {
     forecast_fits: 'уложишься, запас {sum}',
     where_title: 'Куда уходит',
     to_limits: 'Лимиты',
-    share: '{n}\u00A0% бюджета',
+    share: '{n}% бюджета',
     limit_of: 'лимит {sum}',
     limit_over: 'лимит {sum} превышен',
     save: 'Сохранить',
     cancel: 'Отмена',
     remove: 'Убрать бюджет',
     preset_typical: 'Как обычный месяц',
-    preset_save: 'Сэкономить {n}\u00A0%',
+    preset_save: 'Сэкономить {n}%',
     typical_hint: 'Обычно за месяц уходит около {sum}.',
     spent_now: 'В этом месяце уже потрачено {sum}.',
     free_label: 'Свободно на траты',
@@ -194,7 +195,7 @@ const PT = {
     carry_in: '+{sum} перенесено с прошлого месяца',
     per_day_fixed: 'уже без платежей впереди',
     fixed_title: 'Обязательные платежи',
-    fixed_empty: 'Аренда, связь, подписки: отметь трату ⟳ «каждый месяц» при правке\u00A0— бюджет вычтет её заранее, и «можно в день» станет честнее.',
+    fixed_empty: 'Аренда, связь, подписки: при правке траты нажми\u00A0{icon}\u00A0— бюджет вычтет платёж заранее, и\u00A0«можно в\u00A0день» станет честнее.',
     fixed_paid: 'оплачено',
     fixed_today: 'сегодня',
     fixed_late: 'ждали {date}',
@@ -207,17 +208,18 @@ const PT = {
     goal_done: '{sum} отложено в «{goal}»',
     result_skip: 'Не нужно',
     result_ok: 'Понятно',
-    preset_income: 'От дохода, 10\u00A0% в копилку',
+    preset_income: 'От дохода, 10% в\u00A0копилку',
     income_hint: 'Приходит обычно около {sum}.',
     fixed_hint: 'Обязательные платежи\u00A0— {sum} в месяц.',
   },
   en: {
     over_label: 'Over budget',
-    over_hint: 'stick to essentials until the month ends',
+    over_hint: 'Stick to essentials until the month ends',
     raise: 'Raise the budget to {sum}',
     no_forecast: 'shows up after three days of tracking',
     no_forecast_early: 'shows up from the 3rd',
     limits_over: 'Over: {names}',
+    limits_over_two: 'Over: {names}',
     limits_over_n: 'Over: {n} of {total}',
     left_month: 'Left for {month}',
     spent_of: 'Spent {spent} of {budget}',
@@ -245,7 +247,7 @@ const PT = {
     carry_in: '+{sum} carried over from last month',
     per_day_fixed: 'bills ahead already set aside',
     fixed_title: 'Bills',
-    fixed_empty: 'Rent, phone, subscriptions: mark an expense ⟳ “every month” when editing\u00A0— the budget will set it aside, and “per day” gets honest.',
+    fixed_empty: 'Rent, phone, subscriptions: open an expense and tap\u00A0{icon}\u00A0— the budget will set the payment aside, and the daily allowance gets honest.',
     fixed_paid: 'paid',
     fixed_today: 'today',
     fixed_late: 'due {date}',
@@ -345,6 +347,9 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
   const flexBudget = Math.max(0, budget - fixedTotal)
   const flexSpent = Math.max(0, spent - fixed.paid)
   const ahead = flexSpent - flexBudget * pace
+  // Засечка на полосе — той же меркой, что и текст темпа: оплаченные обязательные
+  // платежи плюс гибкие траты по плану на сегодня. От края полосы до неё — ровно ahead.
+  const planned = Math.min(1, (fixed.paid + flexBudget * pace) / budget)
   const daysLeft = allowance?.daysLeft ?? daysLeftInMonth()
   const perDay = allowance?.perDay ?? 0
   const lastDay = month.daysPassed >= month.daysTotal
@@ -394,8 +399,9 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
         >
           {money(Math.abs(over ? left : showFree ? free : left))}
         </div>
+        {over && <div className="caption mt-1.5 text-ink-subtle">{pt('over_hint')}</div>}
         {showFree && !over && (
-          <div className="caption mt-1.5 tabular text-ink-subtle" data-budget-free-hint {...MASK}>
+          <div className="caption mt-1.5 text-balance tabular text-ink-subtle" data-budget-free-hint {...MASK}>
             {pt('free_hint', { left: money(left), fixed: money(fixed.pending) })}
           </div>
         )}
@@ -411,21 +417,21 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
             {/* Обязательные платежи впереди — уже «заняты», полоса их показывает. */}
             {pendingRatio > 0 && <div className="budget-fixed-stripe h-full" style={{ width: `${pendingRatio * 100}%` }} aria-hidden />}
           </div>
-          {/* Засечка «сегодня»: левее неё — идёшь с запасом, правее — быстрее плана. */}
-          {!lastDay && (
+          {/* Засечка «план на сегодня»: полоса до неё не дошла — запас, перешла — быстрее плана. */}
+          {!lastDay && !over && flexBudget > 0 && (
             <span
               className="absolute -top-1 h-[18px] w-0.5 -translate-x-1/2 rounded-full bg-ink/60"
-              style={{ left: `${pace * 100}%` }}
+              style={{ left: `${planned * 100}%` }}
               aria-hidden
             />
           )}
         </div>
-        <div className="caption-sm mt-2 flex justify-between gap-3 tabular text-ink-subtle">
+        <div className="caption-sm mt-2 flex flex-wrap justify-between gap-x-3 gap-y-0.5 tabular text-ink-subtle">
           <span {...MASK}>{pt('spent_of', { spent: money(spent), budget: money(budget) })}</span>
           <span className="shrink-0">{t('plan.days_left', { n: daysLeft })}</span>
         </div>
         {!over && !lastDay && month.daysPassed > 1 && flexBudget > 0 && (
-          <div className={`mt-2 text-[13px] font-semibold ${fastPace ? 'text-amber-600 dark:text-amber-300' : 'text-income-deep dark:text-income-light'}`} data-budget-pace>
+          <div className={`mt-2 text-balance text-[13px] font-semibold leading-snug ${fastPace ? 'text-amber-600 dark:text-amber-300' : 'text-income-deep dark:text-income-light'}`} data-budget-pace>
             {fastPace
               ? pt('pace_fast', { sum: money(ahead) })
               : ahead < -flexBudget * 0.05
@@ -435,12 +441,9 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
         )}
       </div>
 
-      <div className="mt-2 grid grid-cols-2 gap-2">
-        {over ? (
-          <InfoBox label={pt('over_label')} value={money(spent - budget)} hint={pt('over_hint')} tone="bad" />
-        ) : (
-          <InfoBox label={t('plan.per_day')} value={money(perDay)} hint={showFree ? pt('per_day_fixed') : pt('per_day_hint')} tone="good" />
-        )}
+      {/* Вышел за бюджет — «в день» уже не считаем: остаётся прогноз, во всю ширину. */}
+      <div className={`mt-2 grid gap-2 ${over ? '' : 'grid-cols-2'}`}>
+        {!over && <InfoBox label={t('plan.per_day')} value={money(perDay)} hint={showFree ? pt('per_day_fixed') : pt('per_day_hint')} tone="good" />}
         <InfoBox
           label={t('plan.forecast')}
           value={projected > 0 ? money(projected) : '—'}
@@ -484,9 +487,9 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
                     <CategoryIcon id={c?.icon ?? 'other'} size={18} />
                   </span>
                   <div className="row-main flex-col items-stretch gap-1">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="min-w-0 truncate text-[14px] font-semibold text-ink">{catName(id, c?.name ?? id)}</span>
-                      <span className="shrink-0 text-[14px] font-bold tabular text-ink" {...MASK}>{money(v)}</span>
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <span className="max-w-full break-words text-[14px] font-semibold text-ink">{catName(id, c?.name ?? id)}</span>
+                      <span className="ml-auto shrink-0 text-[14px] font-bold tabular text-ink" {...MASK}>{money(v)}</span>
                     </div>
                     <div className="h-1 w-full overflow-hidden rounded-full bg-surface-sunken">
                       <div className="h-full rounded-full" style={{ width: `${Math.min(100, share)}%`, background: c?.color ?? '#8A968F' }} />
@@ -506,7 +509,7 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
       {/* Связь с лимитами: сколько бюджета уже расписано по категориям. */}
       {limitsTotal > 0 && (
         <div className="mt-2 rounded-3xl bg-surface-sunken/60 p-3">
-          <div className="flex items-baseline justify-between text-[12px]">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-[12px]">
             <span className="font-semibold text-ink">{t('plan.allocated')}</span>
             <span className="tabular font-bold text-ink" {...MASK}>
               {money(limitsTotal)} / {money(budget)}
@@ -537,6 +540,9 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
 function FixedList({ pt, currency, fixed }: { pt: ReturnType<typeof usePt>; currency: Currency; fixed: FixedMonth }) {
   const money = (v: number) => formatMoney(Math.round(v), currency)
   const today = +dayjs().startOf('day')
+  const lang = useStore((s) => s.lang)
+  const day = (key: number) => dayjs(key).format(lang === 'en' ? 'MMMM\u00A0D' : 'D\u00A0MMMM')
+  const empty = pt('fixed_empty', { icon: '|' }).split('|')
   return (
     <>
       <div className="mb-1 mt-5 flex items-baseline justify-between px-1">
@@ -546,8 +552,11 @@ function FixedList({ pt, currency, fixed }: { pt: ReturnType<typeof usePt>; curr
         )}
       </div>
       {fixed.items.length === 0 ? (
-        <p className="card px-4 py-3 text-[13px] leading-relaxed text-ink-muted" data-budget-fixed-empty>
-          {pt('fixed_empty')}
+        <p className="card text-pretty px-4 py-3 text-[13px] leading-relaxed text-ink-muted" data-budget-fixed-empty>
+          {empty[0]}
+          {/* Тот же знак, что на кнопке в правке траты. */}
+          <Repeat size={14} strokeWidth={2.2} aria-hidden className="inline align-[-2px]" />
+          {empty[1]}
         </p>
       ) : (
         <div className="card grouped overflow-hidden" data-budget-fixed>
@@ -556,10 +565,10 @@ function FixedList({ pt, currency, fixed }: { pt: ReturnType<typeof usePt>; curr
             const status = paid
               ? pt('fixed_paid')
               : late
-                ? pt('fixed_late', { date: dayjs(r.nextDay).format('D MMMM') })
+                ? pt('fixed_late', { date: day(r.nextDay) })
                 : r.nextDay === today
                   ? pt('fixed_today')
-                  : dayjs(r.nextDay).format('D MMMM')
+                  : day(r.nextDay)
             return (
               <div key={r.id} className="row" data-fixed-item={paid ? 'paid' : 'pending'}>
                 <span
@@ -571,7 +580,7 @@ function FixedList({ pt, currency, fixed }: { pt: ReturnType<typeof usePt>; curr
                 </span>
                 <div className="row-main">
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate text-[14px] font-semibold text-ink" {...MASK}>{r.title || r.name}</span>
+                    <span className="line-clamp-2 text-[14px] font-semibold leading-snug text-ink" {...MASK}>{r.title || r.name}</span>
                     <span className={`caption-sm flex items-center gap-1 ${paid ? 'text-income-deep dark:text-income-light' : late ? 'text-expense-deep dark:text-expense' : 'text-ink-subtle'}`}>
                       {paid && <Check size={12} strokeWidth={3} aria-hidden />}
                       {status}
@@ -691,7 +700,7 @@ function BudgetEditor({
   const [draft, setDraft] = useState(current > 0 ? String(current) : '')
   const sym = getCurrency(currency).symbol
   const money = (v: number) => formatMoney(Math.round(v), currency)
-  const n = parseFloat(draft.replace(/\s/g, '').replace(',', '.'))
+  const n = parseFloat(draft.replace(',', '.'))
   const valid = Number.isFinite(n) && n > 0
   const presets: { v: number; label: string }[] = typical > 0
     ? [
@@ -719,13 +728,11 @@ function BudgetEditor({
           }}
         >
           <div className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl bg-surface-sunken px-3 py-2.5">
-            <input
-              type="text"
-              inputMode="decimal"
+            <AmountInput
               enterKeyHint="done"
               placeholder={t('plan.budget_placeholder')}
               value={draft}
-              onChange={(e) => setDraft(e.target.value.replace(/[^\d\s.,]/g, ''))}
+              onChange={setDraft}
               aria-label={t('plan.budget_placeholder')}
               className="min-w-0 flex-1 bg-transparent text-[17px] font-bold text-ink placeholder:text-sm placeholder:font-normal placeholder:text-ink-subtle focus:outline-none tabular"
               {...MASK}
@@ -798,8 +805,8 @@ function InfoBox({
   return (
     <div className="card p-3">
       <div className="caption-sm text-ink-subtle">{label}</div>
-      <div className={`tabular text-base font-bold ${tone === 'bad' ? 'text-expense-deep dark:text-expense' : 'text-ink'}`}>{value}</div>
-      <div className="mt-0.5 text-[10px] leading-snug text-ink-subtle">{hint}</div>
+      <div className={`tabular mt-0.5 text-base font-bold max-[359px]:text-[14px] ${tone === 'bad' ? 'text-expense-deep dark:text-expense' : 'text-ink'}`}>{value}</div>
+      <div className="mt-0.5 text-pretty text-[11px] leading-snug text-ink-subtle">{hint}</div>
     </div>
   )
 }
@@ -879,20 +886,20 @@ function LimitsTab({ t }: { t: TFunc }) {
           перерасход: 0 % «Развлечений» и 128 % «Кафе» давали зелёное «Под контролем». */}
       {withLimitCount > 0 && (
         <div className="mb-2 rounded-3xl bg-surface-sunken/60 p-3">
-          <div className="flex items-baseline justify-between gap-3">
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
             <span
-              className={`min-w-0 truncate text-[12px] font-semibold ${
+              className={`text-[12px] font-semibold ${
                 overLimits.length > 0 ? 'text-expense-deep dark:text-expense' : 'text-ink'
               }`}
             >
               {overLimits.length === 0
                 ? t('plan.limits_covered', { n: withLimitCount })
                 : overLimits.length <= 2
-                  ? pt('limits_over', { names: overLimits.join(', ') })
+                  ? pt(overLimits.length === 1 ? 'limits_over' : 'limits_over_two', { names: overLimits.join(', ') })
                   : pt('limits_over_n', { n: overLimits.length, total: withLimitCount })}
             </span>
             <span className="tabular shrink-0 text-[12px] font-bold text-ink">
-              {formatMoney(spentUnderLimits, currency)} / {formatMoney(limitsTotal, currency)}
+              {formatMoney(Math.round(spentUnderLimits), currency)} / {formatMoney(limitsTotal, currency)}
             </span>
           </div>
           <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface-sunken">
@@ -1001,18 +1008,17 @@ function LimitRow({
         <CategoryIcon id={icon} size={18} />
       </div>
       <div className="row-main flex-col items-stretch gap-0">
-      <div className="flex items-center gap-3">
-        <span className="min-w-0 flex-1 truncate text-[15px] font-medium text-ink">{name}</span>
-        <div className="flex items-center gap-1 rounded-full bg-surface-sunken px-3 py-1.5">
-          <input
-            type="number"
-            inputMode="decimal"
-            min={0}
+      {/* Длинное имя рядом с полем не поместилось — поле уходит под него. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+        <span className="max-w-full break-words text-[15px] font-medium leading-snug text-ink">{name}</span>
+        <div className="ml-auto flex items-center gap-1 rounded-full bg-surface-sunken px-3 py-1.5">
+          <AmountInput
+            aria-label={t('plan.goal_contribute_ph')}
             placeholder="—"
             value={draft}
-            onChange={(e) => setDraft(e.target.value)}
+            onChange={setDraft}
             onBlur={() => commit(draft)}
-            className="w-20 bg-transparent text-right text-sm font-semibold text-ink placeholder:text-ink-subtle focus:outline-none tabular"
+            className="w-20 bg-transparent text-right text-sm max-[359px]:w-[72px] font-semibold text-ink placeholder:text-ink-subtle focus:outline-none tabular"
           />
           <span className="text-xs text-ink-subtle">{sym}</span>
         </div>
@@ -1026,17 +1032,17 @@ function LimitRow({
               style={{ width: `${Math.min(100, Math.round(ratio * 100))}%` }}
             />
           </div>
-          <div className="mt-1.5 flex items-baseline justify-between text-[11px]">
+          <div className="mt-1.5 flex flex-wrap items-baseline justify-between gap-x-3 text-[11px]">
             <span className="text-ink-subtle">
-              {formatMoney(spent, currency)} {t('plan.goal_of')} {formatMoney(value, currency)}
+              {formatMoney(Math.round(spent), currency)} {t('plan.goal_of')} {formatMoney(value, currency)}
             </span>
             {over ? (
               <span className="font-semibold text-expense-deep dark:text-expense">
-                {t('plan.limit_over', { sum: formatMoney(spent - value, currency) })}
+                {t('plan.limit_over', { sum: formatMoney(Math.round(spent - value), currency) })}
               </span>
             ) : (
               <span className="font-semibold text-income-deep dark:text-income-light">
-                {t('plan.limit_per_day', { sum: formatMoney(perDay, currency) })}
+                {t('plan.limit_per_day', { sum: formatMoney(Math.round(perDay), currency) })}
               </span>
             )}
           </div>
@@ -1046,10 +1052,10 @@ function LimitRow({
           /* Подсказка со средним расходом — ставится в один тап */
           <button
             onClick={applyAvg}
-            className="mt-2 flex w-full items-center gap-2 rounded-full bg-surface-sunken px-3 py-2 text-left active:scale-[0.99]"
+            className="mt-2 flex w-full items-center gap-2 rounded-2xl bg-surface-sunken px-3 py-2 text-left active:scale-[0.99]"
           >
             <Wand2 size={15} strokeWidth={2.4} className="shrink-0 text-ink-subtle" />
-            <span className="caption-sm min-w-0 flex-1 truncate text-ink-subtle">
+            <span className="caption-sm min-w-0 flex-1 text-ink-subtle">
               {t('plan.limit_avg', { sum: formatMoney(avg, currency) })}
             </span>
             <span className="caption-sm shrink-0 font-bold text-brand-600 dark:text-brand-300">
@@ -1117,30 +1123,16 @@ function GoalsTab({ t }: { t: TFunc }) {
             maxLength={40}
             className="mb-2 w-full rounded-2xl bg-surface-sunken px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-brand-300"
           />
-          <input
-            type="number"
-            inputMode="decimal"
-            min={0}
+          <AmountInput
             value={target}
-            onChange={(e) => setTarget(e.target.value)}
+            onChange={setTarget}
             placeholder={t('plan.goal_target')}
             className="mb-2 w-full rounded-2xl bg-surface-sunken px-3 py-2.5 text-sm text-ink placeholder:text-ink-subtle focus:outline-none focus:ring-2 focus:ring-brand-300 tabular"
           />
 
           {/* Валюта цели */}
-          <div className="mb-2 flex flex-wrap gap-1.5">
-            {curOptions.map((code) => (
-              <button
-                key={code}
-                onClick={() => { setCur(code); hapticSelect() }}
-                className={`flex items-center gap-1.5 rounded-full py-1 pl-1 pr-3 text-xs font-semibold transition-colors ${
-                  cur === code ? 'bg-ink text-surface-raised' : 'bg-surface-sunken text-ink-muted'
-                }`}
-              >
-                <CurrencyFlag code={code} size={18} />
-                {getCurrency(code).symbol === code ? code : `${getCurrency(code).symbol} ${code}`}
-              </button>
-            ))}
+          <div className="mb-2">
+            <CurrencyChips options={curOptions} value={cur} onChange={setCur} />
           </div>
 
           {/* Синхронизация с общим балансом */}
@@ -1151,7 +1143,7 @@ function GoalsTab({ t }: { t: TFunc }) {
             <Link2 size={16} strokeWidth={2.4} className="shrink-0 text-ink-subtle" />
             <span className="min-w-0 flex-1">
               <span className="block text-[13px] font-semibold text-ink">{t('plan.goal_sync')}</span>
-              <span className="block text-[10px] leading-snug text-ink-subtle">{t('plan.goal_sync_hint')}</span>
+              <span className="block text-pretty text-[11px] leading-snug text-ink-subtle">{t('plan.goal_sync_hint')}</span>
             </span>
             <span className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${sync ? 'bg-brand-500' : 'bg-ink-subtle/30'}`}>
               <span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-all ${sync ? 'left-[18px]' : 'left-0.5'}`} />
@@ -1160,17 +1152,17 @@ function GoalsTab({ t }: { t: TFunc }) {
 
           <div className="flex gap-2">
             <button
-              onClick={submit}
-              disabled={!title.trim() || !(parseFloat(target.replace(',', '.')) > 0)}
-              className="flex-1 rounded-full bg-brand-500 px-4 py-2.5 text-sm font-bold text-white active:scale-[0.99] disabled:opacity-40"
-            >
-              {t('plan.goal_add')}
-            </button>
-            <button
               onClick={() => { setAdding(false); hapticSelect() }}
-              className="rounded-full bg-surface-sunken px-4 py-2.5 text-sm font-bold text-ink-muted active:scale-[0.99]"
+              className="press flex-1 rounded-full bg-surface-sunken px-3 py-3 text-[15px] font-semibold text-ink"
             >
               {t('common.cancel')}
+            </button>
+            <button
+              onClick={submit}
+              disabled={!title.trim() || !(parseFloat(target.replace(',', '.')) > 0)}
+              className="press flex-1 rounded-full bg-brand-500 px-3 py-3 text-[15px] font-bold text-white disabled:opacity-40"
+            >
+              {t('plan.goal_add')}
             </button>
           </div>
         </div>
@@ -1226,12 +1218,12 @@ function GoalCard({ goal, t }: { goal: Goal; t: TFunc }) {
       <div className="row-main flex-col items-stretch gap-0">
       <div className="flex items-center gap-3">
         <div className="min-w-0 flex-1">
-          <div className="truncate text-[15px] font-semibold text-ink" {...MASK}>{goal.title}</div>
+          <div className="line-clamp-2 text-[15px] font-semibold leading-snug text-ink" {...MASK}>{goal.title}</div>
           <div className="caption mt-0.5 tabular-nums text-ink-subtle">
             {formatMoney(saved, cur)} {t('plan.goal_of')} {formatMoney(goal.target, cur)}
           </div>
         </div>
-        <button onClick={onDelete} className="shrink-0 text-ink-subtle active:text-expense-deep dark:active:text-expense-soft" aria-label={t('common.delete')}>
+        <button onClick={onDelete} className="relative shrink-0 text-ink-subtle after:absolute after:-inset-3 active:text-expense-deep dark:active:text-expense-soft" aria-label={t('common.delete')}>
           <Trash2 size={18} />
         </button>
       </div>
@@ -1252,12 +1244,11 @@ function GoalCard({ goal, t }: { goal: Goal; t: TFunc }) {
         <div className="mt-2 text-center text-[12px] font-semibold text-income-deep dark:text-income-light">{t('plan.goal_done')}</div>
       ) : (
         <div className="mt-2 flex items-center gap-2">
-          <div className="flex flex-1 items-center gap-1 rounded-full bg-surface-sunken px-3 py-2">
-            <input
-              type="number"
-              inputMode="decimal"
+          <div className="flex min-w-0 flex-1 items-center gap-1 rounded-full bg-surface-sunken px-3 py-2">
+            <AmountInput
               value={add}
-              onChange={(e) => setAdd(e.target.value)}
+              onChange={setAdd}
+              aria-label={t('plan.goal_contribute')}
               placeholder={t('plan.goal_contribute_ph')}
               className="w-full bg-transparent text-sm font-semibold text-ink placeholder:font-normal placeholder:text-ink-subtle focus:outline-none tabular"
             />

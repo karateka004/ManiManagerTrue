@@ -43,22 +43,23 @@ function saveMode(m: CalMode) {
 // Ширина экрана — один раз и при её смене: чтение window.innerWidth посреди
 // отрисовки заставляло браузер тут же разложить страницу с уже записанными
 // соседними виджетами (четыре раза по ~10 мс под CPU ×4 на смену периода).
-let narrow = typeof window !== 'undefined' && window.innerWidth < 360
-if (typeof window !== 'undefined') window.addEventListener('resize', () => (narrow = window.innerWidth < 360))
+let screen = typeof window !== 'undefined' ? window.innerWidth : 390
+if (typeof window !== 'undefined') window.addEventListener('resize', () => (screen = window.innerWidth))
 
 /**
  * Число в клетке. До 100 000 — целиком: дневной итог не округляем (4050, а не
  * «4,1к» — округление вверх искажало бы день). Дальше — тысячами («150к»), от
  * миллиона — миллионами («5,2м»: у донга, рупии, сума это обычный день).
- * На узком экране (меньше 360 px) клетка вмещает четыре цифры со знаком —
- * там тысячами уже от 10 000: «41к», «27,5к», а не «−410…».
+ * На узком экране тысячами раньше: до 360 px — от 10 000 («27,5к»), а со знаком
+ * («Оба», «Итог») от 1 000 («−1,5к», «−28к») — иначе число резалось многоточием.
  */
-function cellNum(v: number, lang: string, narrow: boolean): string {
+function cellNum(v: number, lang: string, signed: boolean): string {
   const a = Math.round(Math.abs(v))
-  if (a < (narrow ? 10_000 : 100_000)) return String(a)
+  if (a < (screen < 360 ? (signed ? 1_000 : 10_000) : screen < 390 && signed ? 10_000 : 100_000)) return String(a)
   const en = lang === 'en'
-  const [n, unit] = a >= 999_500 ? [a / 1_000_000, en ? 'm' : 'м'] : [a / 1000, en ? 'k' : 'к']
-  return (n < 100 ? Math.round(n * 10) / 10 : Math.round(n)).toLocaleString(en ? 'en' : 'ru') + unit
+  const [n, unit] = a >= 999_500 ? [a / 1_000_000, en ? 'M' : 'м'] : [a / 1000, en ? 'k' : 'к']
+  const whole = n >= (screen < 360 && signed ? 10 : 100)
+  return (whole ? Math.round(n) : Math.round(n * 10) / 10).toLocaleString(en ? 'en' : 'ru') + unit
 }
 
 /**
@@ -103,7 +104,7 @@ export const CalendarWidget = memo(function CalendarWidget({
   const lang = useStore((s) => s.lang)
   const t = useAnT()
   const [mode, setMode] = useState<CalMode>(readMode)
-  const num = (v: number) => cellNum(v, lang, narrow)
+  const num = (v: number) => cellNum(v, lang, mode === 'both' || mode === 'net')
 
   const first = new Date(monthStart)
   const count = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate()
@@ -137,24 +138,23 @@ export const CalendarWidget = memo(function CalendarWidget({
   const monthName = dayjs(monthStart).format('MMMM YYYY')
 
   /** Клетка: фон по ступени и строки суммы. */
-  const look = (day: CalendarDay | null): { cls: string; strong: boolean; lines: { text: string; tone: string }[] } => {
+  const look = (day: CalendarDay | null): { cls: string; lines: { text: string; tone: string }[] } => {
     const inc = day?.income ?? 0
     const exp = day?.expense ?? 0
     if (mode === 'expense') {
       const l = levels.exp(exp)
-      return { cls: `heat-${l}`, strong: l >= 4, lines: exp > 0 ? [{ text: num(exp), tone: '' }] : [] }
+      return { cls: `heat-${l}`, lines: exp > 0 ? [{ text: num(exp), tone: '' }] : [] }
     }
     if (mode === 'income') {
       const l = levels.inc(inc)
-      return { cls: l ? `heat-in-${l}` : 'heat-0', strong: l >= 4, lines: inc > 0 ? [{ text: num(inc), tone: '' }] : [] }
+      return { cls: l ? `heat-in-${l}` : 'heat-0', lines: inc > 0 ? [{ text: num(inc), tone: '' }] : [] }
     }
     if (mode === 'net') {
       const v = inc - exp
-      if (!inc && !exp) return { cls: 'heat-0', strong: false, lines: [] }
+      if (!inc && !exp) return { cls: 'heat-0', lines: [] }
       const l = levels.abs(Math.abs(v))
       return {
         cls: v > 0 ? `heat-in-${Math.max(1, l)}` : v < 0 ? `heat-${Math.max(1, l)}` : 'heat-0',
-        strong: l >= 4 && v !== 0,
         lines: [{ text: (v > 0 ? '+' : v < 0 ? '−' : '') + num(v), tone: '' }],
       }
     }
@@ -162,7 +162,7 @@ export const CalendarWidget = memo(function CalendarWidget({
     const lines: { text: string; tone: string }[] = []
     if (inc > 0) lines.push({ text: '+' + num(inc), tone: 'text-income-deep dark:text-income-light' })
     if (exp > 0) lines.push({ text: '−' + num(exp), tone: 'text-expense-deep dark:text-expense' })
-    return { cls: lines.length ? 'heat-both' : 'heat-0', strong: false, lines }
+    return { cls: lines.length ? 'heat-both' : 'heat-0', lines }
   }
 
   const netMonth = totals.income - totals.expense
@@ -171,7 +171,7 @@ export const CalendarWidget = memo(function CalendarWidget({
     <Widget
       title={t('w.calendar')}
       delay={150}
-      action={<span className="truncate text-[13px] font-semibold capitalize text-ink-subtle">{monthName}</span>}
+      action={<span className="text-[13px] font-semibold capitalize text-ink-subtle">{monthName}</span>}
       bodyClass="px-3 pb-3 pt-3"
     >
       <GlassSeg
@@ -189,14 +189,14 @@ export const CalendarWidget = memo(function CalendarWidget({
           { id: 'net', label: t('w.cal_net') },
         ]}
       />
-      <div className="mt-3 grid grid-cols-7 gap-1.5 px-0.5 pb-1.5">
+      <div className="mt-3 grid grid-cols-7 gap-1.5 pb-1.5 max-[359px]:gap-1">
         {weekdaysShort(lang).map((w, i) => (
           <div key={w} className={`text-center text-[11px] font-bold ${i >= 5 ? 'text-ink-muted' : 'text-ink-subtle'}`}>
             {w}
           </div>
         ))}
       </div>
-      <div className="grid grid-cols-7 gap-1.5">
+      <div className="grid grid-cols-7 gap-1.5 max-[359px]:gap-1">
         {cells.map((d, i) => {
           if (d === null) return <span key={'e' + i} />
           const key = +new Date(first.getFullYear(), first.getMonth(), d)
@@ -218,9 +218,8 @@ export const CalendarWidget = memo(function CalendarWidget({
                 hapticTap()
                 onDay(key)
               }}
-              className={`${v.cls} relative flex min-h-[46px] flex-col items-center justify-center gap-[3px] rounded-[11px] px-0.5 tabular transition-transform active:scale-95 ${
-                v.strong ? 'text-white' : 'text-ink'
-              } ${empty ? 'opacity-30' : future ? 'opacity-60' : outside ? 'opacity-45' : ''} ${today ? 'ring-2 ring-brand-400 ring-offset-0' : ''}`}
+              className={`${v.cls} relative flex min-h-[46px] flex-col items-center justify-center gap-[3px] rounded-[11px] px-0.5 tabular text-ink transition-transform active:scale-95 max-[359px]:px-0 ${
+                empty ? 'opacity-30' : future ? 'opacity-60' : outside ? 'opacity-45' : ''} ${today ? 'ring-2 ring-brand-400 ring-offset-0' : ''}`}
             >
               {/* Для диктора — текстом, а не aria-label: атрибут Clarity пишет
                   как есть, а текст под маской скрывает (суммы — личные). */}
@@ -229,7 +228,7 @@ export const CalendarWidget = memo(function CalendarWidget({
                 {day?.expense ? ', −' + money(day.expense) : ''}
                 {day?.income ? ', +' + money(day.income) : ''}
               </span>
-              <span aria-hidden className={`text-[12px] font-bold leading-none ${v.lines.length ? 'opacity-70' : ''}`}>
+              <span aria-hidden className={`text-[12px] font-bold leading-none ${v.lines.length ? 'opacity-80' : ''}`}>
                 {d}
               </span>
               {/* key — место, а не сумма: при смене месяца меняется текст, а

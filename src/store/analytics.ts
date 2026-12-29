@@ -371,8 +371,6 @@ export const selectDayTransactions: (s: State, dayKey: number) => Transaction[] 
 const CATEGORY_MONTHS = 6
 
 export interface CategoryMonth {
-  /** Короткая подпись месяца («авг.»). */
-  label: string
   amount: number
   /** Начало месяца — ключом для React и для сортировки. */
   start: number
@@ -390,7 +388,7 @@ export const selectCategoryMonths: (s: State, categoryId: string) => CategoryMon
     const now = dayjs().startOf('month')
     const buckets = Array.from({ length: CATEGORY_MONTHS }, (_, i) => {
       const d = now.subtract(CATEGORY_MONTHS - 1 - i, 'month')
-      return { start: +d, end: +d.add(1, 'month'), label: d.format('MMM'), amount: 0 }
+      return { start: +d, end: +d.add(1, 'month'), amount: 0 }
     })
     const cur = s.account ?? s.currency
     // Тип не фильтруем: категория либо расходная, либо доходная — у «Зарплаты»
@@ -407,7 +405,7 @@ export const selectCategoryMonths: (s: State, categoryId: string) => CategoryMon
         }
       }
     }
-    return buckets.map(({ label, amount, start }) => ({ label, amount, start }))
+    return buckets.map(({ amount, start }) => ({ amount, start }))
   },
   (s, categoryId) => [activeTransactions(s), s.account, s.currency, categoryId],
 )

@@ -55,7 +55,7 @@ const ok = (c, m, d) => { if (!c) fails++; console.log((c ? 'OK   ' : 'FAIL ') +
     // Частичный возврат.
     const card = sheet.locator('[data-debt="lent"]')
     await card.getByRole('button').first().click(); await page.waitForTimeout(200)
-    await card.getByPlaceholder('Сколько').fill('2000')
+    await card.getByPlaceholder('Сумма').fill('2000')
     await card.getByRole('button', { name: 'Вернули часть' }).click(); await page.waitForTimeout(400)
     ok(/3[\s .]?000/.test(await card.innerText()) && /из 5[\s .]?000/.test(await card.innerText()), `${w}: частичный возврат — остаток 3 000 из 5 000`, await card.innerText())
     if (w === 390) await page.screenshot({ path: path.join(__dirname, 'shots', 'debts.png') })

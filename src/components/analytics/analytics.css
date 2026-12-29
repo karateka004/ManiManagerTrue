@@ -140,26 +140,27 @@
   background: transparent;
 }
 
-/* Тепловая карта календаря: пять ступеней трат — от пустого дня к дорогому. */
+/* Тепловая карта календаря: пять ступеней трат — от пустого дня к дорогому. Число и дата —
+   цветом текста на любой ступени (белое на бледно-красном в светлой теме не читалось). */
 .heat-0 { background: rgb(20 22 20 / 0.04); }
 .heat-1 { background: rgb(233 115 115 / 0.16); }
 .heat-2 { background: rgb(233 115 115 / 0.3); }
 .heat-3 { background: rgb(233 115 115 / 0.5); }
-.heat-4 { background: rgb(233 115 115 / 0.78); color: #fff; }
+.heat-4 { background: rgb(233 115 115 / 0.78); }
 .dark .heat-0 { background: rgb(255 255 255 / 0.04); }
-.dark .heat-1 { background: rgb(233 115 115 / 0.18); }
-.dark .heat-2 { background: rgb(233 115 115 / 0.32); }
-.dark .heat-3 { background: rgb(233 115 115 / 0.52); }
-.dark .heat-4 { background: rgb(233 115 115 / 0.82); }
+.dark .heat-1 { background: rgb(233 115 115 / 0.16); }
+.dark .heat-2 { background: rgb(233 115 115 / 0.28); }
+.dark .heat-3 { background: rgb(233 115 115 / 0.43); }
+.dark .heat-4 { background: rgb(233 115 115 / 0.64); }
 /* Доходы — та же лестница зелёным; «оба» — нейтральная подложка под цветные строки. */
 .heat-in-1 { background: rgb(60 163 123 / 0.14); }
 .heat-in-2 { background: rgb(60 163 123 / 0.26); }
 .heat-in-3 { background: rgb(60 163 123 / 0.44); }
-.heat-in-4 { background: rgb(60 163 123 / 0.78); color: #fff; }
+.heat-in-4 { background: rgb(60 163 123 / 0.78); }
 .dark .heat-in-1 { background: rgb(60 163 123 / 0.16); }
 .dark .heat-in-2 { background: rgb(60 163 123 / 0.28); }
-.dark .heat-in-3 { background: rgb(60 163 123 / 0.46); }
-.dark .heat-in-4 { background: rgb(60 163 123 / 0.8); }
+.dark .heat-in-3 { background: rgb(60 163 123 / 0.43); }
+.dark .heat-in-4 { background: rgb(60 163 123 / 0.64); }
 .heat-both { background: rgb(20 22 20 / 0.06); }
 .dark .heat-both { background: rgb(255 255 255 / 0.07); }
 
