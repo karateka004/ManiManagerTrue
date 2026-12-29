@@ -22,7 +22,7 @@
 .pgb-pod::after { content: ''; position: absolute; inset: auto 0 0; z-index: -1; height: 34px; background: #0f4a4c; }
 .pgb-step { position: relative; display: flex; min-width: 0; flex: 0 1 calc((100% - 12px) / 3.12); flex-direction: column; align-items: center; }
 .pgb-step:is([data-place='1'], [data-free='1']) { flex-basis: calc((100% - 12px) / 3.12 * 1.12); }
-.pgb-rays { position: absolute; left: 50%; top: 41px; z-index: -1; max-width: none; margin: -240px 0 0 -240px; pointer-events: none; animation: pgb-spin 80s linear infinite; }
+.pgb-rays { position: absolute; left: 50%; top: 41px; z-index: -1; max-width: none; margin: -240px 0 0 -240px; pointer-events: none; animation: pgb-spin 84s linear infinite; }
 .pgb-rays path { fill: rgb(159 227 210 / 0.12); }
 @keyframes pgb-spin { to { transform: rotate(360deg); } }
 .pgb-crown { position: absolute; left: 50%; top: -17px; z-index: 1; margin-left: -17px; }

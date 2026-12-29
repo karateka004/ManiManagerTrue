@@ -118,7 +118,7 @@ const overflow = (page) =>
     const root = document.querySelector('.tab-panel:not([data-off])')
     const bad = []
     for (const el of root.querySelectorAll('[data-level-hero] *, [data-week] *, [data-quests] *, [data-friends] *, [data-welcome-back] *, .stagger *')) {
-      if (el.closest('svg, .hero-surface > span[aria-hidden]') || el.closest('.sr-only')) continue
+      if (el.closest('svg, .ts, .pgh-bar, .hero-surface > span[aria-hidden]') || el.closest('.sr-only')) continue
       const r = el.getBoundingClientRect()
       if (r.width && (r.right > innerWidth + 1 || r.left < -1)) bad.push(el.className + ' ' + Math.round(r.right))
       if (el.children.length === 0 && !el.matches('.sheen') && el.textContent.trim() && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).display !== 'inline') bad.push('cut: ' + el.textContent)

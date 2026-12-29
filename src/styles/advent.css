@@ -65,7 +65,7 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
 }
 .dark .ny-chip { color: #ffd98a; background: rgb(255 209 102 / 0.14); }
 /* Ёлочка на отсчёте изредка покачивается. */
-.ny-chip svg { transform-origin: 50% 92%; animation: chip-tree 13s ease-in-out infinite; }
+.ny-chip svg { transform-origin: 50% 92%; animation: chip-tree 12s ease-in-out infinite; }
 @keyframes chip-tree {
   0%, 60%, 84%, 100% { transform: none; }
   65% { transform: rotate(-9deg); }
@@ -85,7 +85,7 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
   height: 24px;
   pointer-events: none;
 }
-.bullfinch { display: block; transform-origin: 50% 100%; animation: bird-hop 11s ease-in-out 2s infinite; }
+.bullfinch { display: block; transform-origin: 50% 100%; animation: bird-hop 12s ease-in-out infinite; }
 @keyframes bird-hop {
   0%, 84%, 100% { transform: translateY(0) rotate(0deg); }
   86% { transform: translateY(-5px) rotate(-5deg); }
@@ -117,11 +117,11 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
   background: linear-gradient(90deg, transparent 58%, rgb(0 0 0 / 0.24) 58%), var(--c);
 }
 /* Мигает группа огоньков одного цвета. Круг анимации — четыре вспышки по
-   2,6 с: конец круга будит главный поток, длинный круг будит вчетверо реже. */
+   3 с: конец круга будит главный поток, длинный круг будит вчетверо реже. */
 .bulbs {
   position: absolute;
   inset: 0;
-  animation: bulb-twinkle 10.4s ease-in-out infinite;
+  animation: bulb-twinkle 12s ease-in-out infinite;
 }
 .bulb::before {
   content: '';
@@ -133,9 +133,9 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
   border-radius: 1px;
   background: #263a2f;
 }
-.bulbs.b1 { animation-delay: -0.65s; }
-.bulbs.b2 { animation-delay: -1.3s; }
-.bulbs.b3 { animation-delay: -1.95s; }
+.bulbs.b1 { animation-delay: -0.75s; }
+.bulbs.b2 { animation-delay: -1.5s; }
+.bulbs.b3 { animation-delay: -2.25s; }
 @keyframes bulb-twinkle {
   0%, 25%, 50%, 75%, 100% { opacity: 1; }
   12.5%, 37.5%, 62.5%, 87.5% { opacity: 0.42; }
@@ -216,7 +216,7 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
 
 /* ---------- Окошки: общее ---------- */
 .adv-door { -webkit-tap-highlight-color: transparent; }
-.adv-door.is-pulse { animation: adv-pulse 900ms cubic-bezier(0.2, 1.4, 0.4, 1) 2; }
+.adv-door.is-pulse { animation: adv-pulse 900ms cubic-bezier(0.2, 0.8, 0.4, 1) 2; }
 @keyframes adv-pulse {
   0%, 100% { scale: 1; }
   40% { scale: 1.24; }
@@ -251,7 +251,7 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
 .adv-box-board { margin: 16px 10px 0; padding: 32px 10px 12px; border-radius: 12px; background: linear-gradient(115deg, #220a0f, #47121b); }
 /* Лента поперёк коробки и бант над днями недели: их не закрывает. */
 .bx-ribbon { position: absolute; left: 0; right: 0; top: 7px; height: 14px; background: linear-gradient(#f0b24a 0 57%, #c98528 57%); }
-.bx-bow { position: absolute; left: 50%; top: -13px; margin-left: -38px; transform-origin: 50% 74%; animation: bx-bow 14s ease-in-out infinite; }
+.bx-bow { position: absolute; left: 50%; top: -13px; margin-left: -38px; transform-origin: 50% 74%; animation: bx-bow 12s ease-in-out infinite; }
 @keyframes bx-bow {
   0%, 50%, 74%, 100% { transform: none; }
   55% { transform: rotate(-4deg) scale(1.05, 0.95); }
@@ -331,13 +331,13 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
 /* Улетела — её нет: прозрачная крышка с 3D-поворотом всё равно была слоем. */
 .bx-cell.is-open:not(.is-opening) .bx-lid { display: none; }
 /* Крышка дня: золотая, на ней флажок «ты здесь»; изредка приподнимается, как на плитке. */
-.bx-cell.is-today .bx-lid { --a: #ffd98a; --b: #eaa93c; --nick: #a9651b; --num: #5e3814; animation: bx-knock 9s ease-in-out infinite; }
+.bx-cell.is-today .bx-lid { --a: #ffd98a; --b: #eaa93c; --nick: #a9651b; --num: #5e3814; animation: bx-knock 12s ease-in-out infinite; }
 @keyframes bx-knock {
-  0%, 44%, 70%, 100% { transform: none; }
-  48% { transform: rotate(-4deg); }
-  52% { transform: rotate(4deg); }
-  56% { transform: translateY(-4px) rotate(-3deg); }
-  62% { transform: translateY(-4px) rotate(2deg); }
+  0%, 32%, 52%, 100% { transform: none; }
+  35% { transform: rotate(-4deg); }
+  38% { transform: rotate(4deg); }
+  41% { transform: translateY(-4px) rotate(-3deg); }
+  46% { transform: translateY(-4px) rotate(2deg); }
 }
 .bx-cell.is-today .bx-well { background: #ffe9b8; }
 .bx-cell.is-today .bx-num { margin: 5px 5px 0 0; }
@@ -367,12 +367,12 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
 /* Подарок (calendar/GiftBox): у ждущего приподнимается крышка. */
 .adv-gift { position: relative; display: block; flex: none; }
 .adv-gift > svg { position: absolute; inset: 0; overflow: visible; }
-.adv-gift.is-live > svg:last-child { transform-origin: 50% 46%; animation: adv-gift-lid 8s ease-in-out infinite; }
+.adv-gift.is-live > svg:last-child { transform-origin: 50% 46%; animation: adv-gift-lid 12s ease-in-out infinite; }
 @keyframes adv-gift-lid {
-  0%, 40%, 72%, 100% { transform: none; }
-  44% { transform: rotate(-4deg); }
-  47% { transform: rotate(4deg); }
-  52%, 64% { transform: translateY(-14%) rotate(-7deg); }
+  0%, 27%, 48%, 77%, 98%, 100% { transform: none; }
+  29.5%, 79.5% { transform: rotate(-4deg); }
+  31.5%, 81.5% { transform: rotate(4deg); }
+  35%, 43%, 85%, 93% { transform: translateY(-14%) rotate(-7deg); }
 }
 
 /* ---------- Подарок окошка под календарём ---------- */

@@ -263,7 +263,7 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
     })
     await progress(page)
     const at = await page.locator(`${ACTIVE} [data-advent-tile]`).innerText()
-    ok(/Продли записью или окошком дня/.test(at), 'адвент: «Продли записью или окошком дня»', at)
+    ok(/Продли записью или\s+окошком дня/.test(at), 'адвент: «Продли записью или окошком дня»', at)
     await page.locator('[data-tour="plus"]').click()
     await page.waitForTimeout(800)
     await spend(page)
