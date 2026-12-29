@@ -148,7 +148,7 @@ function CardStage({ reward }: { reward: RewardDef }) {
   const cur = byCurrency[currency] ? currency : ((Object.keys(byCurrency)[0] as typeof currency | undefined) ?? currency)
 
   return (
-    <div className={`hero-surface skin-live rounded-4xl px-6 py-5 ${heroSkinClass(reward.id)}`}>
+    <div className={`hero-surface cover-live rounded-4xl px-6 py-5 ${heroSkinClass(reward.id)}`}>
       <div className="caption text-white/70">{t(BALANCE_LABEL[periodMode])}</div>
       <div className="mt-1 text-[38px] font-bold leading-none tracking-tight">
         <Money value={totals.balance} currency={cur} sign={totals.balance < 0} />
