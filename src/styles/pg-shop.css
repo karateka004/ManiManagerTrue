@@ -1,61 +1,85 @@
-/* Магазин: бархатная витрина, полки, баночки. Ленивый CSS экрана.
-   Бесконечных анимаций здесь нет: экран длинный, вещей полсотни. */
-/* На своих элементах, не на :root — см. pg-hub.css. */
+/* Магазин: витрина-сцена, деревянные полки, вещи. Ленивый CSS экрана.
+   На полках ничего не движется; живут только витрина дня и примерка в карточке. */
+/* Переменные — на своих элементах, не на :root, см. pg-hub.css. */
 .shop-edge,
-.shop-line {
-  --shelf-top: #fff;
-  --shelf: #dedcd3;
-  --shelf-lo: #c9c6ba;
-  --shelf-shade: 0 9px 16px -6px rgb(0 0 0 / 0.42);
+.shop-line,
+.shop-art {
+  --wood-top: #f0d9b3;
+  --wood-a: #d7ad78;
+  --wood-b: #cfa26c;
+  --wood-c: #deb886;
+  --wood-lo: #a4784a;
+  --cast: rgb(70 44 16 / 0.2);
   --gold-ink: #8a5b06;
 }
 .dark .shop-edge,
-.dark .shop-line {
-  --shelf-top: #74746a;
-  --shelf: #3b3c36;
-  --shelf-lo: #22231f;
-  --shelf-shade: 0 10px 18px -4px rgb(0 0 0 / 0.8);
+.dark .shop-line,
+.dark .shop-art {
+  --wood-top: #9a7048;
+  --wood-a: #6f4b2c;
+  --wood-b: #674425;
+  --wood-c: #775233;
+  --wood-lo: #3d2715;
+  --cast: rgb(0 0 0 / 0.42);
   --gold-ink: #f0c667;
 }
 
-/* ---------- Бархат: витрина дня и сцена карточки ---------- */
+/* ---------- Сцена: витрина дня и примерка ----------
+   Гранатовый зал, сверху луч прожектора, вещь стоит на трёхгранном помосте. */
 .shop-velvet {
   position: relative;
   overflow: hidden;
   border-radius: 24px;
   color: #fff;
-  background-image:
-    var(--hero-noise),
-    radial-gradient(80% 90% at 50% -10%, rgb(255 255 255 / 0.1), transparent 70%),
-    linear-gradient(170deg, rgb(54 32 38), rgb(22 13 16));
-  background-blend-mode: overlay, normal, normal;
-  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07), inset 0 1px 0 rgb(255 255 255 / 0.1);
+  background: linear-gradient(105deg, #4a1318 0 33%, #531519 33% 67%, #4a1318 67%);
 }
+/* Луч: внешний и внутренний, ровные края. Качается медленно, вокруг лампы. */
 .shop-spot {
   position: absolute;
   left: 50%;
-  top: 0;
-  width: 330px;
-  height: 250px;
-  margin-left: -165px;
-  background: radial-gradient(50% 60% at 50% 42%, rgb(255 236 200 / 0.24), transparent);
+  top: -24px;
+  width: 340px;
+  height: 246px;
+  margin-left: -170px;
+  background:
+    conic-gradient(from 166deg at 50% 0, rgb(255 226 170 / 0.1) 0 28deg, transparent 28.4deg),
+    conic-gradient(from 155deg at 50% 0, rgb(255 226 170 / 0.12) 0 50deg, transparent 50.4deg);
+  transform-origin: 50% 0;
+  animation: shop-beam 14s ease-in-out infinite;
   pointer-events: none;
 }
+@keyframes shop-beam {
+  0%, 100% { transform: rotate(-4deg); }
+  50% { transform: rotate(4deg); }
+}
+/* Маркиза над витриной. */
+.shop-awning {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 17px;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='52' height='17'><path d='M0 0h26v8a13 9 0 0 1-26 0z' fill='%23FBE6C8'/><path d='M26 0h26v8a13 9 0 0 1-26 0z' fill='%23C8424A'/><path d='M0 0h52v4H0z' fill='%23000' fill-opacity='.14'/></svg>") 50% 0 repeat-x;
+}
 .shop-deal-main { position: relative; display: block; width: 100%; }
-.shop-obj { position: relative; display: flex; height: 172px; align-items: center; justify-content: center; padding: 0 16px; }
+.shop-obj,
+.shop-stage { position: relative; display: flex; justify-content: center; }
+.shop-obj { height: 186px; align-items: flex-end; padding: 0 16px 27px; background: linear-gradient(transparent calc(100% - 15px), var(--floor) 0); }
+.shop-velvet { --floor: rgb(20 5 7 / 0.36); }
+.shop-deal-info { background: var(--floor); }
+/* Помост: верхняя плоскость и две грани спереди. */
 .shop-obj::after,
 .shop-stage::after {
   content: '';
   position: absolute;
   left: 50%;
-  bottom: 6px;
-  width: 190px;
-  height: 18px;
-  margin-left: -95px;
-  background: radial-gradient(50% 50% at 50% 50%, rgb(0 0 0 / 0.55), transparent);
+  bottom: 0;
+  width: 272px;
+  height: 40px;
+  margin-left: -136px;
+  background: linear-gradient(#b34a4c 0 20px, transparent 20px), linear-gradient(90deg, #8a2a30 0 62%, #6b1d23 62%);
+  clip-path: polygon(9% 0, 91% 0, 100% 20px, 100% 100%, 0 100%, 0 20px);
 }
 .shop-obj > *,
-.shop-stage > * { position: relative; z-index: 1; }
+.shop-stage > :not(.shop-spot) { position: relative; z-index: 1; }
 .shop-deal-main:active .shop-obj > *,
 .shop-cell:active .shop-art > * { transform: scale(0.96); }
 .shop-obj > *,
@@ -70,8 +94,8 @@
   font-weight: 800;
 }
 .shop-deal-buy s { color: rgb(0 0 0 / 0.6); }
-.shop-deal-on { display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px; font-size: 14px; font-weight: 700; color: #f0d9a0; }
-.shop-deal-rest { position: relative; display: flex; border-top: 1px solid rgb(255 255 255 / 0.1); }
+.shop-deal-on { display: inline-flex; flex-shrink: 0; align-items: center; gap: 4px; font-size: 14px; font-weight: 700; color: #ffd98f; }
+.shop-deal-rest { position: relative; display: flex; background: rgb(20 5 7 / 0.62); }
 .shop-deal-rest > button { display: flex; flex: 1 1 0; min-width: 0; align-items: center; gap: 10px; padding: 12px; }
 .shop-deal-rest > button + button { border-left: 1px solid rgb(255 255 255 / 0.1); }
 .shop-deal-rest > button:active { background: rgb(255 255 255 / 0.05); }
@@ -99,29 +123,61 @@
 }
 .shop-chip[aria-current='true'] { background: rgb(var(--c-ink)); color: rgb(var(--c-surface)); box-shadow: none; }
 
-/* ---------- Полки ---------- */
+/* ---------- Полки ----------
+   Ряд вне экрана браузер не раскладывает и не рисует (content-visibility); высота-заглушка
+   близка к настоящей, а раз показанный ряд помнит свою. Чип-якорь раскрывает все ряды
+   (.is-open): до раздела прокручиваем точно. */
 .shop-section { padding-top: 16px; }
-.shop-row { --ah: 108px; position: relative; display: grid; column-gap: 14px; padding: 12px 16px 0; margin-bottom: 12px; }
+.shop-row {
+  --ah: 112px;
+  position: relative;
+  display: grid;
+  column-gap: 14px;
+  padding: 12px 16px 14px;
+  content-visibility: auto;
+  contain-intrinsic-size: auto 100% auto calc(var(--ah) + 98px);
+}
+.is-open .shop-row { content-visibility: visible; }
 .shop-row-frame { --ah: 92px; }
 .shop-row-title { --ah: 54px; }
-.shop-row-accent { --ah: 68px; column-gap: 8px; }
-.shop-row-effect { --ah: 70px; }
+.shop-row-accent { --ah: 72px; column-gap: 8px; }
+.shop-row-effect { --ah: 74px; }
 .shop-row-ny,
 .shop-row-mine { --ah: 80px; column-gap: 12px; }
 /* Ряд из одних табличек в смешанном разделе — без пустого места над ними. */
 .shop-row.is-flat { --ah: 54px; }
+/* Доска: верх, лицо из планок трёх тонов, тёмный низ и ровная тень на стене. */
 .shop-edge {
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(var(--ah) + 12px);
-  height: 11px;
-  background: linear-gradient(var(--shelf-top) 0 1px, var(--shelf) 1px 7px, var(--shelf-lo) 7px);
-  box-shadow: var(--shelf-shade);
+  top: calc(var(--ah) + 7px);
+  height: 30px;
+  background:
+    linear-gradient(var(--wood-top) 0 9px, transparent 9px 20px, var(--wood-lo) 20px 23px, transparent 23px),
+    linear-gradient(90deg, var(--wood-a) 0 34%, var(--wood-lo) 34% calc(34% + 1px), var(--wood-c) calc(34% + 1px) 71%, var(--wood-lo) 71% calc(71% + 1px), var(--wood-b) calc(71% + 1px)) 0 9px / 100% 14px no-repeat,
+    linear-gradient(var(--cast), var(--cast)) 0 23px / 100% 7px no-repeat;
 }
+.shop-row:nth-of-type(even) .shop-edge { transform: scaleX(-1); }
 .shop-cell { position: relative; display: flex; min-width: 0; flex-direction: column; -webkit-tap-highlight-color: transparent; }
-.shop-art { display: flex; width: 100%; height: var(--ah); align-items: flex-end; justify-content: center; }
-.shop-label { display: flex; width: 100%; flex-direction: column; align-items: center; gap: 4px; padding-top: 20px; text-align: center; }
+.shop-art { position: relative; display: flex; width: 100%; height: var(--ah); align-items: flex-end; justify-content: center; }
+/* Тень вещи: ровная, ложится на доску вправо. */
+.shop-art::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -4px;
+  width: var(--sw, 56px);
+  height: 6px;
+  margin-left: calc(var(--sw, 56px) / -2 + 5px);
+  background: var(--cast);
+  transform: skewX(-58deg);
+}
+.shop-art > * { position: relative; }
+.shop-row-card { --sw: calc(50vw - 27px); }
+.shop-row-title,
+.shop-row.is-flat { --sw: calc(50vw - 27px); }
+.shop-label { display: flex; width: 100%; flex-direction: column; align-items: center; gap: 3px; padding-top: 32px; text-align: center; }
 .shop-name { width: calc(100% + 10px); margin: 0 -5px; font-size: 14px; font-weight: 600; line-height: 1.2; color: rgb(var(--c-ink)); overflow-wrap: anywhere; }
 .shop-line { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; column-gap: 5px; font-size: 13px; font-weight: 500; line-height: 1.25; color: rgb(var(--c-ink-muted)); }
 .shop-line .shop-price { font-size: 14px; font-weight: 700; color: rgb(var(--c-ink)); }
@@ -136,14 +192,11 @@
 .dark .shop-on { color: rgb(var(--brand-400)); }
 
 /* ---------- Вещи ---------- */
-.shop-cover { display: block; width: 100%; height: calc(var(--ah) - 2px); border-radius: 16px 16px 5px 5px; }
+.shop-cover { --cz: 122%; --cs: 0.66px; display: block; width: 100%; height: calc(var(--ah) - 4px); border-radius: 14px 14px 4px 4px; }
 .shop-row-ny .shop-cover,
-.shop-row-mine .shop-cover { border-radius: 12px 12px 4px 4px; }
-.shop-cover-deal { width: 212px; height: 131px; border-radius: 18px; box-shadow: 0 18px 30px -14px rgb(0 0 0 / 0.8); }
-.shop-cover u,
-.shop-cover i { position: absolute; left: 14px; border-radius: 3px; }
-.shop-cover u { top: 15px; width: 30%; height: 3px; background: rgb(255 255 255 / 0.28); }
-.shop-cover i { bottom: 13px; width: 44%; height: 5px; background: rgb(255 255 255 / 0.4); }
+.shop-row-mine .shop-cover { --cz: 134%; --cs: 0.5px; border-radius: 11px 11px 3px 3px; }
+.shop-cover-deal { --cz: 116%; --cs: 0.86px; width: 232px; height: 141px; border-radius: 18px 18px 5px 5px; }
+.shop-cover-mini { --cz: 165%; --cs: 0.3px; display: block; width: 50px; height: 33px; border-radius: 9px; }
 .shop-face {
   display: flex;
   width: 100%;
@@ -151,40 +204,84 @@
   align-items: center;
   justify-content: center;
   border-radius: 999px;
-  background: rgb(var(--c-surface-sunken));
+  background: linear-gradient(115deg, rgb(var(--c-surface-sunken)) 62%, rgb(var(--c-ink) / 0.08) 62.5%) rgb(var(--c-surface-sunken));
   color: rgb(var(--c-ink-muted));
-  box-shadow: inset 0 0 0 1px var(--hairline);
   font-weight: 700;
 }
-.shop-velvet .shop-face { background: #2a2023; color: rgb(255 255 255 / 0.8); }
-.shop-glass { fill: rgb(120 140 150 / 0.16); stroke: rgb(90 105 112 / 0.6); }
+.shop-velvet .shop-face { background: linear-gradient(115deg, #3a1116 62%, #2d0c10 62.5%); color: rgb(255 255 255 / 0.85); }
+.shop-glass { fill: rgb(110 140 150 / 0.24); }
+.shop-glass-rim { fill: rgb(110 140 150 / 0.5); }
+.shop-glass-hi { fill: rgb(255 255 255 / 0.5); }
+.shop-glass-lo { fill: rgb(60 90 100 / 0.16); }
 .dark .shop-glass,
-.shop-velvet .shop-glass { fill: rgb(220 235 245 / 0.1); stroke: rgb(220 235 245 / 0.42); }
-.plq.shop-plq-big { min-height: 72px; font-size: 20px; border-radius: 12px; }
+.shop-velvet .shop-glass { fill: rgb(214 234 244 / 0.16); }
+.dark .shop-glass-rim,
+.shop-velvet .shop-glass-rim { fill: rgb(214 234 244 / 0.42); }
+.dark .shop-glass-hi,
+.shop-velvet .shop-glass-hi { fill: rgb(255 255 255 / 0.2); }
+.dark .shop-glass-lo,
+.shop-velvet .shop-glass-lo { fill: rgb(0 0 0 / 0.18); }
+/* Живая баночка: то, что летает, — отдельным слоем поверх. */
+.shop-jar { position: relative; display: block; }
+.shop-air { position: absolute; inset: 0; transform-origin: 50% 60%; animation: shop-air 7s ease-in-out infinite; }
+.shop-air-snow { animation-duration: 11s; }
+@keyframes shop-air {
+  0%, 100% { transform: none; }
+  25% { transform: translate(2%, -5%) rotate(5deg); }
+  50% { transform: translate(-1%, 3%) rotate(-3deg); }
+  75% { transform: translate(-3%, -3%) rotate(-7deg); }
+}
+.shop-plate { position: relative; display: block; width: 244px; max-width: 100%; overflow: hidden; border-radius: 12px 12px 4px 4px; }
+.shop-sheen {
+  position: absolute;
+  top: -10%;
+  left: 0;
+  width: 34px;
+  height: 120%;
+  background: rgb(255 255 255 / 0.3);
+  transform: translateX(-60px) skewX(-22deg);
+  animation: shop-sheen 9s ease-in-out infinite;
+}
+@keyframes shop-sheen {
+  0%, 58% { transform: translateX(-60px) skewX(-22deg); }
+  84%, 100% { transform: translateX(290px) skewX(-22deg); }
+}
+.plq.shop-plq-big { min-height: 76px; font-size: 20px; border-radius: inherit; }
 .plq.shop-plq-mini { min-height: 26px; padding: 0; font-size: 0; border-radius: 6px; }
 .shop-pips { display: inline-flex; gap: 4px; padding: 5px 0; }
 .shop-pips i { width: 6px; height: 6px; transform: rotate(45deg); border-radius: 1px; background: currentColor; opacity: 0.25; }
 .shop-pips i.on { opacity: 1; }
 
 /* ---------- Карточка вещи ---------- */
-.shop-stage { position: relative; display: flex; height: 214px; align-items: center; justify-content: center; border-radius: 22px; }
+.shop-stage { height: 226px; align-items: flex-end; padding: 0 16px 30px; border-radius: 22px; }
+
+/* Эффект: помост выше, на его лицевой грани — кнопка «Записать». */
+.shop-stage-effect { height: 246px; padding-bottom: 82px; }
+.shop-stage-effect::after { height: 92px; }
+.shop-stage > .shop-try { position: absolute; bottom: 12px; width: 224px; border-radius: 999px; padding: 12px 8px; font-size: 15px; font-weight: 700; line-height: 1.2; }
+.shop-accent-card { --cs: 0.7px; }
 
 @media (max-width: 359px) {
-  .shop-row { --ah: 88px; column-gap: 10px; }
-  .shop-row-title { --ah: 58px; }
+  .shop-row { --ah: 92px; column-gap: 10px; }
+  .shop-row-title,
   .shop-row.is-flat { --ah: 58px; }
   .shop-row-frame { --ah: 76px; }
-  .shop-row-accent { --ah: 68px; }
-  .shop-row-effect { --ah: 70px; }
+  .shop-row-accent { --ah: 72px; }
+  .shop-row-effect { --ah: 74px; }
   .shop-row-ny,
   .shop-row-mine { --ah: 86px; }
   .shop-row-accent .shop-price > svg,
   .shop-deal-buy .shop-price > svg,
   .shop-deal-rest s { display: none; }
   .shop-deal-rest > button { gap: 8px; padding: 12px 8px; }
-  .shop-stage { height: 180px; }
+  .shop-stage { height: 200px; }
+  .shop-stage-effect { height: 236px; }
 }
+html.anim-paused :is(.shop-spot, .shop-air, .shop-sheen),
+.tab-panel[data-off] :is(.shop-spot, .shop-air, .shop-sheen) { animation-play-state: paused; }
+html.perf-low :is(.shop-spot, .shop-air, .shop-sheen) { animation: none; }
 @media (prefers-reduced-motion: reduce) {
   .shop-obj > *,
   .shop-art > * { transition: none; }
+  .shop-spot, .shop-air, .shop-sheen { animation: none; }
 }

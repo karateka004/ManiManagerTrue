@@ -66,17 +66,17 @@ export function FrameRing({
       </div>
     )
   }
-  // Кольцо из ленивого CSS («Путь» и новые товары) — едет вместе с первой такой рамкой.
-  if (frame.ring[0] === 'v') loadRankSkins()
-  const ringW = Math.max(2, Math.round(size * 0.07))
+  // Рисунок кольца — в ленивом CSS (--ring-<рамка>), до него — цвета из каталога.
+  loadRankSkins()
+  const ringW = Math.max(2, Math.round(size * 0.08))
   const live = (animate ?? size >= FRAME_ANIM_MIN) && frame.anim && frame.anim !== 'week'
-  const ring = frame.anim === 'week' ? weekRing(week) : frame.ring
+  const ring = frame.anim === 'week' ? weekRing(week) : `var(--ring-${frameId?.slice(6)},${frame.ring})`
   // Гирлянда: второй набор огоньков (--ring2) поверх первого перемигивается.
   const vars = { '--ring': ring, ...(live && frame.ring2 ? { '--ring2': frame.ring2 } : {}) }
   return (
     <div
       className={clsx('frame-ring flex shrink-0 items-center justify-center', live && `frame-anim-${frame.anim}`, className)}
-      style={{ width: size, height: size, padding: ringW, boxShadow: frame.glow, ...vars } as CSSProperties}
+      style={{ width: size, height: size, padding: ringW, ...vars } as CSSProperties}
     >
       {children}
     </div>

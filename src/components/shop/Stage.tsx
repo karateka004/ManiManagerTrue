@@ -10,13 +10,12 @@ import { MASK } from '../../lib/clarity'
 import { useT } from '../../lib/i18n'
 import '../../lib/dict/items'
 import '../../lib/dict/progress'
-import { Money } from '../ui/Money'
+import { AnimatedMoney } from '../ui/Odometer'
 import { Avatar } from '../Avatar'
 import { BALANCE_LABEL } from '../BalanceCard'
 import { useLevel } from '../LevelBar'
 import { RankSign } from '../rewards/RankSign'
-import { Jar, Spool } from './Goods'
-import { Plaque } from './Plaque'
+import { BigPlaque, Jar } from './Goods'
 import { useShopT } from './text'
 import '../../styles/pg-shop.css'
 
@@ -40,7 +39,7 @@ export function RewardStage({ reward }: { reward: RewardDef }) {
       return (
         <>
           <CardStage reward={reward} />
-          <div className="mt-2 text-center text-[13px] font-medium text-ink-muted">{st('as.balance')}</div>
+          <div className="mt-2 text-center text-[13px] font-medium leading-snug text-ink-muted [text-wrap:balance]">{st('as.balance')}</div>
         </>
       )
     case 'frame':
@@ -52,9 +51,7 @@ export function RewardStage({ reward }: { reward: RewardDef }) {
     case 'title':
       return (
         <Velvet>
-          <span className="block w-[250px] max-w-[84%]">
-            <Plaque reward={reward} className="shop-plq-big" />
-          </span>
+          <BigPlaque reward={reward} />
         </Velvet>
       )
     case 'accent':
@@ -68,7 +65,7 @@ export function RewardStage({ reward }: { reward: RewardDef }) {
 function Velvet({ children }: { children: ReactNode }) {
   return (
     <div className="shop-velvet shop-stage">
-      <span className="shop-spot" style={{ position: 'absolute' }} aria-hidden />
+      <span className="shop-spot" aria-hidden />
       {children}
     </div>
   )
@@ -113,12 +110,9 @@ function AccentStage({ reward }: { reward: RewardDef }) {
   return (
     <>
       <div style={paletteVars(reward.palette)} className="rounded-3xl bg-surface-sunken/60 p-3">
-        <div className="hero-surface flex items-center justify-between rounded-2xl px-4 py-3">
-          <div>
-            <div className="caption text-white/70">{t('balance.month')}</div>
-            <div className="mt-1 text-[26px] font-bold leading-none">8 380 €</div>
-          </div>
-          <Spool color={reward.palette[500]} size={62} />
+        <div className="shop-accent-card hero-surface rounded-2xl px-4 py-4">
+          <div className="caption text-white/70">{t('balance.month')}</div>
+          <div className="mt-1 text-[28px] font-bold leading-none">8 380 €</div>
         </div>
         <div className="mt-3 flex items-center gap-2.5">
           <span className="flex-1 rounded-full bg-brand-500 py-2.5 text-center text-[14px] font-bold text-white">
@@ -132,7 +126,7 @@ function AccentStage({ reward }: { reward: RewardDef }) {
           <div className="grow-x h-full w-2/3 rounded-full bg-brand-500" />
         </div>
       </div>
-      <div className="mt-2 text-center text-[13px] font-medium text-ink-muted">{st('as.accent')}</div>
+      <div className="mt-2 text-center text-[13px] font-medium leading-snug text-ink-muted [text-wrap:balance]">{st('as.accent')}</div>
     </>
   )
 }
@@ -149,19 +143,22 @@ function CardStage({ reward }: { reward: RewardDef }) {
 
   return (
     <div className={`hero-surface cover-live rounded-4xl px-6 py-5 ${heroSkinClass(reward.id)}`}>
-      <div className="caption text-white/70">{t(BALANCE_LABEL[periodMode])}</div>
-      <div className="mt-1 text-[38px] font-bold leading-none tracking-tight">
-        <Money value={totals.balance} currency={cur} sign={totals.balance < 0} />
-      </div>
-      <div className="mt-4 flex items-center gap-4">
-        <div>
-          <div className="caption text-white/65">{t('common.income')}</div>
-          <div className="tabular text-sm font-bold">+ {formatMoney(totals.income, cur)}</div>
+      {/* Разметка — как у карточки на Главной: по ней covers.css притеняет рисунок под длинной суммой. */}
+      <div className="relative">
+        <div className="caption text-white/70">{t(BALANCE_LABEL[periodMode])}</div>
+        <div className="mt-1 text-display-lg">
+          <AnimatedMoney value={totals.balance} currency={cur} sign={totals.balance < 0} />
         </div>
-        <div className="h-8 w-px bg-white/20" />
-        <div>
-          <div className="caption text-white/65">{t('common.expense')}</div>
-          <div className="tabular text-sm font-bold">− {formatMoney(totals.expense, cur)}</div>
+        <div className="mt-4 flex items-center gap-4">
+          <div>
+            <div className="caption text-white/65">{t('common.income')}</div>
+            <div className="tabular text-sm font-bold">+ {formatMoney(totals.income, cur)}</div>
+          </div>
+          <div className="h-8 w-px bg-white/20" />
+          <div>
+            <div className="caption text-white/65">{t('common.expense')}</div>
+            <div className="tabular text-sm font-bold">− {formatMoney(totals.expense, cur)}</div>
+          </div>
         </div>
       </div>
     </div>
@@ -181,20 +178,16 @@ function EffectStage({ reward }: { reward: RewardDef }) {
 
   return (
     <>
-      <div className="shop-velvet shop-stage flex-col gap-4">
-        <span className="shop-spot" style={{ position: 'absolute' }} aria-hidden />
-        <Jar effect={effect} size={96} />
-        <button
-          ref={ref}
-          type="button"
-          onClick={() => playSaveEffect(ref.current, effect)}
-          className="press-soft w-[220px] rounded-full bg-brand-500 py-3 text-[15px] font-bold text-white"
-        >
+      <div className="shop-velvet shop-stage shop-stage-effect">
+        <span className="shop-spot" aria-hidden />
+        <Jar effect={effect} size={120} live />
+        {/* Кнопка — на лицевой грани помоста: из неё эффект и вылетает. */}
+        <button ref={ref} type="button" onClick={() => playSaveEffect(ref.current, effect)} className="shop-try press-soft bg-brand-500 text-white">
           {t('add.save_expense')}
         </button>
       </div>
       {effect !== 'none' && (
-        <div className="mt-2 text-center text-[13px] font-medium leading-snug text-ink-muted">{t('shop.effect_try')}</div>
+        <div className="mt-2 text-center text-[13px] font-medium leading-snug text-ink-muted [text-wrap:balance]">{t('shop.effect_try')}</div>
       )}
     </>
   )

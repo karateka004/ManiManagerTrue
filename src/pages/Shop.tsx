@@ -122,7 +122,7 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
   let before = 0
   const all = limit >= total
   return (
-    <div className="pb-28">
+    <div className={jump ? 'is-open pb-28' : 'pb-28'}>
       <ScreenHeader
         kicker={st('kicker')}
         title={st('title')}

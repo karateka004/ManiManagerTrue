@@ -76,7 +76,7 @@ const Cell = memo(function Cell({
   return (
     <button type="button" data-item={reward.id} data-state={state} className="shop-cell" onClick={() => onOpen(reward)}>
       <span className="shop-art" aria-hidden={reward.kind === 'title' || undefined}>
-        <Good reward={reward} at="shelf" ring={ring} />
+        <Good reward={reward} ring={ring} />
       </span>
       <span className="shop-label">
         {/* На табличке название уже выбито — под ней редкость. */}

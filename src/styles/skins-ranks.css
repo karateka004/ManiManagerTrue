@@ -1,19 +1,28 @@
 /* =====================================================================
-   Кольца рамок «Пути» (Луна, Солнце, Созвездие, Галактика) и новых товаров (Строчка,
-   Гурт). Ленивый CSS: грузит lib/rankSkins, когда такую рамку рисуют, — в стартовый не
-   импортировать. «Горизонт событий» вращает общий frame-anim-spin.
+   Кольца рамок аватара — ровными гранями, без свечения. Ленивый CSS: грузит
+   lib/rankSkins, когда рамку рисуют (FrameRing); пока едет, видно кольцо из каталога
+   (lib/rewards). В стартовый не импортировать. Здесь только рисунок: вращает кольцо
+   общий frame-anim-spin. «Неделя», «Леденец» и «Гирлянда» — целиком в каталоге.
+   Переменные — на самой рамке, не на :root: иначе приход файла пересчитывал бы стили
+   всей страницы.
    ===================================================================== */
-/* Кольца рамок: каталог (lib/rewards: cssFrame) ссылается на переменные. На самой рамке, не на
-   :root: файл ленивый, и переменная на <html> пересчитывала стили всей страницы. */
 .frame-ring {
-  --ring-moon: conic-gradient(from 300deg,#FFFFFF,#DCE4EC 70deg,#8896A5 130deg,#3A4653 180deg,#8896A5 230deg,#DCE4EC 290deg,#FFFFFF);
-  --glow-moon: 0 0 14px rgba(214,226,240,.38);
-  --ring-sun: repeating-conic-gradient(#FFE79C 0deg 5deg,#E08E14 9deg 11deg,#FFE79C 15deg);
-  --glow-sun: 0 0 18px rgba(255,176,46,.5);
-  --ring-stars: conic-gradient(#1B2F6B 6deg,#EAF1FF 8deg,#1B2F6B 10deg,#3A4FA8 28deg,#EAF1FF 31deg,#3A4FA8 34deg,#23397F 45deg,#EAF1FF 47deg,#23397F 49deg,#5C5FC0 70deg,#EAF1FF 74deg,#5C5FC0 78deg,#1B2F6B 94deg,#EAF1FF 96deg,#1B2F6B 98deg,#3A4FA8 125deg,#EAF1FF 128deg,#3A4FA8 131deg,#23397F 141deg,#EAF1FF 143deg,#23397F 145deg,#5C5FC0 169deg,#EAF1FF 171deg,#5C5FC0 173deg,#1B2F6B 194deg,#EAF1FF 198deg,#1B2F6B 202deg,#3A4FA8 220deg,#EAF1FF 222deg,#3A4FA8 224deg,#23397F 244deg,#EAF1FF 247deg,#23397F 250deg,#5C5FC0 261deg,#EAF1FF 263deg,#5C5FC0 265deg,#1B2F6B 289deg,#EAF1FF 291deg,#1B2F6B 293deg,#3A4FA8 314deg,#EAF1FF 318deg,#3A4FA8 322deg,#23397F 339deg,#EAF1FF 341deg,#23397F 343deg);
-  --glow-stars: 0 0 14px rgba(110,150,255,.42);
-  --ring-galaxy: conic-gradient(from 150deg,#15111F,#4A3112 60deg,#F0B54A 125deg,#FFF6DC 180deg,#F0B54A 235deg,#4A3112 300deg,#15111F);
-  --glow-galaxy: 0 0 0 1px rgba(240,181,74,.35),0 0 16px rgba(240,181,74,.35);
-  --ring-milled: repeating-conic-gradient(#5E6771 0deg 2deg,#F1F4F6 4deg 5deg,#8D98A3 7.5deg);
-  --ring-stitch: radial-gradient(closest-side,#7A4526 0 94.6%,transparent 95% 97.6%,#7A4526 98%),repeating-conic-gradient(#F6DFB4 0deg 7deg,#5F3319 7deg 12deg);
+  --ring-bronze: conic-gradient(from 0deg,#E3A870 0 30deg,#9A5D2B 30deg 60deg,#9A5D2B 60deg 90deg,#6F3F1B 90deg 120deg,#6F3F1B 120deg 150deg,#6F3F1B 150deg 180deg,#9A5D2B 180deg 210deg,#9A5D2B 210deg 240deg,#E3A870 240deg 270deg,#E3A870 270deg 300deg,#F6D2A8 300deg 330deg,#E3A870 330deg 360deg);
+  --ring-silver: conic-gradient(from 0deg,#DFE5EA 0 30deg,#8F9AA5 30deg 60deg,#8F9AA5 60deg 90deg,#66717C 90deg 120deg,#66717C 120deg 150deg,#66717C 150deg 180deg,#8F9AA5 180deg 210deg,#8F9AA5 210deg 240deg,#DFE5EA 240deg 270deg,#DFE5EA 270deg 300deg,#FFFFFF 300deg 330deg,#DFE5EA 330deg 360deg);
+  --ring-gold: conic-gradient(from 0deg,#FFD27A 0 22.5deg,#C98528 22.5deg 45deg,#F0B24A 45deg 67.5deg,#8C5A17 67.5deg 90deg,#8C5A17 90deg 112.5deg,#8C5A17 112.5deg 135deg,#8C5A17 135deg 157.5deg,#8C5A17 157.5deg 180deg,#C98528 180deg 202.5deg,#C98528 202.5deg 225deg,#F0B24A 225deg 247.5deg,#F0B24A 247.5deg 270deg,#FFF0BF 270deg 292.5deg,#FFD27A 292.5deg 315deg,#FFF0BF 315deg 337.5deg,#FFD27A 337.5deg 360deg);
+  --ring-rainbow: conic-gradient(from -15deg,#F2555A 0 30deg,#D63B4C 30deg 60deg,#F5A623 60deg 90deg,#DB8413 90deg 120deg,#F7D154 120deg 150deg,#D9AE2C 150deg 180deg,#3DBE7B 180deg 210deg,#279A5E 210deg 240deg,#3E86E0 240deg 270deg,#2B67B8 270deg 300deg,#8E5BD6 300deg 330deg,#6E40B0 330deg 360deg);
+  --ring-emerald: conic-gradient(from 0deg,#5CD6A0 0 45deg,#0F5A3D 45deg 90deg,#0F5A3D 90deg 135deg,#0F5A3D 135deg 180deg,#1B8059 180deg 225deg,#2FAE7B 225deg 270deg,#B5F5D6 270deg 315deg,#5CD6A0 315deg 360deg);
+  --ring-neon: conic-gradient(from 20deg,#22D3EE 0 36deg,#22D3EE 36deg 72deg,#A5F3FC 72deg 108deg,#22D3EE 108deg 144deg,#164E63 144deg 180deg,#E879F9 180deg 216deg,#E879F9 216deg 252deg,#F5D0FE 252deg 288deg,#E879F9 288deg 324deg,#581C6B 324deg 360deg);
+  --ring-ice: conic-gradient(from 0deg,#D6F1FF 0 36deg,#3494CC 36deg 72deg,#5DBBEA 72deg 108deg,#3494CC 108deg 144deg,#3494CC 144deg 180deg,#3494CC 180deg 216deg,#9BDCFA 216deg 252deg,#5DBBEA 252deg 288deg,#FFFFFF 288deg 324deg,#9BDCFA 324deg 360deg);
+  --ring-pulse: conic-gradient(from -15deg,rgb(var(--brand-300)) 0 30deg,rgb(var(--brand-500)) 30deg 60deg,rgb(var(--brand-400)) 60deg 90deg,rgb(var(--brand-700)) 90deg 120deg,rgb(var(--brand-300)) 120deg 150deg,rgb(var(--brand-500)) 150deg 180deg,rgb(var(--brand-400)) 180deg 210deg,rgb(var(--brand-700)) 210deg 240deg,rgb(var(--brand-300)) 240deg 270deg,rgb(var(--brand-500)) 270deg 300deg,rgb(var(--brand-400)) 300deg 330deg,rgb(var(--brand-700)) 330deg 360deg);
+  --ring-vortex: conic-gradient(from 0deg,#2FC4DC 0 45deg,#4A93EA 45deg 90deg,#7C74E8 90deg 135deg,#B464DE 135deg 180deg,#E0609F 180deg 225deg,#F27A6B 225deg 270deg,#F6B04E 270deg 315deg,#F7D77A 315deg 360deg);
+  --ring-tinsel: conic-gradient(from 10deg,#F0B24A 0 30deg,#FFE3A1 30deg 60deg,#C8424A 60deg 90deg,#E9EEF2 90deg 120deg,#2C8456 120deg 150deg,#FFD27A 150deg 180deg,#AEBCC9 180deg 210deg,#F0B24A 210deg 240deg,#9C2E36 240deg 270deg,#FFE3A1 270deg 300deg,#3CA36C 300deg 330deg,#C9D2DA 330deg 360deg);
+  --ring-icerim: conic-gradient(from 0deg,#E6F6FF 0 25.7deg,#5FB0E0 25.7deg 51.4deg,#8CD0F5 51.4deg 77.1deg,#5FB0E0 77.1deg 102.9deg,#5FB0E0 102.9deg 128.6deg,#5FB0E0 128.6deg 154.3deg,#5FB0E0 154.3deg 180deg,#5FB0E0 180deg 205.7deg,#BFE8FF 205.7deg 231.4deg,#8CD0F5 231.4deg 257.1deg,#E6F6FF 257.1deg 282.9deg,#BFE8FF 282.9deg 308.6deg,#FFFFFF 308.6deg 334.3deg,#BFE8FF 334.3deg 360deg);
+  --ring-aurora: conic-gradient(from 0deg,#34E3A4 0 45deg,#1FA87B 45deg 90deg,#2BB8E8 90deg 135deg,#2482BD 135deg 180deg,#8B6CFF 180deg 225deg,#6547D6 225deg 270deg,#D26CF0 270deg 315deg,#A044C6 315deg 360deg);
+  --ring-moon: conic-gradient(from 0deg,#DCE4EC 0 25.7deg,#7C8B9A 25.7deg 51.4deg,#7C8B9A 51.4deg 77.1deg,#4B5A69 77.1deg 102.9deg,#4B5A69 102.9deg 128.6deg,#4B5A69 128.6deg 154.3deg,#4B5A69 154.3deg 180deg,#4B5A69 180deg 205.7deg,#AEBCC9 205.7deg 231.4deg,#AEBCC9 231.4deg 257.1deg,#DCE4EC 257.1deg 282.9deg,#DCE4EC 282.9deg 308.6deg,#FFFFFF 308.6deg 334.3deg,#DCE4EC 334.3deg 360deg);
+  --ring-sun: repeating-conic-gradient(#FFD56E 0 11.25deg,#EE9427 11.25deg 22.5deg);
+  --ring-stars: conic-gradient(from 6deg,#1B2F6B 0deg 31deg,#FFFFFF 31deg 36deg,#2B4C9B 36deg 67deg,#9CC3FF 67deg 72deg,#1B2F6B 72deg 103deg,#9CC3FF 103deg 108deg,#2B4C9B 108deg 139deg,#FFFFFF 139deg 144deg,#1B2F6B 144deg 175deg,#9CC3FF 175deg 180deg,#2B4C9B 180deg 211deg,#9CC3FF 211deg 216deg,#1B2F6B 216deg 247deg,#FFFFFF 247deg 252deg,#2B4C9B 252deg 283deg,#9CC3FF 283deg 288deg,#1B2F6B 288deg 319deg,#9CC3FF 319deg 324deg,#2B4C9B 324deg 355deg,#FFFFFF 355deg 360deg);
+  --ring-galaxy: conic-gradient(from 0deg,#2A1D4D 0 30deg,#4A3112 30deg 60deg,#8C5A17 60deg 90deg,#C98528 90deg 120deg,#F0B24A 120deg 150deg,#FFD27A 150deg 180deg,#FFF0BF 180deg 210deg,#FFD27A 210deg 240deg,#F0B24A 240deg 270deg,#C98528 270deg 300deg,#5B3A80 300deg 330deg,#3A2768 330deg 360deg);
+  --ring-milled: repeating-conic-gradient(#F1F4F6 0 3deg,#A3AEB8 3deg 5deg,#5E6771 5deg 7.5deg);
+  --ring-stitch: radial-gradient(closest-side,#7A4526 0 94.6%,transparent 95% 97.6%,#5F3319 98%),repeating-conic-gradient(#F6DFB4 0 7deg,#5F3319 7deg 12deg);
 }

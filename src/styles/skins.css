@@ -63,6 +63,8 @@
   .hero-surface:not([class*='skin-'], .plus-surface):has(.text-display-lg .odo > span > :nth-child(8))::after { opacity: 0.16; }
 }
 
+/* Тёмный ореол цифр: на подложке не виден, а поверх рисунка (крупный шрифт, узкий экран) читаются. */
+.hero-surface > .relative { text-shadow: 0 0 3px rgb(9 11 15 / 0.8), 0 0 8px rgb(9 11 15 / 0.6); }
 /* «Все валюты ≈» — тёмной полосой под рисунком: он поднимается на её высоту (--cb). */
 .hero-surface:has([data-total-main]) { --cb: 55px; }
 .hero-surface [data-total-main] { position: relative; }
