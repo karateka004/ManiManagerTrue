@@ -127,7 +127,8 @@ function DebtsBody({ t }: { t: T }) {
     return out
   }, [debts])
   const sums = (dir: Debt['dir']) =>
-    (Object.entries(totals[dir]) as [Currency, number][]).map(([cur, v]) => formatMoney(v, cur)).join(' · ') || '—'
+    (Object.entries(totals[dir]) as [Currency, number][]).map(([cur, v]) => formatMoney(v, cur)).join(' · ') ||
+    <span className="text-ink-subtle">—</span>
 
   return (
     <div data-debts>
@@ -225,8 +226,10 @@ function DebtCard({ d, t }: { d: Debt; t: T }) {
         >
           {lent ? <ArrowUpRight size={19} strokeWidth={2.3} aria-hidden /> : <ArrowDownLeft size={19} strokeWidth={2.3} aria-hidden />}
         </span>
-        <span className="min-w-0 flex-1">
-          <span className="line-clamp-3 break-words text-[15px] font-bold leading-snug text-ink max-[359px]:text-[14px]" {...MASK}>{d.person}</span>
+        {/* На узком экране имени и сумме рядом тесно — сумма уходит под имя. */}
+        <span className="flex min-w-0 flex-1 justify-between gap-x-3 gap-y-1 max-[359px]:flex-wrap">
+        <span className="min-w-0 flex-1 max-[359px]:max-w-full max-[359px]:flex-initial">
+          <span className="line-clamp-3 break-words text-[15px] font-bold leading-snug text-ink" {...MASK}>{d.person}</span>
           <span className={`block text-balance text-[12px] leading-snug ${overdue ? 'font-semibold text-expense-deep dark:text-expense' : dueToday ? 'font-semibold text-amber-600 dark:text-amber-400' : 'text-ink-subtle'}`}>
             {isClosed
               ? t.closedOn.replace('{date}', day(d.closedAt!))
@@ -239,11 +242,12 @@ function DebtCard({ d, t }: { d: Debt; t: T }) {
           {/* Заметка — своей строкой; раскрыл карточку — целиком. */}
           {d.note && <span className={`${openActions ? 'block' : 'line-clamp-2'} text-pretty text-[12px] leading-snug text-ink-subtle`} {...MASK}>{d.note}</span>}
         </span>
-        <span className="shrink-0 text-right">
+        <span className="ml-auto shrink-0 text-right">
           <span className="tabular block text-[15px] font-extrabold leading-snug text-ink" {...MASK}>{formatMoney(isClosed ? d.amount : left, d.currency)}</span>
           {!isClosed && d.repaid > 0 && (
             <span className="tabular block text-[12px] leading-snug text-ink-subtle" {...MASK}>{t.of.replace('{sum}', formatMoney(d.amount, d.currency))}</span>
           )}
+        </span>
         </span>
       </button>
 
@@ -312,7 +316,7 @@ function ActionButton({ children, onClick, primary, danger }: { children: React.
     <button
       type="button"
       onClick={onClick}
-      className={`press flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-[13px] font-bold ${
+      className={`press flex flex-1 items-center justify-center gap-1.5 whitespace-nowrap rounded-full px-2 py-2 text-[13px] font-bold max-[359px]:[&>svg]:hidden ${
         primary ? 'bg-brand-500 text-white' : danger ? 'bg-surface-sunken text-expense-deep dark:text-expense' : 'bg-surface-sunken text-ink'
       }`}
     >

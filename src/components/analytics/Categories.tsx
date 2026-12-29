@@ -183,9 +183,10 @@ function CatRow({
         <CategoryIcon id={c.icon} size={18} />
       </span>
       <span className="min-w-0 flex-1">
-        <span className="flex items-baseline justify-between gap-2">
-          <span className="truncate text-[14px] font-bold text-ink">{name}</span>
-          <span className="shrink-0 text-[14px] font-extrabold tabular text-ink" {...MASK}>
+        {/* Длинное имя — целиком, сумма тогда уходит под него. */}
+        <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+          <span className="max-w-full break-words text-[14px] font-bold leading-snug text-ink">{name}</span>
+          <span className="ml-auto shrink-0 text-[14px] font-extrabold tabular text-ink" {...MASK}>
             {formatMoney(Math.round(c.amount), currency)}
           </span>
         </span>

@@ -132,7 +132,7 @@ function TabButton({ active, onClick, children }: { active: boolean; onClick: ()
     <button
       onClick={onClick}
       aria-pressed={active}
-      className={`seg-item min-w-0 px-1 py-1.5 text-[13px] ${active ? 'seg-on' : ''}`}
+      className={`seg-item min-w-0 px-1 py-1.5 text-[13px] max-[359px]:px-0 max-[359px]:text-[12px] ${active ? 'seg-on' : ''}`}
     >
       {children}
     </button>
@@ -487,9 +487,9 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
                     <CategoryIcon id={c?.icon ?? 'other'} size={18} />
                   </span>
                   <div className="row-main flex-col items-stretch gap-1">
-                    <div className="flex items-baseline justify-between gap-3">
-                      <span className="min-w-0 truncate text-[14px] font-semibold text-ink">{catName(id, c?.name ?? id)}</span>
-                      <span className="shrink-0 text-[14px] font-bold tabular text-ink" {...MASK}>{money(v)}</span>
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+                      <span className="max-w-full break-words text-[14px] font-semibold text-ink">{catName(id, c?.name ?? id)}</span>
+                      <span className="ml-auto shrink-0 text-[14px] font-bold tabular text-ink" {...MASK}>{money(v)}</span>
                     </div>
                     <div className="h-1 w-full overflow-hidden rounded-full bg-surface-sunken">
                       <div className="h-full rounded-full" style={{ width: `${Math.min(100, share)}%`, background: c?.color ?? '#8A968F' }} />
