@@ -34,6 +34,7 @@ addDict({
   'quest.left': { ru: 'ещё {n} впереди', en: '{n} more ahead' },
   'progress.rank': { ru: '{rank}-е из {total}', en: '#{rank} of {total}' },
   'progress.rank_only': { ru: '{rank}-е место', en: '#{rank}' },
+  'streak.first': { ru: 'Пока один день', en: 'One day so far' },
   'streak.in_row': { ru: '{n} {word} подряд', en: '{n} {word} in a row' },
   'streak.none': { ru: 'Забери день или запиши трату', en: 'Claim today or log an expense' },
   'streak.gift': { ru: 'Подарок за {n} дней подряд', en: 'A gift for a {n}-day streak' },

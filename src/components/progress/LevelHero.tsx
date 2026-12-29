@@ -1,4 +1,4 @@
-import { memo, useEffect, useRef, type ReactNode } from 'react'
+import { memo, useEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { ChevronRight, Coins } from 'lucide-react'
 import { useStore } from '../../store/transactions'
 import { coinsWord, daysWord, useT } from '../../lib/i18n'
@@ -22,6 +22,18 @@ import { claim } from './bits'
 
 /** До скольких дней учёта награда взятого уровня «ближе», чем вещь следующего. */
 const NEAR_DAYS = 7
+
+/** Лучи за знаком: длинный через короткий, медленно поворачиваются. */
+const BURST = (
+  <svg className="pgh-burst" width={220} height={220} viewBox="-110 -110 220 220" aria-hidden>
+    <path d={Array.from({ length: 16 }, (_, i) => `M0 0L${ray(i, -0.095)}L${ray(i, 0.095)}z`).join('')} />
+  </svg>
+)
+function ray(i: number, da: number) {
+  const a = (i * Math.PI) / 8 + da
+  const r = i % 2 ? 74 : 108
+  return `${(r * Math.cos(a)).toFixed(1)} ${(r * Math.sin(a)).toFixed(1)}`
+}
 
 /**
  * Карточка уровня — вход на «Путь»: знак, имя, ступени ранга, сколько осталось
@@ -51,6 +63,9 @@ export const LevelHero = memo(function LevelHero({ fest, onOpen }: { fest: boole
 
   const xp = fmtNum(lang, path.xp)
   const left = recordsFor(lvl.toNext)
+  // Ступень ранга и сколько от неё пройдено; на последнем уровне — весь ранг.
+  const step = lvl.isMax ? 4 : lvl.level - rank.from
+  const part = lvl.isMax ? 1 : lvl.ratio
 
   return (
     <div
@@ -69,40 +84,44 @@ export const LevelHero = memo(function LevelHero({ fest, onOpen }: { fest: boole
         }}
       />
       <div className="flex items-center gap-3.5 max-[359px]:gap-3">
-        <div ref={signRef} className="badge-land shrink-0">
-          <RankSign key={lvl.level > 10 ? 'rank' : path.xp} level={lvl.level} size={60} shine />
-        </div>
-        <div className="min-w-0 flex-1">
-          <div className="text-[21px] font-extrabold leading-[1.15] tracking-tight max-[359px]:text-[19px]">{name}</div>
-          <div className="pgh-dots caption mt-1 leading-snug text-white/70">
-            <span>
-              <i>{t('rank.' + rank.id)}</i> <i>{h('hero.level', { n: lvl.level })}</i>
-            </span>
+        <div className="relative shrink-0">
+          {BURST}
+          <div ref={signRef} className="badge-land">
+            <RankSign key={lvl.level > 10 ? 'rank' : path.xp} level={lvl.level} size={60} shine />
           </div>
-          <div className="caption mt-0.5 tabular-nums text-white/70 min-[360px]:hidden">{xp} XP</div>
         </div>
-        <div className="shrink-0 text-right max-[359px]:hidden">
-          <div className="text-[25px] font-extrabold leading-none tabular-nums">
+        {/* Опыт — справа, а когда имени уровня тесно, строкой под ним. */}
+        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
+          <div className="pgh-name">
+            <div className="text-[21px] font-extrabold leading-[1.15] tracking-tight max-[359px]:text-[19px]">{name}</div>
+            <div className="pgh-dots caption mt-1 leading-snug text-white/70">
+              <span>
+                <i>{t('rank.' + rank.id)}</i> <i>{h('hero.level', { n: lvl.level })}</i>
+              </span>
+            </div>
+          </div>
+          <div className="pgh-xp">
             <Odometer text={xp} />
+            <small>XP</small>
           </div>
-          <div className="caption mt-1 text-white/70">XP</div>
         </div>
       </div>
 
-      {/* Пять ступеней ранга; ширина — данные, стоит сразу итоговой. */}
-      <div className="mt-4 flex gap-1" aria-hidden>
-        {Array.from({ length: 5 }, (_, i) => {
-          const n = rank.from + i
-          const p = n < lvl.level || lvl.isMax ? 1 : n === lvl.level ? lvl.ratio : 0
-          return (
-            <span key={rank.id + i} className="h-1.5 flex-1 overflow-hidden rounded-full bg-white/20">
-              <span
-                className="block h-full origin-left rounded-full bg-white transition-transform duration-700"
-                style={{ transform: `scaleX(${p})` }}
-              />
-            </span>
-          )
-        })}
+      {/* Пять ступеней ранга; ширина — данные, стоит сразу итоговой. Где ты сейчас — флажок. */}
+      <div className="pgh-bar" style={{ '--i': step, '--p': part } as CSSProperties} aria-hidden>
+        {Array.from({ length: 5 }, (_, i) => (
+          <span key={rank.id + i}>
+            <i style={{ transform: `scaleX(${i < step ? 1 : i === step ? part : 0})` }} />
+          </span>
+        ))}
+        {step + part > 0.4 && <span className="pgh-run" />}
+        <span className="pgh-flag">
+          <svg width={16} height={20} viewBox="0 0 16 20"><path d="M2 1h2v19H2z" fill="#FBE6C8" /></svg>
+          <svg className="pgh-wave" width={16} height={20} viewBox="0 0 16 20">
+            <path d="M4 2L15 6L4 10.5z" fill="#FFD27A" />
+            <path d="M4 6H15L4 10.5z" fill="#DB9431" />
+          </svg>
+        </span>
       </div>
       <div className="caption mt-2.5 flex flex-wrap justify-between gap-x-3 gap-y-0.5 tabular-nums text-white/70">
         {lvl.isMax ? (

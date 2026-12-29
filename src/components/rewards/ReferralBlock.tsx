@@ -110,7 +110,7 @@ export function ReferralBlock({
             )
           })}
         </div>
-        <p className="caption mt-3 leading-snug text-ink-muted">{h('fr.each', { xp: REF_REWARD.xp, coins: REF_REWARD.coins })}</p>
+        <p className="caption mt-3 leading-snug text-ink-muted [text-wrap:pretty]">{h('fr.each', { xp: REF_REWARD.xp, coins: REF_REWARD.coins })}</p>
         <div className="mb-3.5 mt-3 flex gap-2">
           <button
             type="button"

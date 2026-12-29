@@ -134,7 +134,7 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
     ok(await toast(page).locator('svg.text-orange-400').count() === 1, 'в тосте — пламя')
     let st = await store(page)
     ok(st.streak.count === 1 && st.streak.lastClaim === '2027-01-20' && st.coins === 107 && st.bonusXp === 2, 'серия 1, +7 монет, +2 опыта', { s: st.streak, c: st.coins, x: st.bonusXp })
-    ok((await tile(page).getAttribute('data-streak-tile')) === 'done' && /1 день подряд/.test(await tile(page).innerText()), 'плитка: галочка и «1 день подряд»', await tile(page).innerText())
+    ok((await tile(page).getAttribute('data-streak-tile')) === 'done' && /Пока один день/.test(await tile(page).innerText()), 'плитка: галочка и «Пока один день»', await tile(page).innerText())
     await page.screenshot({ path: path.join(OUT, 'streak-1-started.png') })
     // «Отменить» — день снят, монеты и опыт назад.
     await toast(page).getByRole('button', { name: 'Отменить' }).click()
@@ -191,7 +191,7 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
       state: { streak: { count: 1, best: 1, lastClaim: '2027-01-20' } },
     })
     await progress(page)
-    ok(/1 день подряд/.test(await tile(page).innerText()) && (await tile(page).getAttribute('data-streak-tile')) === 'wait', 'утром: серия 1 жива, «Забрать» ждёт', await tile(page).innerText())
+    ok(/Пока один день/.test(await tile(page).innerText()) && (await tile(page).getAttribute('data-streak-tile')) === 'wait', 'утром: серия 1 жива, «Забрать» ждёт', await tile(page).innerText())
     await page.locator('[data-tour="plus"]').click()
     await page.waitForTimeout(800)
     await spend(page)

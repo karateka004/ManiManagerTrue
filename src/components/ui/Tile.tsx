@@ -3,7 +3,7 @@ import { hapticTap } from '../../lib/telegram'
 import { TileScene, type Scene } from '../rewards/TileScene'
 
 interface Props {
-  /** Фотография — «обложка» плитки. */
+  /** Рисунок — «обложка» плитки. */
   scene: Scene
   title: string
   /** Подпись под заголовком. Только ДАННЫЕ («14-е из 88»), не описание. */
@@ -14,9 +14,8 @@ interface Props {
 }
 
 /**
- * Плитка хаба «Прогресс»: сверху снимок, снизу заголовок и данные. Высота поля
- * (106px) и кадр снимка (600×324) подобраны вместе. Бейдж — слева: предмет в
- * кадре стоит справа.
+ * Плитка хаба «Прогресс»: сверху рисунок (поле 106px, TileScene), снизу заголовок
+ * и данные. Бейдж — слева: предмет на рисунке стоит справа.
  */
 export function Tile({ scene, title, subtitle, badge, onClick }: Props) {
   return (
@@ -32,9 +31,9 @@ export function Tile({ scene, title, subtitle, badge, onClick }: Props) {
         <TileScene scene={scene} />
         {badge && <div className="absolute left-2.5 top-2.5">{badge}</div>}
       </div>
-      <div className="px-4 pb-4 pt-3">
+      <div className="tile-text">
         <div className="text-[16px] font-bold leading-tight text-ink">{title}</div>
-        {subtitle && <div className="mt-1 text-[12px] leading-snug text-ink-muted">{subtitle}</div>}
+        {subtitle && <div className="tile-sub">{subtitle}</div>}
       </div>
     </button>
   )

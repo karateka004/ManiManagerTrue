@@ -392,7 +392,7 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
 
       {fresh ? quests : <WeekCard />}
 
-      {/* Плитки 2×2: Магазин · Рейтинг · Серия · Путь — снимок и данные. */}
+      {/* Плитки 2×2: Магазин · Рейтинг · Серия · Путь — рисунок и данные. */}
       <div className="stagger mx-4 mt-4 grid grid-cols-2 gap-3">
         <ShopTile onOpen={openShop} />
         <Tile
