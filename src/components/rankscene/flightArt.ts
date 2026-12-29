@@ -18,21 +18,21 @@ export function rng(a: number) {
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296
   }
 }
-const grey = (v: number) => {
+export const grey = (v: number) => {
   const n = Math.round(Math.max(0, Math.min(1, v)) * 255)
   return `rgb(${n},${n},${n})`
 }
-function dot(c: C, x: number, y: number, r: number, fill: string) {
+export function dot(c: C, x: number, y: number, r: number, fill: string) {
   c.fillStyle = fill
   c.beginPath()
   c.arc(x, y, r, 0, TAU)
   c.fill()
 }
-function shape(c: C, fill: string, d: string) {
+export function shape(c: C, fill: string, d: string) {
   c.fillStyle = fill
   c.fill(new Path2D(d))
 }
-function line(c: C, ink: string, w: number, d: string) {
+export function line(c: C, ink: string, w: number, d: string) {
   c.strokeStyle = ink
   c.lineWidth = w
   c.stroke(new Path2D(d))
@@ -40,11 +40,11 @@ function line(c: C, ink: string, w: number, d: string) {
 
 /* ---------- Ракета ---------- */
 
-const CREAM = '#FFF1DD'
+export const CREAM = '#FFF1DD'
 const SEAM = '#D9BFB0'
-const CORAL = '#E8553F'
-const GOLD = '#F5B64C'
-const INK = '#3A2352'
+export const CORAL = '#E8553F'
+export const GOLD = '#F5B64C'
+export const INK = '#3A2352'
 
 /**
  * Развёртка корпуса: x — полный оборот, y — от носа до сопла. Окно (отдельный
@@ -137,11 +137,43 @@ export const bell: Painter = (c, w, h) => {
   shape(c, '#F08A4B', 'M6 60Q50 70 94 60L92 55Q50 64 8 55z')
 }
 
-/** Окно с пилотом. Поле 100×100; кадры — глаза открыты, прищур, моргание. */
+/** Морда кота в поле 100×100 — в окне ракеты и в шлеме скафандра. */
+export function face(c: C, eyes: 'open' | 'joy' | 'shut' | 'up') {
+  const fur = '#2A1D45'
+  const lit = '#4A3672'
+  shape(c, fur, 'M27 34L30 17Q31 14 34 16.500L45 27zM73 34L70 17Q69 14 66 16.500L55 27z')
+  shape(c, '#E88C8A', 'M31 29L33 21L39 27zM69 29L67 21L61 27z')
+  shape(c, fur, 'M50 24C68 24 77 35 77 48C77 62 66 71 50 71S23 62 23 48C23 35 32 24 50 24z')
+  shape(c, lit, 'M50 24C32 24 23 35 23 48C23 55 26 61 31 65C27 50 32 34 56 24.300z')
+  shape(c, '#F6E7DC', 'M50 52C58 52 64 56 64 61C64 67 58 70.500 50 70.500S36 67 36 61C36 56 42 52 50 52z')
+  if (eyes === 'open' || eyes === 'up') {
+    const [dx, dy] = eyes === 'up' ? [1.4, -2.6] : [0.4, 0.4]
+    for (const x of [37.5, 62.5]) {
+      dot(c, x, 46, 7.4, '#FFE9A8')
+      dot(c, x + dx, 46 + dy, 5, '#241A4A')
+      dot(c, x - 1.7, 44 + Math.min(0, dy / 2), 2, '#fff')
+    }
+  } else {
+    c.lineCap = 'round'
+    line(c, '#FFE9A8', 2.8, eyes === 'joy' ? 'M31 48Q37.500 40 44 48M56 48Q62.500 40 69 48' : 'M31 46Q37.500 50.500 44 46M56 46Q62.500 50.500 69 46')
+  }
+  shape(c, '#E88C8A', 'M46.500 54.500H53.500Q54 57 50 59Q46 57 46.500 54.500z')
+  c.lineCap = 'round'
+  line(c, '#6B4A86', 1.5, 'M50 59V61.500M50 61.500Q46.500 65 43 62.500M50 61.500Q53.500 65 57 62.500')
+  line(c, '#CDB4C4', 1.1, 'M33 58L20 55.500M33 61.500L21 63M67 58L80 55.500M67 61.500L79 63')
+}
+
+/** Окно с пилотом. Поле 100×100; кадры — глаза открыты, прищур, моргание; `afar` — для мелкой ракеты. */
 export const pilot =
-  (eyes: 'open' | 'joy' | 'shut'): Painter =>
+  (eyes: 'open' | 'joy' | 'shut' | 'afar' | 'none'): Painter =>
   (c, w) => {
     c.scale(w / 100, w / 100)
+    if (eyes === 'afar') {
+      dot(c, 50, 50, 48, GOLD)
+      dot(c, 50, 50, 33, '#241A4A')
+      shape(c, '#FFE9A8', 'M30 44a8 8 0 1 0 16 0a8 8 0 1 0-16 0zM54 44a8 8 0 1 0 16 0a8 8 0 1 0-16 0z')
+      return
+    }
     dot(c, 51, 52.5, 47, '#8C5A2E')
     dot(c, 50, 50, 47, GOLD)
     c.save()
@@ -163,32 +195,17 @@ export const pilot =
     // Кабина: свет приборов.
     dot(c, 50, 74, 34, '#33286A')
     for (const [x, y, k] of [[22, 40, '#5FD0B0'], [27, 34, '#F5B64C'], [77, 40, '#E8553F']] as const) dot(c, x, y, 1.7, k)
+    if (eyes === 'none') {
+      // Пилот вышел: пустое кресло.
+      shape(c, '#6B4A86', 'M34 96V56Q34 44 50 44T66 56V96z')
+      shape(c, '#8C6BB0', 'M34 96V56Q34 44 50 44V96z')
+    } else {
     // Скафандр: ворот, плечи.
     shape(c, '#F6E7DC', 'M12 96C14 78 30 71 50 71S86 78 88 96z')
     shape(c, '#CDB4C4', 'M60 72C80 76 87 84 88 96H66C68 86 66 78 60 72z')
     shape(c, CORAL, 'M44 74h12l-2 22h-8z')
-    // Кот.
-    const fur = '#2A1D45'
-    const lit = '#4A3672'
-    shape(c, fur, 'M27 34L30 17Q31 14 34 16.500L45 27zM73 34L70 17Q69 14 66 16.500L55 27z')
-    shape(c, '#E88C8A', 'M31 29L33 21L39 27zM69 29L67 21L61 27z')
-    shape(c, fur, 'M50 24C68 24 77 35 77 48C77 62 66 71 50 71S23 62 23 48C23 35 32 24 50 24z')
-    shape(c, lit, 'M50 24C32 24 23 35 23 48C23 55 26 61 31 65C27 50 32 34 56 24.300z')
-    shape(c, '#F6E7DC', 'M50 52C58 52 64 56 64 61C64 67 58 70.500 50 70.500S36 67 36 61C36 56 42 52 50 52z')
-    if (eyes === 'open') {
-      for (const x of [37.5, 62.5]) {
-        dot(c, x, 46, 7.4, '#FFE9A8')
-        dot(c, x + 0.4, 46.4, 5, '#241A4A')
-        dot(c, x - 1.7, 44, 2, '#fff')
-      }
-    } else {
-      c.lineCap = 'round'
-      line(c, '#FFE9A8', 2.8, eyes === 'joy' ? 'M31 48Q37.500 40 44 48M56 48Q62.500 40 69 48' : 'M31 46Q37.500 50.500 44 46M56 46Q62.500 50.500 69 46')
+    face(c, eyes)
     }
-    shape(c, '#E88C8A', 'M46.500 54.500H53.500Q54 57 50 59Q46 57 46.500 54.500z')
-    c.lineCap = 'round'
-    line(c, '#6B4A86', 1.5, 'M50 59V61.500M50 61.500Q46.500 65 43 62.500M50 61.500Q53.500 65 57 62.500')
-    line(c, '#CDB4C4', 1.1, 'M33 58L20 55.500M33 61.500L21 63M67 58L80 55.500M67 61.500L79 63')
     // Стекло: два блика наискосок.
     c.globalAlpha = 0.2
     shape(c, '#fff', 'M10 46L48 6H64L12 66zM16 76L76 14H82L22 82z')
@@ -310,7 +327,7 @@ export const pad: Painter = (c, w, h) => {
 /* ---------- Облака и дым: карты тона ---------- */
 
 /** Клуб с мягкой лепкой: у света (слева сверху) край светлый, тень уходит вправо вниз. Зерно и ступени добавит шейдер. */
-function puff(c: C, x: number, y: number, r: number, hi: number, lo: number) {
+export function puff(c: C, x: number, y: number, r: number, hi: number, lo: number) {
   const g = c.createRadialGradient(x - r * 0.42, y - r * 0.5, r * 0.08, x - r * 0.42, y - r * 0.5, r * 1.62)
   g.addColorStop(0, grey(hi))
   g.addColorStop(0.42, grey(hi * 0.72 + lo * 0.28))
@@ -321,7 +338,7 @@ function puff(c: C, x: number, y: number, r: number, hi: number, lo: number) {
   c.fill()
 }
 /** Клуб с мелкими по краю — чтобы гряда не читалась ровными шарами. */
-function tuft(c: C, r: () => number, x: number, y: number, s: number, hi: number, lo: number) {
+export function tuft(c: C, r: () => number, x: number, y: number, s: number, hi: number, lo: number) {
   puff(c, x, y, s, hi, lo)
   for (let i = 0; i < 3; i++) {
     const a = -Math.PI * (0.05 + r() * 0.95)

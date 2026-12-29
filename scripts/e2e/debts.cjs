@@ -27,7 +27,7 @@ const ok = (c, m, d) => { if (!c) fails++; console.log((c ? 'OK   ' : 'FAIL ') +
     const panel = page.locator('.tab-panel:not([data-off])')
     await panel.getByRole('button', { name: /Долги/ }).click(); await page.waitForTimeout(900)
     const sheet = page.locator('[data-debts]')
-    ok(/Запиши, кому дал в долг/.test(await sheet.innerText()), `${w}: пустой экран с пояснением`)
+    ok(/Запиши, кто тебе должен/.test(await sheet.innerText()), `${w}: пустой экран с пояснением`)
 
     await sheet.getByRole('button', { name: 'Добавить долг' }).click(); await page.waitForTimeout(300)
     const form = page.locator('[data-debt-form]')

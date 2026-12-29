@@ -145,9 +145,9 @@ const settled = (page) => page.evaluate(() => {
   for (const [level, name] of [[16, 'Солнце'], [21, 'Созвездие'], [26, 'Галактика']]) {
     const { ctx, page } = await app(browser, level)
     await phase(page, 'play'); const t0 = Date.now(); await hits(page)
-    ok(await phase(page, 'done', 8000) && await settled(page), `${name}: сцена дошла до итога`)
+    ok(await phase(page, 'done', 11000) && await settled(page), `${name}: сцена дошла до итога`)
     const took = Date.now() - t0, h = await hits(page)
-    ok(took > 3000 && took < 5600, `${name}: короче Луны`, took)
+    ok(took > 6000 && took < 9500, `${name}: 6–8 секунд вместе с подготовкой`, took)
     ok(h.slice(-2).join() === 'hit:heavy,hit:rigid', `${name}: вибрация числа и таблички`, h)
     ok(new RegExp(name).test(await page.locator('#lvlup-title').innerText()), `${name}: имя`)
     await page.evaluate(() => window.__back?.()); await page.waitForTimeout(400)

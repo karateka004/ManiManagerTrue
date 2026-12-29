@@ -150,40 +150,6 @@ export const stars =
 
 /* ---------- Дальше Луны ---------- */
 
-/** Клинья-лучи вокруг круга `r`: `n` штук длиной до `len`. */
-function rays(c: C, m: number, r: number, len: number, n: number, turn: number, ink: string) {
-  c.fillStyle = ink
-  c.beginPath()
-  for (let i = 0; i < n; i++) {
-    const a = ((i + turn) / n) * TAU
-    const d = (0.4 / n) * TAU
-    c.moveTo(m + Math.cos(a - d) * r, m + Math.sin(a - d) * r)
-    c.lineTo(m + Math.cos(a) * len, m + Math.sin(a) * len)
-    c.lineTo(m + Math.cos(a + d) * r, m + Math.sin(a + d) * r)
-  }
-  c.fill()
-}
-
-/** Корона затмения: лучи в два ряда вокруг чёрного диска радиуса `w * .19`. */
-export const corona: Painter = (c, w) => {
-  const m = w / 2
-  const R = w * 0.19
-  dot(c, m, m, m * 0.98, 'rgb(255 243 211/.07)')
-  dot(c, m, m, m * 0.74, 'rgb(255 243 211/.1)')
-  rays(c, m, R, R * 1.95, 14, 0.5, '#B5602A')
-  rays(c, m, R, R * 1.62, 14, 0, '#EE9427')
-  dot(c, m, m, R * 1.12, '#FFD56E')
-  dot(c, m, m, R * 1.045, '#FFF3D3')
-}
-
-/** Блик-«перстень»: первый луч из-за края диска. */
-export const flare: Painter = (c, w) => {
-  const m = w / 2
-  rays(c, m, m * 0.24, m * 0.66, 8, 0, '#FFE7A6')
-  dot(c, m, m, m * 0.27, '#FFE7A6')
-  dot(c, m, m, m * 0.2, '#fff')
-}
-
 /** Галактика плашмя: рукава в три тона, ядро, звёзды. Наклон даёт transform. */
 export const spiral: Painter = (c, w) => {
   const m = w / 2
@@ -222,29 +188,3 @@ export type Point = readonly [number, number]
 export const PURSE: readonly Point[] = [[70, 24], [100, 37], [130, 24], [114, 58], [148, 92], [156, 134], [128, 168], [72, 168], [44, 134], [52, 92], [86, 58]]
 /** Завязка: какие две звезды стягивает. */
 export const NECK = [10, 3] as const
-
-/** Звезда-узел созвездия. */
-export const node: Painter = (c, w) => {
-  const m = w / 2
-  dot(c, m, m, m * 0.62, 'rgb(143 189 255/.24)')
-  dot(c, m, m, m * 0.36, '#8FBDFF')
-  dot(c, m, m, m * 0.22, '#fff')
-}
-
-/** Удар вокруг знака: короткие штрихи; один слой, разлёт — масштабом. */
-export const sparks =
-  (tint: string): Painter =>
-  (c, w) => {
-    const m = w / 2
-    c.lineCap = 'round'
-    for (let i = 0; i < 24; i++) {
-      const a = (i / 24) * TAU
-      const long = i % 2 === 0
-      c.strokeStyle = long ? tint : '#fff'
-      c.lineWidth = long ? 5 : 3.5
-      c.beginPath()
-      c.moveTo(m + Math.cos(a) * m * 0.74, m + Math.sin(a) * m * 0.74)
-      c.lineTo(m + Math.cos(a) * m * (long ? 0.92 : 0.82), m + Math.sin(a) * m * (long ? 0.92 : 0.82))
-      c.stroke()
-    }
-  }

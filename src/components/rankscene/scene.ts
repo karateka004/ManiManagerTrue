@@ -1,17 +1,20 @@
 /**
- * Катсцена входа в ранг. Разметку итога рисует RankEntry; здесь — мир вокруг неё:
- * слои-холсты, их движение и вибрация. Всё, что едет, готово до старта, а сцена
- * целиком — анимации композитора: главный поток во время полёта свободен.
+ * Катсцена входа в ранг. Разметку итога рисует RankEntry; здесь — мир вокруг неё,
+ * движение и вибрация. Всё, что едет, нарисовано до старта.
  *
- *   Луна      — монета Императора вылетает из кошелька, не падает и становится Луной;
- *   Солнце    — прежняя Луна закрывает свет: затмение, «перстень», Солнце;
- *   Созвездие — Солнце уходит в точку, вокруг проступает созвездие «Кошель»;
- *   Галактика — камера отъезжает: всё это было внутри одной галактики.
+ *   Луна      — ракета Кошеля стартует с крыши, облетает Луну (flight.ts), пуск — пальцем;
+ *   Солнце    — рассвет на Луне из-за Земли (sunrise.ts);
+ *   Созвездие — ночь у озера, падающая звезда чертит «Кошель» (constellation.ts);
+ *   Галактика — ракета проходит пояс камней к планете с кольцом (voyage.ts).
+ *
+ * Мир рисует один холст WebGL2 (gl.ts), знак, число и тексты — анимации композитора.
  */
-import { hapticSelect, hapticTap } from '../../lib/telegram'
+import { hapticTap } from '../../lib/telegram'
 import type { RankId } from '../../lib/ranks'
 import * as art from './art'
+import type { Stage } from './gl'
 import { Timeline, type Key } from './timeline'
+import type { Plan, World } from './world'
 
 export type SceneRank = Extract<RankId, 'moon' | 'sun' | 'stars' | 'galaxy'>
 
@@ -34,8 +37,6 @@ export interface Scene {
   skip: () => void
   destroy: () => void
 }
-
-const TINT: Record<SceneRank, string> = { moon: '#A9DFE2', sun: '#FFD56E', stars: '#8FBDFF', galaxy: '#F6C869' }
 
 function layer(parent: Element, w: number, h: number, x: number, y: number, paint: art.Painter | null, css = '', dpr = 2): HTMLElement {
   const el = document.createElement(paint ? 'canvas' : 'div')
@@ -90,6 +91,8 @@ export function startScene({ rank, root, name, onReady, onPlay, onSettled, onDon
   /** Отдать видеопамять холста. */
   let free = () => {}
   const temp: Element[] = []
+  /** Через два кадра: первый ещё может быть долгим. */
+  const raf2 = (fn: () => void) => requestAnimationFrame(() => requestAnimationFrame(fn))
   /** Следующая задача: между рисунками слоёв браузер успевает показать кадр. Сцену уже закрыли — дальше не рисуем. */
   const breath = () => new Promise<void>((r) => setTimeout(() => gone || r(), 0))
   const L = (parent: Element, w: number, h: number, x: number, y: number, paint: art.Painter | null, css?: string, dpr?: number) => {
@@ -134,16 +137,12 @@ export function startScene({ rank, root, name, onReady, onPlay, onSettled, onDon
     const s = big.s ?? 1
     t.go(body, [...path, [at + 150, { s }], [at + 200, { s: s * 0.95 }, 'out'], [at + 330, { s }, 'soft'], [at + 400, {}], [at + 960, { x: 0, y: 0, s: 1 }, 'io']])
     t.go($('.rs-num'), [[at, { o: 0, s: 2.1 }], [at + 60, { o: 1 }], [at + 190, { s: 0.92 }, 'in'], [at + 300, { s: 1.03 }, 'soft'], [at + 390, { s: 1 }, 'soft']])
-    const c = S * 2.4
-    // У Луны вместо искр — пыль из-под числа (flight.ts).
-    const ring = rank === 'moon' ? null : L(body, c, c, (S - c) / 2, (S - c) / 2, art.sparks(TINT[rank]), '', 2)
-    t.go(ring, [[at + 170, { o: 0, s: 0.42 }], [at + 200, { o: 1 }], [at + 620, { o: 0.8, s: 1.02 }, 'out'], [at + 1000, { o: 0, s: 1.1 }, 'soft']])
     root.querySelectorAll('.rs-in').forEach((el, i) => {
       const d = at + 740 + i * 80
       t.go(el, [[d, { o: 0, y: 22 }], [d + 520, { o: 1, y: 0 }, 'out']])
     })
     // Табличка с новым именем встаёт под ник.
-    t.go($('.rs-plate'), [[at + 1240, { o: 0, y: -18, s: 1.2 }], [at + 1300, { o: 1 }], [at + 1450, { y: 0, s: 1 }, 'in']])
+    t.go($('.rs-plate'), [[at + 1240, { o: 0, s: 1.24 }], [at + 1300, { o: 1 }], [at + 1450, { s: 1 }, 'in']])
     t.at(at + 190, () => hapticTap('heavy'))
     t.at(at + 1450, () => hapticTap('rigid'))
     t.at(at + 1450, onSettled)
@@ -153,58 +152,84 @@ export function startScene({ rank, root, name, onReady, onPlay, onSettled, onDon
     onHide()
   }
 
-  /* ---------- Луна: полёт ---------- */
-
-  const moon = async () => {
-    old.remove()
+  /** Холст мира. Без WebGL2 сцены нет — сразу готовый итог. */
+  const open = async (): Promise<Stage | null> => {
     const { Stage } = await import('./gl')
-    const { buildFlight, LIFT, TOUCH } = await import('./flight')
-    if (gone) return
+    if (gone) return null
     const stage = Stage.make(W, H)
-    // Без WebGL2 полёта нет — сразу готовый итог.
-    if (!stage) return end()
+    if (!stage) {
+      end()
+      return null
+    }
     const el = stage.canvas
     el.className = 'rs-l'
     el.style.cssText = 'inset:0;width:100%;height:100%'
-    world.append(el)
     temp.push(el)
     free = () => stage.free()
     el.addEventListener('webglcontextlost', () => !gone && end())
-    // Радиус Луны в холсте — ровно у знака ранга (22 из 48) в его крупном виде.
-    const big = 1.3
-    const y = Y(H * 0.38)
-    const clear = (root.querySelector('.rs-ask')?.getBoundingClientRect().bottom ?? 0) - top
-    const ship = await buildFlight(stage, W, H, name, (S * big * 22) / 48, clear, breath)
-    if (gone) return
-
-    let hold = 0
-    let held = false
-    let t: Timeline | null = null
+    return stage
+  }
+  /**
+   * Кадры холста. Телефон не успевает — рисуем реже точками, а не кадрами; `weak` — не тянет и так.
+   * Пока в паузах дорисовываются облака и Луна (`busy`), долгие кадры — не от видеокарты: не судим.
+   */
+  let busy = false
+  const loop = (stage: Stage, frame: () => void, weak = () => {}) => {
     let last = 0
     let slow = 0
-    let asked = 0
-    let poor = false
     const paint = (now: number) => {
       if (gone) return
       raf = requestAnimationFrame(paint)
       const dt = last ? now - last : 16
       last = now
-      // Телефон не успевает — рисуем реже точками, а не кадрами; не тянет и так — полёта не будет, сразу итог.
-      slow = dt > 26 && dt < 1000 ? slow + (dt > 60 ? 3 : 1) : Math.max(0, slow - 0.5)
+      slow = busy ? 0 : dt > 26 && dt < 1000 ? slow + (dt > 60 ? 3 : 1) : Math.max(0, slow - 0.5)
       if (slow > 9) {
         if (stage.density > 1) stage.size(Math.max(1, stage.density * 0.7))
-        else if (!t && dt > 50) poor = true
+        else if (dt > 50) weak()
         slow = 0
       }
-      hold += ((held ? 1 : 0) - hold) * 0.2
-      if (intro) asked = intro.time
-      ship.frame(asked, t ? t.time : null, t ? 0 : hold)
+      frame()
     }
+    raf = requestAnimationFrame(paint)
+  }
+  /** Угол знака: лучи Солнца крутятся, Луна и звезда покачиваются (styles/rank-sign.css) — по часам самой анимации. */
+  const turn: Plan['turn'] = (sign) => {
+    const el = root.querySelector(`${sign} :is(.rs-spin, .rs-rock)`)
+    const a = el?.getAnimations()[0]
+    const d = Number(a?.effect?.getTiming().duration)
+    if (!a || !d) return 0
+    const p = (Number(a.currentTime) / d) % 1
+    const k = 1 - Math.abs(p * 2 - 1)
+    return ((el!.classList.contains('rs-spin') ? p * 360 : 9 * k * k * (3 - 2 * k) - 4) * Math.PI) / 180
+  }
+  /** Знак в крупном виде: масштаб и высота середины. */
+  const big = 1.3
+  const mid = H * 0.38
+
+  /* ---------- Луна: полёт ---------- */
+
+  const moon = async () => {
+    old.remove()
+    const { buildFlight, LIFT, TOUCH } = await import('./flight')
+    const stage = await open()
+    if (!stage) return
+    const el = stage.canvas
+    world.append(el)
+    // Радиус Луны в холсте — ровно у знака ранга (22 из 48) в его крупном виде.
+    const clear = (root.querySelector('.rs-ask')?.getBoundingClientRect().bottom ?? 0) - top
+    const ship = await buildFlight(stage, W, H, name, (S * big * 22) / 48, clear, breath, () => turn('.rs-face'))
+    if (gone) return
+
+    let hold = 0
+    let held = false
+    let t: Timeline | null = null
+    let asked = 0
+    let poor = false
 
     intro = new Timeline(ASK)
     // Знак Императора уходит в ракету: десять уровней — её топливо.
-    intro.go(body, [[0, { y: Y(H * 0.26), s: 0.72 }], [420, {}], [900, { y: Y(ship.badge), s: 0.12 }, 'in']])
-    intro.go($('.rs-prev'), [[0, { o: 1 }], [880, { o: 1 }], [900, { o: 0 }]])
+    intro.go(body, [[0, { y: Y(H * 0.26), s: 0.72 }], [380, {}], [760, { y: Y(ship.nose + 10), s: 0.03 }, 'in']])
+    intro.go($('.rs-prev'), [[0, { o: 1 }], [740, { o: 1 }], [760, { o: 0 }]])
     intro.go(root.querySelector('.rs-ask'), [[820, { o: 0, y: 14 }], [1300, { o: 1, y: 0 }, 'out']])
     // Не ноль: совсем прозрачное браузер не рисует, и весь итог лёг бы на первые кадры полёта.
     for (const e of root.querySelectorAll('.rs-in, .rs-num, .rs-face, .rs-glow, .rs-plate')) intro.go(e, [[0, { o: 0.004 }]])
@@ -219,14 +244,24 @@ export function startScene({ rank, root, name, onReady, onPlay, onSettled, onDon
       }
       intro!.go(e, keys)
     })
-    intro.at(900, () => hapticTap('light'))
+    intro.at(760, () => hapticTap('light'))
     intro.play()
-    raf = requestAnimationFrame(paint)
+    loop(
+      stage,
+      () => {
+        hold += ((held ? 1 : 0) - hold) * 0.2
+        if (intro) asked = intro.time
+        ship.frame(asked, t ? t.time : null, t ? 0 : hold)
+      },
+      () => (poor ||= !t),
+    )
     veil(420)
     onReady()
     // Облака и Луна — пока человек читает приглашение.
+    busy = true
     await ship.rest()
     if (gone) return
+    raf2(() => (busy = false))
 
     const toss = () => {
       if (t || gone) return
@@ -238,9 +273,10 @@ export function startScene({ rank, root, name, onReady, onPlay, onSettled, onDon
       // Холст гаснет, когда Луна уже стоит знаком: под ним — небо итога.
       t.go(el, [[TOUCH + 260, { o: 1 }], [TOUCH + 1050, { o: 0 }, 'soft']])
       t.go(sky, [[TOUCH, { o: 0.42 }]])
-      t.go($('.rs-face'), [[TOUCH - 110, { o: 0 }], [TOUCH - 10, { o: 1 }]])
+      // Знак сменяет нарисованную Луну, когда ракета уже ушла с диска.
+      t.go($('.rs-face'), [[TOUCH + 330, { o: 0 }], [TOUCH + 390, { o: 1 }]])
       t.go($('.rs-glow'), [[TOUCH - 900, { o: 0, s: 0.7 }], [TOUCH - 100, { o: 1, s: 1 }, 'soft']])
-      finale(t, TOUCH, [[0, { y, s: big }]])
+      finale(t, TOUCH, [[0, { y: Y(mid), s: big }]])
       t.at(200, () => hapticTap('light'))
       t.at(LIFT, () => hapticTap('heavy'))
       t.at(3160, () => hapticTap('soft'))
@@ -268,102 +304,45 @@ export function startScene({ rank, root, name, onReady, onPlay, onSettled, onDon
     idle = window.setTimeout(auto, Math.max(0, ASK - (intro?.time ?? 0)))
   }
 
-  /* ---------- Солнце: затмение ---------- */
+  /* ---------- Солнце, Созвездие, Галактика ---------- */
 
-  const sun = async () => {
-    const s = Math.min(1.55, (W * 0.66) / S)
-    const c = (S * 0.93) / 0.38
-    const o = (S - c) / 2
-    const crown = L(body, c, c, o, o, art.corona, 'opacity:0', 1.5)
-    body.prepend(crown)
-    await breath()
-    const disc = L(body, S * 0.93, S * 0.93, S * 0.035, S * 0.035, null, 'border-radius:50%;background:radial-gradient(circle at 36% 38%,#33203A 0 56%,#1E1226 56.6%);opacity:0')
-    const f = S * 1.9
-    const spark = L(body, f, f, S * 0.82 - f / 2, S * 0.165 - f / 2, art.flare, 'opacity:0', 1.5)
-    // Первый луч разрастается в сплошной свет, а тот собирается в диск нового солнца.
-    const light = L(world, 600, 600, W / 2 - 300, H * 0.37 - 300, null, 'border-radius:50%;background:#FFD56E;opacity:0')
-    const cover = Math.hypot(W / 2, H * 0.63) / 296
+  const journey = async (make: (p: Plan) => Promise<World>) => {
+    // Пока мир рисуется, прежний знак покачивается на прежнем небе.
+    const start = H * 0.3
+    const small = 0.78
+    const wait = (intro = new Timeline(60000))
+    const sway: Key[] = [[0, { y: Y(start), s: 0.5, o: 0 }], [320, { s: small, o: 1 }, 'out']]
+    for (let i = 0; i < 20; i++) sway.push([320 + (i + 1) * 900, { y: Y(start) + (i % 2 ? 0 : 7) }, 'soft'])
+    wait.go(body, sway)
+    for (const e of root.querySelectorAll('.rs-in, .rs-num, .rs-face, .rs-glow, .rs-plate')) wait.go(e, [[0, { o: 0.004 }]])
+    wait.go($('.rs-prev'), [[0, { o: 1 }]])
+    wait.play()
+    onPlay()
+    onHide()
+    veil(320)
+
+    const stage = await open()
+    if (!stage) return
+    const el = stage.canvas
+    const w = await make({ turn, g: stage, W, H, name, from: { x: W / 2, y: start, k: (S * small) / 48 }, to: { x: W / 2, y: mid, k: (S * big) / 48 }, breath })
     if (gone) return
-    const y = Y(H * 0.37)
-    const t = (tl = new Timeline(2350 + FINALE))
-    t.go($('.rs-prev'), [[0, { o: 1 }], [1000, { o: 1 }], [1001, { o: 0 }]])
-    t.go(disc, [[300, { o: 0 }], [950, { o: 1 }, 'soft'], [1650, {}], [2200, { x: -S * 0.7, y: S * 0.7, s: 0.02 }, 'io'], [2201, { o: 0 }]])
-    t.go(crown, [[450, { o: 0, s: 0.72, r: -8 }], [1250, { o: 1, s: 1, r: 0 }, 'soft'], [1880, { s: 1.04, r: 4 }], [2100, { s: 0.4, r: 20 }, 'io'], [2101, { o: 0 }]])
-    t.go(old, [[1900, { o: 1 }], [1901, { o: 0 }]])
-    t.go(sky, [[0, { o: 0.9 }], [1650, { o: 0.9 }], [2050, { o: 0.15 }], [3400, { o: 0.42 }]])
-    t.go(spark, [[1500, { o: 0, s: 0.2 }], [1700, { o: 1, s: 1 }, 'in'], [1880, { s: 1.35 }], [2020, { s: 0.05 }, 'in'], [2021, { o: 0 }]])
-    t.go(light, [[1649, { o: 0, x: S * s * 0.32, y: -S * s * 0.335, s: 0.02 }], [1650, { o: 1 }], [1900, { x: 0, y: 0, s: cover }, 'in'], [1950, {}], [2340, { s: (S * 1.25) / 3 / 300 }, 'io'], [2350, { o: 0 }]])
-    t.go($('.rs-face'), [[1900, { o: 0, r: -70, s: 0.9 }], [1901, { o: 1 }], [2800, { r: 0, s: 1 }, 'out']])
-    t.go($('.rs-glow'), [[1700, { o: 0, s: 0.6 }], [2500, { o: 1, s: 1 }, 'soft']])
-    finale(t, 2350, [[0, { y, s: 1 }], [950, { s }, 'io'], [1650, { s: s * 1.03 }], [2300, { s: 1.25 }, 'io']])
-    t.at(900, () => hapticTap('soft'))
-    t.at(1680, () => hapticTap('medium'))
-    veil(360)
-    t.play()
-  }
-
-  /* ---------- Созвездие «Кошель» ---------- */
-
-  const constellation = async () => {
-    const k = Math.min(W * 0.92, H * 0.52) / 200
-    const fig = L(world, 200 * k, 200 * k, (W - 200 * k) / 2, H * 0.38 - 100 * k, null)
-    const lines = art.PURSE.map((p, i) => {
-      const q = i === art.PURSE.length - 1 ? art.PURSE[0] : art.PURSE[i + 1]
-      return bar(fig, p, q, k)
-    })
-    lines.push(bar(fig, art.PURSE[art.NECK[0]], art.PURSE[art.NECK[1]], k))
-    const n = 46
-    const nodes = art.PURSE.map(([x, y], i) => L(fig, n, n, x * k - n / 2, y * k - n / 2, art.node, `opacity:0;scale:${i % 3 ? 0.8 : 1.1}`))
-    if (gone) return
-    const at0 = 900
-    const step = 105
-    const t = (tl = new Timeline(2950 + FINALE))
-    const [px, py] = art.PURSE[0]
-    const y = Y(H * 0.38)
-    t.go($('.rs-prev'), [[0, { x: 0, y: 0, s: 1, o: 1 }], [120, {}], [at0, { x: ((px - 100) * k) / 1.2, y: ((py - 100) * k) / 1.2, s: 0.05 }, 'io'], [at0 + 60, { o: 0 }]])
-    t.go(old, [[150, { o: 1 }], [1100, { o: 0 }]])
-    t.go(sky, [[0, { o: 0.1, s: 1.5 }], [at0 + 200, { o: 0.9, s: 1.02 }, 'soft'], [2600, { s: 1 }], [4000, { o: 0.42 }]])
-    lines.forEach((el, i) => {
-      const a = at0 + 60 + i * step
-      t.go(el, [[a, { tf: el.dataset.tf + ' scaleX(0)' }], [a + 170, { tf: el.dataset.tf + ' scaleX(1)' }, 'soft']])
-      if (i < 11) t.at(a, hapticSelect)
-    })
-    nodes.forEach((el, i) => {
-      const a = at0 - 60 + i * step
-      t.go(el, [[a, { o: 0, s: 0.2 }], [a + 90, { o: 1, s: 1.5 }, 'soft'], [a + 330, { s: 0.9 }, 'soft'], [2420, {}], [2540, { s: 1.35 }, 'soft'], [2700, { s: 0.9 }, 'soft']])
-    })
-    // Фигура стягивается в сапфир.
-    t.go(fig, [[0, { s: 1 }], [2560, {}], [2900, { s: (S * 0.6) / (110 * k), o: 1 }, 'in'], [2990, { o: 0 }]])
-    t.go($('.rs-face'), [[2800, { o: 0, s: 0.4 }], [2900, { o: 1 }], [3000, { s: 1.08 }, 'soft'], [3120, { s: 1 }, 'soft']])
-    t.go($('.rs-glow'), [[2800, { o: 0, s: 0.4 }], [3200, { o: 1, s: 1 }, 'out']])
-    finale(t, 2950, [[0, { y, s: 1.2 }]])
-    veil(360)
-    t.play()
-  }
-
-  /* ---------- Галактика ---------- */
-
-  const galaxy = async () => {
-    const d = Math.min(W * 1.75, H * 1.1)
-    const tilt = L(world, d, d, (W - d) / 2, H * 0.38 - d / 2, null, 'transform:rotate(-20deg) scaleY(.42)')
-    const disc = L(tilt, d, d, 0, 0, art.spiral, 'opacity:0')
-    await breath()
-    const light = L(world, 300, 300, W / 2 - 150, H * 0.38 - 150, null, 'border-radius:50%;background:#FFF3D3;opacity:0')
-    if (gone) return
-    const y = Y(H * 0.38)
-    const t = (tl = new Timeline(2800 + FINALE))
-    // Прежний сапфир — одна из искр этой галактики.
-    t.go($('.rs-prev'), [[0, { x: 0, y: 0, s: 1, o: 1 }], [100, {}], [1050, { x: W * 0.21, y: -H * 0.045, s: 0.02 }, 'io'], [1100, { o: 0 }]])
-    t.go(old, [[150, { o: 1 }], [1200, { o: 0 }]])
-    t.go(sky, [[0, { o: 0.9, s: 1.6 }], [1900, { s: 1 }, 'out'], [2800, { o: 0.9 }], [3900, { o: 0.42 }]])
-    t.go(disc, [[250, { o: 0, s: 3.2, r: -40 }], [900, { o: 1, s: 1.5, r: 20 }, 'soft'], [1850, { s: 1, r: 75 }, 'soft'], [2700, { s: 0.2, r: 330, o: 1 }, 'in'], [2780, { o: 0 }]])
-    t.go(light, [[2449, { o: 0, s: 0.05 }], [2450, { o: 1 }], [2720, { s: Math.min(W, H) / 330 }, 'in'], [2800, {}], [3100, { s: 0.3 }, 'io'], [3101, { o: 0 }]])
-    t.go($('.rs-face'), [[2540, { o: 0, s: 0.1 }], [2600, { o: 1 }], [2780, { s: 1.12 }, 'soft'], [2920, { s: 1 }, 'soft']])
-    t.go($('.rs-glow'), [[2600, { o: 0, s: 0.4 }], [3000, { o: 1, s: 1 }, 'out']])
-    finale(t, 2800, [[0, { y, s: 1.2 }]])
-    t.at(1000, () => hapticTap('soft'))
-    t.at(2660, () => hapticTap('medium'))
-    veil(360)
+    const at = w.touch
+    const t = (tl = new Timeline(at + FINALE))
+    world.append(el)
+    const now = new DOMMatrixReadOnly(getComputedStyle(body).transform)
+    // Прежний знак дорисован и в холсте: сперва встаёт на место, потом передаёт ему роль.
+    finale(t, at, [[0, { y: now.m42, s: now.a }], [180, { y: Y(start), s: small }, 'soft'], [HAND + 60, {}], [HAND + 61, { y: Y(mid), s: big }]])
+    t.go(el, [[0, { o: 0 }], [180, { o: 1 }], [at + 260, {}], [at + 1050, { o: 0 }, 'soft']])
+    t.go($('.rs-prev'), [[0, { o: 1 }], [HAND, {}], [HAND + 50, { o: 0 }]])
+    t.go(sky, [[at, { o: 0.42 }]])
+    t.go(old, [[200, { o: 1 }], [201, { o: 0 }]])
+    t.go($('.rs-face'), [[at - 90, { o: 0 }], [at - 10, { o: 1 }]])
+    t.go($('.rs-glow'), [[at - 500, { o: 0, s: 0.7 }], [at - 40, { o: 1, s: 1 }, 'soft']])
+    for (const [ms, kind] of w.taps) t.at(ms, () => hapticTap(kind))
+    wait.stop()
+    intro = null
+    w.frame(0)
+    loop(stage, () => w.frame(t.time))
     t.play()
   }
 
@@ -380,9 +359,12 @@ export function startScene({ rank, root, name, onReady, onPlay, onSettled, onDon
         if ((intro?.time ?? 0) < 1150) intro?.seek(1200)
         api.toss()
       }
+      root.dataset.skipped = ''
       if (!tl || tl.time >= skipAt) return
+      // До числа рукой подать — просто перематываем: чёрная склейка была бы заметнее.
+      const near = skipAt - tl.time < 700
       tl.seek(skipAt)
-      veil(320)
+      if (!near) veil(320)
     },
     destroy: () => {
       gone = true
@@ -401,22 +383,18 @@ export function startScene({ rank, root, name, onReady, onPlay, onSettled, onDon
     tl?.hold(off)
   }
   document.addEventListener('visibilitychange', onHide)
-  void { moon, sun, stars: constellation, galaxy }[rank]()
+  if (rank === 'moon') void moon()
+  else
+    void journey(async (p) => {
+      const { build } = await (rank === 'sun' ? import('./sunrise') : rank === 'stars' ? import('./constellation') : import('./voyage'))
+      return build(p)
+    })
   return api
 }
 
-/** Столько приглашение ждёт палец, дальше монета летит сама. */
+/** Столько приглашение ждёт палец, дальше ракета летит сама. */
 const ASK = 8000
 /** От удара числа до конца: знак сел, табличка встала, кнопки на месте. */
 const FINALE = 1850
-
-/** Нить созвездия между двумя звёздами: растёт от первой ко второй. */
-function bar(fig: Element, [x0, y0]: art.Point, [x1, y1]: art.Point, k: number): HTMLElement {
-  const dx = (x1 - x0) * k
-  const dy = (y1 - y0) * k
-  const len = Math.hypot(dx, dy)
-  const el = layer(fig, len, 2, x0 * k, y0 * k - 1, null, 'transform-origin:0 50%;background:#8FBDFF;opacity:.8')
-  el.dataset.tf = `rotate(${Math.atan2(dy, dx).toFixed(4)}rad)`
-  el.style.transform = el.dataset.tf
-  return el
-}
+/** Прежний знак сменяется нарисованным в холсте. */
+const HAND = 220

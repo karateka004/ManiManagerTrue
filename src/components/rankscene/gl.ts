@@ -1,6 +1,6 @@
 /**
- * Маленький движок сцены Луны (flight.ts): один холст WebGL2 на весь экран, спрайты
- * по порядку. Рисунки приходят готовыми холстами (flightArt.ts) и загружаются один раз,
+ * Маленький движок сцен рангов (flight, sunrise, constellation, voyage): один холст WebGL2
+ * на весь экран, спрайты по порядку. Рисунки приходят готовыми холстами (flightArt.ts) и загружаются один раз,
  * до старта, поэтому посреди полёта растрировать нечего. Облака, дым и море — карты
  * тона: цвет, зерно на границах теней и отсвет пламени считает шейдер.
  * Координаты — CSS-пиксели, y вниз; угол — радианы по часовой.
@@ -21,9 +21,9 @@ uniform sampler2D uTex; uniform sampler2D uNoise; uniform float uA; uniform floa
 `
 /** Спрайт: готовый рисунок (uMode 0) или карта тона в палитре (1). */
 const SPRITE = `${HEAD}
-uniform float uMode; uniform vec3 uTint; uniform vec3 uPal[4]; uniform vec2 uGrain; uniform vec4 uGlow; uniform vec3 uGlowC; uniform float uLift;
+uniform float uMode; uniform vec3 uTint; uniform vec3 uPal[4]; uniform vec2 uGrain; uniform vec4 uGlow; uniform vec3 uGlowC; uniform float uLift; uniform float uWave;
 void main(){
-  vec4 c = texture(uTex, vUv);
+  vec4 c = texture(uTex, vUv + vec2(uWave * (sin(vPx.y * .55 + uT * 2.6) + .6 * sin(vPx.y * .23 - uT * 1.7)), 0.));
   if (c.a < .004) discard;
   vec2 d = (vPx - uGlow.xy) / uGlow.z;
   float g = uGlow.w * exp(-dot(d, d));
@@ -55,12 +55,12 @@ void main(){
  * профиль, поэтому рисунок едет вокруг оси, а свет стоит на месте.
  */
 const HULL = `${HEAD}
-uniform float uRoll; uniform vec2 uCut; uniform float uAsp; uniform float uFire; uniform vec3 uRim; uniform vec2 uGrain;
+uniform float uRoll; uniform vec2 uCut; uniform float uAsp; uniform float uFire; uniform vec3 uRim; uniform vec3 uTint; uniform vec2 uGrain;
 float prof(float v){ return .118 * (v < .36 ? pow(sin(clamp(v,0.,.36)/.36*1.5708), .74) : v < .72 ? 1. : mix(1., .76, smoothstep(.72, 1., v))); }
 void main(){
   float v = vUv.y, x = (vUv.x - .5) * uAsp;
-  float r = prof(v), w = max(fwidth(x), 1e-5);
-  float a = clamp((r - abs(x)) / w + .5, 0., 1.) * step(uCut.x, v) * step(v, uCut.y);
+  float r = prof(v), f = r - abs(x), e = max(fwidth(v), 1e-5);
+  float a = clamp(f / max(length(vec2(dFdx(f), dFdy(f))), 1e-5) + .5, 0., 1.) * clamp((v - uCut.x) / e + .5, 0., 1.) * clamp((uCut.y - v) / e + .5, 0., 1.);
   if (a < .004) discard;
   float s = clamp(x / max(r, 1e-4), -1., 1.), th = asin(s);
   vec3 c = texture(uTex, vec2((th + uRoll) / 6.28318, v)).rgb;
@@ -70,6 +70,7 @@ void main(){
   c = mix(c, c * vec3(.80, .66, .78), 1. - step(.50, L + n * .20));
   c = mix(c, c * vec3(.66, .56, .74), 1. - step(-.02, L + n * .20));
   c = mix(c, vec3(1., .985, .95), .62 * step(.955, L + n * .035) * step(s, -.3));
+  c *= uTint;
   c = mix(c, uRim, .85 * step(.885 + n * .03, s) * step(.03, v));
   c = mix(c, vec3(1., .62, .32), uFire * smoothstep(.70, 1.02, v + n * .06) * .55);
   o = vec4(c, 1.) * a * uA;
@@ -97,10 +98,73 @@ void main(){
   o = c * uA;
 }`
 
+/** Шар: развёртка (uTex) навёрнута на сферу, свет ступенями с зерном; uBand — тень кольца. */
+const GLOBE = `${HEAD}
+uniform vec3 uRoll; uniform vec3 uSun; uniform vec3 uShade; uniform vec4 uRim; uniform vec2 uGrain; uniform float uBand;
+void main(){
+  vec2 p = (vUv - .5) * 2.;
+  float r = length(p), a = clamp((1. - r) / max(fwidth(r), 1e-4) + .5, 0., 1.);
+  if (a < .004) discard;
+  float z = sqrt(max(0., 1. - r * r));
+  vec2 q = vec2(p.x * uRoll.y - p.y * uRoll.z, p.x * uRoll.z + p.y * uRoll.y);
+  vec3 c = texture(uTex, vec2((atan(q.x, z) + uRoll.x) / 6.28318, asin(clamp(q.y, -1., 1.)) / 3.14159 + .5)).rgb;
+  float n = texture(uNoise, vUv * uGrain).r - .5;
+  float L = dot(vec3(p, z), uSun) + n * .17;
+  c = mix(c, c * uShade, 1. - step(.34, L));
+  c = mix(c, c * uShade, 1. - step(.02, L));
+  float y = q.y - .17 + .34 * (1. - z);
+  c = mix(c, c * uShade, uBand * step(abs(y), .085 + n * .03));
+  c = mix(c, uRim.rgb, uRim.a * step(.915 + n * .04, r) * step(.05, dot(p, uSun.xy) + n * .2));
+  o = vec4(c, 1.) * a * uA;
+}`
+/**
+ * Солнце: диск с живой зернистой поверхностью и языки в три тона по краю; uRay 0…1 собирает
+ * языки в двенадцать лучей знака. Поле — 3,4 радиуса диска.
+ */
+const SUN = `${HEAD}
+uniform vec3 uPal[4]; uniform vec4 uK; uniform vec2 uGrain;
+float nz(vec2 p){ return texture(uNoise, p / 128.).r; }
+float fbm(vec2 p){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); i += .5;
+  return mix(mix(nz(i), nz(i + vec2(1., 0.)), f.x), mix(nz(i + vec2(0., 1.)), nz(i + vec2(1., 1.)), f.x), f.y); }
+float edge(float e){ return clamp(e / max(fwidth(e), 1e-4) + .5, 0., 1.); }
+void main(){
+  vec2 p = (vUv - .5) * 3.4;
+  float r = length(p), an = atan(p.x, -p.y) + uK.w;
+  float k = 12. * an / 6.28318, tri = 1. - abs(fract(k + .5) - .5) * 2.;
+  // Прямые бока луча: вершина — 23,6, основание — 15,5 из 48 под ±13°, как у знака.
+  float th = (1. - tri) * .2618, ray = th > .227 ? .95 : .5603 / (.380 * cos(th) + .925 * sin(th));
+  float t = uT;
+  vec4 c = vec4(0.);
+  for (int i = 0; i < 3; i++) {
+    float fi = float(i);
+    vec2 d = vec2(cos(an), sin(an)) * (3.4 + fi * 1.7);
+    float f = fbm(d + vec2(fi * 17., -t * (.9 + fi * .3))) * .62 + fbm(d * 2.3 + vec2(t * 1.3, fi * 9.)) * .38;
+    float R = 1. + uK.x * (.62 - fi * .19) * pow(f, 1.6);
+    R = mix(R, i == 0 ? ray : .96, uK.y);
+    vec3 col = i == 0 ? mix(uPal[0], uPal[1], uK.y) : i == 1 ? uPal[1] : mix(uPal[1], uPal[2], .55);
+    c = mix(c, vec4(col, 1.), edge(R - r));
+  }
+  float n = texture(uNoise, vUv * uGrain).r - .5;
+  vec2 g = p * 7.; g += vec2(fbm(p * 4. + t * .35), fbm(p * 4. + 40. - t * .3)) * 2.4;
+  float s = fbm(g) * .6 + fbm(g * 2.1 + 9.) * .4 + n * .1;
+  vec3 b = uPal[2];
+  b = mix(b, uPal[3], uK.z * step(.6, s) * .8);
+  b = mix(b, mix(uPal[1], uPal[2], .55), uK.z * (1. - step(.36, s)) * .75);
+  // Серп тени — как у знака.
+  b = mix(b, mix(uPal[1], uPal[2], .42), uK.y * step(1.219, length(p - vec2(-.75, -.402))));
+  // К краю диска темнее, как у настоящего.
+  b = mix(b, mix(uPal[1], uPal[2], .3), uK.z * step(.88 + n * .1, r) * .8);
+  c = mix(c, vec4(b, 1.), edge(1. - r));
+  if (c.a < .004) discard;
+  o = c * uA;
+}`
+
 export type Rgb = [number, number, number]
 export const hex = (s: string): Rgb => [1, 3, 5].map((i) => parseInt(s.slice(i, i + 2), 16) / 255) as Rgb
 export const pal = (...s: string[]) => s.map(hex)
 export const mixPal = (a: Rgb[], b: Rgb[], k: number) => a.map((c, i) => c.map((v, j) => v + (b[i][j] - v) * k) as Rgb)
+
+const FRAG = { sprite: SPRITE, sky: SKY, hull: HULL, flame: FLAME, globe: GLOBE, sun: SUN }
 
 export interface Tex {
   t: WebGLTexture
@@ -116,12 +180,14 @@ export interface Look {
   tint?: Rgb
   pal?: Rgb[]
   lift?: number
+  /** Рябь отражения: сдвиг в долях ширины. */
+  wave?: number
 }
 type Prog = { p: WebGLProgram; u: Record<string, WebGLUniformLocation | null> }
 
 export class Stage {
   private gl: WebGL2RenderingContext
-  private progs: Record<'sprite' | 'sky' | 'hull' | 'flame', Prog>
+  private progs: Partial<Record<keyof typeof FRAG, Prog>> = {}
   private noise: WebGLTexture
   private now: Prog | null = null
   private k = 1
@@ -133,7 +199,8 @@ export class Stage {
   private constructor(gl: WebGL2RenderingContext, readonly W: number, readonly H: number) {
     this.gl = gl
     this.size(Math.min(window.devicePixelRatio || 1, 2.5, Math.sqrt(2.2e6 / (W * H))))
-    this.progs = { sprite: this.prog(SPRITE), sky: this.prog(SKY), hull: this.prog(HULL), flame: this.prog(FLAME) }
+    // Небо и спрайты нужны всем; остальное соберёт первый показ — сцена делает его до старта.
+    for (const k of ['sky', 'sprite'] as const) this.progs[k] = this.prog(FRAG[k])
     gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
     gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW)
     gl.enableVertexAttribArray(0)
@@ -224,9 +291,9 @@ export class Stage {
     return { t, w, h }
   }
 
-  private use(name: keyof Stage['progs'], x: number, y: number, w: number, h: number, l: Look) {
+  private use(name: keyof typeof FRAG, x: number, y: number, w: number, h: number, l: Look) {
     const gl = this.gl
-    const g = this.progs[name]
+    const g = (this.progs[name] ??= this.prog(FRAG[name]))
     if (this.now !== g) {
       this.now = g
       gl.useProgram(g.p)
@@ -270,9 +337,10 @@ export class Stage {
     gl.uniform4fv(u.uGlow, this.glow)
     gl.uniform3fv(u.uGlowC, this.glowC)
     gl.uniform1f(u.uLift, l.lift ?? 0)
+    gl.uniform1f(u.uWave, l.wave ?? 0)
     this.go()
   }
-  hull(t: Tex, x: number, y: number, len: number, o: { roll: number; cut: [number, number]; fire: number; rim: Rgb; r?: number; py: number; a?: number }) {
+  hull(t: Tex, x: number, y: number, len: number, o: { roll: number; cut: [number, number]; fire: number; rim: Rgb; tint?: Rgb; r?: number; py: number; a?: number }) {
     const asp = 0.26
     const u = this.use('hull', x, y, len * asp, len, { px: 0.5, py: o.py, r: o.r, a: o.a })
     const gl = this.gl
@@ -282,6 +350,7 @@ export class Stage {
     gl.uniform1f(u.uAsp, asp)
     gl.uniform1f(u.uFire, o.fire)
     gl.uniform3fv(u.uRim, o.rim)
+    gl.uniform3fv(u.uTint, o.tint ?? [1, 1, 1])
     gl.uniform2f(u.uGrain, (len * asp) / 110, len / 110)
     this.go()
   }
@@ -289,6 +358,27 @@ export class Stage {
     if (pow <= 0.02) return
     const u = this.use('flame', x, y, w, h, { px: 0.5, py: 0, r, a, pal: p })
     this.gl.uniform1f(u.uPow, Math.min(1, pow))
+    this.go()
+  }
+  /** Шар радиуса `r`: поворот вокруг оси, наклон оси, откуда свет (y вниз, z — к зрителю). */
+  globe(t: Tex, x: number, y: number, r: number, o: { roll: number; tilt?: number; sun: Rgb; shade: Rgb; rim: Rgb; edge?: number; band?: number; a?: number }) {
+    const u = this.use('globe', x, y, r * 2, r * 2, { a: o.a })
+    const gl = this.gl
+    const n = Math.hypot(...o.sun) || 1
+    gl.bindTexture(gl.TEXTURE_2D, t.t)
+    gl.uniform3f(u.uRoll, o.roll, Math.cos(o.tilt ?? 0), Math.sin(o.tilt ?? 0))
+    gl.uniform3f(u.uSun, o.sun[0] / n, o.sun[1] / n, o.sun[2] / n)
+    gl.uniform3fv(u.uShade, o.shade)
+    gl.uniform4f(u.uRim, ...o.rim, o.edge ?? 0.8)
+    gl.uniform2f(u.uGrain, (r * 2) / 100, (r * 2) / 100)
+    gl.uniform1f(u.uBand, o.band ?? 0)
+    this.go()
+  }
+  /** Солнце радиуса `r`: высота языков, сборка в лучи знака, рисунок поверхности (0…1), поворот. */
+  sun(x: number, y: number, r: number, p: Rgb[], o: { fire: number; ray: number; skin: number; turn?: number; a?: number }) {
+    const u = this.use('sun', x, y, r * 3.4, r * 3.4, { pal: p, a: o.a })
+    this.gl.uniform4f(u.uK, o.fire, o.ray, o.skin, o.turn ?? 0)
+    this.gl.uniform2f(u.uGrain, (r * 3.4) / 100, (r * 3.4) / 100)
     this.go()
   }
   free() {

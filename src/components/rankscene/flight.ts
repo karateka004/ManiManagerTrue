@@ -5,37 +5,20 @@
  */
 import * as art from './art'
 import * as fa from './flightArt'
-import { hex, mixPal, pal, type Rgb, type Stage, type Tex } from './gl'
-
-const clamp = (v: number, a = 0, b = 1) => Math.max(a, Math.min(b, v))
-const lerp = (a: number, b: number, k: number) => a + (b - a) * k
-/** Доля пути от a до b, концы плавные. */
-const ss = (t: number, a: number, b: number) => {
-  const k = clamp((t - a) / (b - a))
-  return k * k * (3 - 2 * k)
-}
-const out3 = (k: number) => 1 - Math.pow(1 - clamp(k), 3)
+import { hex, mixPal, pal, type Stage, type Tex } from './gl'
+import { rocket as draw, shipArt, type Craft, type ShipTex } from './ship'
+import { clamp, lerp, load, out3, ss, travel, warm } from './world'
 
 /** Отрыв от стола, разделение ступеней, число на Луне. */
 export const LIFT = 950
 const SPLIT = 3720
 /** Вторая ступень вышла на орбиту, Луна встала на место. */
-const JOIN = 4820
-export const TOUCH = 6050
+const JOIN = 4720
+export const TOUCH = 6300
 
 /** Скорость камеры, экранов в секунду: её интеграл — высота. */
 const SPEED: [number, number][] = [[LIFT, 0], [1500, 0.5], [2200, 1.9], [2800, 3], [3400, 2.5], [4200, 0.9], [5200, 0.2], [TOUCH, 0]]
-function height(t: number): number {
-  let h = 0
-  for (let i = 1; i < SPEED.length; i++) {
-    const [a, u] = SPEED[i - 1]
-    const [b, v] = SPEED[i]
-    if (t <= a) break
-    const e = Math.min(t, b)
-    h += ((e - a) / 1000) * (u + (lerp(u, v, (e - a) / (b - a)) - u) / 2)
-  }
-  return h
-}
+const height = (t: number) => travel(SPEED, t)
 
 const DUSK = pal('#1d1445', '#4a2f78', '#a05f86', '#f0a878')
 const NIGHT = pal('#061620', '#0b2734', '#17505f', '#4f98a0')
@@ -62,7 +45,7 @@ export interface Flight {
   frame: (ask: number, t: number | null, hold: number) => void
 }
 
-export async function buildFlight(g: Stage, W: number, H: number, name: string, moonR: number, clear: number, breath: () => Promise<void>): Promise<Flight> {
+export async function buildFlight(g: Stage, W: number, H: number, name: string, moonR: number, clear: number, breath: () => Promise<void>, lean: () => number): Promise<Flight> {
   const cx = W / 2
   const deck = H * (H < 480 ? 0.93 : 0.83)
   // Нос — ниже приглашения: на низком экране и с крупным шрифтом ракета меньше.
@@ -71,25 +54,14 @@ export async function buildFlight(g: Stage, W: number, H: number, name: string, 
   const wide = Math.max(W, 390)
   const [mx, my] = [cx, H * 0.38]
 
-  const T = {} as Record<'far' | 'mid' | 'pad' | 'tower' | 'arm' | 'skin' | 'fin' | 'bell' | 'cat' | 'joy' | 'shut' | 'puff' | 'puff2' | 'c0' | 'c1' | 'c2' | 'bank' | 'r0' | 'r1' | 'r2' | 'stars' | 'moon' | 'lamp' | 'dot' | 'beam', Tex>
-  const load = async (...list: [keyof typeof T, number, number, art.Painter, { dpr?: number; wrap?: boolean; mip?: boolean }?][]) => {
-    for (const [k, w, h, p, o] of list) {
-      T[k] = g.tex(w, h, p, o)
-      await breath()
-    }
-  }
-  await load(
+  const T = {} as Record<ShipTex | 'far' | 'mid' | 'pad' | 'tower' | 'arm' | 'puff' | 'puff2' | 'c0' | 'c1' | 'c2' | 'bank' | 'r0' | 'r1' | 'r2' | 'stars' | 'moon' | 'lamp' | 'dot' | 'beam', Tex>
+  await load(g, T, breath, [
     ['far', W * 1.08, H * 0.46, art.roofs({ seed: 4, top: 62, jitter: 24, width: [17, 25], tones: ['#B87792', '#A26A8E', '#95608A', '#95608A'], lit: 0.22, win: 3.2 })],
     ['mid', W * 1.14, H * 0.42, art.roofs({ seed: 11, top: 74, jitter: 26, width: [34, 45], tones: ['#8A5C92', '#5F4078', '#7C3A58', '#D07068'], lit: 0.42, win: 6.5 })],
     ['pad', wide * 1.14, H - deck + 60 + H * 0.12, fa.pad],
     ['tower', L * 0.27, L * 1.19, fa.tower],
     ['arm', L * 0.2, L * 0.057, fa.arm, { dpr: 3 }],
-    ['skin', 512, 512, fa.skin(name), { dpr: 2, wrap: true, mip: true }],
-    ['fin', L * 0.2, L * 0.3, fa.fin, { mip: true, dpr: 3 }],
-    ['bell', L * 0.15, L * 0.096, fa.bell, { mip: true, dpr: 3 }],
-    ['cat', L * 0.19, L * 0.19, fa.pilot('open'), { mip: true, dpr: 4 }],
-    ['joy', L * 0.19, L * 0.19, fa.pilot('joy'), { mip: true, dpr: 4 }],
-    ['shut', L * 0.19, L * 0.19, fa.pilot('shut'), { mip: true, dpr: 4 }],
+    ...shipArt(L, name),
     ['puff', 150, 150, fa.wisp(3)],
     ['puff2', 150, 150, fa.wisp(8)],
     ['c0', 300, 170, fa.cumulus(1)],
@@ -98,30 +70,19 @@ export async function buildFlight(g: Stage, W: number, H: number, name: string, 
     ['dot', 24, 24, fa.disc],
     ['beam', W * 0.34, H * 0.8, fa.beam, { dpr: 1 }],
     ['moon', moonR * 2, moonR * 2, fa.moon, { dpr: 3, mip: true }],
-  )
-  /**
-   * Первый показ рисунка и шейдера видеокарта готовит сама — и встаёт на сотню миллисекунд. Показываем
-   * всё загруженное заранее, точкой в углу: следующий кадр её закрасит.
-   */
-  const warm = () => {
-    g.begin(0)
-    for (const t of Object.values(T)) {
-      g.sprite(t, 1, 1, 2, 2, { a: 0.01 })
-      g.sprite(t, 1, 1, 2, 2, { a: 0.01, pal: SMOKE })
-    }
-    g.flame(1, 1, 2, 2, FIRE, 0.5, 0, 0.01)
-  }
-  warm()
+  ])
+  const ready = () => warm(g, T, () => g.flame(1, 1, 2, 2, FIRE, 0.5, 0, 0.01))
+  ready()
   const rest = async () => {
-    await load(
+    await load(g, T, breath, [
       ['c1', 330, 180, fa.cumulus(4)],
       ['c2', 280, 190, fa.cumulus(7)],
       ['bank', wide * 1.1, H * 1.5, fa.bank, { dpr: 1.3 }],
       ['r0', wide * 1.1, 200, fa.ridge(3, 26)],
       ['r1', wide * 1.1, 240, fa.ridge(9, 44)],
       ['r2', wide * 1.15, H * 0.5, fa.ridge(14, 74), { dpr: 1.5 }],
-    )
-    warm()
+    ])
+    ready()
   }
 
   // Клубы у стола: вырываются разом и потом расползаются.
@@ -130,7 +91,7 @@ export async function buildFlight(g: Stage, W: number, H: number, name: string, 
     const side = i % 2 ? 1 : -1
     return { at: 150 + Math.pow(r(), 1.4) * 900, dx: side * (0.05 + Math.pow(r(), 0.8) * 0.62) * wide, up: Math.pow(r(), 1.6) * H * 0.13, s: (0.2 + r() * 0.26) * wide, spin: (r() - 0.5) * 1.6, front: r() > 0.42, two: r() > 0.5 }
   })
-  const trail = Array.from({ length: 120 }, (_, i) => ({ at: LIFT + 40 + i * 22, dx: (r() - 0.5) * 2, s: 0.7 + r() * 0.8, spin: (r() - 0.5) * 3, two: r() > 0.5 }))
+  const trail = Array.from({ length: 170 }, (_, i) => ({ at: LIFT + 40 + i * 15, dx: (r() - 0.5) * 2, s: 0.7 + r() * 0.8, spin: (r() - 0.5) * 3, two: r() > 0.5 }))
   const burst = Array.from({ length: 26 }, (_, i) => ({ a: -Math.PI * (0.04 + (0.92 * (i + r() * 0.8)) / 26), v: 0.55 + r() * 0.6, s: 0.09 + r() * 0.13, spin: (r() - 0.5) * 3, two: r() > 0.5, wait: r() * 0.16 }))
   /** Лунная пыль от удара числа. */
   const dust = Array.from({ length: 34 }, (_, i) => ({ a: ((i + r() * 0.8) / 34) * Math.PI * 2, v: 0.35 + r() * 0.9, s: 0.05 + r() * 0.12, spin: (r() - 0.5) * 4, two: r() > 0.5 }))
@@ -153,69 +114,46 @@ export async function buildFlight(g: Stage, W: number, H: number, name: string, 
     const [ex, ey] = [Math.cos(a) * moonR * 1.62, Math.sin(a) * moonR * 0.62]
     return [mx + ex * Math.cos(TILT) - ey * Math.sin(TILT), my + ex * Math.sin(TILT) + ey * Math.cos(TILT)]
   }
-  /** Вторая ступень после разделения: дугой на орбиту, виток вокруг Луны и прочь. Точка — середина ступени. */
+  /**
+   * Вторая ступень после разделения: камера уходит вперёд, к Луне, потом ступень догоняет её дугой,
+   * делает виток и уходит по касательной. Точка — середина ступени.
+   */
   const l0 = len(SPLIT)
-  const from = [cx, foot(SPLIT) - l0 * 0.66]
-  const [jx, jy] = ring(0)
-  const [kx, ky] = ring(-0.02)
-  const kd = Math.hypot(kx - jx, ky - jy)
-  const lead = [jx - ((kx - jx) / kd) * H * 0.075, jy - ((ky - jy) / kd) * H * 0.075]
+  const GO = SPLIT + 430
+  const EXIT = TOUCH - 110
+  const IN = 1.1
+  const lag = (t: number): [number, number] => [cx, foot(SPLIT) - l0 * 0.66 + H * 0.13 * ss(t, SPLIT + 40, GO)]
+  const spin = (t: number) => ring(IN - ((Math.PI * 2 + IN) * (t - JOIN)) / (EXIT - JOIN))
+  const pace = (t: number) => {
+    const [a, b] = [spin(t - 5), spin(t + 5)]
+    return [(b[0] - a[0]) / 10, (b[1] - a[1]) / 10]
+  }
+  const [p0, p1, v1, pe, ve] = [lag(GO), ring(IN), pace(JOIN), spin(EXIT), pace(EXIT)]
+  const v0 = [0, -H * 0.00016]
   const orbit = (t: number): [x: number, y: number, len: number, depth: number] => {
+    const size = lerp(l0, L * 0.246, ss(t, SPLIT + 200, JOIN))
+    if (t < GO) return [...lag(t), size, 1]
     if (t < JOIN) {
-      // Кривая Безье: старт — вверх, финиш — по касательной к орбите.
-      const u = Math.pow(clamp((t - SPLIT - 160) / (JOIN - SPLIT - 160)), 1.5)
-      const v = 1 - u
-      const q = (p0: number, p1: number, p2: number, p3: number) => v * v * v * p0 + 3 * v * v * u * p1 + 3 * v * u * u * p2 + u * u * u * p3
-      return [q(from[0], from[0], lead[0], jx), q(from[1], from[1] - H * 0.13, lead[1], jy), lerp(l0, L * 0.21, ss(t, SPLIT + 160, JOIN - 60)), 1]
+      // Кривая Эрмита: на стыке с витком скорость не меняется.
+      const T0 = JOIN - GO
+      const k = (t - GO) / T0
+      const [k2, k3] = [k * k, k * k * k]
+      const q = (i: 0 | 1) => (2 * k3 - 3 * k2 + 1) * p0[i] + (k3 - 2 * k2 + k) * v0[i] * T0 + (3 * k2 - 2 * k3) * p1[i] + (k3 - k2) * v1[i] * T0
+      return [q(0), q(1), size, 1]
     }
-    const a = (-Math.PI * 1.5 * (t - JOIN)) / (TOUCH - 150 - JOIN)
-    const away = ss(t, TOUCH + 40, TOUCH + 760)
-    const [ox, oy] = ring(a)
-    return [ox + away * W * 0.5, oy - away * H * 0.34, L * (0.21 + 0.04 * Math.sin(a)) * (1 - away * 0.45), Math.sin(a) || -1]
+    if (t > EXIT) {
+      const d = (t - EXIT) * (1 + (t - EXIT) / 620)
+      return [pe[0] + ve[0] * d, pe[1] + ve[1] * d, L * 0.21 * (1 - 0.35 * ss(t, EXIT, EXIT + 900)), 1]
+    }
+    const a = IN - ((Math.PI * 2 + IN) * (t - JOIN)) / (EXIT - JOIN)
+    return [...spin(t), L * (0.21 + 0.04 * Math.sin(a)), Math.sin(a) || -1]
   }
 
-  /** Перья: четыре вокруг корпуса; ближние — поверх него. */
-  const fins = (x: number, y: number, l: number, turn: number, r0: number, near: boolean) => {
-    for (let i = 0; i < 4; i++) {
-      const a = turn + Math.PI / 4 + (i * Math.PI) / 2
-      const [s, c] = [Math.sin(a), Math.cos(a)]
-      if (c > 0 !== near) continue
-      const root = 0.092 * l * s
-      const w = 0.19 * l * s
-      const lit = clamp(0.72 + (s < 0 ? 0.28 : -0.12) + (near ? 0.05 : -0.24), 0.4, 1)
-      const [dx, dy] = [root, -0.235 * l]
-      const px = x + dx * Math.cos(r0) - dy * Math.sin(r0)
-      const py = y + dx * Math.sin(r0) + dy * Math.cos(r0)
-      g.sprite(T.fin, px, py, w, l * 0.29, { px: 0, py: 0, r: r0, tint: [lit, lit * (near ? 0.97 : 0.86), lit] })
-    }
-  }
+  const rocket = (x: number, y: number, l: number, o: Craft) => draw(g, T, x, y, l, o)
 
-  /** Ракета целиком или одна ступень; (x, y) — низ корпуса, `up` — рисовать ли верх. */
-  const rocket = (x: number, y: number, l: number, o: { turn: number; r?: number; low: boolean; up: boolean; heat: number; rim: Rgb; eyes: Tex; cut?: number }) => {
-    const r0 = o.r ?? 0
-    const at = (v: number, dx = 0): [number, number] => {
-      const dy = (v - 1) * l
-      return [x + dx * Math.cos(r0) - dy * Math.sin(r0), y + dx * Math.sin(r0) + dy * Math.cos(r0)]
-    }
-    if (o.low) {
-      fins(x, y, l, o.turn, r0, false)
-      const [bx, by] = at(0.985)
-      g.sprite(T.bell, bx, by, l * 0.155, l * 0.1, { py: 0, r: r0 })
-    } else {
-      const [bx, by] = at(0.66)
-      g.sprite(T.bell, bx, by, l * 0.13, l * 0.075, { py: 0, r: r0 })
-    }
-    g.hull(T.skin, x, y, l, { roll: o.turn, cut: [o.up ? 0 : 0.664, o.low ? 1 : 0.672], fire: o.heat, rim: o.rim, r: r0, py: 1 })
-    if (o.up) {
-      // Окно едет вместе с обшивкой и у края сжимается.
-      const c = Math.cos(o.turn)
-      if (c > 0.05) {
-        const [wx, wy] = at(0.345, Math.sin(-o.turn) * 0.112 * l)
-        g.sprite(o.eyes, wx, wy, l * 0.182 * c, l * 0.182, { r: r0, a: clamp(c * 6) })
-      }
-    }
-    if (o.low) fins(x, y, l, o.turn, r0, true)
-  }
+  /** Нос выходит из толщи облаков. */
+  let out = 2900
+  while (out < 3400 && H * 0.45 + (height(out) - height(2950)) * H - H * 0.75 + wide * 0.3 < foot(out) - len(out)) out += 10
 
   const frame: Flight['frame'] = (ask, flight, hold) => {
     const t = flight ?? 0
@@ -321,17 +259,17 @@ export async function buildFlight(g: Stage, W: number, H: number, name: string, 
     if (t > LIFT && t < SPLIT + 900)
       for (const p of trail) {
         const age = t - p.at
-        if (age <= 0 || age > 1500 || p.at > SPLIT - 120) continue
+        if (age <= 0 || age > 1300 || p.at > SPLIT - 120) continue
         // У стола клубы ложатся на крышу, не ниже.
         const y = Math.min(foot(p.at) + len(p.at) * 0.3, p.at < 1700 ? deck + 4 + height(p.at) * H : 1e4) + (height(t) - height(p.at)) * H
         if (y > H * 1.2) continue
         const k = out3(age / 700)
-        g.sprite(p.two ? T.puff2 : T.puff, cx + p.dx * L * (0.03 + 0.14 * k), y, L * p.s * (0.16 + 0.34 * k) * (1 - ss(age, 900, 1500)), undefined, { pal: high ? mixPal(SMOKE, CLOUD.lit, 0.5) : SMOKE, r: p.spin * k, lift: -0.08 })
+        g.sprite(p.two ? T.puff2 : T.puff, cx + p.dx * L * (0.03 + 0.14 * k), y, L * p.s * (0.16 + 0.34 * k), undefined, { a: 1 - ss(age, 650, 1300), pal: high ? mixPal(SMOKE, CLOUD.lit, 0.5) : SMOKE, r: p.spin * k, lift: -0.08 })
       }
 
     const rim = high ? hex('#9fe0e4') : hex('#ffb38a')
     const wink = ask % 3400 < 130
-    const eyes = t > LIFT || hold > 0.5 || (ask > 900 && ask < 1900) ? T.joy : wink ? T.shut : T.cat
+    const eyes = t > LIFT || hold > 0.5 || (ask > 900 && ask < 1900) ? 'joy' : wink ? 'shut' : 'cat'
 
     if (t < SPLIT) {
       if (f > 0) {
@@ -352,20 +290,22 @@ export async function buildFlight(g: Stage, W: number, H: number, name: string, 
 
       const [cy, R] = moonAt(t)
       const drawMoon = () => {
-        if (t < TOUCH + 20) g.sprite(T.moon, mx, cy, R * 2 * 0.987, undefined, { r: lerp(-0.5, 0, ss(t, 3900, 5600)) })
+        // Удар числа чуть сплющивает и знак, и Луну под ним.
+        const hit = t < TOUCH + 150 ? 1 : lerp(1, 0.95, ss(t, TOUCH + 150, TOUCH + 200) - ss(t, TOUCH + 200, TOUCH + 330))
+        if (t < TOUCH + 420) g.sprite(T.moon, mx, cy, R * 2 * 0.987 * hit, undefined, { r: lerp(-0.5, lean(), ss(t, 3900, 5600)) })
       }
       const [ox, oy, ol, depth] = orbit(t)
       const [px, py] = orbit(t - 24)
       const dir = Math.atan2(oy - py, ox - px) + Math.PI / 2
-      const turn = lerp(0, dir > Math.PI ? dir - Math.PI * 2 : dir, ss(t, SPLIT + 200, SPLIT + 420))
+      const turn = lerp(0, dir > Math.PI ? dir - Math.PI * 2 : dir, ss(t, GO, GO + 260))
       const tail = (near: boolean) => {
-        for (let i = 70; i > 0; i--) {
-          const b = t - 34 - i * 8
-          if (b < SPLIT + 420) continue
+        for (let i = 110; i > 0; i--) {
+          const b = t - 34 - i * 5
+          if (b < GO + 40) continue
           const [bx, by, bl, bd] = orbit(b)
           if (bd > 0 !== near) continue
-          const k = 1 - i / 70
-          g.sprite(T.dot, bx, by, bl * 0.1 * (0.15 + k * 0.85), undefined, { tint: [0.55 + 0.4 * k, 0.88 + 0.1 * k, 0.9 + 0.08 * k], a: k * 0.9 })
+          const k = 1 - i / 110
+          g.sprite(T.dot, bx, by, bl * 0.1 * (0.15 + k * 0.85), undefined, { tint: [0.55 + 0.4 * k, 0.88 + 0.1 * k, 0.9 + 0.08 * k], a: k * 0.6 })
         }
       }
       const ship = () => {
@@ -374,7 +314,7 @@ export async function buildFlight(g: Stage, W: number, H: number, name: string, 
         const [bx, by] = [ox - Math.sin(turn) * b, oy + Math.cos(turn) * b]
         const n = ol * 0.285
         g.flame(bx + Math.sin(turn) * n, by - Math.cos(turn) * n, ol * 0.13, ol * 0.44 * (0.92 + 0.1 * flick), ION, ion(t), turn)
-        rocket(bx, by, ol, { turn: roll(t), r: turn, low: false, up: true, heat: 0, rim, eyes: T.joy })
+        rocket(bx, by, ol, { turn: roll(t), r: turn, low: false, up: true, heat: 0, rim, eyes: 'joy' })
       }
       if (depth <= 0) {
         tail(false)
@@ -396,13 +336,13 @@ export async function buildFlight(g: Stage, W: number, H: number, name: string, 
       const y = H * 0.45 + (height(t) - height(2950)) * H
       g.glow[3] *= 0.62
       g.sprite(T.bank, cx, y, undefined, undefined, { pal: mixPal(CLOUD.high, CLOUD.night, ss(t, 2760, 3120)) })
-      const s0 = (t - 3090) / 1000
+      const s0 = (t - out - 40) / 1000
       if (s0 > 0 && s0 < 1.1)
         for (const p of burst) {
           const s = s0 - p.wait
           if (s <= 0) continue
-          const k = out3(s / 0.6)
-          g.sprite(p.two ? T.puff2 : T.puff, cx + Math.cos(p.a) * W * 0.6 * p.v * k, H * 0.52 + Math.sin(p.a) * H * 0.19 * p.v * k + s * s * H * 1.7, wide * p.s * (1.1 - 0.6 * k), undefined, { pal: CLOUD.lit, r: p.spin * k, a: 1 - ss(s, 0.55, 0.9) })
+          const k = out3(s / 0.5)
+          g.sprite(p.two ? T.puff2 : T.puff, cx + Math.cos(p.a) * W * 0.66 * p.v * k, foot(out) - len(out) + H * 0.13 + Math.sin(p.a) * H * 0.19 * p.v * k + s * s * H * 1.7, wide * p.s * (1.1 - 0.6 * k), undefined, { pal: CLOUD.lit, r: p.spin * k, a: 1 - ss(s, 0.55, 0.9) })
         }
     }
     // Число ударило в Луну: пыль кольцом.
