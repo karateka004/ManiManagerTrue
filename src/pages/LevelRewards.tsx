@@ -174,7 +174,8 @@ export function LevelRewardsScreen({ onBack }: { onBack: () => void }) {
           </section>
         )
       })}
-      <Roofs />
+      {/* Городок за краем экрана — последним; на Тропе он виден сразу. */}
+      {whole || !cur.index ? <Roofs /> : <div className="pth-back pth-town" />}
     </div>
   )
 }
