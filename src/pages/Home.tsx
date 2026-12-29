@@ -5,7 +5,6 @@ import { PeriodSwitcher } from '../components/PeriodSwitcher'
 import { CategoryList } from '../components/CategoryList'
 import { BudgetBlock, type PlanTab } from '../components/home/BudgetBlock'
 import { DueRecurring } from '../components/DueRecurring'
-import { MonthlyRecap } from '../components/MonthlyRecap'
 import { AccountSwitcher } from '../components/AccountSwitcher'
 import { Avatar } from '../components/Avatar'
 import {
@@ -28,6 +27,7 @@ import { HOME_NUDGE_MIN_RECORDS, homeNudgeDue } from '../lib/homeNudge'
 import { useNotifyFirst } from '../lib/notifyNudge'
 import { MASK } from '../lib/clarity'
 import { LaterLane } from '../lib/TabLane'
+import { daysIntoMonth } from '../lib/monthly'
 
 // Планирование — та же ленивая шторка, что в Профиле (общий чанк).
 const PlanningSheet = lazy(() =>
@@ -42,6 +42,7 @@ const ChannelNudge = lazy(() => import('../components/home/ChannelNudge'))
 const HomeScreenNudge = lazy(() => import('../components/home/HomeScreenNudge'))
 const NotifyNudge = lazy(() => import('../components/home/NotifyNudge'))
 const ReconcileSheet = lazy(() => import('../components/home/ReconcileSheet'))
+const MonthlyRecap = lazy(() => import('../components/MonthlyRecap'))
 
 interface Props {
   onOpenProfile: () => void
@@ -93,7 +94,7 @@ export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd,
       <NotifyNudgeGate />
       <HomeScreenNudgeGate />
       <ChannelNudgeGate />
-      <MonthlyRecap />
+      <RecapGate />
       {/* Не LaterLane: оплаченная строка с живой кнопкой осталась бы на экране,
           и второе касание записало бы платёж ещё раз. */}
       <DueRecurring />
@@ -253,6 +254,16 @@ function RemindNudgeGate() {
   )
 }
 
+/** Итоги прошлого месяца — первые десять дней нового: в двадцатых числах это уже не новость. */
+function RecapGate() {
+  if (daysIntoMonth(Date.now()) > 10) return null
+  return (
+    <Suspense fallback={null}>
+      <MonthlyRecap />
+    </Suspense>
+  )
+}
+
 function onboarded(): boolean {
   try {
     return localStorage.getItem(ONBOARDED_KEY) === '1'
@@ -284,9 +295,7 @@ function Header({
         <div className="min-w-0 flex-1">
           {/* Надстрочник — приветствие по времени суток с именем, а не слово
               «Дата» над датой: подпись должна что-то добавлять. */}
-          <div className="kicker truncate text-ink-subtle">
-            {showGoals ? t('home.cap_goal') : greeting(t)}
-          </div>
+          <div className="kicker truncate text-ink-subtle">{showGoals ? t('home.cap_goal') : <Greeting />}</div>
           {showGoals ? <GoalCarousel goals={goals} currency={currency} /> : <DateHeader />}
         </div>
         {/* Ассистент — обычная нейтральная кнопка рядом с поиском. Искорки и
@@ -313,19 +322,31 @@ function Header({
   )
 }
 
-/** «Добрый вечер, Свят» — по часу на устройстве; без имени — просто приветствие. */
-function greeting(t: (k: string) => string): string {
+/** «Добрый вечер, Свят» — по часу на устройстве; без имени и на экране уже 360 px (имя не влезает) — просто приветствие. */
+function Greeting() {
+  const t = useT()
   const h = new Date().getHours()
   const key = h < 5 ? 'home.greet_night' : h < 12 ? 'home.greet_morning' : h < 17 ? 'home.greet_day' : h < 23 ? 'home.greet_evening' : 'home.greet_night'
   const name = tg.user?.first_name?.trim()
-  return name ? `${t(key)}, ${name}` : t(key)
+  return (
+    <>
+      {t(key)}
+      {name && <span className="hidden min-[360px]:inline">, {name}</span>}
+    </>
+  )
 }
 
-/** Подзаголовок-дата: «Среда, 21 мая» (с большой буквы). */
+/** Подзаголовок-дата: «Среда, 21 мая» (с большой буквы); уже 360 px — «Ср, 21 мая». Не влезла — день с месяцем уходят вниз вместе. */
 function DateHeader() {
-  const raw = dayjs().format('dddd, D MMMM')
-  const title = raw.charAt(0).toUpperCase() + raw.slice(1)
-  return <div className="mt-0.5 truncate whitespace-nowrap text-base font-bold text-ink">{title}</div>
+  const now = dayjs()
+  const up = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
+  return (
+    <div className="mt-0.5 text-base font-bold leading-tight text-ink">
+      <span className="min-[360px]:hidden">{up(now.format('dd'))}, </span>
+      <span className="hidden min-[360px]:inline">{up(now.format('dddd'))}, </span>
+      <span className="whitespace-nowrap">{now.format('D MMMM')}</span>
+    </div>
+  )
 }
 
 /**
@@ -401,7 +422,7 @@ function GoalBody({ goal, currency, netByCur }: { goal: Goal; currency: Currency
           его, а показываем иконку: так чистыми становятся и уже созданные цели. */}
       <div className="flex min-w-0 items-center gap-1.5 text-base font-bold text-ink">
         <Target size={16} strokeWidth={2.2} className="shrink-0 text-brand-600 dark:text-brand-300" aria-hidden />
-        <span className="truncate" {...MASK}>{goal.title}</span>
+        <span className="line-clamp-2 min-w-0 break-words leading-tight" {...MASK}>{goal.title}</span>
       </div>
       <div className="mt-1.5 flex items-center gap-2">
         <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-surface-sunken">
@@ -410,7 +431,8 @@ function GoalBody({ goal, currency, netByCur }: { goal: Goal; currency: Currency
         <span className="shrink-0 text-[11px] font-semibold tabular text-ink-muted">{Math.round(pct)}%</span>
       </div>
       <div className="mt-0.5 text-[11px] tabular text-ink-subtle">
-        {formatMoney(saved, cur)} / {formatMoney(goal.target, cur)}
+        <span className="whitespace-nowrap">{formatMoney(saved, cur)} /</span>{' '}
+        <span className="whitespace-nowrap">{formatMoney(goal.target, cur)}</span>
       </div>
     </div>
   )

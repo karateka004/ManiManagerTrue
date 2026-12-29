@@ -62,15 +62,15 @@ export function DueRecurring() {
         <span className="caption text-ink-subtle">{t('due.title')}</span>
       </div>
       {rows.map((r) => (
-        <div key={r.id} className="flex items-center gap-3 py-2">
+        <div key={r.id} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-2">
           <span
             className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
             style={{ background: r.color + '28', color: r.color }}
           >
             <CategoryIcon id={r.icon} size={18} />
           </span>
-          <div className="min-w-0 flex-1">
-            <div className="truncate text-[14px] font-semibold text-ink">
+          <div className="min-w-min max-w-full flex-1">
+            <div className="line-clamp-2 break-words text-[14px] font-semibold leading-snug text-ink">
               {r.title || catName(r.categoryId, r.name)}
             </div>
             <div className="tabular text-[12px] text-ink-subtle">{formatMoney(r.amount, r.currency)}</div>
@@ -80,7 +80,7 @@ export function DueRecurring() {
               hapticTap()
               record(r)
             }}
-            className="shrink-0 rounded-full bg-brand-500 px-3.5 py-1.5 text-[12px] font-bold text-white active:scale-95"
+            className="press relative ml-auto shrink-0 rounded-full bg-brand-500 px-3 py-1.5 min-[360px]:px-3.5 text-[12px] font-bold text-white after:absolute after:-inset-2"
           >
             {t('due.record')}
           </button>

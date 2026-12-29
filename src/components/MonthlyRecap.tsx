@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react'
 import { X } from 'lucide-react'
 import { DeltaChip } from './ui/DeltaChip'
 import { useStore, selectMonthlySummary, selectAnalyticsCurrency } from '../store/transactions'
-import { daysIntoMonth, monthKey } from '../lib/monthly'
+import { monthKey } from '../lib/monthly'
 import { dayjs, formatMoney } from '../lib/format'
 import { Money } from './ui/Money'
 import { useCatName, useT } from '../lib/i18n'
@@ -13,8 +13,6 @@ import { StoryShare } from './StoryShare'
 
 /** Ключ последнего месяца, за который итоги уже посмотрели. */
 const SEEN_KEY = 'koshel:recap'
-/** Сколько дней нового месяца итоги ещё уместны. Позже это уже не новость. */
-const SHOW_DAYS = 10
 
 /**
  * Итоги прошедшего месяца — карточка на Главной в первые дни нового месяца.
@@ -22,11 +20,11 @@ const SHOW_DAYS = 10
  * Не модальное окно: раз в месяц перегораживать вход в приложение неуважительно,
  * а карточку человек видит сам и закрывает, когда прочитал. Закрытая не
  * возвращается — отметка о просмотре лежит рядом с флагом онбординга.
+ *
+ * Ленивый чанк: нужна десять дней в месяц, даты проверяет RecapGate в Home.tsx.
  */
-export function MonthlyRecap() {
-  // Итоги живут только в начале месяца: в двадцатых числах это уже история —
-  // тогда и считать их на каждую запись незачем.
-  const summary = useStore((s) => (daysIntoMonth(Date.now()) > SHOW_DAYS ? null : selectMonthlySummary(s)))
+export default function MonthlyRecap() {
+  const summary = useStore(selectMonthlySummary)
   const currency = useStore(selectAnalyticsCurrency)
   const t = useT()
   const catName = useCatName()
@@ -78,7 +76,7 @@ export function MonthlyRecap() {
           <button
             onClick={close}
             aria-label={t('common.close')}
-            className="flex h-7 w-7 items-center justify-center rounded-full bg-surface-sunken text-ink-subtle active:scale-95"
+            className="press-icon relative flex h-7 w-7 items-center justify-center rounded-full bg-surface-sunken text-ink-subtle after:absolute after:-inset-2"
           >
             <X size={15} strokeWidth={2.4} />
           </button>
@@ -124,9 +122,10 @@ function Row({
   value: string
 }) {
   return (
-    <div className="flex items-center gap-2 border-t border-hairline px-4 py-2.5 first:border-t-0">
+    // Имя с суммой не влезли рядом с подписью — уходят строкой ниже, а не режутся до «Жи…».
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-hairline px-4 py-2.5 first:border-t-0">
       <span className="shrink-0 text-[12px] text-ink-subtle">{label}</span>
-      <span className="min-w-0 flex flex-1 items-center justify-end gap-1.5">
+      <span className="ml-auto flex min-w-0 items-center justify-end gap-2">
         {icon && (
           <span
             className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md"
@@ -135,7 +134,7 @@ function Row({
             {icon}
           </span>
         )}
-        {name && <span className="truncate text-[13px] font-semibold text-ink" {...MASK}>{name}</span>}
+        {name && <span className="line-clamp-2 min-w-0 break-words text-[13px] font-semibold leading-snug text-ink" {...MASK}>{name}</span>}
         <span className="tabular shrink-0 text-[13px] font-extrabold text-ink">{value}</span>
       </span>
     </div>
