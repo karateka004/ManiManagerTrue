@@ -384,7 +384,7 @@ html:not(.dark) .fx-p.fx-flake { filter: drop-shadow(0 0 1px rgb(59 130 246 / 0.
   from { opacity: 0; transform: translate3d(0, var(--mo-toast-d), 0); }
 }
 @keyframes toast-out {
-  to { opacity: 0; transform: translate3d(0, 12px, 0); }
+  to { opacity: 0; transform: translate3d(0, var(--toast-out-d, 12px), 0); }
 }
 /* Без масштаба: масштаб размывает текст на время анимации. */
 .toast-in { animation: toast-in var(--mo-toast) var(--mo-toast-e); }
