@@ -310,7 +310,7 @@ function RowTransactions({
             className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-0.5 py-2.5 text-left active:opacity-60"
             aria-label={tr('common.edit')}
           >
-            {/* Заметке — не уже 6rem: рядом с крупной суммой она сжималась в столбик по две буквы. */}
+            {/* Заметке — не уже 7,5rem: рядом с крупной суммой она сжималась в столбик по две буквы. */}
             <span className="min-w-0 flex-[1_1_7.5rem]">
               <span className="note-full text-[14px] leading-snug text-ink" {...MASK}>{t.note || formatShortDate(t.date)}</span>
               {t.note && <span className="caption-sm block text-ink-subtle">{formatShortDate(t.date)}</span>}

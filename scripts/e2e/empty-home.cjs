@@ -115,7 +115,7 @@ const updatesRow = async (page) => {
     ok(await first(page).isVisible(), 'пустая Главная новичка — карточка первой траты')
     const text = (await first(page).textContent()) || ''
     ok(/Начни с одной траты/.test(text) && /Какая была последняя покупка/.test(text), 'заголовок и короткий текст', text)
-    ok(/Например: «Ушло 300 на\sкофе»/.test(text), 'подпись к боту — пример фразой', text)
+    ok(/Например: «Ушло\s300\sна\sкофе»/.test(text), 'подпись к боту — пример фразой', text)
     ok(!(await panel(page).getByText('Пусто, но это поправимо').count()), 'старого «Пусто, но это поправимо» нет')
     ok(!(await panel(page).getByText('Задать бюджет месяца').count()), 'без записей строки «Задать бюджет месяца» нет — первая трата главнее')
     ok((await first(page).getAttribute('data-clarity-unmask')) === 'true' && (await first(page).locator('[data-clarity-mask]').count()) === 1, 'Clarity: карточка открыта, пример с числом — под маской')
@@ -170,7 +170,7 @@ const updatesRow = async (page) => {
     ok(/Записано|Серия началась/.test(toast) && /Демо выключено/.test(toast) && /Отменить/.test(toast), 'тост записи — с «Отменить» и подстрокой «Демо выключено»', toast)
     ok(await panel(page).getByText('Кафе', { exact: true }).first().isVisible(), 'своя запись видна на Главной: «Кафе»')
     const h = await hero(page)
-    ok(/−\s?120/.test(h) && /Доходы\+\s?0/.test(h), 'баланс — по своей записи (−120, доходов 0), не демо-данные', h)
+    ok(/−\s?120/.test(h) && /Доходы0(?!\d*[1-9])/.test(h), 'баланс — по своей записи (−120, доходов 0), не демо-данные', h)
     await page.screenshot({ path: path.join(OUT, 'empty-4-demo-off.png') })
     ok(page.errs.length === 0, 'ошибок нет', page.errs)
     await ctx.close()

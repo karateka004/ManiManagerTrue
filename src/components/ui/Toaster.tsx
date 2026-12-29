@@ -25,9 +25,10 @@ export function Toaster() {
   const id = toast?.id
   const [top, setTop] = useState(false)
   // После записи в DOM: «удалить» закрывает шторку и показывает тост одним
-  // обновлением, и при отрисовке она ещё числится открытой.
+  // обновлением, и при отрисовке она ещё числится открытой. Окна обучения — не шторка:
+  // тост о выходе показывается, пока они ещё уходят, и сверху он закрывал шапку экрана.
   useLayoutEffect(() => {
-    if (id !== undefined) setTop(!!document.querySelector('[aria-modal="true"]'))
+    if (id !== undefined) setTop(!!document.querySelector('[aria-modal="true"]:not(.tour-card)'))
   }, [id])
   if (!toast) return null
   const Icon = toast.icon ? ICONS[toast.icon] : null
