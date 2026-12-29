@@ -237,10 +237,10 @@ const RICH = {
     ok(await hub(page, '[data-week-closed]').isVisible(), 'всё собрано — «Неделя закрыта»')
   })
   if (want('past')) await run('past', { date: '2027-01-27T12:00:00', tx: ['18', '19', '20', '26'].map((d, i) => T(d, i)), ...RICH }, async (page) => {
-    ok(await hub(page, '[data-week-past]').isVisible(), 'несобранное прошлой недели не сгорело')
-    await hub(page, '[data-week-past] button').click()
+    ok(await hub(page, '[data-week-ready=past]').isVisible(), 'несобранное прошлой недели не сгорело')
+    await hub(page, '[data-week-ready=past] button').click()
     await page.waitForTimeout(500)
-    ok((await hub(page, '[data-week-past]').count()) === 0, 'забрал — строка ушла')
+    ok((await hub(page, '[data-week-ready=past]').count()) === 0, 'забрал — строка ушла')
   })
   if (want('all')) await run('all', { date: NOW, tx: mid, ...RICH, state: { ...RICH.state, bonusXp: 200000, streak: { count: 40, best: 60, lastClaim: '2027-01-20' }, owned: ALL.goods, claimedQuests: ALL.quests } }, async (page) => {
     ok(/Коллекция собрана/.test(await hub(page, '.stagger').innerText()), 'всё куплено — без витрины со скидкой')
