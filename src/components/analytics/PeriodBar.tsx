@@ -26,17 +26,13 @@ const MODES: { id: PeriodMode; label: string }[] = [
  * (сегмент «День/Неделя/Месяц/⋯» и подпись со стрелками) плюс пять вкладок
  * под ними — четыре ряда управления до первого числа. Период общий с Главной.
  */
-export function PeriodBar() {
+export function PeriodBar({ onCalendar }: { onCalendar: () => void }) {
   const period = useStore((s) => s.period)
   const setPeriodMode = useStore((s) => s.setPeriodMode)
   const shiftPeriod = useStore((s) => s.shiftPeriod)
-  const setRange = useStore((s) => s.setRange)
   const tr = useT()
   const t = useAnT()
   const [menu, setMenu] = useState(false)
-  const [calendarOpen, setCalendarOpen] = useState(false)
-  const seenCalendar = useRef(false)
-  if (calendarOpen) seenCalendar.current = true
   // Куда листали: подпись въезжает с этой стороны.
   const [dir, setDir] = useState(0)
   useBackButton(menu, () => setMenu(false), true)
@@ -58,7 +54,7 @@ export function PeriodBar() {
     setDir(0)
     if (id === 'range') {
       setPeriodMode('range')
-      setCalendarOpen(true)
+      onCalendar()
       return
     }
     setPeriodMode(id)
@@ -115,7 +111,7 @@ export function PeriodBar() {
           onClick={() => {
             if (period.mode === 'range' || period.mode === 'all') {
               hapticTap()
-              setCalendarOpen(true)
+              onCalendar()
             }
           }}
           className="min-w-0 flex-1 text-left"
@@ -151,26 +147,35 @@ export function PeriodBar() {
           </div>
         )}
       </div>
-
-      {seenCalendar.current && (
-        <Suspense fallback={null}>
-          <RangeCalendar
-            open={calendarOpen}
-            initialStart={period.rangeStart}
-            initialEnd={period.rangeEnd}
-            onClose={() => setCalendarOpen(false)}
-            onApply={(start, end) => {
-              setRange(start, end)
-              setCalendarOpen(false)
-            }}
-            onAllTime={() => {
-              hapticTap()
-              setPeriodMode('all')
-              setCalendarOpen(false)
-            }}
-          />
-        </Suspense>
-      )}
     </div>
+  )
+}
+
+/** Календарь своего периода — шторка страницы, а не часть шапки: та лежит в слое ленты. */
+export function PeriodCalendar({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const period = useStore((s) => s.period)
+  const setPeriodMode = useStore((s) => s.setPeriodMode)
+  const setRange = useStore((s) => s.setRange)
+  const seen = useRef(false)
+  if (open) seen.current = true
+  if (!seen.current) return null
+  return (
+    <Suspense fallback={null}>
+      <RangeCalendar
+        open={open}
+        initialStart={period.rangeStart}
+        initialEnd={period.rangeEnd}
+        onClose={onClose}
+        onApply={(start, end) => {
+          setRange(start, end)
+          onClose()
+        }}
+        onAllTime={() => {
+          hapticTap()
+          setPeriodMode('all')
+          onClose()
+        }}
+      />
+    </Suspense>
   )
 }

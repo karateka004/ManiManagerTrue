@@ -2,7 +2,7 @@ import { lazy, memo, startTransition, Suspense, useCallback, useDeferredValue, u
 import { BarChart3, Plus } from 'lucide-react'
 import { AccountSwitcher } from '../components/AccountSwitcher'
 import { CategorySheet } from '../components/analytics/CategorySheet'
-import { PeriodBar } from '../components/analytics/PeriodBar'
+import { PeriodBar, PeriodCalendar } from '../components/analytics/PeriodBar'
 import { HeroWidget } from '../components/analytics/Hero'
 import { KpiGrid } from '../components/analytics/Kpis'
 import { InsightsWidget } from '../components/analytics/Insights'
@@ -54,25 +54,32 @@ export function AnalyticsPage({ onEditTx, onAdd, onAddIncome, onAsk }: Props) {
   const planSeen = useRef(false)
   if (plan.open) planSeen.current = true
   const openPlan = useCallback((tab: PlanTab) => setPlan({ open: true, tab }), [])
+  const [calendar, setCalendar] = useState(false)
+  const openCalendar = useCallback(() => setCalendar(true), [])
 
   return (
-    <div className="an-page pb-32">
-      <Head />
-      <FeedHost onCategory={setPicked} onDay={setDay} onPlan={openPlan} onEditTx={onEditTx} onAdd={onAdd} onAddIncome={onAddIncome} onAsk={onAsk} />
+    <>
+      <div className="an-page pb-32">
+        <Head onCalendar={openCalendar} />
+        <FeedHost onCategory={setPicked} onDay={setDay} onPlan={openPlan} onEditTx={onEditTx} onAdd={onAdd} onAddIncome={onAddIncome} onAsk={onAsk} />
+      </div>
+      {/* Шторки — рядом со страницей, а не в ней: .an-page — свой слой (isolation),
+          и лист внутри него ложился под нижнюю панель. */}
+      <PeriodCalendar open={calendar} onClose={() => setCalendar(false)} />
       <CategorySheet categoryId={picked} onClose={() => setPicked(null)} onEditTx={onEditTx} />
       {daySeen.current && <DaySheet dayKey={day} onClose={() => setDay(null)} onEditTx={onEditTx} />}
       <Suspense fallback={null}>
         {planSeen.current && <PlanningSheet open={plan.open} initialTab={plan.tab} onClose={() => setPlan((p) => ({ ...p, open: false }))} />}
       </Suspense>
-    </div>
+    </>
   )
 }
 
 /** Шапка: подписана на стор сама и лентой не перерисовывается. */
-const Head = memo(function Head() {
+const Head = memo(function Head({ onCalendar }: { onCalendar: () => void }) {
   return (
     <>
-      <PeriodBar />
+      <PeriodBar onCalendar={onCalendar} />
       <div className="mt-2">
         <AccountSwitcher />
       </div>

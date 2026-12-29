@@ -2,6 +2,7 @@
 // живое: меню периода и стрелки, палец по графику героя и динамики, подсказки с
 // действиями (карточка категории, лимит), категории (доходы, «Все категории»),
 // календарь → шторка дня → правка записи, «Спроси Кошель» → ассистент с вопросом.
+// Каждая шторка обязана лежать НАД нижней панелью (`covers`).
 // Плюс: пустая аналитика у новичка, 320 px без горизонтальной прокрутки, светлая тема.
 // Данные — свои, выдуманные (~1500 записей за 8 месяцев), на любой день месяца.
 const { chromium } = require('playwright')
@@ -108,6 +109,22 @@ async function toAnalytics(page) {
   await page.waitForTimeout(1100)
 }
 
+/**
+ * Лист закрывает нижнюю панель: под точками «+» и всех вкладок (верх и середина)
+ * сверху лежит шторка. Раньше шторки Аналитики рисовались под панелью.
+ */
+async function covers(page, name) {
+  const over = await page.evaluate(() =>
+    [...document.querySelectorAll('[data-tour="plus"], [data-tour^="tab-"]')]
+      .filter((b) => {
+        const r = b.getBoundingClientRect()
+        return [r.top + 2, (r.top + r.bottom) / 2].some((y) => !document.elementFromPoint((r.left + r.right) / 2, y)?.closest('[aria-modal=true]'))
+      })
+      .map((b) => b.dataset.tour),
+  )
+  ok(over.length === 0, `${name}: лист закрывает нижнюю панель`, over)
+}
+
 async function closeSheet(page) {
   await page.keyboard.press('Escape')
   await page.waitForTimeout(700)
@@ -164,6 +181,18 @@ async function scrub(page, area, from = 0.2, to = 0.6) {
     await page.waitForTimeout(800)
     ok((await chip())?.includes('Месяц') && (await headTitle(page))?.trim() === month0, 'меню периода: снова месяц', (await headTitle(page))?.trim())
 
+    // Свой период: календарь — шторкой; закрыли — снова месяц.
+    await panel(page).getByRole('button', { name: 'Период' }).click()
+    await page.waitForTimeout(300)
+    await panel(page).locator('.menu-in').getByRole('button', { name: 'Период', exact: true }).click()
+    await page.waitForTimeout(1200)
+    await covers(page, 'свой период')
+    await closeSheet(page)
+    await panel(page).getByRole('button', { name: 'Период' }).click()
+    await page.waitForTimeout(300)
+    await panel(page).getByRole('button', { name: 'Месяц', exact: true }).click()
+    await page.waitForTimeout(800)
+
     // Стрелки: назад — прошлый месяц, вперёд — вернулись; «вперёд» с текущего выключена.
     ok(await panel(page).getByRole('button', { name: 'Вперёд' }).isDisabled(), 'стрелка «вперёд» на текущем месяце выключена')
     await panel(page).getByRole('button', { name: 'Назад' }).click()
@@ -192,6 +221,7 @@ async function scrub(page, area, from = 0.2, to = 0.6) {
       await page.waitForTimeout(900)
       const txt = (await sheet(page).textContent()) ?? ''
       ok((await sheet(page).count()) === 1 && /\d/.test(txt), 'подсказка → карточка категории', txt.slice(0, 80))
+      await covers(page, 'карточка категории')
       await closeSheet(page)
     } else ok(true, 'подсказок про категории нет')
     const limit = panel(page).getByRole('button', { name: 'Поставить лимит', exact: true })
@@ -200,6 +230,7 @@ async function scrub(page, area, from = 0.2, to = 0.6) {
       await page.waitForTimeout(1300)
       const txt = (await sheet(page).textContent()) ?? ''
       ok(/Лимиты/.test(txt), 'подсказка → «Поставить лимит» открывает лимиты', txt.slice(0, 80))
+      await covers(page, 'планирование')
       await closeSheet(page)
     }
 
@@ -228,6 +259,7 @@ async function scrub(page, area, from = 0.2, to = 0.6) {
     await page.waitForTimeout(900)
     const dayText = (await sheet(page).textContent()) ?? ''
     ok(dayText.includes('Потрачено') && /\d/.test(dayText), 'календарь → шторка дня', { label, text: dayText.slice(0, 80) })
+    await covers(page, 'день')
     await sheet(page).locator('button.text-left').first().click()
     await page.waitForTimeout(1100)
     const amount = await page.locator('[data-tour="amount"]').last().getAttribute('data-value')
@@ -287,6 +319,7 @@ async function scrub(page, area, from = 0.2, to = 0.6) {
       await page.waitForTimeout(1500)
       const txt = (await sheet(page).textContent()) ?? ''
       ok(txt.includes(question) && page.asked.some((b) => b.includes(question.slice(0, 12))), '«Спроси Кошель» → ассистент сразу задаёт вопрос', { question, asked: page.asked.length })
+      await covers(page, 'ассистент')
       await closeSheet(page)
     } else ok(false, '«Спроси Кошель» не показан в Telegram')
 
@@ -314,6 +347,10 @@ async function scrub(page, area, from = 0.2, to = 0.6) {
       const b = await chips.first().boundingBox()
       ok(a && b && Math.abs(a.y - b.y) < 4, `${width} px: «Подробнее» и «Поставить лимит» в одну строку`, { a, b })
     }
+    await panel(page).locator('button').filter({ hasText: /^Еда/ }).first().click()
+    await page.waitForTimeout(900)
+    await covers(page, `${width} px, карточка категории`)
+    await closeSheet(page)
     ok(page.errs.length === 0, `${width} px: ошибок нет`, page.errs)
     await page.screenshot({ path: path.join(OUT, `analytics-${width}-${scheme}.png`) })
     await ctx.close()
