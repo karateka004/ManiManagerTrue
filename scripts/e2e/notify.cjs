@@ -158,7 +158,7 @@ const remindersLocal = (page) => page.evaluate(() => JSON.parse(localStorage.get
     await page.getByRole('button', { name: /Настройки/ }).first().click(); await page.waitForTimeout(1000)
     const row = page.getByRole('switch', { name: /Итог недели/ })
     ok(await row.count() === 1, 'строка «Итог недели» есть')
-    ok(/сколько записал/.test(await row.innerText()), 'подпись — по воскресеньям, сколько записал', await row.innerText())
+    ok(/сколько записей/.test(await row.innerText()), 'подпись — по воскресеньям, сколько записал', await row.innerText())
     ok((await row.getAttribute('aria-checked')) === 'false', 'напоминания выключены, выбора нет — выключен')
     await row.scrollIntoViewIfNeeded()
     await page.screenshot({ path: path.join(SHOTS, 'notify-settings.png') })

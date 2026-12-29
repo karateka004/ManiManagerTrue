@@ -17,13 +17,13 @@
 /* Спутник по кольцу: эллипс 22,4×7,2 под −18° (проценты — от размера знака); за планетой его не видно. */
 @keyframes rs-orbit {
   0% { transform: translate(44.4%, -14.4%) scale(1.00); opacity: 1; }
-  6.25% { transform: translate(42.8%, -7.9%) scale(1.11); opacity: 1; }
-  12.5% { transform: translate(34.7%, -0.1%) scale(1.20); opacity: 1; }
-  18.75% { transform: translate(21.3%, 7.7%) scale(1.26); opacity: 1; }
-  25% { transform: translate(4.6%, 14.3%) scale(1.28); opacity: 1; }
-  31.25% { transform: translate(-12.7%, 18.7%) scale(1.26); opacity: 1; }
-  37.5% { transform: translate(-28.1%, 20.3%) scale(1.20); opacity: 1; }
-  43.75% { transform: translate(-39.2%, 18.8%) scale(1.11); opacity: 1; }
+  6.25% { transform: translate(42.8%, -7.9%) scale(1.02); opacity: 1; }
+  12.5% { transform: translate(34.7%, -0.1%) scale(1.04); opacity: 1; }
+  18.75% { transform: translate(21.3%, 7.7%) scale(1.05); opacity: 1; }
+  25% { transform: translate(4.6%, 14.3%) scale(1.05); opacity: 1; }
+  31.25% { transform: translate(-12.7%, 18.7%) scale(1.05); opacity: 1; }
+  37.5% { transform: translate(-28.1%, 20.3%) scale(1.04); opacity: 1; }
+  43.75% { transform: translate(-39.2%, 18.8%) scale(1.02); opacity: 1; }
   50% { transform: translate(-44.4%, 14.4%) scale(1.00); opacity: 1; }
   56.25% { transform: translate(-42.8%, 7.9%) scale(0.89); opacity: 1; }
   62.5% { transform: translate(-34.7%, 0.1%) scale(0.80); opacity: 1; }

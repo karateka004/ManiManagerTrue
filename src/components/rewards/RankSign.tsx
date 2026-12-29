@@ -171,7 +171,7 @@ const NUM: Record<Material, NumAt> = {
   moon: { x: 24, y: 30.8, size: 19.5, ink: '#26323D', cast: '#fff' },
   sun: { x: 24, y: 29.9, size: 16.5, ink: '#5A3104', cast: '#FFEDB8' },
   stars: { x: 24, y: 30.8, size: 14.5, ink: '#fff', cast: '#081A45' },
-  galaxy: { x: 24, y: 28.6, size: 14.5, ink: '#fff', cast: '#35246E' },
+  galaxy: { x: 24, y: 27.4, size: 13.6, ink: '#fff', cast: '#35246E' },
 }
 
 /** Шестиугольники 1–10: тона граней, знак с тенью, плашка номера. */
