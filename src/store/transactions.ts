@@ -26,7 +26,7 @@ import { buildRecurring, type Recurring } from '../lib/recurring'
 import { cleanManual, fixedOfMonth, type FixedMonth, type ManualRecur } from '../../shared/recurring'
 import { buildMonthlySummary, previousMonthBounds, type MonthlySummary } from '../lib/monthly'
 import { dedupeKey } from '../../shared/dedupe'
-import { setFormatLocale } from '../lib/format'
+import { formatDay, setFormatLocale } from '../lib/format'
 import { withLane } from '../lib/storeLane'
 
 /** Язык по умолчанию: из Telegram (ru → русский, иначе английский). */
@@ -1686,7 +1686,7 @@ function periodLabelRaw(p: Period): string {
   const { start, end } = periodBounds(p)
   switch (p.mode) {
     case 'day':
-      return start.format('D MMMM')
+      return formatDay(start)
     case 'week': {
       const last = end.subtract(1, 'day')
       // Неделя внутри месяца — «14–20 дек.», а не «14 дек. – 20 дек.».
@@ -1698,8 +1698,10 @@ function periodLabelRaw(p: Period): string {
       return start.format('MMMM YYYY')
     case 'year':
       return start.format('YYYY')
-    case 'range':
-      return `${start.format('D MMM')} – ${end.subtract(1, 'day').format('D MMM YYYY')}`
+    case 'range': {
+      const last = end.subtract(1, 'day')
+      return `${start.format(start.isSame(last, 'month') ? 'D' : 'D MMM')} – ${last.format('D MMM YYYY')}`.replace(/^(\d+) – /, '$1–')
+    }
   }
 }
 

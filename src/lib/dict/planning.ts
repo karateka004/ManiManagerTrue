@@ -54,7 +54,7 @@ addDict({
   'plan.goal_of': { ru: 'из', en: 'of' },
   'plan.goal_sync': { ru: 'Синхронизировать с балансом', en: 'Sync with balance' },
   'plan.goal_sync_hint': {
-    ru: 'Накоплено = общий баланс (доходы − расходы). Обновляется само при операциях, без ручных взносов.',
+    ru: 'Накоплено = общий баланс (доходы − расходы). Обновляется само с каждой записью, без ручных взносов.',
     en: 'Saved = overall balance (income − expenses). Updates automatically with your entries, no manual contributions.',
   },
   'plan.goal_synced': { ru: 'Синхронизирована с балансом', en: 'Synced with balance' },

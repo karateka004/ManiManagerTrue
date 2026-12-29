@@ -53,7 +53,6 @@ export function PeriodBar({ onCalendar }: { onCalendar: () => void }) {
     setMenu(false)
     setDir(0)
     if (id === 'range') {
-      setPeriodMode('range')
       onCalendar()
       return
     }

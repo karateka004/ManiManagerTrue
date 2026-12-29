@@ -123,6 +123,7 @@ function Sheet({
 }: Props & { onGone: () => void }) {
   const slide = useRef<HTMLDivElement>(null)
   const shade = useRef<HTMLDivElement>(null)
+  const panel = useRef<HTMLDivElement>(null)
   // За время жеста вызывающий мог перерисоваться — закрываем его свежим onClose.
   const live = useRef({ onClose, onGone, open })
   useLayoutEffect(() => { live.current = { onClose, onGone, open } })
@@ -305,6 +306,32 @@ function Sheet({
     return lockVerticalSwipes()
   }, [open])
 
+  // Клавиатура (компьютер, диктор): Tab ходит по кругу внутри верхней шторки, а не по
+  // странице под ней. Открыли с клавиатуры — фокус переходит в лист и потом обратно;
+  // касания фокус не трогают.
+  useEffect(() => {
+    const el = panel.current
+    if (!open || !el) return
+    const from = document.activeElement as HTMLElement | null
+    const keys = from !== document.body && !!from?.matches(':focus-visible') && !el.contains(from)
+    if (keys) el.focus({ preventScroll: true })
+    const onTab = (e: KeyboardEvent) => {
+      if (e.key !== 'Tab') return
+      const layer = (n: Element) => +(n.parentElement?.style.zIndex ?? 0)
+      if ([...document.querySelectorAll('[aria-modal="true"]')].some((n) => layer(n) > z + 1)) return
+      const all = [...el.querySelectorAll<HTMLElement>('button,input,textarea,select,a[href]')].filter((n) => !n.matches(':disabled,[tabindex="-1"]') && n.getClientRects().length)
+      const at = all.indexOf(document.activeElement as HTMLElement)
+      if (!all.length || (e.shiftKey ? at > 0 : at >= 0 && at < all.length - 1)) return
+      e.preventDefault()
+      all[e.shiftKey ? all.length - 1 : 0].focus()
+    }
+    document.addEventListener('keydown', onTab)
+    return () => {
+      document.removeEventListener('keydown', onTab)
+      if (keys && from?.isConnected) from.focus({ preventScroll: true })
+    }
+  }, [open, z])
+
   // За ручку и шапку: указателем, мышью тоже.
   const startDrag: Drag = (e) => {
     if (!open || (e.pointerType === 'mouse' ? e.button !== 0 : !e.isPrimary)) return
@@ -333,7 +360,6 @@ function Sheet({
   }
 
   // За содержимое: палец ведёт вниз, а прокручивать уже нечего — это про лист.
-  const panel = useRef<HTMLDivElement>(null)
   useEffect(() => {
     const el = panel.current
     if (!el || !open) return
@@ -350,6 +376,7 @@ function Sheet({
         <div
           ref={panel}
           role="dialog"
+          tabIndex={-1}
           // Уходящая шторка уже не держит ни диктора, ни листание вкладок под ней.
           aria-modal={open || undefined}
           style={{
@@ -358,7 +385,7 @@ function Sheet({
             paddingBottom: padBottom === null ? undefined : `calc(var(--safe-bottom, 0px) + ${padBottom}px)`,
           }}
           className={clsx(
-            'mx-auto w-full max-w-xl rounded-t-5xl bg-surface-raised shadow-raised dark:shadow-raised-dark',
+            'mx-auto w-full max-w-xl rounded-t-5xl bg-surface-raised shadow-raised outline-none dark:shadow-raised-dark',
             layout === 'flex' ? 'flex flex-col' : 'overflow-y-auto overscroll-contain',
             className,
           )}

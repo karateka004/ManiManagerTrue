@@ -62,6 +62,25 @@
 }
 .pad-panel.is-moving::after { z-index: -1; }
 
+/* ---------- Телефон на боку ----------
+   Высоты на форму и клавиатуру друг под другом не хватает («0» и «Записать» уходили за край):
+   клавиатура — справа во всю высоту листа, форма прокручивается слева. */
+@media (max-height: 480px) and (min-width: 560px) {
+  [role='dialog']:has(.pad-panel) {
+    position: relative;
+    max-width: 760px;
+    min-height: min(94vh, 272px);
+    padding-right: 300px;
+  }
+  .pad-panel {
+    position: absolute;
+    inset: 24px 0 0 auto;
+    width: 300px;
+    border-top: 0;
+    background: none;
+  }
+}
+
 /* ---------- Перестановка категорий в шторке записи (2.14) ----------
    Плитки покачиваются, пока включён режим; поднятая — крупнее, с тенью.
    Только transform: под «меньше движения» и anim-paused — без качания. */

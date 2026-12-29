@@ -88,7 +88,7 @@ const keys = async (page, digits) => {
     ok((st?.state.transactions.length ?? 0) === 0, 'отказ от обучения: записей нет')
     const before = (await hero(page).textContent()) ?? ''
     ok(/0/.test(before) && before.includes('₽'), 'баланс не голый «0»: с валютой (регион — ₽)', before)
-    ok(await page.getByRole('button', { name: /Баланс за месяц.*Записать операцию/ }).count() === 1, 'карточка баланса — кнопка: диктор читает баланс и «Записать операцию»')
+    ok(await page.getByRole('button', { name: /Баланс за месяц.*Добавить запись/ }).count() === 1, 'карточка баланса — кнопка: диктор читает баланс и «Добавить запись»')
     await page.screenshot({ path: path.join(OUT, 'bal-1-home-usd.png') })
 
     await hero(page).click()
@@ -167,7 +167,7 @@ const keys = async (page, digits) => {
     // С 2.14.1 обучение переспрашивает «Точно пропустить?».
     await page.getByRole('button', { name: 'Всё равно пропустить' }).click()
     await page.waitForTimeout(900)
-    await page.getByRole('button', { name: 'Добавить операцию' }).first().click()
+    await page.getByRole('button', { name: 'Добавить запись' }).first().click()
     await page.waitForTimeout(700)
     ok(await sheet(page).getByRole('button', { name: 'Другая валюта' }).isVisible(), '«+»: новичку выбор валюты раскрыт')
     // Регион — евро (уже основная после отказа от обучения); жмём доллар — другой чип.
@@ -199,7 +199,7 @@ const keys = async (page, digits) => {
     await page.waitForTimeout(300)
     await sheet(page).getByRole('button', { name: 'Другая валюта' }).click()
     await page.waitForTimeout(700)
-    ok(await page.getByText('Валюта операции', { exact: true }).isVisible(), 'выбор подписан «Валюта операции»')
+    ok(await page.getByText('Валюта записи', { exact: true }).isVisible(), 'выбор подписан «Валюта записи»')
     await page.getByLabel('Страна, валюта или код').fill('USD')
     await page.waitForTimeout(300)
     await page.locator('[aria-modal=true]').last().getByText('Доллар США').first().click()

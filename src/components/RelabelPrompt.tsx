@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useRef } from 'react'
 import { ArrowRight } from 'lucide-react'
 import { useStore } from '../store/transactions'
 import { currencyMark, type Currency } from '../lib/currencies'
@@ -50,11 +50,14 @@ export function RelabelPrompt({
   to,
   onDone,
   className,
+  reveal,
 }: {
   from: Currency
   to: Currency
   onDone: () => void
   className?: string
+  /** Появилась по нажатию (Настройки) — подкрутить страницу, чтобы оба ответа были над нижней панелью. */
+  reveal?: boolean
 }) {
   const t = useT()
   const lang = useStore((s) => s.lang)
@@ -72,6 +75,11 @@ export function RelabelPrompt({
     // onDone у вызывающих — новая функция на каждый рендер; важен только факт.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nothing])
+
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (reveal) box.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+  }, [reveal])
 
   if (nothing) return null
 
@@ -93,7 +101,7 @@ export function RelabelPrompt({
   }
 
   return (
-    <div className={`card p-4 tab-enter ${className ?? ''}`}>
+    <div ref={box} className={`card scroll-mb-28 p-4 tab-enter ${className ?? ''}`}>
       <div className="flex items-center gap-2" aria-hidden>
         <CurrencyFlag code={from} size={24} />
         <ArrowRight size={15} strokeWidth={2.4} className="text-ink-subtle" />

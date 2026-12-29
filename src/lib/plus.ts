@@ -47,7 +47,7 @@ const TEXT = {
   },
   f_photo: { ru: 'Фото чека и скриншот банка', en: 'Receipts and bank screenshots' },
   f_photo_sub: {
-    ru: 'С чека — итог, магазин и дата, со скриншота — каждая операция',
+    ru: 'С чека\u00A0— итог, магазин и дата, со скриншота\u00A0— каждая трата',
     en: 'A receipt gives the total, shop and date; a bank screenshot gives every entry',
   },
   f_text: { ru: 'Текст своими словами', en: 'Your own words' },

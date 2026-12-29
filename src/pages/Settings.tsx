@@ -46,7 +46,8 @@ const CategoryEditor = lazy(() => import('../components/CategoryEditor').then((m
 const GuideSheet = lazy(() => import('../components/GuideSheet').then((m) => ({ default: m.GuideSheet })))
 // Выбор валюты с поиском — тоже чанком: 92 валюты с названиями и словами поиска.
 const CurrencyPicker = lazy(() => import('../components/CurrencyPicker').then((m) => ({ default: m.CurrencyPicker })))
-import { formatMoney } from '../lib/format'
+import { dayjs, formatMoney } from '../lib/format'
+import { parseDay } from '../lib/day'
 import { getCurrency, type Currency } from '../lib/currencies'
 import { currencyName } from '../lib/currencyInfo'
 import { CurrencyFlag } from '../components/ui/CurrencyFlag'
@@ -291,7 +292,7 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
         />
       </Group>
       {relabel && relabel.to === currency && (
-        <RelabelPrompt className="mx-4 mt-3" from={relabel.from} to={currency} onDone={closeRelabel} />
+        <RelabelPrompt reveal className="mx-4 mt-3" from={relabel.from} to={currency} onDone={closeRelabel} />
       )}
 
       {/*
@@ -506,7 +507,7 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
                 ? t('settings.reminders_no_access')
                 : lang === 'en'
                   ? 'On Sundays: how much you logged and where most of it went'
-                  : 'По воскресеньям: сколько записал и на что ушло больше всего'
+                  : 'По воскресеньям: сколько записей и на что ушло больше всего'
             }
             wrap
             trailing={<Toggle on={weeklyShown} />}
@@ -819,6 +820,13 @@ function ExportRow() {
  * вливать чужой файл в историю нельзя, а полноценная шторка предпросмотра здесь
  * была бы тяжелее самой задачи.
  */
+/** С какого по какое число записи в файле: «12 янв. – 14 янв. 2027». */
+function fileDates(rows: ParsedRow[]): string {
+  const at = rows.map((r) => +parseDay(r.date)).sort((a, b) => a - b)
+  const [from, to] = [dayjs(at[0]), dayjs(at[at.length - 1])]
+  return from.isSame(to, 'day') ? to.format('D MMM YYYY') : `${from.format(from.isSame(to, 'year') ? 'D MMM' : 'D MMM YYYY')} – ${to.format('D MMM YYYY')}`
+}
+
 function ImportRow() {
   const categories = useStore(selectAllCategories)
   const currency = useStore((s) => s.currency)
@@ -891,16 +899,21 @@ function ImportRow() {
             <span className="text-brand-600 dark:text-brand-300">
               {t('settings.import_confirm', {
                 n: pending.rows.length,
-                // «Добавить 1 операцию» — винительный.
-                word: opsWord(lang, pending.rows.length).replace(/я$/, 'ю'),
+                word: opsWord(lang, pending.rows.length),
               })}
             </span>
           }
+          subtitle={[
+            fileDates(pending.rows),
+            pending.skipped > 0 && t('settings.import_skipped', { n: pending.skipped }),
+          ].filter(Boolean).join(' · ')}
+          wrap
           onClick={commit}
         />
       ) : (
         <ActionRow label={t('settings.import')} result={result} onClick={pick} />
       )}
+      {pending && <Row title={t('common.cancel')} onClick={() => { hapticTap(); setPending(null) }} />}
       <input
         ref={inputRef}
         type="file"

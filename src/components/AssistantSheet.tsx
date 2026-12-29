@@ -38,6 +38,8 @@ interface Msg {
   card?: AskCard
   /** Ответ, а не ошибка: только такие реплики уходят в память разговора. */
   answered?: boolean
+  /** Не дошло до сервера или ответ не разобран — можно спросить ещё раз. */
+  again?: boolean
 }
 
 /** Иконки разделов ответа — линейные, как во всём приложении (цвет — только у категорий). */
@@ -147,7 +149,7 @@ export function AssistantSheet({ open, onClose, initialQuestion }: Props) {
       ...prev,
       res.ok
         ? { id: nextId.current++, from: 'ai', text: res.answer, card: res.card, answered: true }
-        : { id: nextId.current++, from: 'ai', text: t(ERROR_KEY[res.error]) },
+        : { id: nextId.current++, from: 'ai', text: t(ERROR_KEY[res.error]), again: res.error === 'unavailable' || res.error === 'unclear' },
     ])
   }
 
@@ -155,6 +157,13 @@ export function AssistantSheet({ open, onClose, initialQuestion }: Props) {
   // не к месту, а лента из чипов читалась бы хуже самих ответов.
   const last = messages[messages.length - 1]
   const followups = !busy && last?.from === 'ai' ? last.card?.followups ?? [] : []
+  // Не ответил (сеть, сервер) — тот же вопрос одной кнопкой, а не набором заново.
+  const failed = !busy && last?.again ? messages[messages.length - 2]?.text : undefined
+  const retry = () => {
+    const rest = messages.slice(0, -2)
+    setMessages(rest)
+    void ask(failed!, historyOf(rest))
+  }
 
   return (
     <BottomSheet open={open} onClose={onClose} layout="flex" height="92vh" maxHeight="92vh" padBottom={null}>
@@ -176,6 +185,11 @@ export function AssistantSheet({ open, onClose, initialQuestion }: Props) {
             )}
             {busy && <Thinking />}
             {followups.length > 0 && <Followups items={followups} onPick={ask} />}
+            {failed && (
+              <button type="button" onClick={retry} className="press self-start rounded-full bg-surface-sunken px-4 py-2.5 text-[14px] font-semibold text-ink">
+                {t('ai.retry')}
+              </button>
+            )}
           </div>
         )}
       </div>

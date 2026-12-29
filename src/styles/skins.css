@@ -75,7 +75,7 @@
   inset: 0 -32px;
   margin-top: 52%;
   background: rgb(9 11 15 / 0.6);
-  transform: scaleY(99);
+  transform: scaleY(9999);
 }
 /* «Все валюты ≈» — тёмной полосой под рисунком: он поднимается на её высоту (--cb). */
 .hero-surface:has([data-total-main]) { --cb: 55px; }

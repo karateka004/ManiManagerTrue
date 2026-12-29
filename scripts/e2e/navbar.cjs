@@ -400,7 +400,7 @@ const sections = {
     const plus = page.locator('[data-tour="plus"]')
     const pb = await box(page, '[data-tour="plus"]')
     const nb = await pill(page)
-    ok((await plus.locator('svg.lucide-plus').count()) === 1 && (await plus.getAttribute('aria-label')) === 'Добавить операцию', '«+»: иконка Plus и подпись для диктора')
+    ok((await plus.locator('svg.lucide-plus').count()) === 1 && (await plus.getAttribute('aria-label')) === 'Добавить запись', '«+»: иконка Plus и подпись для диктора')
     ok(pb.x >= nb.r + 4 && Math.abs(pb.w - pb.h) <= 1 && Math.abs(pb.cy - (nb.y + nb.h / 2)) <= 2, '«+» — круглая, отдельно справа от капсулы, по её середине', { pb, nb })
     ok((await page.locator('nav [data-tour="plus"]').count()) === 0, '«+» — не внутри <nav>')
     for (const t of TABS) {

@@ -174,6 +174,7 @@ const PT = {
     pace_fast: 'Быстрее плана на {sum}\u00A0— притормози',
     pace_saved: 'С запасом: на {sum} меньше плана',
     pace_ok: 'Идёшь ровно по плану',
+    pace_ok_over: 'Пока по плану, но до\u00A0конца месяца может не\u00A0хватить',
     per_day_hint: 'чтобы уложиться до конца месяца',
     forecast_over_by: 'выйдешь за бюджет на {sum}',
     forecast_fits: 'уложишься, запас {sum}',
@@ -194,14 +195,14 @@ const PT = {
     free_hint: 'Осталось {left}, из них {fixed}\u00A0— платежи впереди',
     carry_in: '+{sum} перенесено с прошлого месяца',
     per_day_fixed: 'уже без платежей впереди',
-    fixed_title: 'Обязательные платежи',
+    fixed_title: 'Регулярные платежи',
     fixed_empty: 'Аренда, связь, подписки: при правке траты нажми\u00A0{icon}\u00A0— бюджет вычтет платёж заранее, и\u00A0«можно в\u00A0день» станет честнее.',
     fixed_paid: 'оплачено',
     fixed_today: 'сегодня',
     fixed_late: 'ждали {date}',
     result_title: 'Итог: {month}',
-    result_fit: 'Уложился, осталось {sum}',
-    result_over: 'Вышел за бюджет на {sum}',
+    result_fit: 'Бюджет выдержан, осталось {sum}',
+    result_over: 'Сверх бюджета на {sum}',
     carry_btn: 'Перенести остаток на {month}',
     carry_done: '{sum} добавлено к бюджету на {month}',
     goal_btn: 'Отложить в «{goal}»',
@@ -210,7 +211,7 @@ const PT = {
     result_ok: 'Понятно',
     preset_income: 'От дохода, 10% в\u00A0копилку',
     income_hint: 'Приходит обычно около {sum}.',
-    fixed_hint: 'Обязательные платежи\u00A0— {sum} в месяц.',
+    fixed_hint: 'Регулярные платежи\u00A0— {sum} в месяц.',
   },
   en: {
     over_label: 'Over budget',
@@ -226,6 +227,7 @@ const PT = {
     pace_fast: 'Ahead of plan by {sum}\u00A0— slow down',
     pace_saved: 'On track: {sum} under plan',
     pace_ok: 'Right on plan',
+    pace_ok_over: 'On plan so far, but it may not last the month',
     per_day_hint: 'to stay within the month',
     forecast_over_by: 'you’ll overshoot by {sum}',
     forecast_fits: 'you’ll fit, {sum} to spare',
@@ -242,11 +244,11 @@ const PT = {
     typical_hint: 'You usually spend about {sum} a month.',
     spent_now: 'Spent so far this month: {sum}.',
     free_label: 'Free to spend',
-    free_short: 'Short of bills ahead',
-    free_hint: '{left} left, {fixed} of it\u00A0— bills ahead',
+    free_short: 'Short of payments ahead',
+    free_hint: '{left} left, {fixed} of it\u00A0— payments ahead',
     carry_in: '+{sum} carried over from last month',
-    per_day_fixed: 'bills ahead already set aside',
-    fixed_title: 'Bills',
+    per_day_fixed: 'payments ahead already set aside',
+    fixed_title: 'Regular payments',
     fixed_empty: 'Rent, phone, subscriptions: open an expense and tap\u00A0{icon}\u00A0— the budget will set the payment aside, and the daily allowance gets honest.',
     fixed_paid: 'paid',
     fixed_today: 'today',
@@ -262,7 +264,7 @@ const PT = {
     result_ok: 'Got it',
     preset_income: 'From income, 10% saved',
     income_hint: 'Income is usually about {sum}.',
-    fixed_hint: 'Bills\u00A0— {sum} a month.',
+    fixed_hint: 'Regular payments\u00A0— {sum} a month.',
   },
 }
 type PtKey = keyof typeof PT.ru
@@ -386,7 +388,7 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
             type="button"
             onClick={() => { hapticSelect(); setEditing(true) }}
             data-budget-edit
-            className="press caption-sm flex shrink-0 items-center gap-1 rounded-full bg-surface-sunken px-2.5 py-1 font-semibold text-ink-muted"
+            className="press caption-sm relative flex shrink-0 items-center gap-1 rounded-full bg-surface-sunken px-2.5 py-1 font-semibold text-ink-muted after:absolute after:-inset-2.5"
           >
             <Pencil size={12} strokeWidth={2.4} aria-hidden />
             <span {...MASK}>{money(base)}</span>
@@ -431,12 +433,12 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
           <span className="shrink-0">{t('plan.days_left', { n: daysLeft })}</span>
         </div>
         {!over && !lastDay && month.daysPassed > 1 && flexBudget > 0 && (
-          <div className={`mt-2 text-balance text-[13px] font-semibold leading-snug ${fastPace ? 'text-amber-600 dark:text-amber-300' : 'text-income-deep dark:text-income-light'}`} data-budget-pace>
+          <div className={`mt-2 text-balance text-[13px] font-semibold leading-snug ${fastPace || forecastOver ? 'text-amber-600 dark:text-amber-300' : 'text-income-deep dark:text-income-light'}`} data-budget-pace>
             {fastPace
               ? pt('pace_fast', { sum: money(ahead) })
               : ahead < -flexBudget * 0.05
                 ? pt('pace_saved', { sum: money(-ahead) })
-                : pt('pace_ok')}
+                : pt(forecastOver ? 'pace_ok_over' : 'pace_ok')}
           </div>
         )}
       </div>
@@ -467,7 +469,7 @@ function BudgetTab({ t, onTab }: { t: TFunc; onTab: (tab: Tab) => void }) {
         <>
           <div className="mb-1 mt-5 flex items-baseline justify-between px-1">
             <span className="section-title">{pt('where_title')}</span>
-            <button type="button" onClick={() => { hapticSelect(); onTab('limits') }} className="press caption font-semibold text-brand-600 dark:text-brand-300">
+            <button type="button" onClick={() => { hapticSelect(); onTab('limits') }} className="press caption relative font-semibold text-brand-600 after:absolute after:-inset-x-3 after:-inset-y-3 dark:text-brand-300">
               {pt('to_limits')}
             </button>
           </div>

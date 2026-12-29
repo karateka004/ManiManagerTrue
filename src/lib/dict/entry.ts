@@ -25,8 +25,9 @@ addDict({
 
   /* Обзор — первый сегмент Аналитики */
   'cat.half_year': { ru: 'Полгода', en: 'Last six months' },
-  'cat.in_period': { ru: 'Операции периода', en: 'Entries in this period' },
-  'cat.empty': { ru: 'В этом периоде операций нет', en: 'No entries in this period' },
+  'cat.in_period': { ru: 'Записи за период', en: 'Entries in this period' },
+  'cat.more': { ru: 'Показать ещё, осталось {n}', en: 'Show more, {n} left' },
+  'cat.empty': { ru: 'В этом периоде записей нет', en: 'No entries in this period' },
 
   /* Добавление операции */
   'add.frequent': { ru: 'Повторить', en: 'Repeat' },
@@ -37,11 +38,11 @@ addDict({
   'add.tag_ph': { ru: '+ тег', en: '+ tag' },
   'add.tag_add': { ru: '+ добавить тег', en: '+ add tag' },
   'add.create': { ru: 'Создать', en: 'Create' },
-  'add.repeat_on': { ru: 'Сделать регулярным платежом', en: 'Make it a monthly payment' },
-  'add.repeat_off': { ru: 'Больше не регулярный', en: 'Not a monthly payment' },
-  'add.repeat_done': { ru: 'Регулярный платёж', en: 'Monthly payment' },
-  'add.repeat_day': { ru: 'Каждый месяц, {d}-го · напомню записать', en: 'Every month on day {d} · I’ll remind you' },
-  'add.repeat_gone': { ru: 'Больше не регулярный', en: 'No longer monthly' },
+  'add.repeat_on': { ru: 'Сделать регулярным платежом', en: 'Make it a regular payment' },
+  'add.repeat_off': { ru: 'Больше не регулярный', en: 'Not a regular payment' },
+  'add.repeat_done': { ru: 'Регулярный платёж', en: 'Regular payment' },
+  'add.repeat_day': { ru: 'Каждый месяц {d}-го числа напомню записать', en: 'I’ll remind you on day {d} of each month' },
+  'add.repeat_gone': { ru: 'Больше не регулярный', en: 'No longer regular' },
   'add.save_income': { ru: 'Записать доход', en: 'Save income' },
   'add.show_keypad': { ru: 'Показать клавиатуру', en: 'Show keypad' },
   'add.pick_category': { ru: 'Выбери категорию\u00A0— и можно сохранять', en: 'Pick a category to save' },
@@ -68,7 +69,7 @@ addDict({
   'cat.create': { ru: 'Создать категорию', en: 'Create category' },
   'cat.delete': { ru: 'Удалить категорию', en: 'Delete category' },
   'cat.delete_confirm': {
-    ru: 'Удалить категорию «{name}»? Операции в ней останутся.',
+    ru: 'Удалить категорию «{name}»? Записи в ней останутся.',
     en: 'Delete category “{name}”? Its entries will stay.',
   },
 
@@ -91,7 +92,7 @@ addDict({
 
   /* Валюта: выбор, перенос записей, подсказка на Главной */
   'cur.title': { ru: 'Валюта', en: 'Currency' },
-  'cur.title_tx': { ru: 'Валюта операции', en: 'Entry currency' },
+  'cur.title_tx': { ru: 'Валюта записи', en: 'Entry currency' },
   'cur.search': { ru: 'Страна, валюта или код', en: 'Country, currency or code' },
   'cur.popular': { ru: 'Часто выбирают', en: 'Popular' },
   'cur.all': { ru: 'Все валюты', en: 'All currencies' },

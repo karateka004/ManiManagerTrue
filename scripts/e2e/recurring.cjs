@@ -1,6 +1,6 @@
 // Ручной регулярный платёж 2.16 (vite preview :4180) — часы подменены на 21.12.2026:
 //   трата «Зал» 7 декабря (одна — расчёт её не узнаёт) → правка → ⟳ «Сделать регулярным»
-//   → тост «Каждый месяц, 7-го» → Аналитика «Постоянные траты»: строка «отмечен тобой»
+//   → тост «Каждый месяц, 7-го» → Аналитика «Регулярные платежи»: строка «отмечен тобой»
 //   и «×» (снять, «Вернуть»); повтор в правке — кнопка нажата, второе касание снимает.
 const { chromium } = require('playwright')
 const path = require('node:path')
@@ -144,7 +144,7 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
   ok(!/Пора записать/i.test(home), 'отметили после срока — «Пора записать» не зовёт', home.slice(0, 300))
   await page.locator('[data-tour="tab-analytics"]').click()
   await page.waitForTimeout(1500)
-  const w = page.locator(`${ACTIVE}`).getByText('Постоянные траты').locator('xpath=ancestor::section[1]')
+  const w = page.locator(`${ACTIVE}`).getByText('Регулярные платежи').locator('xpath=ancestor::section[1]')
   await w.scrollIntoViewIfNeeded().catch(() => {})
   const wt = (await w.innerText().catch(() => '')).replace(/\u00A0/g, ' ')
   ok(/Зал/.test(wt) && /отмечен тобой/.test(wt) && /7 января/.test(wt), 'виджет: «Зал», «отмечен тобой», следующий — 7 января', wt)

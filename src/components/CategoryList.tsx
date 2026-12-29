@@ -187,9 +187,10 @@ const CategoryRow = memo(function CategoryRow({
   }
 
   const limitTone =
-    budget?.level === 'over'
+    // Ровно лимит — ещё не перерасход: так же говорит Планирование.
+    budget && budget.ratio > 1
       ? 'font-semibold text-expense-deep dark:text-expense'
-      : budget?.level === 'warn'
+      : budget && budget.level !== 'ok'
         ? 'font-semibold text-amber-700 dark:text-amber-400'
         : 'text-ink-subtle'
 
@@ -229,7 +230,7 @@ const CategoryRow = memo(function CategoryRow({
           </span>
           <span className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
             <span className="caption-sm whitespace-nowrap tabular-nums text-ink-subtle">
-              {cat.count} {opsWord(lang, cat.count)} · {cat.pct.toFixed(0)}%
+              {cat.count} {opsWord(lang, cat.count)} · {cat.pct > 0 && cat.pct < 1 ? '<1' : cat.pct.toFixed(0)}%
             </span>
             {budget && (
               <span className={`caption-sm whitespace-nowrap tabular-nums ${limitTone}`}>

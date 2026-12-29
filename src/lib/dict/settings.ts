@@ -17,7 +17,7 @@ addDict({
   'settings.currency': { ru: 'Валюта', en: 'Currency' },
   'settings.quick_cur': { ru: 'Быстрый выбор валют', en: 'Quick currency picks' },
   'settings.quick_cur_hint': {
-    ru: 'Эти три валюты предлагаются при добавлении операции. Нажми на валюту, чтобы заменить.',
+    ru: 'Эти три валюты предлагаются при новой записи. Нажми на валюту, чтобы заменить.',
     en: 'These three are offered when adding an entry. Tap a currency to replace it.',
   },
   'settings.language': { ru: 'Язык', en: 'Language' },
@@ -45,15 +45,16 @@ addDict({
   'settings.custom_categories': { ru: 'Свои категории', en: 'Custom categories' },
   'settings.add_category': { ru: 'Добавить категорию', en: 'Add category' },
   'settings.data': { ru: 'Данные', en: 'Data' },
-  'settings.total_ops': { ru: 'Всего операций', en: 'Total entries' },
+  'settings.total_ops': { ru: 'Всего записей', en: 'Total entries' },
   'settings.demo': { ru: 'Демо-режим', en: 'Demo mode' },
   'settings.demo_hint': {
-    ru: 'Показывает пример данных за 2 года. Твои операции не меняются.',
+    ru: 'Показывает пример данных за 2 года. Твои записи не меняются.',
     en: 'Shows 2 years of sample data. Your entries stay unchanged.',
   },
-  'settings.export': { ru: 'Выгрузить операции', en: 'Export entries' },
+  'settings.export': { ru: 'Выгрузить записи', en: 'Export entries' },
   'settings.import': { ru: 'Загрузить из файла', en: 'Import from a file' },
   'settings.import_confirm': { ru: 'Добавить {n} {word}', en: 'Add {n} {word}' },
+  'settings.import_skipped': { ru: 'не разобрано строк: {n}', en: 'lines skipped: {n}' },
   'settings.import_added': { ru: 'Добавлено: {n}', en: 'Added: {n}' },
   'settings.import_none': { ru: 'В файле ничего не нашлось', en: 'Nothing found in the file' },
   'settings.import_chat': { ru: 'Отправить файл боту', en: 'Send the file to the bot' },
@@ -63,7 +64,7 @@ addDict({
     en: 'The bot can’t message you yet\u00A0— tap to allow',
   },
   'settings.import_chat_hint': { ru: 'Пришли .csv прямо в\u00A0чат', en: 'Send a .csv right in the chat' },
-  'settings.export_caption': { ru: 'Твои операции: {n}', en: 'Your entries: {n}' },
+  'settings.export_caption': { ru: 'Твои записи: {n}', en: 'Your entries: {n}' },
   'settings.export_blocked': { ru: 'Сначала открой бота', en: 'Open the bot first' },
   'settings.export_failed': { ru: 'Не вышло, попробуй ещё раз', en: 'That didn’t work, try again' },
   'settings.export_done': { ru: 'Отправлено в\u00A0чат', en: 'Sent to the chat' },
@@ -74,10 +75,10 @@ addDict({
   'settings.csv_currency': { ru: 'Валюта', en: 'Currency' },
   'settings.csv_note': { ru: 'Заметка', en: 'Note' },
   'settings.csv_tags': { ru: 'Теги', en: 'Tags' },
-  'settings.clear_all': { ru: 'Очистить всё', en: 'Clear everything' },
+  'settings.clear_all': { ru: 'Удалить все записи', en: 'Delete all entries' },
   'settings.clear_confirm': {
-    ru: 'Удалить все операции? Это действие необратимо.',
-    en: 'Delete all entries? This cannot be undone.',
+    ru: 'Удалить все записи? Вернуть их не получится. Бюджет, цели, долги и категории останутся.',
+    en: 'Delete all entries? This can’t be undone. Budget, goals, debts and categories will stay.',
   },
   'settings.guide': { ru: 'Гайд по приложению', en: 'App guide' },
   'settings.tour': { ru: 'Пройти обучение', en: 'Take the tour' },
@@ -88,7 +89,7 @@ addDict({
   // позже, а текст утверждал, что данные никуда не уходят. Теперь появился ещё
   // и разбор сообщения боту — о нём тоже надо сказать прямо, а не умолчать.
   'settings.about_text': {
-    ru: 'Кошель\u00A0— простой трекер расходов и доходов в Telegram. Операции хранятся на устройстве, а при запуске внутри Telegram дублируются в облако\u00A0— чтобы не пропасть при смене телефона. Боту можно писать словами: он записывает траты и отвечает на вопросы о деньгах. Для ответов в Google Gemini уходят сам вопрос, последние вопросы разговора и итоги\u00A0— по дням, месяцам и категориям, бюджет, лимиты и цели; список самих операций\u00A0— нет. Скоро в Кошель+\u00A0— голосовые и фото чеков: их Gemini получит целиком.',
+    ru: 'Кошель\u00A0— простой трекер расходов и доходов в Telegram. Записи хранятся на устройстве, а при запуске внутри Telegram дублируются в облако\u00A0— чтобы не пропасть при смене телефона. Боту можно писать словами: он записывает траты и отвечает на вопросы о деньгах. Для ответов в Google Gemini уходят сам вопрос, последние вопросы разговора и итоги\u00A0— по дням, месяцам и категориям, бюджет, лимиты и цели; список самих операций\u00A0— нет. Скоро в Кошель+\u00A0— голосовые и фото чеков: их Gemini получит целиком.',
     en: 'Koshel is a simple income & expense tracker inside Telegram. Entries live on your device and, when the app runs inside Telegram, are mirrored to the cloud so they survive a change of phone. You can write to the bot in plain words: it records expenses and answers questions about your money. For answers, Google Gemini receives the question itself, your recent questions and your totals\u00A0— by day, month and category, budget, limits and goals; the list of entries itself is not sent. Coming soon with Koshel+: voice messages and receipt photos, which Gemini will receive as is.',
   },
   // Обе строки обязаны оставаться правдой (см. src/lib/clarity.ts): скрываем на

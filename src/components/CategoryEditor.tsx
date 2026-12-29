@@ -114,13 +114,14 @@ export function CategoryEditor({ open, editing, defaultKind = 'expense', onClose
       <div className="px-6 pb-3">
         <div className="mb-2 caption text-ink-subtle">{t('cat.color')}</div>
         <div className="flex flex-wrap gap-2">
-          {CATEGORY_COLORS.map((c) => (
+          {CATEGORY_COLORS.map((c, i) => (
             <button
               key={c}
               onClick={() => { hapticSelect(); setColor(c) }}
               className={`press flex h-9 w-9 items-center justify-center rounded-full ${color === c ? 'scale-110' : ''}`}
               style={{ background: c, boxShadow: color === c ? `0 0 0 3px rgb(var(--c-surface-raised)), 0 0 0 5px ${c}` : undefined }}
-              aria-label={c}
+              aria-label={`${t('cat.color')} ${i + 1}`}
+              aria-pressed={color === c}
             >
               {color === c && <Check size={16} color="#fff" strokeWidth={3} className="pop" />}
             </button>
@@ -137,12 +138,14 @@ export function CategoryEditor({ open, editing, defaultKind = 'expense', onClose
             <div key={group.titleKey}>
               <div className="mb-1.5 text-[11px] font-semibold text-ink-subtle">{t(group.titleKey)}</div>
               <div className="grid grid-cols-7 gap-2">
-                {group.keys.map((key) => {
+                {group.keys.map((key, i) => {
                   const active = icon === key
                   return (
                     <button
                       key={key}
                       onClick={() => { hapticSelect(); setIcon(key) }}
+                      aria-label={`${t(group.titleKey)} ${i + 1}`}
+                      aria-pressed={active}
                       className="press flex aspect-square items-center justify-center rounded-2xl transition-[background-color,box-shadow,color] duration-200"
                       style={{
                         background: active ? color + '22' : 'rgb(var(--c-surface-sunken))',

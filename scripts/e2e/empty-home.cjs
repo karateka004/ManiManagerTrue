@@ -159,7 +159,7 @@ const updatesRow = async (page) => {
     ok(!(await first(page).count()), 'в демо карточки первой траты нет — демо-данные')
     ok(await clarityHas(page, 'empty_demo'), 'Clarity: empty_demo')
     await page.screenshot({ path: path.join(OUT, 'empty-3-demo.png') })
-    await page.getByRole('button', { name: 'Добавить операцию' }).first().click()
+    await page.getByRole('button', { name: 'Добавить запись' }).first().click()
     await page.waitForTimeout(900)
     await record(page, ['1', '2', '0'], 'Кафе')
     const toast = await toastText(page)

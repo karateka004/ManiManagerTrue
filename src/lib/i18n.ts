@@ -34,7 +34,7 @@ const DICT: Dict = {
   'nav.analytics': { ru: 'Аналитика', en: 'Analytics' },
   'nav.profile': { ru: 'Профиль', en: 'Profile' },
   'nav.rewards': { ru: 'Прогресс', en: 'Progress' },
-  'nav.add': { ru: 'Добавить операцию', en: 'Add entry' },
+  'nav.add': { ru: 'Добавить запись', en: 'Add entry' },
 
   /* Общие */
   'common.income': { ru: 'Доходы', en: 'Income' },
@@ -42,7 +42,7 @@ const DICT: Dict = {
   'common.cancel': { ru: 'Отмена', en: 'Cancel' },
 
   /* Поиск по операциям */
-  'search.open': { ru: 'Поиск по операциям', en: 'Search entries' },
+  'search.open': { ru: 'Поиск по записям', en: 'Search entries' },
   'common.save': { ru: 'Сохранить', en: 'Save' },
   'common.delete': { ru: 'Удалить', en: 'Delete' },
   'common.edit': { ru: 'Изменить', en: 'Edit' },
@@ -102,7 +102,7 @@ const DICT: Dict = {
   'period.week': { ru: 'Неделя', en: 'Week' },
   'period.month': { ru: 'Месяц', en: 'Month' },
   'period.year': { ru: 'Год', en: 'Year' },
-  'period.custom': { ru: 'Период', en: 'Period' },
+  'period.custom': { ru: 'Свои даты', en: 'Custom dates' },
   'period.more': { ru: 'Ещё периоды', en: 'More periods' },
   'period.prev': { ru: 'Назад', en: 'Back' },
   'period.next': { ru: 'Вперёд', en: 'Forward' },
@@ -112,13 +112,13 @@ const DICT: Dict = {
   'empty.today': { ru: 'Сегодня записей{cur} ещё нет', en: 'No entries{cur} today yet' },
   'empty.in': { ru: 'в', en: 'in' },
   'empty.text': {
-    ru: 'Выбери другой период сверху или запиши операцию кнопкой\u00A0«+».',
+    ru: 'Выбери другой период сверху или добавь запись кнопкой\u00A0«+».',
     en: 'Pick another period above, or add an entry with\u00A0“+”.',
   },
 
   /* Валюта: выбор, перенос записей, подсказка на Главной */
   'cur.title_main': { ru: 'Основная валюта', en: 'Main currency' },
-  'balance.tap': { ru: 'Записать операцию', en: 'Add an entry' },
+  'balance.tap': { ru: 'Добавить запись', en: 'Add an entry' },
   'home.cap_goal': { ru: 'Цель', en: 'Goal' },
   'home.greet_morning': { ru: 'Доброе утро', en: 'Good morning' },
   'home.greet_day': { ru: 'Добрый день', en: 'Good afternoon' },
@@ -130,12 +130,12 @@ const DICT: Dict = {
   'home.today_left_label': { ru: 'Можно потратить сегодня', en: 'Left to spend today' },
   'home.today_over_label': { ru: 'Перерасход сегодня', en: 'Over today' },
   'home.month_line': { ru: 'Месяц: {spent} из {budget}', en: 'Month: {spent} of {budget}' },
-  'home.fixed_ahead': { ru: 'Впереди платежи на {sum}', en: '{sum} in bills ahead' },
+  'home.fixed_ahead': { ru: 'Впереди платежи на {sum}', en: '{sum} in payments ahead' },
   'home.budget_set': { ru: 'Задать бюджет месяца', en: 'Set a monthly budget' },
   'home.budget_typical': { ru: 'Обычно за месяц уходит около {sum}', en: 'You usually spend about {sum} a month' },
   'home.today_spent': { ru: 'Потрачено {spent} из {perDay}', en: 'Spent {spent} of {perDay}' },
   'home.today_exhausted': { ru: 'Бюджет месяца исчерпан', en: 'Monthly budget used up' },
-  'home.today_bills': { ru: 'Остаток уйдёт на платежи', en: 'The rest goes to bills' },
+  'home.today_bills': { ru: 'Остаток уйдёт на платежи', en: 'The rest goes to payments' },
   'home.today_month_over': { ru: 'Сверх бюджета на {over}\u00A0— до конца месяца только необходимое', en: 'Over budget by {over}\u00A0— stick to essentials till month-end' },
   'home.today_spent_only': { ru: 'Сегодня потрачено {spent}', en: 'Spent today: {spent}' },
   'home.today_days': { ru: 'ещё {days} дн.', en: '{days} d left' },
@@ -236,9 +236,9 @@ export function opsWord(lang: Lang, n: number): string {
   if (lang === 'en') return n === 1 ? 'entry' : 'entries'
   const mod10 = n % 10
   const mod100 = n % 100
-  if (mod10 === 1 && mod100 !== 11) return 'операция'
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return 'операции'
-  return 'операций'
+  if (mod10 === 1 && mod100 !== 11) return 'запись'
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 10 || mod100 >= 20)) return 'записи'
+  return 'записей'
 }
 
 /** Короткие названия дней недели (Пн…Вс / Mon…Sun). */

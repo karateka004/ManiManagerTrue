@@ -63,8 +63,8 @@ let bright = 0
   const esc = async () => { await page.keyboard.press('Escape'); await page.waitForTimeout(600) }
 
   await shot('home')
-  await page.getByRole('button', { name: 'Добавить операцию' }).first().click(); await shot('sheet-add'); await esc()
-  await page.getByRole('button', { name: 'Поиск по операциям' }).first().click(); await shot('sheet-search'); await esc()
+  await page.getByRole('button', { name: 'Добавить запись' }).first().click(); await shot('sheet-add'); await esc()
+  await page.getByRole('button', { name: 'Поиск по записям' }).first().click(); await shot('sheet-search'); await esc()
   await page.getByRole('button', { name: 'Открыть ассистента' }).first().click(); await shot('sheet-assistant'); await esc()
   const budget = page.getByText('Задать бюджет месяца').first()
   if (await budget.count()) { await budget.click(); await shot('sheet-planning'); await esc() }

@@ -831,14 +831,14 @@ function AddForm({
               onChange={(e) => setNote(e.target.value)}
               placeholder={tr('add.note_card')}
               aria-label={tr('add.note_ph')}
-              className="min-w-0 flex-1 bg-transparent py-1 text-[13.5px] font-medium text-inherit placeholder:text-current placeholder:opacity-60 focus:outline-none"
+              className="min-w-0 flex-1 bg-transparent py-1 text-[13.5px] font-medium text-inherit placeholder:text-current placeholder:opacity-90 focus:outline-none"
               maxLength={60}
             />
             <button
               onClick={() => { hapticSelect(); setTagsOpen((v) => !v) }}
               aria-expanded={tagsOpen || tags.length > 0}
               aria-label={tr('add.tag')}
-              className="press-icon card-chip flex h-7 shrink-0 items-center gap-0.5 rounded-full px-1.5 text-[12px] font-bold opacity-80"
+              className="press-icon card-chip relative flex h-7 shrink-0 items-center gap-0.5 rounded-full px-1.5 text-[12px] font-bold opacity-90 after:absolute after:-inset-2"
             >
               <Hash size={14} strokeWidth={2.4} />
               {tags.length > 0 && tags.length}
@@ -921,7 +921,7 @@ function AddForm({
                 <button
                   key={t}
                   onClick={() => { hapticSelect(); setTags((arr) => arr.filter((x) => x !== t)) }}
-                  className="pop flex items-center gap-1 rounded-full bg-surface-sunken px-2.5 py-1 text-xs font-semibold text-ink"
+                  className="pop relative flex items-center gap-1 rounded-full bg-surface-sunken px-2.5 py-1 text-xs font-semibold text-ink after:absolute after:-inset-x-0.5 after:-inset-y-2"
                 >
                   #{t}
                   <span className="text-ink-subtle">×</span>

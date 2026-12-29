@@ -60,7 +60,7 @@ export const ADVENT_TIPS: Record<number, AdventTip> = {
   11: {
     ru: 'Проверь подписки: сервисы, которыми не пользуешься, тихо списывают деньги каждый месяц.',
     en: 'Check your subscriptions: services you don’t use quietly charge you every month.',
-    ask: { ru: 'Какие у меня регулярные платежи?', en: 'What are my recurring payments?' },
+    ask: { ru: 'Какие у меня регулярные платежи?', en: 'What are my regular payments?' },
   },
   12: {
     ru: 'Кэшбэк и бонусы\u00A0— тоже деньги. Записывай их как доход, чтобы видеть, сколько они дают за год.',
@@ -122,7 +122,7 @@ export const ADVENT_TIPS: Record<number, AdventTip> = {
   26: {
     ru: 'Подведи итоги года: спроси Кошель, сколько ушло за год и на что.',
     en: 'Review your year: ask Koshel how much you spent this year and on what.',
-    ask: { ru: 'Сколько я потратил в этом году и на что?', en: 'How much did I spend this year and on what?' },
+    ask: { ru: 'Сколько ушло в этом году и на что?', en: 'How much did I spend this year and on what?' },
   },
   27: {
     ru: 'Цель на следующий год: даже небольшая сумма каждый месяц к декабрю превращается в заметную.',

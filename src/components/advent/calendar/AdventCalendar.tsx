@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import { Gift, HelpCircle } from 'lucide-react'
 import { flushPersist, useStore } from '../../../store/transactions'
 import { daysWord } from '../../../lib/i18n'
-import { dayjs } from '../../../lib/format'
+import { formatDay } from '../../../lib/format'
 import { hapticNotify, hapticTap } from '../../../lib/telegram'
 import { afterFrame } from '../../../lib/afterFrame'
 import { burst, flyCoins, floatText, prefersReducedMotion, replay } from '../../../lib/fx'
@@ -83,7 +83,7 @@ export default function AdventCalendar({ onAdd, onAsk }: { onAdd?: () => void; o
     [advent, s.phase, s.year, s.day],
   )
   const today = s.phase === 'live' ? s.day : 0
-  const dateOf = (day: number) => dayjs(new Date(year, 11, day)).format('D MMMM')
+  const dateOf = (day: number) => formatDay(new Date(year, 11, day))
 
   // Под календарь раскрылся подарок — довести его до глаз, если он ниже экрана.
   const showReveal = (next: RevealState) => {

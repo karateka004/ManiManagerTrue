@@ -294,8 +294,8 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
     ok(/Серия началась/.test(await toastText(page)), '320 px: тост серии', await toastText(page))
     // Заголовок тоста влезает целиком (раньше «Записано · …» обрезалось многоточием).
     const fits = await toast(page).evaluate((el) => {
-      const line = el.querySelector('.truncate')
-      return line ? { sw: line.scrollWidth, cw: line.clientWidth } : null
+      const line = el.querySelector('[class*="line-clamp"]')
+      return line ? { sw: line.scrollHeight, cw: line.clientHeight } : null
     })
     ok(fits && fits.sw <= fits.cw, '320 px: заголовок тоста без многоточия', fits)
     await page.screenshot({ path: path.join(OUT, 'streak-320-light-done.png') })

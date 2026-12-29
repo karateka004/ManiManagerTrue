@@ -45,7 +45,7 @@ const ok = (c, m, d) => { if (!c) fails++; console.log((c ? 'OK   ' : 'FAIL ') +
 
     // Второй — «я взял».
     await sheet.getByRole('button', { name: 'Добавить долг' }).click(); await page.waitForTimeout(300)
-    await form.getByRole('button', { name: 'Я взял в долг' }).click()
+    await form.getByRole('button', { name: 'Беру в долг' }).click()
     await form.getByPlaceholder('Имя').fill('Оля')
     await form.getByPlaceholder('0').fill('1200,50')
     await form.locator('input[type="date"]').fill(new Date(Date.now() + 5 * 864e5).toISOString().slice(0, 10))

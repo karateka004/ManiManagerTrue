@@ -184,7 +184,7 @@ async function scrub(page, area, from = 0.2, to = 0.6) {
     // Свой период: календарь — шторкой; закрыли — снова месяц.
     await panel(page).getByRole('button', { name: 'Период' }).click()
     await page.waitForTimeout(300)
-    await panel(page).locator('.menu-in').getByRole('button', { name: 'Период', exact: true }).click()
+    await panel(page).locator('.menu-in').getByRole('button', { name: 'Свои даты', exact: true }).click()
     await page.waitForTimeout(1200)
     await covers(page, 'свой период')
     await closeSheet(page)

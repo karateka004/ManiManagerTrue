@@ -3,7 +3,7 @@ import { X } from 'lucide-react'
 import { DeltaChip } from './ui/DeltaChip'
 import { useStore, selectMonthlySummary, selectAnalyticsCurrency } from '../store/transactions'
 import { monthKey } from '../lib/monthly'
-import { dayjs, formatMoney } from '../lib/format'
+import { dayjs, formatDay, formatMoney } from '../lib/format'
 import { Money } from './ui/Money'
 import { useCatName, useT } from '../lib/i18n'
 import { hapticTap } from '../lib/telegram'
@@ -96,7 +96,7 @@ export default function MonthlyRecap() {
         {summary.biggest && (
           <Row
             label={t('recap.biggest')}
-            name={summary.biggest.note?.trim() || dayjs(summary.biggest.date).format('D MMMM')}
+            name={summary.biggest.note?.trim() || formatDay(summary.biggest.date)}
             value={formatMoney(summary.biggest.amount, summary.biggest.currency ?? currency)}
           />
         )}

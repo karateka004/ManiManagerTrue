@@ -3,6 +3,7 @@ import { Scale } from 'lucide-react'
 import { useStore } from '../../store/transactions'
 import { BottomSheet } from '../ui/BottomSheet'
 import { formatMoney } from '../../lib/format'
+import { AmountInput } from '../planning/AmountInput'
 import { currencyMark, type Currency } from '../../lib/currencies'
 import { hapticNotify, hapticSelect } from '../../lib/telegram'
 import { showToast } from '../../lib/toast'
@@ -15,10 +16,10 @@ const TEXT = {
     lead: 'Сколько у тебя сейчас денег на самом деле\u00A0— на картах и наличными вместе? Разницу запишем одной корректировкой.',
     byRecords: 'По записям',
     actual: 'Сейчас у меня',
-    willExpense: 'Запишем корректировку −{sum} в «Прочее»',
-    willIncome: 'Запишем корректировку +{sum} в «Прочее»',
+    willExpense: 'Запишем корректировку −{sum} в\u00A0«Прочее»',
+    willIncome: 'Запишем корректировку +{sum} в\u00A0«Прочее»',
     same: 'Совпадает\u00A0— сверять нечего',
-    note: 'Аналитика, бюджет, лимиты и итоги месяца корректировку не учитывают: это не трата и не доход.',
+    note: 'Аналитика, бюджет, лимиты и итоги месяца корректировку не учитывают: это не трата и\u00A0не\u00A0доход.',
     invest: 'Вложения (крипта, вклады) сюда не входят\u00A0— их стоимость меняй в «Планирование → Активы».',
     go: 'Сверить',
     adjNote: 'Сверка баланса',
@@ -111,13 +112,11 @@ export default function ReconcileSheet({ open, onClose, currency }: { open: bool
         <label className="mt-3 block">
           <span className="caption text-ink-subtle">{t.actual}</span>
           <div className="mt-1 flex items-center gap-2 rounded-2xl bg-surface-sunken px-4 focus-within:ring-2 focus-within:ring-brand-400">
-            <input
+            <AmountInput
               id="reconcile-amount"
               value={raw}
-              onChange={(e) => setRaw(e.target.value)}
+              onChange={setRaw}
               onKeyDown={(e) => { if (e.key === 'Enter') go() }}
-              inputMode="decimal"
-              autoComplete="off"
               placeholder="0"
               className="min-w-0 flex-1 bg-transparent py-3 text-[22px] font-extrabold tabular text-ink placeholder:text-ink-subtle focus:outline-none"
             />

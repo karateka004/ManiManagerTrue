@@ -55,7 +55,6 @@ export function PeriodSwitcher() {
     setShiftDir(0)
     setMenuOpen(false)
     if (id === 'range') {
-      setPeriodMode('range')
       setCalendarOpen(true)
       return
     }

@@ -60,7 +60,7 @@ export const RELEASES: ReleaseNote[] = [
       {
         text: {
           ru: '«Неделя»: награды за 3, 5 и 7 дней с записями и небольшое испытание. Начинаем 4 января, дальше каждый понедельник заново.',
-          en: '“Week”: rewards for 3, 5 and 7 days with entries, plus a small challenge. Starts January 4, then fresh every Monday.',
+          en: '“This week”: rewards for 3, 5 and 7 days with entries, plus a small challenge. Starts January 4, then fresh every Monday.',
         },
       },
       {

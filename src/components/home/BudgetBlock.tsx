@@ -166,8 +166,8 @@ function OverLimits() {
 
   const list = [...exceeded].sort((a, b) => b.ratio - a.ratio)
   const groups = [
-    { over: true, items: list.filter((b) => b.level === 'over') },
-    { over: false, items: list.filter((b) => b.level !== 'over') },
+    { over: true, items: list.filter((b) => b.ratio > 1) },
+    { over: false, items: list.filter((b) => b.ratio <= 1) },
   ].filter((g) => g.items.length > 0)
 
   return (

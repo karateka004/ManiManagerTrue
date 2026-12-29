@@ -56,6 +56,9 @@ export function formatMoney(value: number, currency: Currency = 'USD', opts?: { 
   return `${sign}${formatted}${unit}${NBSP}${meta.symbol}`
 }
 
+/** День с месяцем целиком: «20 января», в английском — «January 20». */
+export const formatDay = (d: dayjs.ConfigType) => dayjs(d).format(currentLang === 'en' ? 'MMMM D' : 'D MMMM')
+
 /** Short date for transaction rows (e.g. "5 февр.") */
 export function formatShortDate(iso: string) {
   return dayjs(iso).format('D MMM')

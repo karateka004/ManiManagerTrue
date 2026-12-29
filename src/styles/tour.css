@@ -125,7 +125,7 @@ html:not(.dark) .tour-ring { box-shadow: 0 0 0 2px rgb(var(--brand-500)), 0 0 0 
   gap: 4px;
   margin: 12px -16px 0;
   padding: 8px 16px calc(12px + var(--safe-bottom, 0px));
-  background: inherit;
+  background: rgb(var(--c-surface-raised));
 }
 .tour-second {
   width: 100%;

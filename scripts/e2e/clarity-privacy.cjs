@@ -94,7 +94,7 @@ const SECRET_NAME = 'Тайноимя'
 
   // Обычная запись с заметкой через «+».
   const masks = await page.evaluate(() => document.querySelectorAll('[data-clarity-mask]').length)
-  await page.locator('button[aria-label="Добавить операцию"]').first().click()
+  await page.locator('button[aria-label="Добавить запись"]').first().click()
   await page.waitForTimeout(500)
   // Сумма — своей клавиатурой приложения.
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '7', exact: true }).first().click()
@@ -104,7 +104,7 @@ const SECRET_NAME = 'Тайноимя'
   await page.locator('[aria-modal="true"]').last().getByRole('button', { name: /^Записать/ }).first().click({ timeout: 3000 })
   await page.waitForTimeout(900)
   // Шторку открыли и закрыли, ничего не записав (2.16: add_open:<откуда> и add_drop, без сумм).
-  await page.locator('button[aria-label="Добавить операцию"]').first().click()
+  await page.locator('button[aria-label="Добавить запись"]').first().click()
   await page.waitForTimeout(600)
   await page.keyboard.press('Escape')
   await page.waitForTimeout(800)

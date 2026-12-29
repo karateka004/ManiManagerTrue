@@ -14,7 +14,7 @@ import {
   type Transaction,
 } from '../store/transactions'
 import { useT } from '../lib/i18n'
-import { formatMoney, dayjs } from '../lib/format'
+import { formatDay, formatMoney, dayjs } from '../lib/format'
 import { botCanWrite, hapticSelect, tg } from '../lib/telegram'
 import type { Currency } from '../lib/currencies'
 import { currencyAsked } from '../lib/currencyAsked'
@@ -344,7 +344,7 @@ function DateHeader() {
     <div className="mt-0.5 text-base font-bold leading-tight text-ink">
       <span className="min-[360px]:hidden">{up(now.format('dd'))}, </span>
       <span className="hidden min-[360px]:inline">{up(now.format('dddd'))}, </span>
-      <span className="whitespace-nowrap">{now.format(dayjs.locale() === 'en' ? 'MMMM D' : 'D MMMM')}</span>
+      <span className="whitespace-nowrap">{formatDay(now)}</span>
     </div>
   )
 }

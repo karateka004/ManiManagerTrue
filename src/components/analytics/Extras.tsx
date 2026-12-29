@@ -194,7 +194,7 @@ export const AskWidget = memo(function AskWidget({ o, mode, onAsk }: { o: Overvi
   const current = mode === 'month' && !o.complete
   // Без useMemo: три строки дешевле сравнения deps, а язык (t, catName) — свежий.
   const questions: string[] = []
-  const spike = current ? o.insights.find((i) => i.kind === 'spike' || i.kind === 'trend') : undefined
+  const spike = current ? o.insights.find((i) => i.kind === 'spike') : undefined
   if (spike && 'categoryId' in spike) questions.push(t('q.why', { name: catName(spike.categoryId, spike.name) }))
   if (o.insights.some((i) => i.kind === 'weekend')) questions.push(t('q.weekend'))
   questions.push(t('q.save'))

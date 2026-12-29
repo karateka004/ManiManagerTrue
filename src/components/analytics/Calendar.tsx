@@ -43,8 +43,10 @@ function saveMode(m: CalMode) {
 // Ширина экрана — один раз и при её смене: чтение window.innerWidth посреди
 // отрисовки заставляло браузер тут же разложить страницу с уже записанными
 // соседними виджетами (четыре раза по ~10 мс под CPU ×4 на смену периода).
-let screen = typeof window !== 'undefined' ? window.innerWidth : 390
-if (typeof window !== 'undefined') window.addEventListener('resize', () => (screen = window.innerWidth))
+// Крупный шрифт — то же, что узкий экран: ширину меряем в обычных буквах.
+const inChars = () => (typeof window === 'undefined' ? 390 : (window.innerWidth * 16) / (parseFloat(getComputedStyle(document.documentElement).fontSize) || 16))
+let screen = inChars()
+if (typeof window !== 'undefined') window.addEventListener('resize', () => (screen = inChars()))
 
 /**
  * Число в клетке. До 100 000 — целиком: дневной итог не округляем (4050, а не

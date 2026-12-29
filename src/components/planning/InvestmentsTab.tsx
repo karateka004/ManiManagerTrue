@@ -283,12 +283,12 @@ function InvestmentCard({ item, t }: { item: Investment; t: TFunc }) {
         </div>
         <button
           onClick={() => { hapticTap(); setEditing((v) => !v) }}
-          className={`relative shrink-0 after:absolute after:-inset-2 ${editing ? 'text-brand-600 dark:text-brand-300' : 'text-ink-subtle'}`}
+          className={`relative shrink-0 after:absolute after:-inset-3 ${editing ? 'text-brand-600 dark:text-brand-300' : 'text-ink-subtle'}`}
           aria-label={t('inv.edit')}
         >
           <Pencil size={16} />
         </button>
-        <button onClick={onDelete} className="relative ml-1 shrink-0 text-ink-subtle after:absolute after:-inset-2 active:text-expense-deep dark:active:text-expense" aria-label={t('common.delete')}>
+        <button onClick={onDelete} className="relative ml-3 shrink-0 text-ink-subtle after:absolute after:-inset-3 active:text-expense-deep dark:active:text-expense" aria-label={t('common.delete')}>
           <Trash2 size={17} />
         </button>
       </div>

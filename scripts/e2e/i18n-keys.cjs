@@ -123,9 +123,9 @@ const closeSheet = async (page) => { await page.keyboard.press('Escape'); await 
       const seen = { steps: 0 }
       await step(page, `${lang} Главная`, async () => {}, seen)
       await step(page, `${lang} шторка записи`, async () => { await page.locator('[data-tour="plus"]').click(); await page.waitForTimeout(900) }, seen)
-      await step(page, `${lang} шторка записи → валюта`, async () => { await page.getByRole('button', { name: /Валюта операции|Entry currency/ }).first().click({ timeout: 3000 }); await page.waitForTimeout(600) }, seen)
+      await step(page, `${lang} шторка записи → валюта`, async () => { await page.getByRole('button', { name: /Валюта записи|Entry currency/ }).first().click({ timeout: 3000 }); await page.waitForTimeout(600) }, seen)
       await closeSheet(page); await closeSheet(page)
-      await step(page, `${lang} поиск`, async () => { await clickText(page, L(/Поиск по операциям/, /Search transactions/)); await page.waitForTimeout(800) }, seen)
+      await step(page, `${lang} поиск`, async () => { await clickText(page, L(/Поиск по записям/, /Search entries/)); await page.waitForTimeout(800) }, seen)
       await closeSheet(page)
       await step(page, `${lang} Аналитика`, async () => { await page.locator('[data-tour="tab-analytics"]').click(); await page.waitForTimeout(1500) }, seen)
       await step(page, `${lang} Аналитика → карточка категории`, async () => {

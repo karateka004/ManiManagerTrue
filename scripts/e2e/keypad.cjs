@@ -50,7 +50,7 @@ const ok = (c, m, extra) => { if (!c) fails++; console.log((c ? 'OK   ' : 'FAIL 
     }
   })
   const openSheet = async () => {
-    await page.getByRole('button', { name: 'Добавить операцию' }).first().click()
+    await page.getByRole('button', { name: 'Добавить запись' }).first().click()
     await page.waitForTimeout(700)
   }
   // Пустое место — справа от суммы, где на скриншоте крестик.

@@ -150,7 +150,7 @@ function SearchBody({ open, onClose, onEditTx }: Props) {
           )}
         </div>
 
-        {deferredQ.length > 0 && (
+        {deferredQ.length > 0 && total > 0 && (
           <div className="caption-sm mt-2 text-ink-subtle">
             {t('search.found', { n: total })}
             {total > MAX_RESULTS ? ` · ${t('search.capped', { n: MAX_RESULTS })}` : ''}

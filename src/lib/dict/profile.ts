@@ -26,6 +26,7 @@ addDict({
   'ai.q3': { ru: 'Сколько осталось на сегодня?', en: 'How much is left for today?' },
   'ai.q4': { ru: 'Почему изменились расходы?', en: 'Why did my spending change?' },
   'ai.q5': { ru: 'Когда накоплю на цель?', en: 'When will I reach my goal?' },
+  'ai.retry': { ru: 'Спросить ещё раз', en: 'Ask again' },
   'ai.err_quota': {
     ru: 'На сегодня вопросы закончились\u00A0— отвечу завтра.',
     en: 'No more questions for today\u00A0— I will answer again tomorrow.',
@@ -44,7 +45,7 @@ addDict({
   },
   // Строка обязана оставаться правдой: меняешь объём отправляемого — правь и здесь.
   'ai.privacy': {
-    ru: 'Отвечает Google Gemini по итогам: суммы по дням, месяцам и категориям, бюджет и цели, плюс твои последние вопросы. Список операций и заметки не отправляются.',
+    ru: 'Отвечает Google Gemini по итогам: суммы по дням, месяцам и категориям, бюджет и цели, плюс твои последние вопросы. Список записей и заметки не отправляются.',
     en: 'Answers come from Google Gemini using totals: sums by day, month and category, budget and goals, plus your recent questions. The list of entries and notes are not sent.',
   },
 

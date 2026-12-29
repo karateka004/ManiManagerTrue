@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { DeltaChip } from '../ui/DeltaChip'
 import { X } from 'lucide-react'
 import { BottomSheet, SheetDragZone } from '../ui/BottomSheet'
@@ -19,8 +19,8 @@ interface Props {
   onEditTx: (t: Transaction) => void
 }
 
-/** Сколько операций показываем: длиннее список в шторке не просматривают. */
-const MAX_ROWS = 40
+/** Сколько записей сразу и сколько добавляет «Показать ещё». */
+const PAGE = 40
 
 /**
  * Карточка одной категории: помесячный след за полгода и операции периода.
@@ -40,6 +40,7 @@ export function CategorySheet({ categoryId, onClose, onEditTx }: Props) {
 }
 
 function Body({ categoryId, onClose, onEditTx }: { categoryId: string; onClose: () => void; onEditTx: (t: Transaction) => void }) {
+  const [shown, setShown] = useState(PAGE)
   const months = useStore((s) => selectCategoryMonths(s, categoryId))
   const rows = useStore((s) => selectTransactionsByCategory(s, categoryId))
   const categories = useStore(selectAllCategories)
@@ -131,7 +132,7 @@ function Body({ categoryId, onClose, onEditTx }: { categoryId: string; onClose: 
         <div className="py-6 text-center text-[13px] text-ink-subtle">{t('cat.empty')}</div>
       ) : (
         <div className="mt-1">
-          {rows.slice(0, MAX_ROWS).map((tx) => (
+          {rows.slice(0, shown).map((tx) => (
             <button
               key={tx.id}
               onClick={() => open(tx)}
@@ -150,6 +151,14 @@ function Body({ categoryId, onClose, onEditTx }: { categoryId: string; onClose: 
               </span>
             </button>
           ))}
+          {rows.length > shown && (
+            <button
+              onClick={() => setShown((n) => n + PAGE)}
+              className="w-full border-t border-hairline py-3.5 text-center text-[14px] font-semibold text-brand-600 active:opacity-70 dark:text-brand-300"
+            >
+              {t('cat.more', { n: rows.length - shown })}
+            </button>
+          )}
         </div>
       )}
     </div>
