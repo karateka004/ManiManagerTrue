@@ -1,6 +1,6 @@
 // Ручной регулярный платёж 2.16 (vite preview :4180) — часы подменены на 21.12.2026:
 //   трата «Зал» 7 декабря (одна — расчёт её не узнаёт) → правка → ⟳ «Сделать регулярным»
-//   → тост «Каждый месяц, 7-го» → Аналитика «Регулярные платежи»: строка «отмечен тобой»
+//   → тост «Каждый месяц, 7-го» → Аналитика «Платежи» → шторка: строка «отмечен тобой»
 //   и «×» (снять, «Вернуть»); повтор в правке — кнопка нажата, второе касание снимает.
 const { chromium } = require('playwright')
 const path = require('node:path')
@@ -144,10 +144,16 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
   ok(!/Пора записать/i.test(home), 'отметили после срока — «Пора записать» не зовёт', home.slice(0, 300))
   await page.locator('[data-tour="tab-analytics"]').click()
   await page.waitForTimeout(1500)
-  const w = page.locator(`${ACTIVE}`).getByText('Регулярные платежи').locator('xpath=ancestor::section[1]')
-  await w.scrollIntoViewIfNeeded().catch(() => {})
+  // Платежи — шарами на полосе месяца; весь список — в шторке.
+  const strip = page.locator(`${ACTIVE} [data-an="payments"]`)
+  await strip.scrollIntoViewIfNeeded().catch(() => {})
+  await page.waitForTimeout(600)
+  ok(/Зал/.test(await strip.innerText().catch(() => '')), 'полоса месяца: «Зал»')
+  await strip.locator('button').first().click()
+  await page.waitForTimeout(1000)
+  const w = page.locator('[data-an="payments-sheet"]')
   const wt = (await w.innerText().catch(() => '')).replace(/\u00A0/g, ' ')
-  ok(/Зал/.test(wt) && /отмечен тобой/.test(wt) && /7 января/.test(wt), 'виджет: «Зал», «отмечен тобой», следующий — 7 января', wt)
+  ok(/Зал/.test(wt) && /отмечен тобой/.test(wt) && /7 января/.test(wt), 'шторка платежей: «Зал», «отмечен тобой», следующий — 7 января', wt)
   await w.screenshot({ path: path.join(OUT, 'recurring-2-widget.png') }).catch(() => {})
   await w.locator('[data-rec-remove]').click()
   await page.waitForTimeout(500)
@@ -158,6 +164,8 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
   await page.waitForTimeout(400)
   st = await store(page)
   ok(st.recurringManual.length === 1, '«Вернуть» — снова в списке')
+  await page.keyboard.press('Escape')
+  await page.waitForTimeout(700)
   // Правка: второе касание снимает.
   await openTx()
   await sheet(page).locator('[data-repeat]').click()
