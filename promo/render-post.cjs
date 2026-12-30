@@ -14,13 +14,14 @@ const { chromium } = require('playwright')
 const argv = process.argv.slice(2)
 const flag = (name, def) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : def)
 const ID = argv[0]
-const FILE = path.join(__dirname, 'out', `koshel-post-${ID}-1080x1350.mp4`)
 const POST = path.join(__dirname, 'posts', `${ID}.js`)
 const dir = fs.readFileSync(POST, 'utf8').match(/dir: '(\w+)'/)[1]
+const H = Number(fs.readFileSync(POST, 'utf8').match(/\bH: (\d+)/)?.[1] ?? 1350)
+const FILE = path.join(__dirname, 'out', `koshel-${ID.startsWith('preview') ? '' : 'post-'}${ID}-1080x${H}.mp4`)
 const stills = flag('--stills')?.split(',').map(Number)
 const FPS = 30
 /** Куски кодируются разом, каждый в своей вкладке: до какой секунды и сколько Мбит/с. Сцены с зерном (3.0) просят втрое больше экранов. */
-const PARTS = { '3.0': [[6.5, 4], [13.5, 4], [Infinity, 1.2]], '3.1': [[8.5, 2], [17, 2], [Infinity, 2.4]] }[ID]
+const PARTS = { '3.0': [[6.5, 4], [13.5, 4], [Infinity, 1.2]], '3.1': [[8.5, 2], [17, 2], [Infinity, 2.4]] }[ID] ?? [[8.6, 3], [Infinity, 3]]
 const FONT = path.join(__dirname, '..', 'node_modules', '@fontsource-variable', 'manrope')
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.jpg': 'image/jpeg' }
 
@@ -28,7 +29,7 @@ const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
   // Свой Chrome: в сборке Playwright нет кодека H.264.
   const browser = await chromium.launch({ channel: 'chrome' })
   const open = async () => {
-    const page = await browser.newPage({ viewport: { width: 1080, height: 1350 } })
+    const page = await browser.newPage({ viewport: { width: 1080, height: H } })
     page.on('pageerror', (e) => console.error('[сцена]', e.message))
     // https — WebCodecs работает только в защищённом контексте; наружу запросы не идут.
     await page.route('https://promo.test/**', (r) => {

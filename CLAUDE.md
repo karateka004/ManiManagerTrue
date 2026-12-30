@@ -615,6 +615,11 @@ LOW/AVERAGE Android; WebKit `url()` в `backdrop-filter` не рисует (bugs
   кнопка меню «Кошель» открывает приложение, развязка «305 чашек = 1.288 €» — числа подписей из стора съёмки).
   Готовые файлы — `promo/media/`; `worker/src/promo.ts` шлёт их владельцу один раз после выката
   (крон `*/5`, метка `promo:sent` = `PROMO_ID`) и по `/promo`; адрес закреплён за коммитом файлов.
+- **«Предпросмотр» в профиле бота** (сетка карточек и ролик, наборы «Основной» = ru и English): в Bot API его нет — меняет только аккаунт
+  владельца (телефон или Telegram Desktop: профиль бота → «Предпросмотр»; веб только показывает). Материалы 1080×1920: `npx vite preview --port 4180` →
+  `node promo/capture-previews.cjs` + `node --import ./worker/scripts/ts-resolve.mjs promo/replies-preview.mjs` → `node promo/render-previews.cjs`
+  (→ `promo/media/preview-ru|en/`), ролик — `node promo/capture-analytics.cjs --preview ru add race orbs story` → `node promo/render-post.cjs preview-ru`.
+  Сетка на телефоне показывает середину (294…1626 по высоте) — заголовок держать в ней. Данные — `promo/preview-seed.js` ($, ноябрь: без новогоднего вида).
 - **Канал обновлений** (`channel.ts`, @koshel_update — бот в нём админ): самые крупные обновления —
   ролик с настоящим приложением + подпись (HTML: жирный заголовок, абзацы, жирные вводные). `/post` у
   владельца → предпросмотр поста как в канале с «Опубликовать в канал» (`n:<id>`); публикация один раз

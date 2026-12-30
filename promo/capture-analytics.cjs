@@ -5,6 +5,7 @@
  *
  *   npx vite preview --port 4180            (в корне, после npm run build)
  *   node promo/capture-analytics.cjs [url] [отрезок…]   → promo/out/analytics/<отрезок>/*.jpg и timeline.js
+ *   node promo/capture-analytics.cjs --preview ru|en add race orbs story   → promo/out/preview<язык>/ — ролик предпросмотра бота
  *
  * Склейка — node promo/render-post.cjs 3.1. Данные выдуманы (scripts/lab/seed.js).
  */
@@ -12,10 +13,11 @@ const fs = require('node:fs')
 const path = require('node:path')
 const { launch } = require('../scripts/lab/turn.cjs')
 
-const args = process.argv.slice(2)
+const PRE = process.argv.includes('--preview') ? process.argv[process.argv.indexOf('--preview') + 1] : null
+const args = process.argv.slice(2).filter((a) => a !== '--preview' && a !== PRE)
 const URL = args.find((a) => /^http/.test(a)) || 'http://localhost:4180/'
 const only = args.filter((a) => !/^http/.test(a))
-const OUT = path.join(__dirname, 'out', 'analytics')
+const OUT = path.join(__dirname, 'out', PRE ? 'preview' + PRE : 'analytics')
 const [W, H] = [390, 844]
 const PANEL = '.tab-panel:not([data-off])'
 const FPS = 30
@@ -85,18 +87,20 @@ const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2)
 
 ;(async () => {
   const { init } = await import('../scripts/lab/seed.js')
+  const { localize } = await import('./preview-seed.js')
   fs.mkdirSync(OUT, { recursive: true })
   const browser = await launch({ args: process.platform === 'win32' ? ['--use-angle=d3d11'] : [] })
   const file = path.join(OUT, 'timeline.js')
   const all = only.length && fs.existsSync(file) ? JSON.parse(fs.readFileSync(file, 'utf8').slice(13)) : {}
 
   const open = async (now, tab) => {
-    const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: 'ru-RU' })
+    const ctx = await browser.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: 2, isMobile: true, hasTouch: true, locale: PRE === 'en' ? 'en-US' : 'ru-RU' })
     await ctx.route('https://telegram.org/**', (r) => r.fulfill({ contentType: 'application/javascript', body: '' }))
     await ctx.route('https://*.clarity.ms/**', (r) => r.abort())
     await ctx.route('https://koshel-worker.karateka004.workers.dev/**', (r) => r.fulfill({ contentType: 'application/json', body: '{"ok":true}' }))
     await ctx.addInitScript(clock)
-    await ctx.addInitScript(init, { now, theme: 'dark', lang: 'ru' })
+    await ctx.addInitScript(init, { now, theme: 'dark', lang: PRE || 'ru' })
+    if (PRE) await ctx.addInitScript(localize, PRE)
     await ctx.addInitScript(() => localStorage.setItem('koshel:chNudge', '{"s":"in"}'))
     const page = await ctx.newPage()
     page.on('pageerror', (e) => console.error('[страница]', e.message.slice(0, 200)))
@@ -168,8 +172,11 @@ const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2)
     await page.context().close()
   }
 
-  const NOW = '2026-12-22T19:30:00'
+  const NOW = PRE ? '2026-11-18T19:30:00' : '2026-12-22T19:30:00'
+  const tap = (t, x, y) => [[t, 'down', x, y], [t + 0.13, 'up']]
   const jobs = {
+    // Запись: «+», сумма, категория, галочка — места клавиш у шторки одни и те же на любом языке.
+    add: async () => take('add', await open(NOW), 5, [...tap(0.9, 350, 805), ...tap(1.9, 55, 760), ...tap(2.25, 148, 664), ...tap(2.95, 101, 400), ...tap(3.75, 334, 783)]),
     race: async () => {
       const s = await open(NOW)
       // Вкладку открываем уже под своими часами: линия рисуется в кадре.
@@ -194,8 +201,9 @@ const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2)
       const s = await open(NOW, 'analytics')
       // Блок ещё не показан — шары упадут в кадре.
       await s.page.evaluate(() => window.__film.freeze())
-      await s.page.evaluate((q) => { const e = document.querySelector(q); scrollBy(0, e.getBoundingClientRect().top - 90) }, `${PANEL} [data-an="orbs"]`)
-      await take('orbs', s, 4, [[2.0, 'down', 100, 330], [2.05, 'move', 300, 330, 0.5], [2.6, 'move', 90, 230, 0.6], [3.3, 'up']])
+      await s.page.evaluate(([q, y]) => { const e = document.querySelector(q); scrollBy(0, e.getBoundingClientRect().top - y) }, [`${PANEL} [data-an="orbs"]`, PRE ? 6 : 90])
+      const up = PRE ? 84 : 0
+      await take('orbs', s, 4, [[2.0, 'down', 100, 330 - up], [2.05, 'move', 300, 330 - up, 0.5], [2.6, 'move', 90, 230 - up, 0.6], [3.3, 'up']])
     },
     when: async () => {
       const s = await open(NOW, 'analytics')
@@ -211,14 +219,14 @@ const ease = (k) => (k < 0.5 ? 4 * k * k * k : 1 - Math.pow(-2 * k + 2, 3) / 2)
       await take('whatif', s, 3.8, [[0.6, 'down', x, y], [0.75, 'move', 345, y, 1.1], [2.2, 'move', 190, y, 0.7], [3.1, 'up']])
     },
     story: async () => {
-      const s = await open('2027-01-03T12:00:00')
+      const s = await open(PRE ? '2026-11-03T12:00:00' : '2027-01-03T12:00:00')
       await place(s.page, `${PANEL} [data-an="story"]`, 330)
       const [x, y] = await spot(s.page, `${PANEL} [data-an="story"]`, 0.8, 0.45)
       const next = (t) => [[t, 'down', 340, 600], [t + 0.12, 'up']]
       await take('story', s, 11, [[0.9, 'down', x, y], [1.05, 'up'], ...next(3.6), ...next(5.6), ...next(7.6), ...next(9.4)])
     },
   }
-  const names = only.length ? only : Object.keys(jobs)
+  const names = only.length ? only : Object.keys(jobs).filter((n) => n !== 'add')
   await Promise.all(names.map((n) => jobs[n]()))
   fs.writeFileSync(file, 'window.TAKES=' + JSON.stringify(all))
   await browser.close()

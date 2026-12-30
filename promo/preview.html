@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<!--
+  Карточка предпросмотра в профиле бота, 1080×1920. Что рисовать — window.CARD (render-previews.cjs).
+  Сетка профиля показывает середину: телефоны — примерно 294…1626 по высоте, веб — 420…1500.
+  Поэтому заголовок начинается с 425, а значок с названием стоит выше 294 — виден только на весь экран.
+-->
+<link rel="stylesheet" href="/font/index.css">
+<style>
+  * { box-sizing: border-box; margin: 0; }
+  body { width: 1080px; height: 1920px; overflow: hidden; font-family: 'Manrope Variable', sans-serif; color: #fff; -webkit-font-smoothing: antialiased; }
+  #card { position: relative; width: 1080px; height: 1920px; overflow: hidden; background: linear-gradient(180deg, var(--a), var(--b)); }
+  #card::before { content: ''; position: absolute; left: -210px; top: 560px; width: 1500px; height: 1500px; border-radius: 50%; background: radial-gradient(circle, var(--g), transparent 66%); opacity: .5; }
+  .brand { position: absolute; top: 190px; left: 0; right: 0; display: flex; justify-content: center; align-items: center; gap: 18px; font-size: 38px; font-weight: 700; letter-spacing: -.02em; }
+  .brand img { width: 72px; height: 72px; border-radius: 20px; }
+  h1 { position: absolute; top: 412px; left: 40px; right: 40px; text-align: center; font-size: 102px; line-height: 108px; font-weight: 800; letter-spacing: -.045em; white-space: pre-line; }
+  .phone { position: absolute; left: 540px; top: 700px; width: 390px; height: 888px; margin-left: -195px; transform: scale(1.72); transform-origin: 50% 0; border-radius: 47px; background: #0E0F0E; }
+  .phone::before { content: ''; position: absolute; inset: -10px; border-radius: 57px; background: linear-gradient(150deg, #565a63, #17181c 22%, #0b0b0d 70%, #33353c); box-shadow: 0 22px 46px rgb(0 0 0 / .5), inset 0 0 0 1.2px rgb(255 255 255 / .18); z-index: -1; }
+  .phone { isolation: isolate; }
+  .screen { position: absolute; inset: 0; border-radius: 47px; overflow: hidden; background: var(--bar, #0E0F0E); }
+  .screen > img { position: absolute; left: 0; top: 44px; width: 390px; height: 844px; }
+  .status { position: absolute; left: 0; right: 0; top: 0; height: 44px; font-size: 16px; font-weight: 700; z-index: 2; }
+  .status b { position: absolute; left: 38px; top: 13px; }
+  .status i { position: absolute; left: 135px; top: 9px; width: 120px; height: 33px; border-radius: 17px; background: #000; }
+  .status svg { position: absolute; right: 34px; top: 17px; }
+  /* Чат с ботом — как в тёмной теме Telegram */
+  .chat { position: absolute; inset: 0; background: #0e1621; font-size: 15.5px; line-height: 20px; }
+  .top { height: 100px; padding: 50px 14px 0; background: #17212b; display: flex; gap: 10px; align-items: flex-start; }
+  .top img { width: 40px; height: 40px; border-radius: 50%; }
+  .top b { display: block; font-size: 15.5px; line-height: 20px; }
+  .top span { font-size: 13px; line-height: 17px; color: #7d8e9f; }
+  .top .back { width: 11px; height: 11px; margin: 14px 4px 0 2px; border-left: 2.4px solid #6ab3f3; border-bottom: 2.4px solid #6ab3f3; transform: rotate(45deg); }
+  .feed { padding: 12px 10px; display: flex; flex-direction: column; gap: 9px; }
+  .m { position: relative; max-width: 300px; padding: 7px 11px 8px; border-radius: 16px; background: #182533; align-self: flex-start; }
+  .m.me { background: #2b5278; align-self: flex-end; padding-right: 50px; border-bottom-right-radius: 5px; }
+  .m.me em { position: absolute; right: 10px; bottom: 5px; font: 500 11px/14px 'Manrope Variable'; color: #a7c4de; }
+  .bot { align-self: flex-start; width: 292px; }
+  .bot .m { max-width: none; width: 100%; border-bottom-left-radius: 5px; white-space: pre-line; }
+  .bot blockquote { margin: 5px 0 2px; padding: 5px 9px; border-left: 3px solid #6ab3f3; border-radius: 5px; background: rgb(106 179 243 / .12); }
+  .bot code { font-family: inherit; color: #6ab3f3; letter-spacing: -.5px; font-size: 12px; }
+  .keys { display: flex; gap: 4px; margin-top: 4px; }
+  .keys span { flex: 1; text-align: center; padding: 8px 4px; border-radius: 9px; background: rgb(43 82 120 / .55); font-size: 13.5px; font-weight: 650; }
+</style>
+</head>
+<body><div id="card"></div>
+<script>
+const { lang, head, bg, glow, src, chat, bar } = window.CARD
+const card = document.getElementById('card')
+card.style.cssText = `--a:${bg[0]};--b:${bg[1]};--g:${glow};--bar:${bar || '#0E0F0E'}`
+const bubble = (t) => t.replace(/\n(?=<blockquote>)/g, '').replace(/<\/blockquote>\n+/g, '</blockquote>')
+const feed = () => `<div class="chat"><div class="top"><div class="back"></div><img src="/media/koshel-bot-avatar.jpg"><div><b>Финансы – Доходы и расходы</b><span>бот</span></div></div><div class="feed">${chat.map((q) =>
+  `<div class="m me">${q.me}<em>${q.at}</em></div>` + q.bot.map((b) => `<div class="bot"><div class="m">${bubble(b.text)}</div>${b.buttons.map((r) => `<div class="keys">${r.map((k) => `<span>${k}</span>`).join('')}</div>`).join('')}</div>`).join('')).join('')}</div></div>`
+card.innerHTML = `
+  <div class="brand"><img src="/media/koshel-bot-avatar.jpg">${lang === 'en' ? 'Koshel' : 'Кошель'}</div>
+  <h1>${head}</h1>
+  <div class="phone"><div class="screen">
+    ${chat ? feed() : `<img src="${src}">`}
+    <div class="status"><b>9:41</b><i></i><svg width="50" height="13" viewBox="0 0 50 13" fill="#fff"><rect x="0" y="8.5" width="3.2" height="4" rx="1"/><rect x="5" y="6" width="3.2" height="6.5" rx="1"/><rect x="10" y="3.2" width="3.2" height="9.3" rx="1"/><rect x="15" y="0.5" width="3.2" height="12" rx="1"/><rect x="24.6" y=".6" width="22" height="11.8" rx="3.6" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.2"/><rect x="26.6" y="2.6" width="16" height="7.8" rx="1.8"/></svg></div>
+  </div></div>`
+window.ready = Promise.all([document.fonts.ready, ...[...document.images].map((i) => i.decode())])
+</script>
+</body>
+</html>

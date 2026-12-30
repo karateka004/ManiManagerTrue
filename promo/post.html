@@ -22,9 +22,10 @@
 <canvas id="c" width="1080" height="1350"></canvas>
 <script>
 const W = 1080
-const H = 1350
+const H = window.POST.H ?? 1350 // 1920 — ролик предпросмотра бота (posts/preview-*.js)
 const FPS = 30
 const c = document.getElementById('c')
+c.height = H
 const g = c.getContext('2d', { alpha: false })
 const FONT = '"Manrope Variable", sans-serif'
 
@@ -91,7 +92,7 @@ function sky(p, q, k, t) {
   // Между далёкими цветами середина серая — гасим её, будто сменили свет.
   if (k > 0 && k < 1) { g.fillStyle = `rgb(5 4 12 / ${0.6 * Math.sin(Math.PI * k)})`; g.fillRect(0, 0, W, H) }
   g.globalAlpha = 0.42 * (1 - 0.75 * Math.sin(Math.PI * clamp(k)))
-  const r = g.createRadialGradient(W / 2, 800, 60, W / 2, 800, 760)
+  const r = g.createRadialGradient(W / 2, H * 0.593, 60, W / 2, H * 0.593, H * 0.563)
   const [x, y, z] = blend(p.glow, q.glow, k).match(/\d+/g)
   r.addColorStop(0, `rgb(${x} ${y} ${z})`)
   r.addColorStop(1, `rgb(${x} ${y} ${z} / 0)`)
@@ -221,7 +222,26 @@ async function draw(t) {
     frame(cur, x + w * (1 - s), y, w, h, cam.S, false)
   })
 
+  if (window.POST.brand) {
+    const im = await image('/media/koshel-bot-avatar.jpg')
+    need.add('/media/koshel-bot-avatar.jpg')
+    g.font = `700 38px ${FONT}`
+    g.letterSpacing = '-0.76px'
+    const w = g.measureText(window.POST.brand).width
+    const x = (W - w - 90) / 2
+    g.save()
+    box(x, 190, 72, 72, 20)
+    g.clip()
+    g.drawImage(im, x, 190, 72, 72)
+    g.restore()
+    g.fillStyle = '#fff'
+    g.textAlign = 'left'
+    g.textBaseline = 'alphabetic'
+    g.fillText(window.POST.brand, x + 90, 239)
+  }
   for (const o of TITLES) words(o, t, (o, a, dy, a2, dy2) => {
+    // Две строки крупно — там же, где заголовок у карточек preview.html: сетка профиля его не режет.
+    if (o.lines) return o.lines.forEach((s, i) => line(s, 502 + i * 108, 102, 800, a, dy, 'center', W / 2, -0.045))
     line(o.head, 124, 84, 800, a, dy, 'center', W / 2, -0.035)
     line(o.sub, 184, 37, 600, a2 * 0.82, dy2, 'center', W / 2, -0.012)
   })
