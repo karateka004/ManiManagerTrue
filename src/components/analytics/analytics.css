@@ -240,3 +240,36 @@
   .an-rise, .an-sweep, .an-in { animation: none !important; }
   .an-scrub { transition: none; }
 }
+
+/* ---------- Аналитика 3: общее (docs/analytics-3.md) ---------- */
+.an-page {
+  --an-up: #ff6b7a;
+  --an-ok: #4dbd8e;
+  --an-ghost: rgb(var(--c-ink) / 0.36);
+  --an-line: rgb(var(--c-ink) / 0.26);
+}
+html:not(.dark) .an-page {
+  --an-up: #e0444f;
+  --an-ok: #1f9668;
+  --an-ghost: rgb(var(--c-ink) / 0.42);
+  --an-line: rgb(var(--c-ink) / 0.34);
+}
+/* Текст тех же смыслов: контраст от 4,5 : 1 в обеих темах. */
+.an-t-up { color: #ff8a93; }
+.an-t-ok { color: #63cb9f; }
+html:not(.dark) .an-t-up { color: #c2323e; }
+html:not(.dark) .an-t-ok { color: #17764f; }
+
+/* Блок лежит прямо на фоне страницы: поля 20 px, графика может идти в край. */
+.an-block {
+  position: relative;
+  margin-top: 40px;
+}
+.an-h {
+  padding: 0 20px;
+  font-size: 22px;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: rgb(var(--c-ink));
+}
