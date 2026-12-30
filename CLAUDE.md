@@ -620,6 +620,9 @@ LOW/AVERAGE Android; WebKit `url()` в `backdrop-filter` не рисует (bugs
   `node promo/capture-previews.cjs` + `node --import ./worker/scripts/ts-resolve.mjs promo/replies-preview.mjs` → `node promo/render-previews.cjs`
   (→ `promo/media/preview-ru|en/`), ролик — `node promo/capture-analytics.cjs --preview ru add race orbs story` → `node promo/render-post.cjs preview-ru`.
   Сетка на телефоне показывает середину (294…1626 по высоте) — заголовок держать в ней. Данные — `promo/preview-seed.js` ($, ноябрь: без новогоднего вида).
+  Поставлены 31.12.2026: по 9 карточек в ru и en, первая (`01-first.jpg`) — кадр из ролика. Новая карточка встаёт первой — грузить с последней.
+  Ролика в профиле нет: немой сервер отклоняет (`MEDIA_VIDEO_STORY_MISSING`), со звуком (`node promo/finish-preview.mjs ru en`) Telegram Desktop
+  падает до отправки (пробовали AAC стерео/моно, MP3, H.264/HEVC, звук короче картинки). С телефона не пробовали.
 - **Канал обновлений** (`channel.ts`, @koshel_update — бот в нём админ): самые крупные обновления —
   ролик с настоящим приложением + подпись (HTML: жирный заголовок, абзацы, жирные вводные). `/post` у
   владельца → предпросмотр поста как в канале с «Опубликовать в канал» (`n:<id>`); публикация один раз
