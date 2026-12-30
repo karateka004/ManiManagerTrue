@@ -14,7 +14,7 @@ return {
   D,
   dir: 'analytics',
   CUTS: [
-    { src: 'race', a: 0, b: 5, from: 0, rate: 1, ...GREEN },
+    { src: 'race', a: 0, b: 5, from: 0.3, rate: 1, ...GREEN },
     { src: 'finds', a: 5, b: 8.5, from: 0.1, rate: 1, bg: ['#2a0f08', '#a5481a'], glow: '#ffb070' },
     { src: 'orbs', a: 8.5, b: 12.2, from: 0, rate: 1, ...VIOLET },
     { src: 'when', a: 12.2, b: 15.9, from: 0.25, rate: 1, bg: ['#2b070f', '#8f2436'], glow: '#ff8a8f' },
