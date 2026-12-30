@@ -103,6 +103,7 @@
   height: 100%;
   overflow: visible;
 }
+.find-print { position: absolute; display: block; max-width: none; }
 .fa.is-ghost { opacity: 0.24; }
 .find-defs { position: absolute; }
 

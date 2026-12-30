@@ -103,7 +103,7 @@
 .sw-tip b { display: block; font-size: 20px; line-height: 1.2; font-weight: 800; letter-spacing: -0.02em; }
 .sw-tip span { opacity: 0.7; }
 .sw-box[data-on] .sw-pick,
-.sw-box[data-on] .sw-tip { opacity: 1; }
+.sw-box[data-on] .sw-tip { opacity: 1; will-change: transform; }
 .sw-box[data-on] .sw-layers { opacity: 0.45; }
 .sw-box[data-on] :is(.sw-label, .sw-lead) { opacity: 0; }
 

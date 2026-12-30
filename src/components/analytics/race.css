@@ -157,6 +157,7 @@ html:not(.dark) .race-label[data-key='ahead'][data-tone='ok'] { color: #17764f; 
 .race-box[data-on] .race-dot,
 .race-box[data-on] .race-hand > * {
   transition: transform 110ms cubic-bezier(0.25, 0.6, 0.35, 1);
+  will-change: transform;
 }
 .race-dot > i {
   position: absolute;

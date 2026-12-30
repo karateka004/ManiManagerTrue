@@ -6,7 +6,7 @@
  * чеке) вырастает и становится цветом следующего; назад — сжимается обратно.
  * Касание справа — дальше, слева — назад, удержание — пауза, вниз или «×» — закрыть.
  */
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { X } from 'lucide-react'
 import './monthstory.css'
@@ -18,6 +18,7 @@ import { useCatName } from '../../lib/i18n'
 import { dayjs, formatDay, formatMoney, type Currency } from '../../lib/format'
 import { currencySymbol } from '../../lib/currencies'
 import { parseDay } from '../../lib/day'
+import { afterFrame } from '../../lib/afterFrame'
 import { MASK } from '../../lib/clarity'
 import { isLowEnd } from '../../lib/perf'
 import { canShareToStory, hapticSelect, syncTelegramChrome, tg } from '../../lib/telegram'
@@ -219,6 +220,16 @@ function Player({ shots, facts, monthStart, onClose, start = 0, from }: { shots:
   const wide = size.w / k > box.w + 1
   const [grow, setGrow] = useState(() => (still || wide ? null : (from ?? tapped())))
   const seed = useRef<HTMLElement>(null)
+  // Сцену собираем следом за кадром: круг из-под пальца растёт сразу, а её первая раскладка
+  // (крупные кегли шрифта) на медленном телефоне — четверть секунды.
+  const [open, setOpen] = useState(!grow)
+  useEffect(() => (open ? undefined : afterFrame(() => setOpen(true))), [open])
+  useEffect(() => {
+    if (!open || !grow) return
+    // Фон экрана проявляется поверх круга до 730 мс — тогда круг и страница под ним больше не нужны.
+    const t = setTimeout(() => setGrow(null), 800)
+    return () => clearTimeout(t)
+  }, [open, grow])
 
   const go = useCallback(
     (step: 1 | -1) =>
@@ -273,9 +284,7 @@ function Player({ shots, facts, monthStart, onClose, start = 0, from }: { shots:
     if (grow && dot) {
       const R = Math.hypot(Math.max(grow.x, el.clientWidth - grow.x), Math.max(grow.y, el.clientHeight - grow.y)) * 1.04
       Object.assign(dot.style, { left: `${grow.x - R}px`, top: `${grow.y - R}px`, width: `${R * 2}px`, height: `${R * 2}px` })
-      const a = dot.animate([{ transform: 'scale(.04)' }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' })
-      // Фон экрана проявляется поверх круга до 730 мс — тогда круг и страница под ним больше не нужны.
-      a.onfinish = () => setTimeout(() => setGrow(null), 340)
+      dot.animate([{ transform: 'scale(.04)' }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' })
     } else if (!still) el.animate([{ opacity: 0, transform: 'translate3d(0, 5%, 0) scale(.96)' }, {}], { duration: 260, easing: 'cubic-bezier(.16,1,.3,1)' })
     const fitIn = () => setSize((s) => (s.w === el.clientWidth && s.h === el.clientHeight ? s : { w: el.clientWidth, h: el.clientHeight }))
     fitIn()
@@ -451,10 +460,8 @@ function Player({ shots, facts, monthStart, onClose, start = 0, from }: { shots:
   const wait = ready === cut.i + 1 && cut.out < 0 ? ready : -1
 
   const live = [...new Set([cut.i, cut.out, wait])].filter((i) => i >= 0).sort((a, b) => a - b)
-  const share = {
-    done: close,
-    label: say('done'),
-  }
+  const done = say('done')
+  const share = useMemo(() => ({ done: close, label: done }), [close, done])
   return createPortal(
     <div
       ref={root}
@@ -478,7 +485,7 @@ function Player({ shots, facts, monthStart, onClose, start = 0, from }: { shots:
       <div ref={stage} className="ms-stage" style={{ width: box.w, height: box.h, marginLeft: (-box.w * k) / 2, transform: k < 1 ? `scale(${k})` : undefined }}>
         <ThingDefs />
         <div {...MASK}>
-          {live.map((i) => {
+          {(open ? live : []).map((i) => {
             const t = TONES[toneOf(shots[i])]
             const out = i === cut.out
             const top = out === cut.back
@@ -525,7 +532,8 @@ function Player({ shots, facts, monthStart, onClose, start = 0, from }: { shots:
 
 /* ---------- Экраны ---------- */
 
-function Scene({ shot, facts, box, monthStart, share }: { shot: Shot; facts: MonthFact[]; box: Box; monthStart: number; share: { done: () => void; label: string } }) {
+/** memo: на каждом переходе прежний экран рисовался заново — вместе с укладкой монет. */
+const Scene = memo(function Scene({ shot, facts, box, monthStart, share }: { shot: Shot; facts: MonthFact[]; box: Box; monthStart: number; share: { done: () => void; label: string } }) {
   const say = useSay()
   const lang: Lang = useStore((s) => s.lang) === 'en' ? 'en' : 'ru'
   const catName = useCatName()
@@ -743,7 +751,7 @@ function Scene({ shot, facts, box, monthStart, share }: { shot: Shot; facts: Mon
       )
     }
   }
-}
+})
 
 function Free({ shot, box, monthStart, frame, lang, side, text }: { shot: Of<'free'>; box: Box; monthStart: number; frame: (s: string, c: ReactNode, a: ReactNode) => ReactNode; lang: Lang; side: CSSProperties; text: string }) {
   const transactions = useStore(activeTransactions)

@@ -396,6 +396,8 @@ function paint(canvas: HTMLCanvasElement, dots: Dot[], w: number, h: number) {
 
 /* ---------- Блок ---------- */
 
+let seenWidth = typeof screen === 'undefined' ? 390 : screen.width || 390
+
 export const SwarmBlock = memo(function SwarmBlock({ o, data, on }: BlockProps) {
   const list = selectPurchases(data)
   const sorted = useMemo(() => list.map((p) => p.tx.amount).filter((v) => v > 0).sort((a, b) => a - b), [list])
@@ -410,16 +412,16 @@ function Swarm({ o, data, on, list, sorted }: Pick<BlockProps, 'o' | 'data' | 'o
   const names = useMemo(() => new Map(selectAllCategories(data).map((c) => [c.id, c.name])), [data])
   const name = (p: Purchase) => p.tx.note?.trim() || catName(p.tx.categoryId, names.get(p.tx.categoryId) ?? p.tx.categoryId)
 
-  /* Ширина — при монтировании и по ResizeObserver, не в анимации. */
+  /* Ширина — сначала по экрану (почти всегда верна), дальше по ResizeObserver: замер при
+     монтировании раскладывал бы всю вкладку, а она монтируется скрытой. */
   const boxRef = useRef<HTMLDivElement>(null)
-  const [width, setWidth] = useState(0)
-  useLayoutEffect(() => {
+  const [width, setWidth] = useState(seenWidth)
+  useEffect(() => {
     const el = boxRef.current!
-    setWidth(el.offsetWidth)
     const ro = new ResizeObserver((e) => {
       const w = Math.round(e[0].contentRect.width)
       // Скрытая вкладка отдаёт ноль — прежняя ширина ещё пригодится.
-      if (w > 0) setWidth(w)
+      if (w > 0) setWidth((seenWidth = w))
     })
     ro.observe(el)
     return () => ro.disconnect()
@@ -518,14 +520,14 @@ function Swarm({ o, data, on, list, sorted }: Pick<BlockProps, 'o' | 'data' | 'o
     const r = Math.max(13, best.r * 1.3)
     const dot = pick.current!
     dot.style.width = dot.style.height = `${(2 * r).toFixed(1)}px`
-    dot.style.transform = `translate3d(${(best.x - r).toFixed(1)}px, ${(best.y - r).toFixed(1)}px, 0)`
+    dot.style.transform = `translate(${(best.x - r).toFixed(1)}px, ${(best.y - r).toFixed(1)}px)`
     dot.style.setProperty('--c', best.p.color)
     const t = tip.current!
     t.children[0].textContent = name(best.p)
     t.children[1].textContent = formatMoney(best.p.tx.amount, o.currency)
     t.children[2].textContent = formatDay(best.p.day)
     const above = Math.min(best.y - r - 10, Math.max(y - 40, -20))
-    t.style.transform = `translate3d(min(max(12px, ${best.x.toFixed(1)}px - 50%), ${width - 12}px - 100%), calc(${above.toFixed(1)}px - 100%), 0)`
+    t.style.transform = `translate(min(max(12px, ${best.x.toFixed(1)}px - 50%), ${width - 12}px - 100%), calc(${above.toFixed(1)}px - 100%))`
     boxRef.current!.setAttribute('data-on', '')
   }
   const down = (e: ReactPointerEvent<HTMLElement>) => {

@@ -399,10 +399,24 @@ export interface Pile {
 }
 
 /**
+ * Расчёт кучи по частям: вызов — одна попытка (под миллисекунду), пока не вернёт кучу.
+ * Все попытки одной задачей занимали бы 40–60 мс на медленном телефоне.
+ */
+export type Making = () => Pile | null
+
+/** Досчитать прямо сейчас. */
+export function finish(make: Making): Pile {
+  for (;;) {
+    const p = make()
+    if (p) return p
+  }
+}
+
+/**
  * Первое падение: пробуем несколько порядков и мест броска, играем каждый до покоя
  * и берём самую красивую кучу. Всё — до первого кадра.
  */
-export function drop(list: readonly Sized[], w: number): Pile {
+export function dropping(list: readonly Sized[], w: number): Making {
   const start = (seed: number): Ball[] => {
     const rnd = dice(seed + 1)
     const order = [...list].sort((a, b) => b.r - a.r || (a.id < b.id ? -1 : 1))
@@ -424,16 +438,18 @@ export function drop(list: readonly Sized[], w: number): Pile {
   let best: Ball[] | null = null
   let score = Infinity
   const tries = list.length < 3 ? 2 : TRIES
-  for (let k = 0; k < tries; k++) {
-    const from = start(k)
+  let k = 0
+  return () => {
+    if (k >= tries) return pile(settle(best ?? [], w))
+    const from = start(k++)
     const end = settle(from, w, 0, GRAVITY, null, false).balls
     const s = ugly(end, w)
     if (s < score) {
       score = s
       best = from
     }
+    return null
   }
-  return pile(settle(best ?? [], w))
 }
 
 const pile = (s: { balls: Ball[]; take: Take; seconds: number }): Pile => ({ ...s, height: heightOf(s.balls) })
@@ -443,13 +459,14 @@ const pile = (s: { balls: Ball[]; take: Take; seconds: number }): Pile => ({ ...
  * исчезнувшие сжимаются до нуля. Лёгкий подскок у каждой попытки свой — берём
  * ту, что улеглась красивее.
  */
-export function change(now: readonly Ball[], list: readonly Sized[], w: number): Pile {
+export function changing(now: readonly Ball[], list: readonly Sized[], w: number): Making {
   const next = new Map(list.map((x) => [x.id, x.r]))
   const have = new Set(now.map((b) => b.id))
   const roof = -Math.max(heightOf(now), pileHeight(list.length))
   let best: Pile | null = null
   let score = Infinity
-  for (let k = 0; k < 6; k++) {
+  let k = 0
+  return () => {
     const rnd = dice(k + 31)
     const from: Ball[] = now.map((b) => {
       const to = next.get(b.id) ?? 0
@@ -468,8 +485,8 @@ export function change(now: readonly Ball[], list: readonly Sized[], w: number):
       score = u
       best = s
     }
+    return ++k < 6 ? null : best
   }
-  return best!
 }
 
 /** Насколько шары вошли друг в друга, px. */

@@ -503,9 +503,9 @@ function WeekBars({ o, shown, picked, onPick }: { o: BlockProps['o']; shown: boo
               {say('average', { day: full[i], sum: '≈\u00A0' + formatMoney(about, o.currency) })}
             </span>
             <span aria-hidden className="wh-bar">
-              <i style={{ transform: `translate3d(0, ${((1 - h) * 100).toFixed(1)}%, 0)` }} />
+              <i style={{ transform: `translate(0, ${((1 - h) * 100).toFixed(1)}%)` }} />
               {i === lit && (
-                <b className="tabular" style={{ transform: `translate3d(-50%, ${(-h * 56 - 4).toFixed(1)}px, 0)` }} {...MASK}>
+                <b className="tabular" style={{ transform: `translate(-50%, ${(-h * 56 - 4).toFixed(1)}px)` }} {...MASK}>
                   ≈&nbsp;{cellSum(about, o.currency, lang, false)}
                 </b>
               )}
@@ -621,7 +621,7 @@ function YearView({
     name.textContent = formatDay(key)
     amount.textContent = formatMoney(Math.round(sums[m][d]), currency)
     const mark = markRef.current!
-    mark.style.transform = `translate3d(${(((d - 0.5) * width) / 31).toFixed(1)}px, ${(((m + 0.5) * height) / 12).toFixed(1)}px, 0)`
+    mark.style.transform = `translate(${(((d - 0.5) * width) / 31).toFixed(1)}px, ${(((m + 0.5) * height) / 12).toFixed(1)}px)`
     headRef.current!.setAttribute('data-read', '')
     mark.setAttribute('data-on', '')
   }

@@ -37,6 +37,9 @@
   visibility: hidden;
 }
 
+.orbs[data-live] > * {
+  will-change: transform;
+}
 .orb {
   position: absolute;
   left: 0;
@@ -58,12 +61,17 @@
 .orb[data-on='grab'] .orb-body {
   transform: scale(1.05);
 }
-.orb-body > canvas,
+.orb-body > img,
 .orb-near {
   position: absolute;
   inset: 0;
   width: 100%;
   height: 100%;
+}
+/* Картинку браузер сам берёт в палец: на iPhone — меню «Сохранить», мышью — перетаскивание. */
+.orb-body > img,
+.orbs-mini > img {
+  pointer-events: none;
 }
 .orb-near {
   opacity: 0;
@@ -139,7 +147,7 @@ html:not(.dark) .orb-floor {
   overflow: hidden;
   border-radius: 50%;
 }
-.orbs-mini > canvas {
+.orbs-mini > img {
   position: absolute;
   inset: 0;
   width: 100%;

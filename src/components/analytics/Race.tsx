@@ -14,7 +14,7 @@ import { hapticSelect, hapticTap } from '../../lib/telegram'
 import { MASK } from '../../lib/clarity'
 import { useTabActive } from '../../lib/tabActive'
 import { AnimatedMoney } from '../ui/Odometer'
-import type { BlockProps } from './block'
+import { isEarly, type BlockProps } from './block'
 import { roundish, says } from './say'
 import { monthIn, monthShort } from './text'
 import './race.css'
@@ -562,9 +562,6 @@ function whenOf(o: Overview, mode: Period['mode'], lang: Lang, t: Say): string {
   return t('from_to', { a: dayjs(first).format(same ? 'D' : 'D\u00A0MMMM'), b: dayjs(last).format('D\u00A0MMMM') })
 }
 
-/** Первые два дня месяца: разница с прошлым — случай, а не вывод. */
-const isEarly = (o: Overview) => !o.complete && o.daysTotal > 7 && o.daysPassed < 3
-
 /**
  * Платёж, вынесенный из сравнения: аренда 3-го вместо 28-го или ещё не записанная.
  * Самый крупный; мелкий сдвиг словами не объясняем.
@@ -972,7 +969,8 @@ const openedAt = (p: number) => {
   return a * OPEN_MS
 }
 
-const move = (x: number, y: number) => `translate3d(${x.toFixed(1)}px, ${y.toFixed(1)}px, 0)`
+/** Не 3d: слои нужны только под пальцем (`will-change` в race.css), в покое они замедляли прокрутку. */
+const move = (x: number, y: number) => `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
 
 let uid = 0
 

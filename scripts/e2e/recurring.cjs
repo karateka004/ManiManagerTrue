@@ -148,7 +148,7 @@ async function spend(page, digits = ['3', '0', '0'], cat = 'Еда') {
   const strip = page.locator(`${ACTIVE} [data-an="payments"]`)
   await strip.scrollIntoViewIfNeeded().catch(() => {})
   await page.waitForTimeout(600)
-  ok(/Зал/.test(await strip.innerText().catch(() => '')), 'полоса месяца: «Зал»')
+  ok(/в\sмесяц/.test(await strip.innerText()), 'единственный платёж уже записан — блок в одну строку')
   await strip.locator('button').first().click()
   await page.waitForTimeout(1000)
   const w = page.locator('[data-an="payments-sheet"]')

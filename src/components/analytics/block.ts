@@ -27,3 +27,6 @@ export interface BlockProps {
   period: Period
   on: BlockActions
 }
+
+/** Первые два дня месяца или года: разница с прошлым периодом — случай, а не вывод. */
+export const isEarly = (o: Overview): boolean => !o.complete && o.daysTotal > 7 && o.daysPassed < 3

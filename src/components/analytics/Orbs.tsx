@@ -6,6 +6,7 @@ import { MASK } from '../../lib/clarity'
 import { getCurrency, type Currency } from '../../lib/currencies'
 import { formatMoney } from '../../lib/format'
 import { useCatName } from '../../lib/i18n'
+import { afterFrame } from '../../lib/afterFrame'
 import { whenIdle } from '../../lib/idle'
 import { reducedMotion } from '../../lib/motion'
 import { isLowEnd } from '../../lib/perf'
@@ -14,7 +15,7 @@ import { hapticSelect, hapticTap, tg } from '../../lib/telegram'
 import { selectBridge } from '../../store/analytics'
 import { useStore } from '../../store/transactions'
 import { CategoryIcon } from '../icons/CategoryIcon'
-import type { BlockProps } from './block'
+import { isEarly, type BlockProps } from './block'
 import { says } from './say'
 import * as P from './orbsPhysics'
 import './orbs.css'
@@ -127,7 +128,7 @@ export const OrbsBlock = memo(function OrbsBlock({ o, data, period, on }: BlockP
             name={catName(c.categoryId, c.name)}
             currency={o.currency}
             step={steps?.get(c.categoryId)}
-            compared={steps !== null}
+            compared={steps !== null && period.mode !== 'day' && !isEarly(o)}
             limit={monthly ? (budgets[c.categoryId] ?? 0) : 0}
             onPick={pick}
           />
@@ -209,12 +210,11 @@ const Row = memo(function Row({ c, name, currency, step, compared, limit, onPick
 
 /** Тот же шар в строке: связь с кучей видна без слов. Один неподвижный рисунок. */
 const Mini = memo(function Mini({ color, icon }: { color: string; icon: string }) {
-  const canvas = useRef<HTMLCanvasElement>(null)
   const paint = useMemo(() => P.paintOf(color), [color])
-  useEffect(() => draw(canvas.current, color, paint, P.TEXEL_ROW), [color, paint])
+  const light = useLight(color, paint, P.TEXEL_ROW)
   return (
     <span className="orbs-mini" style={{ background: color, color: paint.mark }} aria-hidden>
-      <canvas ref={canvas} width={P.TEXEL_ROW} height={P.TEXEL_ROW} />
+      {light && <img src={light} alt="" decoding="sync" />}
       <CategoryIcon id={icon} size={16} strokeWidth={2.3} />
     </span>
   )
@@ -267,7 +267,7 @@ function Field({ items, pick }: { items: Item[]; pick: React.MutableRefObject<(i
   }, [stage, view.orbs, w])
 
   useEffect(() => stage.attach(field.current!, setW), [stage])
-  useEffect(() => stage.setActive(active), [stage, active])
+  useLayoutEffect(() => stage.setActive(active), [stage, active])
 
   return (
     <div className="orbs-wrap">
@@ -286,17 +286,14 @@ function Field({ items, pick }: { items: Item[]; pick: React.MutableRefObject<(i
 /** Один шар: картинка света, тень соседей, значок и имя. Место ему задаёт Stage. */
 const Ball = memo(function Ball({ orb }: { orb: Orb }) {
   const { color, r, icon, name } = orb
-  const canvas = useRef<HTMLCanvasElement>(null)
   const paint = useMemo(() => P.paintOf(color), [color])
+  const light = useLight(color, paint, P.TEXEL)
   const label = useMemo(() => fit(r, icon ? name : ''), [r, name, icon])
-
-  // Свет — не в отрисовке и не в нажатии: девять шаров — несколько миллисекунд.
-  useEffect(() => draw(canvas.current, color, paint, P.TEXEL), [color, paint])
 
   return (
     <div className="orb" data-orb={orb.id} style={{ width: r * 2, height: r * 2, '--shade': paint.shade } as CSSProperties}>
       <div className="orb-body" style={{ background: color }}>
-        <canvas ref={canvas} width={P.TEXEL} height={P.TEXEL} />
+        {light && <img src={light} alt="" decoding="sync" />}
         <i className="orb-near" />
         <span className="orb-tag" style={{ color: paint.mark, '--lip': paint.lip } as CSSProperties}>
           {icon ? <CategoryIcon id={icon} size={label.mark} strokeWidth={label.stroke} /> : <b style={{ fontSize: r * 0.62 }}>{name}</b>}
@@ -309,18 +306,53 @@ const Ball = memo(function Ball({ orb }: { orb: Orb }) {
   )
 })
 
-/** Готовые картинки: тот же цвет в другом периоде рисуется копией. */
-const PAINTED = new Map<string, ImageData>()
-function draw(c: HTMLCanvasElement | null, color: string, paint: P.Paint, n: number) {
-  const key = color + n
-  let img = PAINTED.get(key)
-  if (!img) {
-    img = new ImageData(n, n)
-    P.paint(img.data, paint, n)
-    if (PAINTED.size > 60) PAINTED.clear()
-    PAINTED.set(key, img)
+/** Готовые картинки: тот же цвет в другом периоде — та же картинка. */
+const LIGHTS = new Map<string, string>()
+let pen: CanvasRenderingContext2D | null = null
+
+function lightOf(key: string, paint: P.Paint, n: number): string {
+  let url = LIGHTS.get(key)
+  if (url) return url
+  pen ??= document.createElement('canvas').getContext('2d', { willReadFrequently: true })!
+  const img = new ImageData(n, n)
+  P.paint(img.data, paint, n)
+  pen.canvas.width = pen.canvas.height = n
+  pen.putImageData(img, 0, 0)
+  url = pen.canvas.toDataURL()
+  if (LIGHTS.size >= 80) LIGHTS.delete(LIGHTS.keys().next().value!)
+  LIGHTS.set(key, url)
+  return url
+}
+
+/** Кому ещё нарисовать свет: по нескольку за кадр. */
+const queue = new Set<() => void>()
+const paintNext = () => {
+  const t = performance.now()
+  for (const job of queue) {
+    queue.delete(job)
+    job()
+    if (performance.now() - t > THINK) break
   }
-  c?.getContext('2d')?.putImageData(img, 0, 0)
+  if (queue.size) afterFrame(paintNext)
+}
+
+/**
+ * Свет на шаре — картинкой, не холстом: у браузера каждый холст — свой слой, и всё, что
+ * поверх, — тоже. Пятнадцать шаров давали четыре десятка слоёв, и каждый кадр прокрутки
+ * стоил втрое дороже. Рисуем следом за кадром: пока её нет, шар ровного цвета.
+ */
+function useLight(color: string, paint: P.Paint, n: number): string | undefined {
+  const key = color + n
+  const [made, setMade] = useState({ key, url: LIGHTS.get(key) })
+  const url = LIGHTS.get(key) ?? (made.key === key ? made.url : undefined)
+  useEffect(() => {
+    if (url) return
+    const job = () => setMade({ key, url: lightOf(key, paint, n) })
+    if (!queue.size) afterFrame(paintNext)
+    queue.add(job)
+    return () => void queue.delete(job)
+  }, [key, url, paint, n])
+  return url
 }
 
 /** Ширина строки в долях кегля (Manrope 800): точнее не нужно, мерить DOM — дорого. */
@@ -350,7 +382,8 @@ function fit(r: number, name: string): Label {
 
 /* ---------- Сцена ---------- */
 
-type Mode = 'wait' | 'rest' | 'play' | 'live'
+/** think — куча нового периода считается, шары пока стоят, где стояли. */
+type Mode = 'wait' | 'rest' | 'think' | 'play' | 'live'
 
 interface Accel {
   x?: number
@@ -362,6 +395,8 @@ interface Accel {
 
 /** Наклон слабее этого кучу не будит, px/с² (≈ 5° от прежнего). */
 const WAKE = 230
+/** Сколько считать за раз — кучу, свет на шарах, — мс. */
+const THINK = 2
 /** Дрожь руки: цель тяжести меняем только шагами. */
 const STEADY = 45
 
@@ -394,6 +429,10 @@ class Stage {
   /** Как куча лежала в последний раз: сюда вернём, если после руки не уложится. */
   private home: P.Ball[] = []
   private pile: P.Pile | null = null
+  /** Начатый расчёт кучи: по попытке в простое. */
+  private making: P.Making | null = null
+  /** Период сменился, пока поле было за экраном: шары спрятаны, места досчитываются. */
+  private stale = false
   private mode: Mode = 'wait'
   private anims: Animation[] = []
   private lead: Animation | null = null
@@ -433,29 +472,78 @@ class Stage {
     this.collect()
     if (this.mode === 'wait') {
       // Ещё не показывали: место держим сразу, саму кучу складываем в простое.
-      this.stopIdle()
-      this.pile = null
+      this.forget()
       this.onSettled()
       this.setHeight(P.guessHeight(orbs, w) + AIR)
       if (this.calm) return this.place()
       el.dataset.wait = ''
-      this.stopIdle = whenIdle(() => this.prepare())
+      this.make()
       return
     }
     if (wide || this.calm || !this.near || !this.active || !this.balls.length) {
       this.halt()
-      return this.place()
+      this.forget()
+      if (wide || this.calm || this.near) return this.place()
+      // За экраном спешить некуда: укладываем в простое, а подъедет раньше — досчитает place().
+      this.stale = true
+      el.dataset.wait = ''
+      this.make(() => this.place())
+      return
     }
-    // Смена периода: от того, что на экране сейчас, — к новой куче.
+    // Смена периода: от того, что на экране сейчас, — к новой куче. Попытки — по кадрам,
+    // шары в это время стоят на первом кадре будущего движения.
     const from = this.now()
     this.halt()
-    const old = this.h
-    const pile = P.change(from, orbs, w)
-    this.laid = { x: 0, y: P.GRAVITY }
-    this.setHeight(Math.max(pile.height, P.guessHeight(orbs, w)) + AIR)
-    // Высота поля другая, а шары на экране остаются, где были: сдвигаем их относительно пола.
-    if (this.h !== old) for (let i = 0; i < pile.take.n; i++) shift(pile.take, i, old - this.h)
-    this.play(pile)
+    this.balls = from
+    this.mode = 'think'
+    this.contacts(false)
+    for (const [id, node] of this.nodes) {
+      const b = from.find((x) => x.id === id)
+      if (b) this.put(node, b.x, b.y, b.r)
+      node.orb.style.visibility = node.floor.style.visibility = b ? '' : 'hidden'
+    }
+    const make = P.changing(from, orbs, w)
+    const frame = () => {
+      const t = performance.now()
+      let pile = make()
+      while (!pile && performance.now() - t < THINK) pile = make()
+      if (!pile) return void (this.raf = requestAnimationFrame(frame))
+      const old = this.h
+      this.laid = { x: 0, y: P.GRAVITY }
+      this.setHeight(Math.max(pile.height, P.guessHeight(orbs, w)) + AIR)
+      // Высота поля другая, а шары на экране остаются, где были: сдвигаем их относительно пола.
+      if (this.h !== old) for (let i = 0; i < pile.take.n; i++) shift(pile.take, i, old - this.h)
+      this.play(pile)
+    }
+    this.raf = requestAnimationFrame(frame)
+  }
+
+  /** Прежняя куча и начатый расчёт больше не нужны. */
+  private forget() {
+    this.stopIdle()
+    this.pile = this.making = null
+  }
+
+  /** Складывать кучу в простое, по нескольку попыток за раз. */
+  private make(then?: () => void) {
+    const making = (this.making = P.dropping(this.orbs, this.w))
+    const go = () => {
+      this.stopIdle = whenIdle(() => {
+        const t = performance.now()
+        let pile = making()
+        while (!pile && performance.now() - t < THINK) pile = making()
+        if (!pile) return go()
+        this.accept(pile)
+        then?.()
+      })
+    }
+    go()
+  }
+
+  private accept(pile: P.Pile) {
+    this.making = null
+    this.pile = pile
+    this.setHeight(pile.height + AIR)
   }
 
   private collect() {
@@ -470,11 +558,8 @@ class Stage {
 
   private prepare() {
     this.stopIdle()
-    if (!this.pile) {
-      this.pile = P.drop(this.orbs, this.w)
-      this.setHeight(this.pile.height + AIR)
-    }
-    return this.pile
+    if (!this.pile) this.accept(P.finish(this.making ?? P.dropping(this.orbs, this.w)))
+    return this.pile!
   }
 
   /** Потолок: чуть выше поля, до самого заголовка, — иначе при наклоне куче некуда катиться. */
@@ -491,6 +576,7 @@ class Stage {
   private place() {
     const pile = this.prepare()
     this.pile = null
+    this.stale = false
     this.balls = pile.balls
     this.laid = { x: 0, y: P.GRAVITY }
     delete this.el!.dataset.wait
@@ -514,6 +600,9 @@ class Stage {
     this.anims = []
     this.lead = null
     this.world = null
+    this.el!.removeAttribute('data-live')
+    // Новые шары прятались, пока считалась куча.
+    for (const { orb, floor } of this.nodes.values()) orb.style.visibility = floor.style.visibility = ''
   }
 
   private play(pile: P.Pile) {
@@ -570,14 +659,14 @@ class Stage {
 
   private at(node: { r: number }, x: number, y: number, r: number) {
     const k = r / node.r
-    return `translate3d(${(x - node.r).toFixed(2)}px,${(this.h + y - node.r).toFixed(2)}px,0)${Math.abs(k - 1) < 0.002 ? '' : ` scale(${Math.max(0.001, k).toFixed(3)})`}`
+    return `translate(${(x - node.r).toFixed(2)}px,${(this.h + y - node.r).toFixed(2)}px)${Math.abs(k - 1) < 0.002 ? '' : ` scale(${Math.max(0.001, k).toFixed(3)})`}`
   }
 
   /** Тень на полу: чем выше шар, тем она шире и бледнее. */
   private under(node: { r: number }, x: number, y: number, r: number) {
     const up = Math.max(0, -y - r) / (r + 60)
     return {
-      transform: `translate3d(${(x - node.r * 0.95).toFixed(1)}px,0,0) scale(${((r / node.r) * (0.8 + 0.5 * Math.min(1, up))).toFixed(3)})`,
+      transform: `translate(${(x - node.r * 0.95).toFixed(1)}px,0) scale(${((r / node.r) * (0.8 + 0.5 * Math.min(1, up))).toFixed(3)})`,
       opacity: +Math.max(0, 1 - up * 1.35).toFixed(3),
     }
   }
@@ -631,6 +720,8 @@ class Stage {
     this.onSettled()
     this.balls = balls
     this.mode = 'live'
+    // Слои — только пока шары ведут живьём: в покое два десятка слоёв замедляли бы прокрутку страницы.
+    this.el!.setAttribute('data-live', '')
     this.contacts(false)
     this.world = { balls, w: this.w, gx: this.laid.x, gy: this.laid.y, held: null, top: Math.min(this.lid, ...balls.map((b) => b.y - b.r)), lid: this.lid, t: 0 }
     let last = 0
@@ -686,7 +777,7 @@ class Stage {
 
   touch = {
     onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
-      if (this.press || e.button > 0 || this.mode === 'wait') return
+      if (this.press || e.button > 0 || this.mode === 'wait' || this.mode === 'think') return
       const box = e.currentTarget.getBoundingClientRect()
       const x = e.clientX - box.left
       const y = e.clientY - box.top - this.h
@@ -821,12 +912,15 @@ class Stage {
   }
 
   setActive(active: boolean) {
+    // Вкладку открыли: где прокрутка, поле ещё не знает — к первому кадру шары на местах.
+    if (active && !this.active && this.stale) this.place()
     this.active = active
     this.update()
   }
 
   private update() {
     const on = this.active && this.near && !document.hidden
+    if (on && this.stale) this.place()
     if (on && this.seen && this.mode === 'wait') {
       const pile = this.prepare()
       delete this.el!.dataset.wait

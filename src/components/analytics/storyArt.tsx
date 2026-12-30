@@ -119,7 +119,9 @@ export function Coin({ x, y, r, sign, turn = 0, at, seed, cls = '', from }: { x:
       data-seed={seed ? '#FFC73F' : undefined}
       style={{ left: x - r, top: y - r, width: r * 2, height: r * 2, animationDelay: `${at}s`, ...(from && { '--dx': `${(from[0] - x).toFixed(1)}px`, '--dy': `${(from[1] - y).toFixed(1)}px` }) } as CSSProperties}
     >
-      <i className="ms-coin" style={{ fontSize: r, transform: `rotate(${turn}deg)` }}>
+      {/* Кегль — с шагом в полпикселя: у каждой монеты горки свой радиус, и на каждый новый
+          кегль браузер заводит шрифт заново — 72 монеты стоили четверти секунды при открытии. */}
+      <i className="ms-coin" style={{ fontSize: Math.round(r * 2) / 2, transform: `rotate(${turn}deg)` }}>
         <b style={sign.length > 1 ? { fontSize: `${1.5 / (sign.length + 0.6)}em` } : undefined}>{sign}</b>
       </i>
     </span>
@@ -155,7 +157,7 @@ function heap({ w, h }: Box, count: number): Spot[] {
         const q = put[b]
         const dx = q.x - p.x
         const ey = q.y - p.y
-        const gap = Math.hypot(dx, ey)
+        const gap = Math.sqrt(dx * dx + ey * ey)
         const rb = q.r + r
         if (gap > reach + rb || gap < 1) continue
         const along = (reach * reach - rb * rb + gap * gap) / (2 * gap)
@@ -171,7 +173,7 @@ function heap({ w, h }: Box, count: number): Spot[] {
     for (const [x, y] of spots) {
       if (x < r * 0.2 || x > w - r * 0.2) continue
       const score = y - Math.abs(x - w * 0.56) * 0.95
-      if (score > low && put.every((p) => Math.hypot(p.x - x, p.y - y) > p.r + r - 0.6)) {
+      if (score > low && put.every((p) => (p.x - x) ** 2 + (p.y - y) ** 2 > (p.r + r - 0.6) ** 2)) {
         low = score
         best = [x, y]
       }

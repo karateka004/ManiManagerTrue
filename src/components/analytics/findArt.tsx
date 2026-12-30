@@ -430,6 +430,56 @@ function Sp({
 
 const r1 = (v: number) => Math.round(v * 10) / 10
 
+/* ---------- Оттиски: один предмет много раз ---------- */
+
+/** Поле вокруг предмета в оттиске: тень, ручки и палочки выходят за его рамку. */
+const EDGE = 16
+
+const prints = new WeakMap<Tones, Map<string, string>>()
+
+/**
+ * Предмет картинкой. Полсотни стаканов через `<use>` — полсотни копий всей разметки
+ * (карточка года доходила до 2500 элементов); картинка рисуется той же векторной,
+ * а копия стоит один элемент. `top` — сколько места добавить сверху.
+ */
+function print(t: Tones, key: string, w: number, h: number, body: () => string, top = 0, edge = EDGE): string {
+  let all = prints.get(t)
+  if (!all) prints.set(t, (all = new Map()))
+  let url = all.get(key)
+  if (url) return url
+  const art = body()
+  // Из красок — только нужные.
+  const used = paints(t).replace(/<(\w+)Gradient id="\$(\w+)".*?<\/\1Gradient>/g, (g, _, id: string) => (art.includes(`#$${id})`) ? g : ''))
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${w + edge * 2}" height="${h + edge * 2 + top}" viewBox="${-edge} ${-edge - top} ${w + edge * 2} ${h + edge * 2 + top}">${used}${art}</svg>`
+  all.set(key, (url = 'data:image/svg+xml,' + encodeURIComponent(svg.replace(/\$/g, ''))))
+  return url
+}
+
+/** Оттиск предмета w × h в масштабе s: рамка предмета — от (x, y). */
+function Print({ src, x = 0, y = 0, w, h, s, top = 0, edge = EDGE, turn }: { src: string; x?: number; y?: number; w: number; h: number; s: number; top?: number; edge?: number; turn?: number }) {
+  return (
+    <img
+      className="find-print"
+      src={src}
+      alt=""
+      decoding="sync"
+      style={{
+        left: r2(x - edge * s),
+        top: r2(y - (edge + top) * s),
+        width: r2((w + edge * 2) * s),
+        height: r2((h + edge * 2 + top) * s),
+        transform: turn === undefined ? undefined : `rotate(${turn}deg)`,
+      }}
+    />
+  )
+}
+const r2 = (v: number) => Math.round(v * 100) / 100
+
+const thingPrint = (thing: ThingId, t: Tones, ghosted?: 'clear' | 'faded') => {
+  const { w, h, art } = THINGS[thing] as Thing
+  return print(t, thing + (ghosted ?? ''), w, h, () => (ghosted === 'clear' ? ghost(art(t)) : ghosted ? faded(art(t), t) : art(t)))
+}
+
 /** Коробка в косой проекции: лицо, верх (самый светлый) и бок (самый тёмный). */
 function block(x: number, y: number, w: number, h: number, d: number, face: string, top: string, side: string): string {
   const e = d * 0.5
@@ -487,7 +537,7 @@ function crowd(n: number, w: number, h: number, W: number, top: number, bottom: 
   return out
 }
 
-function One({ thing, spot, i, id, ghost, m = 'hop' }: { thing: ThingId; spot: Spot; i: number; id: string; ghost?: 'clear' | 'faded'; m?: Motion | null }) {
+function One({ thing, spot, i, t, ghost, m = 'hop' }: { thing: ThingId; spot: Spot; i: number; t: Tones; ghost?: 'clear' | 'faded'; m?: Motion | null }) {
   const { w, h } = THINGS[thing]
   return (
     <div
@@ -496,16 +546,14 @@ function One({ thing, spot, i, id, ghost, m = 'hop' }: { thing: ThingId; spot: S
       data-i={i}
       style={{ left: r1(spot.x - (w * spot.s) / 2), top: r1(spot.y - h * spot.s), width: r1(w * spot.s), height: r1(h * spot.s) }}
     >
-      <svg viewBox={`0 0 ${w} ${h}`}>
-        <use href={`#${id}${ghost ? 'h' : 'o'}`} />
-      </svg>
+      <Print src={thingPrint(thing, t, ghost)} w={w} h={h} s={spot.s} />
     </div>
   )
 }
 
 /** Больше двух дюжин стаканов или мисок — стопками по десять (много — по 25, 50, 100): высота последней — остаток. */
-function Piles({ n, thing, id, W }: { n: number; thing: ThingId; id: string; W: number }) {
-  const { w, h } = THINGS[thing]
+function Piles({ n, thing, t, W }: { n: number; thing: ThingId; t: Tones; W: number }) {
+  const { w, h, art, pile } = THINGS[thing] as Thing
   const unit = [10, 25, 50, 100, 250, 1000].find((v) => n / v <= 15) ?? 1000
   const layers = 10
   const piles = Math.ceil(n / unit)
@@ -515,6 +563,20 @@ function Piles({ n, thing, id, W }: { n: number; thing: ThingId; id: string; W: 
     <>
       {spots.map((s, i) => {
         const full = i < piles - 1 ? layers : Math.max(1, Math.round(((n - unit * (piles - 1)) / unit) * layers))
+        const top = Math.ceil(lift * (full - 1))
+        // Стопка — один оттиск: у пола одна тень, внутри — предметы без тени.
+        const src = print(
+          t,
+          `${thing}×${full}`,
+          w,
+          h,
+          () =>
+            (art(t).match(SHADOW)?.[0] ?? '') +
+            `<g transform="translate(0 ${r1(-lift * (full - 1))})">${art(t).replace(SHADOW, '')}</g>` +
+            (full > 1 ? `<defs><g id="$p">${pile!(t)}</g></defs>` : '') +
+            Array.from({ length: full - 1 }, (_, k) => `<use href="#$p" y="${r1(-lift * (full - 2 - k))}"/>`).join(''),
+          top,
+        )
         return (
           <div
             key={i}
@@ -523,12 +585,7 @@ function Piles({ n, thing, id, W }: { n: number; thing: ThingId; id: string; W: 
             data-i={i * 3}
             style={{ left: r1(s.x - (w * s.s) / 2), top: r1(s.y - h * s.s), width: r1(w * s.s), height: r1(h * s.s) }}
           >
-            <svg viewBox={`0 0 ${w} ${h}`}>
-              <use href={`#${id}f`} />
-              {Array.from({ length: full }, (_, k) => (
-                <use key={k} href={`#${id}${k ? 'p' : 'q'}`} y={r1(-lift * (full - 1 - k))} />
-              ))}
-            </svg>
+            <Print src={src} w={w} h={h} s={s.s} top={top} />
           </div>
         )
       })}
@@ -543,7 +600,7 @@ const MAX_CROWD = 60
  * Такси и пакеты в стопку не сложишь — толпа до края: ряды в шахматном порядке,
  * задний добирает остаток. Ряд — один слой: полсотни анимаций карточке не нужны.
  */
-function Throng({ n: times, thing, id, W }: { n: number; thing: ThingId; id: string; W: number }) {
+function Throng({ n: times, thing, t, W }: { n: number; thing: ThingId; t: Tones; W: number }) {
   const { w, h } = THINGS[thing]
   const n = Math.round(times / Math.ceil(times / MAX_CROWD))
   const top = 104
@@ -561,6 +618,7 @@ function Throng({ n: times, thing, id, W }: { n: number; thing: ThingId; id: str
   // Плоское (машины) расставляем просторнее, чтобы толпа заняла свою высоту.
   const lift = Math.min(h * s * 0.72, (bottom - top - h * s) / (rows - 1))
   const floor = bottom - Math.max(0, bottom - top - h * s - lift * (rows - 1)) * 0.32
+  const src = thingPrint(thing, t)
   return (
     <>
       {Array.from({ length: rows }, (_, r) => {
@@ -569,11 +627,9 @@ function Throng({ n: times, thing, id, W }: { n: number; thing: ThingId; id: str
         const x0 = W / 2 - 2 + (back % 2 ? -step / 4 : step / 4) - (step * (c - 1)) / 2 - (w * s) / 2
         return (
           <div key={r} className="fa" data-m="hop" data-i={r * 3} style={{ left: 0, top: r1(floor - back * lift - h * s), width: W, height: r1(h * s) }}>
-            <svg viewBox={`0 0 ${W} ${r1(h * s)}`}>
-              {Array.from({ length: c }, (_, i) => (
-                <use key={i} href={`#${id}o`} transform={`translate(${r1(x0 + i * step)} 0) scale(${s.toFixed(3)})`} />
-              ))}
-            </svg>
+            {Array.from({ length: c }, (_, i) => (
+              <Print key={i} src={src} x={r1(x0 + i * step)} w={w} h={h} s={s} />
+            ))}
           </div>
         )
       })}
@@ -637,23 +693,14 @@ const faded = (art: string, t: Tones) =>
 
 export function FindArt(a: ArtProps) {
   const scene = draw(a)
-  const { w, h } = THINGS[a.thing]
-  const it: Thing = THINGS[a.thing]
-  const art = it.art(a.t)
-  const sym = (key: string, body: string) => `<symbol id="$${key}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" overflow="visible">${body}</symbol>`
-  const pile = a.f.kind === 'habit' && a.f.habit.count > MAX_SINGLE ? it.pile : undefined
   return (
     <div className="find-art" aria-hidden>
-      <svg className="find-defs" width="0" height="0">
-        <defs
-          dangerouslySetInnerHTML={{
-            __html: (paints(a.t) + sym('o', art) +
-              // Стопка: у пола одна тень, внутри — предметы без тени.
-              (pile ? sym('f', art.match(SHADOW)?.[0] ?? '') + sym('q', art.replace(SHADOW, '')) + sym('p', pile(a.t)) : '') +
-              (a.f.kind === 'often' ? sym('h', faded(art, a.t)) : a.f.kind === 'drop' ? `<g id="$h">${ghost(art)}</g>` : '')).replace(/\$/g, a.id),
-          }}
-        />
-      </svg>
+      {/* Привычки и спад — одни оттиски, краски у них внутри. */}
+      {a.f.kind !== 'habit' && a.f.kind !== 'drop' && (
+        <svg className="find-defs" width="0" height="0">
+          <defs dangerouslySetInnerHTML={{ __html: paints(a.t).replace(/\$/g, a.id) }} />
+        </svg>
+      )}
       {scene}
     </div>
   )
@@ -666,8 +713,8 @@ function draw(a: ArtProps): ReactNode {
   switch (f.kind) {
     case 'habit': {
       const n = f.habit.count
-      if (n > MAX_SINGLE) return 'pile' in THINGS[thing] ? <Piles n={n} thing={thing} id={id} W={W} /> : <Throng n={n} thing={thing} id={id} W={W} />
-      return crowd(n, THINGS[thing].w, THINGS[thing].h, W, 104, 256).map((s, i) => <One key={i} thing={thing} spot={s} i={i} id={id} />)
+      if (n > MAX_SINGLE) return 'pile' in THINGS[thing] ? <Piles n={n} thing={thing} t={t} W={W} /> : <Throng n={n} thing={thing} t={t} W={W} />
+      return crowd(n, THINGS[thing].w, THINGS[thing].h, W, 104, 256).map((s, i) => <One key={i} thing={thing} spot={s} i={i} t={t} />)
     }
 
     case 'weekend': {
@@ -746,9 +793,7 @@ function draw(a: ArtProps): ReactNode {
                 </span>
                 {i === 2 && (
                   <div className="fa" data-m="land" data-i={7} style={{ left: r1((sw - w * k) / 2 + 5), top: r1(-h * k - 1), width: r1(w * k), height: r1(h * k) }}>
-                    <svg viewBox={`0 0 ${w} ${h}`}>
-                      <use href={`#${id}o`} />
-                    </svg>
+                    <Print src={thingPrint(thing, t)} w={w} h={h} s={k} />
                   </div>
                 )}
               </Sp>
@@ -771,10 +816,10 @@ function draw(a: ArtProps): ReactNode {
         return (
           <>
             {back.map((s, i) => (
-              <One key={i} thing={thing} spot={s} i={0} id={id} ghost="faded" m={null} />
+              <One key={i} thing={thing} spot={s} i={0} t={t} ghost="faded" m={null} />
             ))}
             {front.map((s, i) => (
-              <One key={old + i} thing={thing} spot={s} i={i} id={id} />
+              <One key={old + i} thing={thing} spot={s} i={i} t={t} />
             ))}
           </>
         )
@@ -885,8 +930,8 @@ function draw(a: ArtProps): ReactNode {
       const small = big * Math.sqrt(Math.max(0, f.amount / f.usual))
       return (
         <>
-          <One thing={thing} spot={{ x: X, y: 256, s: big }} i={0} id={id} ghost="clear" m={null} />
-          {small > 0.12 && <One thing={thing} spot={{ x: X, y: 256, s: small }} i={0} id={id} m="swell" />}
+          <One thing={thing} spot={{ x: X, y: 256, s: big }} i={0} t={t} ghost="clear" m={null} />
+          {small > 0.12 && <One thing={thing} spot={{ x: X, y: 256, s: small }} i={0} t={t} m="swell" />}
         </>
       )
     }
@@ -1069,24 +1114,28 @@ function Heap({ n, a }: { n: number; a: ArtProps }) {
   }
   const d = Math.min(40, (W - 36) / base, 150 / (1 + 0.87 * (rows.length - 1)))
   const metal = ['g', 'c', 'k', 'g', 'k', 'c', 'g', 'g', 'k', 'c', 'k']
-  const defs = `<g id="$g1">${coin('url(#$gd)', '#B96F1F', '#FFEDBE')}</g><g id="$c1">${coin('url(#$cd)', t.shade, '#FFFFFF')}</g><g id="$k1">${coin('url(#$kd)', '#8C3F22', '#F7B48C')}</g>` + down('$kd', [0, '#F0A070'], [0.5, '#D9774A'], [1, '#A34B2A'])
+  const prints: Record<string, string> = {
+    g: print(t, 'coin-g', 20, 20, () => coin('url(#$gd)', '#B96F1F', '#FFEDBE'), 0, 0),
+    c: print(t, 'coin-c', 20, 20, () => coin('url(#$cd)', t.shade, '#FFFFFF'), 0, 0),
+    k: print(t, 'coin-k', 20, 20, () => down('$kd', [0, '#F0A070'], [0.5, '#D9774A'], [1, '#A34B2A']) + coin('url(#$kd)', '#8C3F22', '#F7B48C'), 0, 0),
+  }
   let seen = 0
   return (
     <>
       <Sp x={W / 2 - (base * d) / 2 - 6} y={244} w={base * d + 34} h={24} art={at(`<ellipse cx="${(base * d + 34) / 2}" cy="11" rx="${(base * d + 34) / 2}" ry="11" fill="url(#$s)"/>`)} />
-      <svg className="find-defs" width="0" height="0">
-        <defs dangerouslySetInnerHTML={{ __html: at(defs) }} />
-      </svg>
       {rows.map((c, r) => {
         const y = 256 - d - r * d * 0.87
         // Неполный верхний ряд стоит в лунках нижнего, ближе к середине.
         const slot = (base - r - c) >> 1
         const x = W / 2 - (base * d) / 2 + (r * d) / 2 + slot * d
-        const art = Array.from({ length: c }, (_, i) => {
-          const k = metal[(seen++ * 7 + r * 3) % metal.length]
-          return `<use href="#$${k}1" transform="translate(${r1(i * d)} 0) scale(${r1((d / 20) * 100) / 100}) rotate(${((seen * 47) % 60) - 30} 10 10)"/>`
-        }).join('')
-        return <Sp key={r} x={r1(x)} y={r1(y)} w={r1(c * d)} h={r1(d)} m="land" i={r} art={at(art)} />
+        return (
+          <Sp key={r} x={r1(x)} y={r1(y)} w={r1(c * d)} h={r1(d)} m="land" i={r}>
+            {Array.from({ length: c }, (_, i) => {
+              const k = metal[(seen++ * 7 + r * 3) % metal.length]
+              return <Print key={i} src={prints[k]} x={r1(i * d)} w={20} h={20} s={d / 20} edge={0} turn={((seen * 47) % 60) - 30} />
+            })}
+          </Sp>
+        )
       })}
     </>
   )

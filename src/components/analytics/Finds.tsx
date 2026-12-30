@@ -1,4 +1,4 @@
-import { memo, useEffect, useId, useMemo, useRef, type CSSProperties } from 'react'
+import { memo, useEffect, useId, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { selectAllCategories, useStore, type Period } from '../../store/transactions'
 import { selectFinds } from '../../store/analytics'
 import type { Find } from '../../lib/insight-lab'
@@ -10,6 +10,8 @@ import { daysWord } from '../../lib/i18n'
 import { MASK } from '../../lib/clarity'
 import { hapticTap } from '../../lib/telegram'
 import { useTabActive } from '../../lib/tabActive'
+import { afterFrame } from '../../lib/afterFrame'
+import { whenIdle } from '../../lib/idle'
 import type { BlockActions, BlockProps } from './block'
 import { says } from './say'
 import { StoryCover } from './StoryCover'
@@ -265,6 +267,29 @@ function follow(f: Find, on: BlockActions, o: Overview): boolean {
 const keyOf = (f: Find) =>
   f.kind === 'habit' ? 'habit:' + f.habit.key : f.kind === 'one_off' ? 'one_off:' + f.tx.id : f.kind + ('categoryId' in f ? ':' + f.categoryId : '')
 
+/** В простое; на iOS простоя не сообщают — чуть погодя (400 мс из lib/idle на каждую карточку — долго). */
+const soon = (fn: () => void) => {
+  if ('requestIdleCallback' in window) return whenIdle(fn)
+  const id = setTimeout(fn, 60)
+  return () => clearTimeout(id)
+}
+
+/**
+ * Рисунки — следом за карточками, по одному: в каждом до сотни кусков SVG, и все
+ * разом занимали 100–150 мс (CPU ×4) одной задачей — на каждую смену периода.
+ * Первые два видно сразу — по кадру на каждый, остальные ждут за краем ленты.
+ */
+function useDrawn(of: unknown, total: number): number {
+  const [now, setNow] = useState({ of, n: 0 })
+  const active = useTabActive()
+  const n = now.of === of ? Math.min(now.n, total) : 0
+  useEffect(() => {
+    if (n >= total) return
+    return (active && n < 2 ? afterFrame : soon)(() => setNow({ of, n: n + 1 }))
+  }, [of, n, total, active])
+  return n
+}
+
 interface Props extends BlockProps {
   /** Месяц, итоги которого зовём посмотреть: первой в ленте встаёт их обложка. */
   story?: number | null
@@ -284,6 +309,7 @@ export const FindsBlock = memo(function FindsBlock({ o, data, period, on, story 
   const cover = story !== null
   const only = finds.length + (cover ? 1 : 0) === 1
   const ids = finds.map(keyOf).join()
+  const drawn = useDrawn(finds, finds.length)
 
   // Карточка встала на место — её рисунок один раз оживает. Первая — вместе с появлением блока
   // собирается с нуля; у остальных край уже был виден рядом, они оживают с места.
@@ -301,9 +327,9 @@ export const FindsBlock = memo(function FindsBlock({ o, data, period, on, story 
       },
       { threshold: 0.72 },
     )
-    for (const c of el.querySelectorAll('[data-find]')) io.observe(c)
+    for (const c of [...el.querySelectorAll('[data-find]')].slice(0, drawn)) io.observe(c)
     return () => io.disconnect()
-  }, [active, ids, cover])
+  }, [active, ids, cover, drawn])
 
   // Сменился период — лента с начала и рисунки заново.
   const span = o.startKey + ':' + o.endKey
@@ -322,14 +348,14 @@ export const FindsBlock = memo(function FindsBlock({ o, data, period, on, story 
       <div ref={row} className="finds no-scrollbar" data-swipe-ignore>
         {cover && <StoryCover key={story} monthStart={story} onOpen={() => onStory?.(story)} className={'find-cover' + (only ? ' is-only' : '')} />}
         {finds.map((f, i) => (
-          <Card key={keyOf(f)} f={f} i={i} o={o} data={data} period={period} on={on} only={only} />
+          <Card key={keyOf(f)} f={f} i={i} draw={i < drawn} o={o} data={data} period={period} on={on} only={only} />
         ))}
       </div>
     </section>
   )
 })
 
-const Card = memo(function Card({ f, i, o, data, period, on, only }: BlockProps & { f: Find; i: number; only: boolean }) {
+const Card = memo(function Card({ f, i, draw, o, data, period, on, only }: BlockProps & { f: Find; i: number; draw: boolean; only: boolean }) {
   const lang: Lang = useStore((s) => s.lang) === 'en' ? 'en' : 'ru'
   const id = 'fa' + useId().replace(/\W/g, '')
   const root = useRef<HTMLElement>(null)
@@ -369,6 +395,13 @@ const Card = memo(function Card({ f, i, o, data, period, on, only }: BlockProps 
   const { t } = view
   // Одна находка — карточка во всю ширину, и рисунку просторнее.
   const W = only && matchMedia('(min-width: 372px)').matches ? 320 : 250
+  const art = useMemo<ArtProps>(
+    () => ({ f, t, id, W, thing: view.thing, label: view.label, days: { total: o.daysTotal, passed: o.daysPassed, start: o.startKey } }),
+    [f, t, id, W, view, o],
+  )
+  // Очередь не дошла — на карточке прежний рисунок.
+  const last = useRef<ArtProps | null>(null)
+  if (draw) last.current = art
 
   return (
     <article
@@ -379,7 +412,7 @@ const Card = memo(function Card({ f, i, o, data, period, on, only }: BlockProps 
       style={{ '--find-bg': backdrop(f.kind, t), '--art': W + 'px' } as CSSProperties}
       {...MASK}
     >
-      <FindArt f={f} t={t} id={id} W={W} thing={view.thing} label={view.label} days={{ total: o.daysTotal, passed: o.daysPassed, start: o.startKey }} />
+      {last.current && <Art a={last.current} />}
       <button
         type="button"
         className="find-hit"
@@ -399,6 +432,8 @@ const Card = memo(function Card({ f, i, o, data, period, on, only }: BlockProps 
     </article>
   )
 })
+
+const Art = memo(({ a }: { a: ArtProps }) => <FindArt {...a} />)
 
 /** «Лимит» — пока его на эту категорию нет. Подписан на стор сам: карточку лимит не перерисовывает. */
 function LimitButton({ categoryId, onPress }: { categoryId: string; onPress: () => void }) {
