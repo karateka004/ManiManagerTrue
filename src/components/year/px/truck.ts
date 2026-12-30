@@ -2,7 +2,7 @@
  * Самый щедрый день: ночной грузовик везёт всё, что куплено за сутки. Коробок
  * столько, сколько покупок, размер — по цене. За рулём кот, фары ведут по снегу.
  */
-import { clamp, cloud, ell, hash, ink, layer, line, noise, poly, put, rampOf, rect, seeded, stamp, trim, type Build, type Layer, type Ramp, type Stage } from './core'
+import { clamp, cloud, ell, hash, ink, layer, line, noise, poly, put, rampOf, rect, seeded, stamp, trim, type Build, type Layer, type Ramp } from './core'
 import { M, blink, catHead, common, pine, snowfall, stars, twinkle } from './kit'
 
 export interface TruckData {
@@ -21,7 +21,8 @@ export function* truck(W: number, H: number, d: TruckData): Build {
   const hz = road - (tight ? 70 : 104)
   const mx = Math.round(W * 0.76)
   const my = Math.round(hz - (tight ? 24 : 62))
-  for (let y = 0; y < H; y++)
+  for (let y = 0; y < H; y++) {
+    if (y % 30 === 29) yield
     for (let x = 0; x < W; x++) {
       const near = 1 - clamp(Math.hypot(x - mx, (y - my) * 1.1) / 120)
       let tone = clamp(y / hz) * 11 + near * near * 4.5
@@ -29,6 +30,7 @@ export function* truck(W: number, H: number, d: TruckData): Build {
       tone += b * (0.6 + near * 3) + side * (1 + near * 2.4)
       base.d[y * W + x] = ink(M.sky, clamp(tone, 0, 15))
     }
+  }
   stars(base, 90, hz * 0.8, 21)
   // Луна с морями: серп тени снизу.
   ell(base, mx, my, 21, 21, (x, y, dx, dy) => {
@@ -184,15 +186,13 @@ export function* truck(W: number, H: number, d: TruckData): Build {
     mats[T.box + i] = { ramp: rampOf(c, 7) }
   })
   for (let i = 0; i < mats.length; i++) mats[i] ??= { ramp: ['#000000'] }
-  let tuned: Stage | null = null
   const V = 78
 
   return {
     full: 4,
     frame(g, t) {
-      if (tuned !== g) {
+      if (g.mats !== mats) {
         g.paints(mats, { a: '#ffc772', b: '#ff4a3c' })
-        tuned = g
       }
       const s = t * V
       g.base(base)

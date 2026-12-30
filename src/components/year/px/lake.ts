@@ -2,7 +2,7 @@
  * Серия: дни подряд — фонарики над ночным озером. Каждый день серии — свой огонёк,
  * кот отпускает их с лодки. Всё небо видно в воде.
  */
-import { clamp, cloud, hash, ink, layer, line, noise, out, put, rect, seeded, sprite, stamp, trim, type Build, type Ramp, type Stage } from './core'
+import { clamp, cloud, hash, ink, layer, line, noise, out, put, rect, seeded, sprite, stamp, trim, type Build, type Ramp } from './core'
 import { M, blink, catSit, catTail, common, mount, pine, stars, twinkle } from './kit'
 
 export interface LakeData {
@@ -17,11 +17,13 @@ export function* lake(W: number, H: number, d: LakeData, from = 0.32): Build {
   const tight = H < 430
   const shore = Math.round(H * (tight ? 0.62 : 0.665))
   const base = layer(W, H)
-  for (let y = 0; y < H; y++)
+  for (let y = 0; y < H; y++) {
+    if (y % 30 === 29) yield
     for (let x = 0; x < W; x++) {
       const [b, side] = cloud(x + 300, y, 0.54)
       base.d[y * W + x] = ink(M.sky, clamp(clamp(y / shore) ** 1.2 * 12 + b * 0.7 + side, 0, 15))
     }
+  }
   stars(base, 170, shore * 0.8, 33)
   // Млечный Путь наискось.
   const r = seeded(6)
@@ -125,14 +127,12 @@ export function* lake(W: number, H: number, d: LakeData, from = 0.32): Build {
     { ramp: ['#241f66', '#3a2a80', '#5a3a98', '#8650b0', '#b872c4', '#e6a4d8'], glow: true },
     { ramp: ['#1a0c1c', '#331826', '#582a2c', '#854634', '#b56c42', '#dc9a5c', '#f6c988'] },
   ]
-  let tuned: Stage | null = null
 
   return {
     full: 4.6,
     frame(g, t) {
-      if (tuned !== g) {
+      if (g.mats !== mats) {
         g.paints(mats, { a: '#ff9c3e', b: '#4ff0b0' })
-        tuned = g
       }
       g.base(base)
       twinkle(g, t, 60, shore * 0.7, 12)
@@ -203,7 +203,7 @@ export function* lake(W: number, H: number, d: LakeData, from = 0.32): Build {
       g.draw(s, bx + 43, boatY - 12 + bob)
       g.draw(hull, bx, boatY - 4 + bob)
       g.lamp('a', bx + 46, boatY + 4 + bob, 24, 0.4 * fl)
-      g.mirror(boatY + 14, t, { x0: bx - 6, x1: bx + 82, depth: 30, dim: 2.4, wave: 1.2 })
+      g.mirror(boatY + 14, t, { x0: bx - 6, x1: bx + 82, depth: 30, dim: 2.4, wave: 1.2, only: [T.boat, T.lan, M.cat, M.white, M.scarf, M.dark, M.wood] })
       for (let i = 0; i < 40; i++) {
         const x = bx + 4 + i * 1.7
         if (Math.sin(t * 2 + i) > -0.3) g.dot(x, boatY + 14, ink(M.snow, 11))

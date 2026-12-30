@@ -14,14 +14,15 @@ const ROCK: Ramp = ['#06061a', '#0b0a26', '#131034', '#1e1844', '#2d2355', '#403
 const GOLD: Ramp = ['#4a1a1c', '#7a3018', '#ab5316', '#d9801c', '#f6ab2c', '#ffcf52', '#ffe88c', '#fffbd8']
 const T = { rock: M.own, gold: M.own + 1, gem: M.own + 2, ruby: M.own + 3, beam: M.own + 4, iron: M.own + 5, jade: M.own + 6, near: M.own + 7 }
 
-export function* hoard(W: number, H: number, d: HoardData): Build {
+export function* hoard(W: number, H: number, d: HoardData, free = 0): Build {
   const tight = H < 430
   const floor = H - (tight ? 26 : 44)
   const base = layer(W, H)
   const ox = Math.round(W * 0.6)
-  const oy = Math.round(H * (tight ? 0.3 : 0.335))
+  const oy = Math.max(Math.round(H * (tight ? 0.3 : 0.335)), free + (tight ? 24 : 38))
   // Задняя стена: слоистый камень, к пролому светлее.
-  for (let y = 0; y < H; y++)
+  for (let y = 0; y < H; y++) {
+    if (y % 30 === 29) yield
     for (let x = 0; x < W; x++) {
       const c = fbm(x * 0.022 + 4, y * 0.03, 4)
       const seam = noise(x * 0.05 + c * 4, y * 0.13)
@@ -32,6 +33,7 @@ export function* hoard(W: number, H: number, d: HoardData): Build {
       if (seam > 0.71) tone -= 2
       base.d[y * W + x] = ink(T.rock, clamp(Math.round(tone * 1.4) / 1.4, 0, 15))
     }
+  }
   yield
   /* Пролом: в нём ночное небо, звёзды и заснеженный край. */
   const hole = (x: number, y: number) => {
@@ -73,7 +75,8 @@ export function* hoard(W: number, H: number, d: HoardData): Build {
     spike(Math.round(x), 3, Math.round((10 + r() * 26) * (0.35 + e * e * 1.7)), 2 + r() * 4, 1, T.near)
   }
   for (const s of [0, 1]) for (let y = 0; y < H; y++) {
-    const w = 7 + noise(y * 0.03, s * 9 + 1) * 15 + noise(y * 0.16, s) * 5 + clamp((y - H * 0.72) / (H * 0.28)) * 9
+    // Рядом с заголовком стены расступаются.
+    const w = (7 + noise(y * 0.03, s * 9 + 1) * 15 + noise(y * 0.16, s) * 5) * (0.42 + 0.58 * clamp((y - free) / 30)) + clamp((y - H * 0.72) / (H * 0.28)) * 9
     for (let x = 0; x < w; x++) put(fore, s ? W - 1 - x : x, y, ink(T.near, clamp(3.4 + (w - x < 2 ? 3 : 0) + (noise(x * 0.2 + s * 7, y * 0.11) - 0.5) * 4.4, 0, 15)))
   }
   const rockF = trim(fore)
@@ -131,7 +134,7 @@ export function* hoard(W: number, H: number, d: HoardData): Build {
     const x = Math.round(cx0 + u * W * 0.5 - s.w / 2)
     stamp(heap, s, x, Math.round(edge(x + s.w / 2)) + sink - s.h, flip)
   }
-  set(chest, -0.6, 13)
+  set(chest, -0.52, 15)
   set(goblet, 0.43, 6)
   set(crown, 0.68, 12)
   for (const [s, u, k] of [[gemR, -0.28, 26], [gemB, 0.2, 34], [gemJ, 0.52, 34], [gemR, 0.33, 58], [gemB, -0.42, 52], [gemJ, -0.1, 62], [gemB, 0.72, 40]] as const) if (k < ph) set(s, u, k)
@@ -206,15 +209,13 @@ export function* hoard(W: number, H: number, d: HoardData): Build {
     { ramp: ['#08362e', '#0f5c46', '#1d9464', '#4ccc84', '#a4f4ae', '#f0ffe4'], take: 0.4 },
     { ramp: ['#040416', '#07071f', '#0c0b2a', '#141138', '#1f1a48', '#2f2759'], take: 0.8 },
   ]
-  let tuned: Stage | null = null
   const topY = Math.round(edge(cx0))
 
   return {
     full: 4.4,
     frame(g, t) {
-      if (tuned !== g) {
+      if (g.mats !== mats) {
         g.paints(mats, { a: '#ff9a3c', b: '#9cc8ff' })
-        tuned = g
       }
       g.base(base)
       /* Луч из пролома — сеткой, в нём пыль. */
@@ -226,6 +227,7 @@ export function* hoard(W: number, H: number, d: HoardData): Build {
         const cx = ox + (px0 - ox) * k
         const w = (tight ? 15 : 22) + k * 34
         for (let x = Math.max(0, Math.round(cx - w)); x < Math.min(W, cx + w); x++) {
+          if (g.px[y * W + x] >> 8 === M.sky) continue
           const e = Math.max(0, 1 - Math.abs((x - cx) / w) ** 3)
           const v = g.lb[y * W + x] + 128 * e * (1 - k * 0.3) * (0.86 + 0.14 * Math.sin(t * 0.8 + (x - cx) * 0.12))
           g.lb[y * W + x] = v > 255 ? 255 : v

@@ -114,3 +114,10 @@ export function daysToAdvent(now: Date = new Date()): number {
   const dec1 = new Date(now.getFullYear(), 11, 1)
   return Math.max(0, Math.round((+dec1 - +today) / 86_400_000))
 }
+
+/** Чей год подводим («Итоги года»): с 27 декабря — этот, до 20 января — прошлый, иначе ничей. */
+export function storyYear(now = new Date()): number | null {
+  const m = now.getMonth()
+  const d = now.getDate()
+  return m === 11 && d >= 27 ? now.getFullYear() : m === 0 && d <= 20 ? now.getFullYear() - 1 : null
+}

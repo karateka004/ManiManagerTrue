@@ -21,8 +21,10 @@ import { APP_VERSION, VERSION_KEY } from '../lib/introKeys'
 // Только номера версий: тексты истории (whatsnew.ts) грузит шторка «Обновления».
 import { unseenReleaseCount } from '../lib/releaseVersions'
 import { MASK } from '../lib/clarity'
+import { storyYear } from '../lib/season'
 
 // Планирование (финансы) — ленивая шторка, грузится по первому открытию.
+const YearAgain = lazy(() => import('../components/year/YearAgain'))
 const DebtsSheet = lazy(() => import('../components/DebtsSheet'))
 const PlanningSheet = lazy(() => import('../components/PlanningSheet').then((m) => ({ default: m.PlanningSheet })))
 // История обновлений — тоже лениво, открывается из строки «Обновления».
@@ -104,6 +106,7 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
   const [changelogOpen, setChangelogOpen] = useState(false)
   const seenChangelog = useRef(false)
   if (changelogOpen) seenChangelog.current = true
+  const [endedYear] = useState(() => storyYear())
   const unseenCount = useMemo(() => unseenReleaseCount(seenVersion), [seenVersion])
 
   const closeChangelog = () => {
@@ -215,8 +218,16 @@ export function ProfilePage({ onOpenSettings, onOpenRewards }: Props) {
           <Row title={t('profile.first_entry')} value={dayjs(stats.firstDate).format(lang === 'en' ? 'MMMM D, YYYY' : 'D MMMM YYYY')} />
         )}
       </Group>
-      {/* Итоги года картинкой в историю Telegram — без сумм; кнопки нет, где Telegram не умеет. */}
-      {stats.count >= 5 && <StoryShare year={new Date().getFullYear()} className="mx-4 mt-3 !w-auto" />}
+      {/* Итоги года картинкой в историю Telegram — без сумм; кнопки нет, где Telegram не умеет.
+          В последние дни декабря и первые недели января — сама история года. */}
+      {stats.count >= 5 &&
+        (endedYear ? (
+          <Suspense fallback={null}>
+            <YearAgain year={endedYear} className="mx-4 mt-3 !w-[calc(100%-2rem)]" />
+          </Suspense>
+        ) : (
+          <StoryShare year={new Date().getFullYear()} className="mx-4 mt-3 !w-auto" />
+        ))}
 
       <PlusCard onOpen={plusTester ? () => { hapticTap(); setPlusOpen(true) } : undefined} />
 

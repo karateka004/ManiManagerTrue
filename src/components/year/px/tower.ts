@@ -3,7 +3,7 @@
  * горящее окно. В первой сцене год зажигается окно за окном, в последней над тем
  * же домом салют, а «2026» на крыше сменяется следующим годом.
  */
-import { clamp, cloud, grad, hash, haze, hexOf, ink, layer, lerp, lightMap, line, noise, out, put, rect, rgb, seeded, smooth, sprite, stamp, trim, type Build, type Layer, type Ramp, type Stage } from './core'
+import { clamp, cloud, hash, haze, hexOf, ink, layer, lerp, lightMap, line, noise, out, put, rect, rgb, seeded, smooth, sprite, stamp, trim, type Build, type Layer, type Ramp, type Stage } from './core'
 import { M, bareTree, blink, catBack, catSit, catTail, common, drift, lampPost, signDigits, skyline, smoke, snowfall, stars, twinkle } from './kit'
 
 export interface TowerData {
@@ -59,14 +59,17 @@ function interiors(w: number, h: number): Layer[] {
   })
 }
 
-export function* tower(W: number, H: number, data: TowerData, finale = false): Build {
+export function* tower(W: number, H: number, data: TowerData, finale = false, free = 0): Build {
   const r = seeded(20260 + data.year)
   const tight = H < 430
   const roomy = W >= 270 && H >= 540
   const cw = roomy ? 13 : W >= 246 ? 11 : 10
-  const fh = roomy ? 9 : tight ? 7 : 8
+  // Этаж ниже, если дом с вывеской иначе упрётся в подпись.
+  const foot = tight ? 24 : 32
+  const room = H - foot - free - 36
+  const fh = Math.max(7, Math.min(roomy ? 9 : tight ? 7 : 8, Math.floor(room / 31)))
   const ww = roomy ? 7 : 6
-  const gy = H - (tight ? 24 : 32) - (finale ? (tight ? 6 : 22) : 0)
+  const gy = H - foot - (finale ? clamp(room - 31 * fh, 0, tight ? 6 : 22) : 0)
   const bw = cw * 12 + 4
   const side = W >= 246 ? 17 : 13
   const x0 = Math.round((W - bw - side) / 2)
@@ -77,6 +80,7 @@ export function* tower(W: number, H: number, data: TowerData, finale = false): B
   const base = layer(W, H)
   const hz = gy - 34
   for (let y = 0; y < H; y++) {
+    if (y % 30 === 29) yield
     const k = clamp(y / hz)
     for (let x = 0; x < W; x++) {
       let tone = k ** 1.35 * 15
@@ -276,15 +280,13 @@ export function* tower(W: number, H: number, data: TowerData, finale = false): B
     { ramp: ['#241a5a', '#4a3ac0', '#8a7bff', '#c4bcff', '#f6f2ff'], glow: true },
   ]
   const shots = finale ? fireworks(W, top) : []
-  let tuned: Stage | null = null
   let hour = -1
 
   return {
     full: finale ? 6 : 4.4,
     frame(g, t) {
-      if (tuned !== g) {
+      if (g.mats !== mats) {
         g.paints(mats, { a: '#ffa648', b: '#ff4468' })
-        tuned = g
         hour = -1
       }
       // Вечер становится ночью, пока зажигаются окна.

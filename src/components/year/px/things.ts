@@ -56,7 +56,7 @@ const ART: Record<Thing, string[]> = {
 export const thing = (k: Thing): Layer => sprite(ART[k], K)
 /** Какой предмет стоит за словом или категорией. */
 const WORDS: [Thing, RegExp][] = [
-  ['cup', /коф|капуч|латте|раф\b|эспресс|американо|матча|coffee|latte|espresso|starbucks|чай|tea\b/i],
+  ['cup', /коф|капуч|латте|(^|\s)раф(\s|$)|эспресс|американо|матча|coffee|latte|espresso|starbucks|(^|\s)чай|\btea\b/i],
   ['taxi', /такси|uber|убер|bolt|болт|каршер|taxi|cab\b|бензин|заправ|парков|gas\b|fuel|parking/i],
   ['metro', /метро|автобус|трамва|проезд|электрич|поезд|троллейб|маршрут|metro|subway|bus\b|train|tram/i],
   ['mug', /^бар(\s|$)|пиво|паб(\s|$)|вино|beer|pub\b|bar\b|wine/i],

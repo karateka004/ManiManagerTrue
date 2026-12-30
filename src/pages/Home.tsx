@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useCallback, useRef, useState, type MutableRefObject } from 'react'
+import { lazy, memo, Suspense, useCallback, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { MessageCircle, Search, Target } from 'lucide-react'
 import { BalanceCard } from '../components/BalanceCard'
 import { PeriodSwitcher } from '../components/PeriodSwitcher'
@@ -25,6 +25,7 @@ import { todayDoorWaiting } from '../lib/season'
 import { channelNudgeDue } from '../lib/channelNudge'
 import { HOME_NUDGE_MIN_RECORDS, homeNudgeDue } from '../lib/homeNudge'
 import { useNotifyFirst } from '../lib/notifyNudge'
+import { useYearFirst } from '../lib/yearGate'
 import { MASK } from '../lib/clarity'
 import { LaterLane } from '../lib/TabLane'
 import { daysIntoMonth } from '../lib/monthly'
@@ -43,6 +44,7 @@ const HomeScreenNudge = lazy(() => import('../components/home/HomeScreenNudge'))
 const NotifyNudge = lazy(() => import('../components/home/NotifyNudge'))
 const ReconcileSheet = lazy(() => import('../components/home/ReconcileSheet'))
 const MonthlyRecap = lazy(() => import('../components/MonthlyRecap'))
+const YearCard = lazy(() => import('../components/year/YearCard'))
 
 interface Props {
   onOpenProfile: () => void
@@ -90,11 +92,13 @@ export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd,
       {/* Ниже героя: карточка появляется после первой записи и не должна
           сдвигать только что обновившийся баланс. */}
       <RemindNudgeGate />
-      <AdventNudgeGate onOpen={onOpenAdvent} />
-      <NotifyNudgeGate />
-      <HomeScreenNudgeGate />
-      <ChannelNudgeGate />
-      <RecapGate />
+      <YearOr>
+        <AdventNudgeGate onOpen={onOpenAdvent} />
+        <NotifyNudgeGate />
+        <HomeScreenNudgeGate />
+        <ChannelNudgeGate />
+        <RecapGate />
+      </YearOr>
       {/* Не LaterLane: оплаченная строка с живой кнопкой осталась бы на экране,
           и второе касание записало бы платёж ещё раз. */}
       <DueRecurring />
@@ -250,6 +254,17 @@ function RemindNudgeGate() {
   return (
     <Suspense fallback={null}>
       <RemindNudge />
+    </Suspense>
+  )
+}
+
+/** Итоги года — с 27 декабря по 20 января, пока не открыли; остальные карточки ждут. */
+function YearOr({ children }: { children: ReactNode }) {
+  const year = useYearFirst()
+  if (!year || !onboarded()) return children
+  return (
+    <Suspense fallback={null}>
+      <YearCard year={year} />
     </Suspense>
   )
 }

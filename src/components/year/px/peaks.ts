@@ -3,7 +3,7 @@
  * Горы поднимаются из тумана с января по декабрь, на самой высокой — флаг, к ней
  * едет вагончик с котом, из-за неё встаёт солнце.
  */
-import { clamp, cloud, hash, ink, layer, line, noise, out, put, rect, seeded, smooth, sprite, stamp, trim, type Build, type Layer, type Ramp, type Stage } from './core'
+import { clamp, cloud, hash, ink, layer, line, noise, out, put, rect, seeded, smooth, sprite, stamp, trim, type Build, type Layer, type Ramp } from './core'
 import { M, blink, catHead, common, mount, pine, stars, twinkle } from './kit'
 
 export interface PeaksData {
@@ -15,15 +15,17 @@ const NIGHT: Ramp = ['#0b1540', '#10204f', '#182c60', '#233a72', '#334a83', '#48
 const DAWN: Ramp = ['#17387a', '#1f4b8f', '#2d62a3', '#437ab2', '#6492bd', '#8ba7c1', '#b2b5bd', '#d4bcb2', '#eec1a2', '#fbc88f', '#ffd684', '#ffe89c']
 const T = { rock: M.own, ice: M.own + 1, far: M.own + 2, far2: M.own + 3, fog: M.own + 4, sun: M.own + 5, red: M.own + 6, cab: M.own + 7, near: M.own + 8, nearSnow: M.own + 9 }
 
-export function* peaks(W: number, H: number, d: PeaksData): Build {
+export function* peaks(W: number, H: number, d: PeaksData, free = 0): Build {
   const tight = H < 430
   const yb = H - (tight ? 46 : 78)
-  const maxH = Math.round(Math.min(H * 0.47, tight ? 210 : 290))
+  const maxH = Math.round(Math.max(110, Math.min(H * 0.47, tight ? 210 : 290, yb - free - 26)))
   const base = layer(W, H)
   const hz = yb - maxH * 0.38
-  for (let y = 0; y < H; y++)
+  for (let y = 0; y < H; y++) {
+    if (y % 30 === 29) yield
     for (let x = 0; x < W; x++) {
-      const k = clamp(y / hz)
+      // Под подписью небо остаётся тёмным: рассвет начинается ниже.
+      const k = clamp((y + 30 - free * 0.6) / (hz + 30 - free * 0.6))
       let tone = k ** 1.15 * 14
       if (k > 0.3) {
         const [b, side] = cloud(x + 60, y, 0.51)
@@ -31,23 +33,25 @@ export function* peaks(W: number, H: number, d: PeaksData): Build {
       }
       base.d[y * W + x] = ink(M.sky, clamp(tone, 0, 15))
     }
+  }
   stars(base, 70, hz * 0.45)
   yield
 
   /* Дальние хребты в дымке: те же горы, но бледнее и тише. */
-  const range = (seed: number, y0: number, amp: number, n: number, mat: number): Layer => {
+  const range = function* (seed: number, y0: number, amp: number, n: number, mat: number): Generator<void, Layer, void> {
     const l = layer(W + 40, H)
     const all = Array.from({ length: n }, (_, i) => ({ x: ((i + 0.2 + hash(i, seed) * 0.6) / n) * l.w, h: Math.round(amp * (0.5 + hash(i, seed + 1) * 0.5)), i })).sort((p, q) => q.h - p.h)
     for (const p of all) {
       const half = p.h * (0.7 + hash(p.i, seed + 2) * 0.35)
       stamp(l, mount(p.h, half, p.i * 7 + seed, p.h * 0.5, mat, mat), Math.round(p.x - half), y0 - p.h)
+      yield
     }
     for (let x = 0; x < l.w; x++) for (let y = y0 - 26; y < H; y++) if (y >= y0 || hash(x, y) < (y - y0 + 26) / 30) put(l, x, y, ink(mat, 13))
     return trim(l)
   }
-  const back2 = range(11, Math.round(yb - maxH * 0.16), maxH * 0.52, 9, T.far2)
+  const back2 = yield* range(11, Math.round(yb - maxH * 0.16), maxH * 0.52, 9, T.far2)
   yield
-  const back1 = range(23, Math.round(yb - maxH * 0.02), maxH * 0.44, 10, T.far)
+  const back1 = yield* range(23, Math.round(yb - maxH * 0.02), maxH * 0.44, 10, T.far)
   yield
 
   /* Двенадцать вершин. */
@@ -60,7 +64,7 @@ export function* peaks(W: number, H: number, d: PeaksData): Build {
     const half = h * (0.4 + hash(m, 8) * 0.1) + 14
     const l = trim(mount(h, half, m * 13 + 3, h * (0.34 + v * 0.22), T.rock, T.ice))
     list.push({ m, l, h, x: Math.round(peakX(m) - half), y: yb - h })
-    if (m % 3 === 2) yield
+    yield
   }
   list.sort((a, b) => b.h - a.h)
   const top = list.find((p) => p.m === topM)!
@@ -153,24 +157,25 @@ export function* peaks(W: number, H: number, d: PeaksData): Build {
   yield
   const woods = trim(wood)
   const front = trim(near)
-  let tuned: Stage | null = null
   let hour = -1
   // Туман — заранее посчитанная ткань: кадр только сдвигает её.
   const FW = 512
   const FH = 128
   const fog = new Uint8Array(FW * FH)
-  for (let y = 0; y < FH; y++) for (let x = 0; x < FW; x++) {
-    const k = x / FW
-    const f = (a: number) => noise(a * 0.022, y * 0.09) * 0.7 + noise(a * 0.06, y * 0.2 + 7) * 0.3
-    fog[y * FW + x] = 255 * (f(x) * (1 - k) + f(x - FW) * k)
+  for (let y = 0; y < FH; y++) {
+    if (y % 24 === 23) yield
+    for (let x = 0; x < FW; x++) {
+      const k = x / FW
+      const f = (a: number) => noise(a * 0.022, y * 0.09) * 0.7 + noise(a * 0.06, y * 0.2 + 7) * 0.3
+      fog[y * FW + x] = 255 * (f(x) * (1 - k) + f(x - FW) * k)
+    }
   }
 
   return {
     full: 5.2,
     frame(g, t) {
-      if (tuned !== g) {
+      if (g.mats !== mats) {
         g.paints(mats, { a: '#ff9d5c', b: '#ffd9a0' })
-        tuned = g
         hour = -1
       }
       const q = Math.round(smooth(0.6, 5, t) * 16) / 16
@@ -198,7 +203,8 @@ export function* peaks(W: number, H: number, d: PeaksData): Build {
         const a = glow[(y - sunY + GR) * GR * 2 + x - sunX + GR]
         if (!a) continue
         const tone = v & 255
-        g.px[i] = (M.sky << 8) | Math.round(tone + (Math.max(tone, 236) - tone) * (a / 255) * dawn)
+        const low = y > free ? 1 : Math.max(0, 1 - (free - y) / 34)
+        g.px[i] = (M.sky << 8) | Math.round(tone + (Math.max(tone, 236) - tone) * (a / 255) * dawn * low)
       }
 
       g.draw(back2, -20 - t * 0.5, cam * 12)
@@ -254,7 +260,7 @@ export function* peaks(W: number, H: number, d: PeaksData): Build {
       for (let i = 0; i < 7; i++) {
         const row = Math.ceil(i / 2)
         const bx = -24 + t * 13 - row * 9
-        const by = py - 34 - t * 2.4 + (i % 2 ? 1 : -1) * row * 6 + Math.sin(t * 2 + i) * 1.2
+        const by = Math.max(py - 34, free + 26) - t * 2 + (i % 2 ? 1 : -1) * row * 6 + Math.sin(t * 2 + i) * 1.2
         const f = Math.floor(t * 6 + i * 0.7) % 3
         g.dot(bx, by, ink(M.dark, 3))
         for (const s of [-1, 1]) {

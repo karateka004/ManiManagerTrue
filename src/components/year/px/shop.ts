@@ -2,7 +2,7 @@
  * Лавка привычки: дождливый вечер, витрина, на полках — ровно столько предметов,
  * сколько раз это было за год. Кот смотрит снаружи. Асфальт мокрый — всё видно дважды.
  */
-import { clamp, ell, grad, hash, ink, layer, line, noise, put, rect, seeded, smooth, stamp, trim, type Build, type Ramp, type Stage } from './core'
+import { clamp, ell, grad, hash, ink, layer, line, noise, put, rect, seeded, smooth, trim, type Build, type Ramp } from './core'
 import { M, bigCat, bigTail, common, lampPost, skyline, smoke } from './kit'
 import { Q, THING_RAMPS, thing, type Thing } from './things'
 
@@ -15,22 +15,27 @@ const SKY: Ramp = ['#050a1c', '#081026', '#0b1832', '#0f213f', '#142b4b', '#1b36
 const WET: Ramp = ['#060a18', '#0a1122', '#0f1a2e', '#16253c', '#20344c', '#2f4a62', '#4a6a80', '#7c9cab']
 const T = { brick: M.own, wall: M.own + 1, frame: M.own + 2, awn: M.own + 3, road: M.own + 4, neon: M.own + 5, far: M.own + 6, warm: M.own + 7, glass: M.own + 8, tile: M.own + 9 }
 
-export function* shop(W: number, H: number, d: ShopData): Build {
+/** free — сколько точек сверху занято текстом: дом встаёт под ним. */
+export function* shop(W: number, H: number, d: ShopData, free = 0): Build {
   const tight = H < 430
-  const gy = H - (tight ? 74 : 112)
+  const gy = H - (tight ? 70 : Math.min(112, Math.round(H * 0.2)))
   const sw = Math.min(W - 26, 262)
   const sx = Math.round((W - sw) / 2)
-  const winH = tight ? 116 : Math.min(172, Math.round(H * 0.3))
+  // Витрина уступает высоту вывеске: она стоит между маркизой и крышей.
+  const winH = Math.max(76, Math.min(tight ? 116 : 172, Math.round(H * 0.3), gy - 96 - free))
   const winY = gy - winH - 13
   const awnY = winY - 17
-  const roof = Math.max(20, awnY - (tight ? 60 : 118))
+  const upper = awnY - 118 >= free + 6 && !tight
+  const roof = Math.max(20, awnY - (upper ? 118 : 62))
 
   const base = layer(W, H)
-  for (let y = 0; y < H; y++)
+  for (let y = 0; y < H; y++) {
+    if (y % 30 === 29) yield
     for (let x = 0; x < W; x++) {
       const c = noise(x * 0.02, y * 0.05) * 0.6 + noise(x * 0.06, y * 0.12 + 9) * 0.4
       base.d[y * W + x] = ink(M.sky, clamp((y / gy) * 11 + (c - 0.5) * 7, 0, 15))
     }
+  }
   skyline(base, { y: gy, min: gy - roof - 30, max: gy - roof + 40, width: [16, 30], mat: T.far, tone: 7, win: T.warm, lit: 0.12, seed: 31, big: true })
   yield
 
@@ -51,7 +56,7 @@ export function* shop(W: number, H: number, d: ShopData): Build {
   const upY = roof + (tight ? 10 : 22)
   const uw = 20
   const n2 = Math.floor((W - 50) / 44)
-  for (let i = 0; i < n2; i++) {
+  if (upper) for (let i = 0; i < n2; i++) {
     const x = Math.round(W / 2 + (i - (n2 - 1) / 2) * ((W - 60) / Math.max(1, n2 - 1)) - uw / 2)
     const on = i === 1
     rect(b, x - 2, upY - 2, uw + 4, 34, ink(T.brick, 3))
@@ -98,8 +103,10 @@ export function* shop(W: number, H: number, d: ShopData): Build {
     cell = c
     if (Math.floor((vw - 6) / c[0]) * Math.floor((shelfH - 2) / c[1]) >= n) break
   }
-  const cols = Math.floor((vw - 6) / cell[0])
-  const rows = Math.min(Math.ceil(n / cols), Math.floor((shelfH - 2) / cell[1]))
+  const most = Math.floor((shelfH - 2) / cell[1])
+  // Предметов мало — ставим просторно, в две-три полки, а не в один ряд.
+  const rows = Math.min(Math.max(Math.ceil(n / Math.floor((vw - 6) / cell[0])), Math.min(3, Math.round(n / 4)), 1), most)
+  const cols = Math.min(Math.floor((vw - 6) / cell[0]), Math.ceil(n / rows))
   const shown = Math.min(n, cols * rows)
   const s = thing(d.thing)
   const rowH = Math.min(26, Math.max(cell[1], Math.floor(shelfH / Math.max(rows, tight ? 3 : 4))))
@@ -247,14 +254,12 @@ export function* shop(W: number, H: number, d: ShopData): Build {
   const shelfGlow = [0.25, 0.5, 0.75].map((k) => Math.round(vx + vw * k))
   const r = seeded(4)
   const leaves = Array.from({ length: 9 }, () => [r(), r(), r()])
-  let tuned: Stage | null = null
 
   return {
     full: 4.2,
     frame(g, t) {
-      if (tuned !== g) {
+      if (g.mats !== mats) {
         g.paints(mats, { a: '#ffb052', b: '#2fe0ea' })
-        tuned = g
       }
       g.base(base)
       g.draw(house)

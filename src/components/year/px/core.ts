@@ -326,7 +326,12 @@ export class Stage {
   readonly lb: Uint8Array
   readonly rgba: Uint32Array
   private readonly lut = new Uint32Array(1 << 16)
-  private mats: Mat[] = []
+  /** Чьи краски сейчас в таблице: сцена, вернувшись, видит чужие и кладёт свои. */
+  mats: Mat[] = []
+  /** Краски поверх сцен (заголовок): номер материала → краски, свет их не трогает. */
+  over: Record<number, Ramp> = {}
+  /** Зовётся сразу после подложки: заголовок стоит в небе, а горы, снег и искры — перед ним. */
+  title: ((g: Stage) => void) | null = null
   private lights: Lights = { a: '#ffb45a', b: '#ff5fa0' }
 
   constructor(w: number, h: number) {
@@ -343,11 +348,16 @@ export class Stage {
     this.mats = mats
     this.lights = lights
     for (let m = 1; m < mats.length; m++) this.paint(m, mats[m].ramp)
+    this.paintOver()
+  }
+
+  paintOver() {
+    for (const m of Object.keys(this.over)) this.paint(+m, this.over[+m], true)
   }
 
   /** Сменить палитру одного материала — вечер переходит в ночь без перерисовки. */
-  paint(m: number, ramp: Ramp) {
-    const { glow, take = 1 } = this.mats[m]
+  paint(m: number, ramp: Ramp, flat = false) {
+    const { glow = false, take = 1 } = flat ? { glow: true } : this.mats[m]
     const cols = ramp.map(rgb)
     const A = rgb(this.lights.a)
     const B = rgb(this.lights.b)
@@ -387,6 +397,7 @@ export class Stage {
     // Подложка короче экрана — тянем край.
     for (let y = Math.max(0, dy) + rows; y < h; y++) this.px.copyWithin(y * w, (y - 1) * w, y * w)
     for (let y = Math.max(0, dy) - 1; y >= 0; y--) this.px.copyWithin(y * w, (y + 1) * w, (y + 2) * w)
+    this.title?.(this)
   }
 
   /** Слой поверх: где он непрозрачен, прежний свет гаснет — дальний фонарь не светит на ближнюю ветку. */
@@ -467,9 +478,9 @@ export class Stage {
   }
 
   /** Всё, что выше кромки воды, — вниз головой: рябь короткими строками, темнее на ступень, с просветами воды. */
-  mirror(y0: number, t: number, opt: { depth?: number; dim?: number; wave?: number; x0?: number; x1?: number } = {}) {
+  mirror(y0: number, t: number, opt: { depth?: number; dim?: number; wave?: number; x0?: number; x1?: number; only?: readonly number[] } = {}) {
     const { w, h, px, la, lb } = this
-    const { depth = h - y0, dim = 2, wave = 1, x0 = 0, x1 = w } = opt
+    const { depth = h - y0, dim = 2, wave = 1, x0 = 0, x1 = w, only } = opt
     for (let j = 0; j < depth && y0 + j < h; j++) {
       const from = y0 - 1 - Math.floor(j + Math.sin(j * 0.83 + t * 2.1) * wave * 1.5)
       if (from < 0) break
@@ -482,6 +493,7 @@ export class Stage {
         const sx = x + sh
         const i = from * w + (sx < 0 ? 0 : sx >= w ? w - 1 : sx)
         const v = px[i]
+        if (only && !only.includes(v >> 8)) continue
         const dash = ((x + ph + (j & 3) * 17) & 63) < gap
         const tone = (v & 255) - (dash ? dim + 1.6 : dim) * 16
         px[to + x] = (v & 0xff00) | (tone < 0 ? 0 : tone)
