@@ -24,7 +24,6 @@ import { tg } from '../lib/telegram'
 import { DAY_MS, localDayKey, parseDay } from '../lib/day'
 import { buildRecurring, type Recurring } from '../lib/recurring'
 import { cleanManual, fixedOfMonth, type FixedMonth, type ManualRecur } from '../../shared/recurring'
-import { buildMonthlySummary, previousMonthBounds, type MonthlySummary } from '../lib/monthly'
 import { dedupeKey } from '../../shared/dedupe'
 import { formatDay, setFormatLocale } from '../lib/format'
 import { withLane } from '../lib/storeLane'
@@ -1902,7 +1901,8 @@ export const selectPeriodTransactions: (s: State) => Transaction[] = memo1(
       return x >= lo && x < hi
     })
   },
-  (s) => [activeTransactions(s), s.period],
+  // Язык дат — тоже: у английского неделя начинается с воскресенья.
+  (s) => [activeTransactions(s), s.period, dayjs.locale()],
 )
 
 /** Валюта операции с фолбэком на глобальную (для старых записей без currency). */
@@ -2476,42 +2476,6 @@ export const selectRecurring: (s: State) => Recurring[] = memo1(
   },
   // «Пора записать» меняется со сменой дня, а не только данных.
   (s) => [activeTransactions(s), s.account, s.currency, s.customCategories, s.recurringManual, s.demoMode, todayKey()],
-)
-
-/**
- * Итоги прошедшего месяца — для карточки на Главной.
- *
- * Не зависят от выбранного ПЕРИОДА: это ретроспектива, а не срез, и она не
- * должна меняться от того, что человек листает Аналитику. А вот валюта
- * учитывается — иначе в мультивалютном профиле итог складывал бы гривны с
- * евро и подписывал результат одним значком.
- */
-export const selectMonthlySummary: (s: State) => MonthlySummary | null = memo1(
-  (s) => {
-    const { start, end, prevStart } = previousMonthBounds(Date.now())
-    const month: Transaction[] = []
-    const prev: Transaction[] = []
-    const cur = s.account ?? s.currency
-    let firstDay = Infinity
-    for (const t of activeTransactions(s)) {
-      if (t.adjust || txCurrency(t, s) !== cur) continue
-      const x = parseDay(t.date)
-      if (!Number.isFinite(x)) continue
-      if (x < firstDay) firstDay = x
-      if (x >= start && x < end) month.push(t)
-      else if (x >= prevStart && x < start) prev.push(t)
-    }
-    return buildMonthlySummary({
-      month,
-      prev,
-      categories: selectAllCategories(s),
-      monthStart: start,
-      monthEnd: end,
-      firstDay,
-    })
-  },
-  // День — чтобы с новым месяцем итог стал итогом нового прошлого месяца.
-  (s) => [activeTransactions(s), s.customCategories, s.account, s.currency, todayKey()],
 )
 
 export { getCategory }

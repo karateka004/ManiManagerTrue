@@ -192,16 +192,18 @@ const find = (o, kind) => o.insights.find((i) => i.kind === kind)
   }
   for (let d = 1; d <= 19; d++) list.push(tx(`2026-11-${String(d).padStart(2, '0')}`, 'expense', 800, 'food'))
   const more = [...list, tx('2026-11-10', 'expense', 5300, 'transport')]
-  const tr = find(overview(more), 'trend')
+  // hints, а не insights: там об одной категории — одна подсказка, и разовая покупка важнее.
+  const trend = (o) => o.hints.find((i) => i.kind === 'trend')
+  const tr = trend(overview(more))
   check('тренд: транспорт 3 000 → 3 900 → 5 200', tr && tr.categoryId === 'transport' && tr.values.join() === '3000,3900,5200', tr)
-  check('тренд: сейчас к этому дню дешевле, чем тогда, — уже не дорожает', !find(overview(list), 'trend') && !find(overview([...list, tx('2026-11-10', 'expense', 2000, 'transport')]), 'trend'))
+  check('тренд: сейчас к этому дню дешевле, чем тогда, — уже не дорожает', !trend(overview(list)) && !trend(overview([...list, tx('2026-11-10', 'expense', 2000, 'transport')])))
 
   // Ряд отдаём целиком: четыре суммы — это «третий месяц подряд».
   const w = (n, y, m) => ({ start: key(y, m - n, 1), end: key(y, m - n + 1, 1) })
   const longer = [...more, tx('2026-07-10', 'expense', 2500, 'transport'), tx('2026-06-10', 'expense', 2900, 'transport'), ...[6, 7].flatMap((m) => Array.from({ length: 28 }, (_, i) => tx(`2026-0${m}-${String(i + 1).padStart(2, '0')}`, 'expense', 800, 'food')))]
   const bounds = [1, 2, 3, 4, 5].map((n) => w(n, 2026, 11))
   const previous = bounds.map((b) => longer.filter((t) => +new Date(t.date) >= b.start && +new Date(t.date) < b.end))
-  const tr4 = find(overview(longer, { previous, previousBounds: bounds }), 'trend')
+  const tr4 = trend(overview(longer, { previous, previousBounds: bounds }))
   check('тренд: четыре месяца роста — четыре суммы, спад до них не в счёт', tr4?.values.join() === '2500,3000,3900,5200', tr4)
   // Норма категории при этом — по трём свежим месяцам, как и была.
   check('обычный день — по трём прошлым месяцам, а не по пяти', overview(longer, { previous, previousBounds: bounds }).usualPerDay === overview(more).usualPerDay)

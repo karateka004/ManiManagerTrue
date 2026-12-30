@@ -63,11 +63,6 @@ const DICT: Dict = {
 
   /* Обзор — первый сегмент Аналитики */
   'due.title': { ru: 'Пора записать', en: 'Time to record' },
-  'recap.title': { ru: 'Итоги: {month}', en: 'Recap: {month}' },
-  'recap.top': { ru: 'Больше всего', en: 'Biggest category' },
-  'recap.biggest': { ru: 'Самая крупная', en: 'Largest expense' },
-  'recap.free_days': { ru: 'Дней без трат', en: 'Days without spending' },
-  'recap.count': { ru: 'Операций', en: 'Entries' },
   'due.record': { ru: 'Записать', en: 'Record' },
 
   /* Добавление операции */

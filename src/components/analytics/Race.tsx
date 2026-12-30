@@ -3,7 +3,7 @@ import { ChevronRight, Plus } from 'lucide-react'
 import { selectBridge, selectMonths, selectRace } from '../../store/analytics'
 import { selectAllCategories, useStore, type Period } from '../../store/transactions'
 import type { Overview } from '../../lib/overview'
-import type { Bridge, BridgeStep, MonthSum, Race } from '../../lib/insight-lab'
+import { SAME, same as alike, type Bridge, type Held, type MonthSum, type Race } from '../../lib/insight-lab'
 import type { Lang } from '../../lib/i18n'
 import { DAY_MS, daysBetween, localDayKey } from '../../lib/day'
 import { dayjs, formatDay, formatMoney, type Currency } from '../../lib/format'
@@ -153,9 +153,6 @@ const useSay = says({
   },
 })
 type Say = ReturnType<typeof useSay>
-
-/** Разница ниже этой доли прошлого — «почти столько же»: 200 ₽ из 74 000 — не вывод. */
-const SAME = 0.02
 
 const NBSP = '\u00A0'
 /** Сумма без знака валюты — для подписей на графике. */
@@ -569,13 +566,11 @@ function whenOf(o: Overview, mode: Period['mode'], lang: Lang, t: Say): string {
 const isEarly = (o: Overview) => !o.complete && o.daysTotal > 7 && o.daysPassed < 3
 
 /**
- * Платёж, вынесенный из сравнения: аренда 3-го вместо 28-го (shift > 0) или ещё не
- * записанная (shift < 0). Самый крупный; мелкий сдвиг словами не объясняем.
+ * Платёж, вынесенный из сравнения: аренда 3-го вместо 28-го или ещё не записанная.
+ * Самый крупный; мелкий сдвиг словами не объясняем.
  */
-function heldOf(bridge: Bridge | null, prev: number): BridgeStep | undefined {
-  if (!bridge || Math.abs(bridge.shifted ?? 0) <= prev * SAME) return undefined
-  return bridge.steps.reduce<BridgeStep | undefined>((a, s) => (s.shift && Math.abs(s.shift) > Math.abs(a?.shift ?? 0) ? s : a), undefined)
-}
+const heldOf = (bridge: Bridge | null, prev: number): Held | undefined =>
+  bridge && Math.abs(bridge.shifted ?? 0) > prev * SAME ? bridge.held[0] : undefined
 
 /**
  * Сколько в разнице дня `i` от сдвига платежа. Сегодня — ровно столько, сколько вычел
@@ -587,7 +582,7 @@ function shiftsOf(m: Model, bridge: Bridge | null): (i: number) => number | null
   const total = bridge?.shifted ?? 0
   if (!total || !m.prev) return () => 0
   const now = m.fact.length - 1
-  const parts = bridge!.steps.map((s) => s.shift ?? 0).filter((v) => Math.abs(v) > m.prev![now] * SAME)
+  const parts = bridge!.held.map((h) => (h.kind === 'early' ? h.amount : -h.amount)).filter((v) => Math.abs(v) > m.prev![now] * SAME)
   if (!parts.length) return (i) => (i === now ? total : 0)
   const early = parts[0] > 0
   // Платёж мог подорожать или подешеветь на четверть — это всё ещё он.
@@ -629,7 +624,8 @@ function verdictOf(o: Overview, race: Race | null, bridge: Bridge | null, period
   // чем на прошлой неделе» во вторник было бы неправдой, вся неделя вышла дороже.
   const prevName = () => {
     const at = race?.prevStart ?? o.startKey - DAY_MS
-    if (!o.complete) {
+    // Последний день идёт — сравниваем уже со всем прошлым периодом.
+    if (!o.complete && !o.whole) {
       const d = new Date(dayAt(at, o.daysPassed - 1))
       if (mode === 'month') {
         // 31-е против ноября: сравниваем со всем ноябрём.
@@ -659,12 +655,12 @@ function verdictOf(o: Overview, race: Race | null, bridge: Bridge | null, period
   const drivers = (bridge?.drivers ?? []).map((id) => bridge!.steps.find((s) => s.categoryId === id)!).filter(Boolean)
   let why = ''
   let what = ''
-  if (shifted) why = t(shifted.shift! < 0 ? 'why_wait' : 'why_early', { what: nameOf(shifted.categoryId) })
+  if (shifted) why = t(shifted.kind === 'waiting' ? 'why_wait' : 'why_early', { what: nameOf(shifted.categoryId) })
   else if (drivers.length && prev !== null) {
     what = drivers.length > 1 ? t('and', { a: nameOf(drivers[0].categoryId), b: nameOf(drivers[1].categoryId) }) : nameOf(drivers[0].categoryId)
     why = t('why', { what })
   }
-  const same = prev !== null && Math.abs(diff) < prev * SAME
+  const same = prev !== null && alike(prev + diff, prev)
 
   // Записанное наперёд входит в крупную сумму, а сравнение — по сегодня: без
   // этой строки они спорили бы.
@@ -1168,7 +1164,7 @@ const Chart = memo(function Chart({ o, tone, zoom, model, race, bridge, aside, m
     // Сдвинутый платёж — не рост и не экономия: вычитаем, как вывод; не знаем чей — не сравниваем.
     const off = p === null ? 0 : shiftAt(i)
     const diff = p === null || off === null ? 0 : v - p - off
-    const mark: Tone = p === null ? tone : Math.abs(diff) <= p * SAME ? 'ink' : diff > 0 ? 'up' : 'ok'
+    const mark: Tone = p === null ? tone : alike(p + diff, p) ? 'ink' : diff > 0 ? 'up' : 'ok'
     dot.current.style.transform = move(x, y)
     dot.current.dataset.tone = mark
     dot.current.toggleAttribute('data-guess', guess)

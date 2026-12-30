@@ -289,6 +289,8 @@ const selectThisMonth: (s: State) => Overview = memo1(
  * правило — у итога бюджета в Планировании. Идущий месяц — всегда с бюджетом.
  */
 function budgetOf(s: State, monthStart: number): number {
+  // Бюджет — в основной валюте: с тратами другого счёта его не сравнить.
+  if (selectAnalyticsCurrency(s) !== s.currency) return 0
   const month = dayjs(monthStart)
   const over = +month.add(1, 'month') <= Date.now()
   if (over && (s.demoMode || (s.budgetMeta.from ?? '') > month.format('YYYY-MM') + '-10')) return 0

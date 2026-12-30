@@ -624,9 +624,11 @@ LOW/AVERAGE Android; WebKit `url()` в `backdrop-filter` не рисует (bugs
   браузер засчитывал нажатием) → `node promo/render.cjs square|portrait <id> --scene channel --jobs 4`
   (`channel.html`: телефон на мятном фоне, палец, камера по касаниям; `portrait` 1080×1350 — телефон целиком, по
   центру, камера стоит) → `promo/media/` → коммит → адрес в `channel.ts`.
-  **Пост 3.0 (29.12.2026)** — без ffmpeg: `vite preview --port 4180` → `node promo/capture-scenes.cjs` (сцены рангов) и `node promo/capture-progress.cjs`
-  (хаб, «Путь», Магазин, рейтинг; оба по кадрам, время анимаций ставим сами) → `node promo/render-progress.cjs` (`progress.html`: canvas → WebCodecs в
-  системном Chrome → свой mp4 с `moov` впереди; `--stills 0,3.2` — кадры на проверку). Выложен разово кроном (`LAUNCH_ID` 3.0.0) по слову владельца 29–30.12.2026.
+  **Посты с 3.0 — без ffmpeg:** общая сцена `promo/post.html` (canvas → WebCodecs в системном Chrome → свой mp4 с `moov` впереди), монтаж —
+  `promo/posts/<версия>.js`, склейка — `node promo/render-post.cjs 3.1` (`--stills 0,3.2` — кадры на проверку). Съёмка — по готовой сборке
+  (`vite preview --port 4180`; dev-сервер перезагружает страницу посреди отрезка): 3.1 — `node promo/capture-analytics.cjs [адрес] [отрезок…]`: свои
+  часы страницы (`__film`: rAF, таймеры, `performance.now`, анимации), касания через CDP, палец дорисован — годится для любого экрана; 3.0 —
+  `capture-scenes.cjs` и `capture-progress.cjs`. Выкладывает крон разово (`LAUNCH_ID`): 3.0 — 29.12.2026, 3.1 — 30.12.2026, по слову владельца.
 - **База (KV) — отчёт и мусор** (`storage.ts`): `/storage` у владельца (и один раз после выката) —
   ключи по семействам `FAMILIES`; кнопка «Удалить мусор» удаляет ТОЛЬКО короткоживущие ключи без
   срока (семейства с `ttl`) и пустые очереди бота без статистики. Незнакомые ключи — показать, не

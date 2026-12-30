@@ -19,10 +19,9 @@ const ok = (c, m, extra) => {
 }
 
 /** Траты каждый день, аренда 5-го, связь 12-го, зарплата 10-го и 25-го. */
-function makeTransactions() {
+function makeTransactions(now = new Date()) {
   let s = 17
   const rnd = () => (s = (s * 1103515245 + 12345) % 2147483648) / 2147483648
-  const now = new Date()
   const start = new Date(now.getFullYear(), now.getMonth() - 8, 1)
   const out = []
   let n = 0
@@ -52,7 +51,7 @@ function makeTransactions() {
 const blob = (state) => JSON.stringify({ state: { currency: 'RUB', lastTxCurrency: 'RUB', themeMode: 'dark', ...state }, version: 18 })
 const BASE_PRESET = { 'koshel:onboarded': '1', 'koshel:lastVersion': '9.9.9', 'koshel:curAsked': '1', 'koshel:tourDone': '1', 'koshel:remindAsked': '1' }
 
-async function newApp(browser, { preset, scheme = 'dark', width = 390, height = 844 } = {}) {
+async function newApp(browser, { preset, scheme = 'dark', width = 390, height = 844, now } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, timezoneId: 'Europe/Moscow', colorScheme: scheme })
   await ctx.route('https://telegram.org/**', (r) => r.fulfill({ contentType: 'application/javascript', body: '' }))
   await ctx.route('https://*.clarity.ms/**', (r) => r.abort())
@@ -65,6 +64,10 @@ async function newApp(browser, { preset, scheme = 'dark', width = 390, height = 
     }
     return r.fulfill({ contentType: 'application/json', body: '{"ok":true,"referrals":0,"friends":[]}' })
   })
+  if (now) await ctx.addInitScript((at) => {
+    const D = Date, off = at - D.now()
+    globalThis.Date = class extends D { constructor(...a) { super(...(a.length ? a : [D.now() + off])) } static now() { return D.now() + off } }
+  }, +now)
   await ctx.addInitScript(({ preset }) => {
     if (preset && !sessionStorage.getItem('__preset_done')) {
       for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v)
@@ -317,7 +320,8 @@ const heroSum = (page) => page.evaluate(() => {
     const yr = await to(page, 'year')
     ok(/янв|фев|мар|апр|май|июн|июл|авг|сен|окт|ноя|дек/.test(await txt(yr)), 'месяцы: подписи', (await txt(yr)).slice(0, 80))
     const pay = await to(page, 'payments')
-    ok(/Аренда/.test(await txt(pay)), 'платежи: аренда на полосе месяца', (await txt(pay)).slice(0, 100))
+    // Аренда 5-го и связь 12-го записаны — блок сворачивается в одну строку с суммой в месяц.
+    ok((now > 12 ? /в месяц/ : /Аренда/).test(await txt(pay)), 'платежи: полоса месяца, а когда всё оплачено — строка', (await txt(pay)).slice(0, 100))
     await pay.locator('button').first().click()
     await page.waitForTimeout(1000)
     ok(/Аренда/.test(await txt(sheet(page))) && /год/.test(await txt(sheet(page))), 'платежи → весь список', (await txt(sheet(page))).slice(0, 100))
@@ -410,6 +414,30 @@ const heroSum = (page) => page.evaluate(() => {
     await page.waitForTimeout(1000)
     ok(await page.locator('[data-tour="amount"]').count() >= 1, 'пусто: «Записать трату» открывает шторку записи')
     ok(page.errs.length === 0, 'пусто: ошибок нет', page.errs)
+    await ctx.close()
+  }
+
+  /* 4. Начало месяца: обложка итогов прошлого на Главной. Посмотрел — со следующего запуска её нет. */
+  {
+    const d = new Date()
+    const now = new Date(d.getFullYear(), d.getMonth() + 1, 3, 12)
+    const { ctx, page } = await newApp(browser, { now, preset: { ...BASE_PRESET, 'finance-mini-app:v1': blob({ transactions: makeTransactions(now) }) } })
+    const cover = block(page, 'story')
+    await cover.waitFor({ timeout: 5000 }).catch(() => {})
+    ok(await cover.count() === 1, 'Главная, 3-е число: обложка итогов')
+    const month = new Date(d.getFullYear(), d.getMonth(), 1).toLocaleString('ru', { month: 'long' })
+    ok((await txt(cover)).toLowerCase().includes(month), 'Главная: итоги прошлого месяца', await txt(cover))
+    await cover.click()
+    await page.waitForTimeout(1600)
+    ok(await page.locator('[aria-modal=true]').count() === 1, 'Главная: касание открывает историю')
+    await page.screenshot({ path: path.join(OUT, 'home-recap.png') })
+    await page.keyboard.press('Escape')
+    await page.waitForTimeout(800)
+    ok(await page.locator('[aria-modal=true]').count() === 0, 'Главная: Escape закрывает историю')
+    await page.reload()
+    await page.waitForTimeout(2500)
+    ok(await block(page, 'story').count() === 0, 'Главная: посмотренные итоги не возвращаются')
+    ok(page.errs.length === 0, 'Главная: ошибок нет', page.errs)
     await ctx.close()
   }
 
