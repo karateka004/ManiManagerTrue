@@ -31,7 +31,7 @@ export const APP_URL = 'https://t.me/TrueManiManager_Bot?startapp=channel'
 export const POST = {
   id: '3.1.0',
   /** Коммит, в котором лежит ролик: линия месяца под пальцем, находки, шары, карта года, «А если», «Итоги месяца» — 1080×1350. */
-  commit: 'COMMIT',
+  commit: 'c54d73212afd7fe9fa16a4e4b2fbe427f9169172',
   media: 'koshel-post-3.1-1080x1350.mp4',
   /** Со звуком — видео; немой ролик, крутящийся как гиф, — 'animation'. */
   kind: 'animation' as 'animation' | 'video',
