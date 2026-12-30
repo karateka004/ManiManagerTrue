@@ -3,7 +3,7 @@ import { ChevronRight, Plus } from 'lucide-react'
 import { selectBridge, selectMonths, selectRace } from '../../store/analytics'
 import { selectAllCategories, useStore, type Period } from '../../store/transactions'
 import type { Overview } from '../../lib/overview'
-import type { Bridge, MonthSum, Race } from '../../lib/insight-lab'
+import type { Bridge, BridgeStep, MonthSum, Race } from '../../lib/insight-lab'
 import type { Lang } from '../../lib/i18n'
 import { DAY_MS, daysBetween, localDayKey } from '../../lib/day'
 import { dayjs, formatDay, formatMoney, type Currency } from '../../lib/format'
@@ -35,10 +35,7 @@ const useSay = says({
     more: 'Потрачено [на {sum} больше], чем {prev}',
     less: 'Потрачено [на {sum} меньше], чем {prev}',
     same: 'Потрачено почти столько же, сколько {prev}',
-    why_all: 'почти всё\u00A0— {what}',
-    why_most: 'больше всего\u00A0— {what}',
-    why_less_all: 'почти вся разница\u00A0— {what}',
-    why_less: 'главная разница\u00A0— {what}',
+    why: 'в\u00A0основном {what}',
     why_wait: '{what} не\u00A0в\u00A0счёт: платёж ещё впереди',
     why_early: '{what} не\u00A0в\u00A0счёт: в\u00A0этот раз раньше',
     and: '{a} и\u00A0{b}',
@@ -48,8 +45,9 @@ const useSay = says({
     none: 'Ничего не потрачено',
     none_prev: '{prev} было {sum}',
     over: 'Потрачено [на {sum} больше бюджета]',
-    over_more: 'Дороже {of}',
-    over_less: 'Дешевле {of}',
+    over_more: 'Дороже, чем {prev}',
+    over_less: 'Дешевле, чем {prev}',
+    over_why: '{than}: {what}',
     over_more_by: 'На {sum} больше, чем {prev}',
     over_less_by: 'На {sum} меньше, чем {prev}',
     pace: 'Потрачено {pct}\u00A0% бюджета, [к\u00A0концу месяца не\u00A0хватит ≈\u00A0{sum}]',
@@ -77,6 +75,7 @@ const useSay = says({
     at_more_before: 'на {sum} больше, чем до\u00A0этого',
     at_less_before: 'на {sum} меньше, чем до\u00A0этого',
     at_same: 'столько\u00A0же',
+    at_aside: '{what}\u00A0не\u00A0в\u00A0счёт',
     at_day: 'за\u00A0день {sum}',
     at_month: 'за\u00A0месяц {sum}',
     at_free: 'без трат',
@@ -96,68 +95,67 @@ const useSay = says({
     more: 'Spent [{sum} more] than {prev}',
     less: 'Spent [{sum} less] than {prev}',
     same: 'Spent about the same as {prev}',
-    why_all: 'nearly all of it {what}',
-    why_most: 'mostly {what}',
-    why_less_all: 'nearly all of the difference is {what}',
-    why_less: 'the main difference is {what}',
-    why_wait: 'leaving out {what}: that payment is still to come',
-    why_early: 'leaving out {what}: it came earlier this time',
+    why: 'mostly {what}',
+    why_wait: 'not counting {what}, still to be paid',
+    why_early: 'not counting {what}, paid earlier this time',
     and: '{a} and\u00A0{b}',
     plain: 'Spent {when}',
-    per_day: '{sum} a\u00A0day on\u00A0average',
+    per_day: 'averaging {sum} a\u00A0day',
     none_yet: 'Nothing spent yet',
     none: 'Nothing spent',
-    none_prev: '{prev} it was {sum}',
-    over: 'Spent [{sum} over the budget]',
-    over_more: 'More than {of}',
-    over_less: 'Less than {of}',
+    none_prev: 'it was {sum} {prev}',
+    over: '[{sum} over budget]',
+    over_more: 'More than {prev}',
+    over_less: 'Less than {prev}',
+    over_why: '{than}: {what}',
     over_more_by: '{sum} more than {prev}',
     over_less_by: '{sum} less than {prev}',
-    pace: 'Spent {pct}% of the budget, [on track to go ≈\u00A0{sum} over]',
-    logged: '{sum} of it is logged ahead',
-    logged_in: '{sum} logged ahead',
+    pace: 'Spent {pct}% of the budget, [on track to go over by ≈\u00A0{sum}]',
+    logged: 'Including {sum} logged ahead',
+    logged_in: 'with {sum} logged ahead',
     mixed: 'Spent in several currencies, pick an account',
-    today_was: 'Spent today, yesterday it was {sum}',
+    today_was: 'Spent today, compared with {sum} yesterday',
     today_none: 'Spent today, nothing yesterday',
     today: 'Spent today',
-    day_was: 'Spent on {day}, the day before it was {sum}',
+    day_was: 'Spent on {day}, compared with {sum} the day before',
     day_none: 'Spent on {day}, nothing the day before',
     in_year: 'in\u00A0{year}',
-    by_day: 'by\u00A0{day}',
-    by_year: 'a\u00A0year ago',
-    by_week: 'by\u00A0last {day}',
-    last_week: 'last week',
+    by_day: 'at this point in\u00A0{month}',
+    by_year: 'at this point last\u00A0year',
+    by_week: 'at this point last\u00A0week',
+    last_week: 'last\u00A0week',
     week_before: 'the week before',
-    range_before: 'before\u00A0that',
-    of_week: 'the previous week',
-    of_year: '{year}',
+    range_before: 'in the period before',
+    of_week: 'the week before',
+    of_year: 'in\u00A0{year}',
     since: 'since {day}',
-    from_to: '{a}\u00A0– {b}',
+    from_to: 'from {a} to\u00A0{b}',
     at_more: '{sum} more than {of}',
     at_less: '{sum} less than {of}',
     at_more_before: '{sum} more than before',
     at_less_before: '{sum} less than before',
-    at_same: 'the same',
+    at_same: 'the same amount',
+    at_aside: 'not counting {what}',
     at_day: '{sum} that day',
     at_month: '{sum} that month',
-    at_free: 'no spending',
+    at_free: 'nothing spent',
     at_pace: 'at this pace',
     line_week: 'last week',
     line_week_before: 'week before',
-    line_before: 'before',
+    line_before: 'period before',
     budget: 'budget {sum}',
-    came: 'Came in',
-    stays: 'Will be left',
-    stayed: 'Left',
+    came: 'Income',
+    stays: 'Should be left',
+    stayed: 'Left over',
     minus: 'Short by',
-    add_income: 'Log income',
+    add_income: 'Add income',
     to_end: 'About {sum} by the end of the period',
   },
 })
 type Say = ReturnType<typeof useSay>
 
 /** Разница ниже этой доли прошлого — «почти столько же»: 200 ₽ из 74 000 — не вывод. */
-const SAME = 0.01
+const SAME = 0.02
 
 const NBSP = '\u00A0'
 /** Сумма без знака валюты — для подписей на графике. */
@@ -165,6 +163,21 @@ const bare = (v: number, c: Currency) => {
   const s = formatMoney(v, c, { compact: v >= 10_000_000 })
   return s.slice(0, s.lastIndexOf(NBSP))
 }
+
+/** Факт — до рубля: 92 855 − 90 000 на экране обязано дать 2 855. Мелочь — с копейками. */
+const exact = (v: number) => {
+  const a = Math.abs(v)
+  return a >= 100 ? Math.round(a) : Math.round(a * 100) / 100
+}
+/** Прогноз — три значащие цифры, но не меньше уже потраченного: «≈ 1 390 000» при 1 391 000 — нелепость. */
+const guessed = (v: number, spent: number) => {
+  const r = roundish(v)
+  return r >= spent ? r : r + 10 ** Math.max(0, Math.floor(Math.log10(Math.abs(v) || 1)) - 2)
+}
+/** Сколько выйдет к концу периода — одно на весь блок: из него же «останется» и «не хватит». */
+const endOf = (o: Overview) => guessed(o.projected, o.spent)
+/** Прогноз по паре дней учёта — гадание: у новичка без прошлого периода его нет совсем. */
+const foresees = (o: Overview, race: Race | null) => o.forecast.length > 0 && (!race || race.prev !== null || o.daysTracked >= 7)
 
 const still = () => reducedMotion() || isLowEnd()
 
@@ -210,18 +223,19 @@ function modelOf(o: Overview, race: Race | null, period: Period, months: MonthSu
     const from = Math.max(0, o.daysPassed - o.daysTracked)
     // Один прожитый день без прошлого — точка, а не дорога.
     if (race.fact.length < 1 || (!race.prev && (race.fact.length - from < 2 || race.fact[race.fact.length - 1] <= 0))) return null
-    // Учёт начался в середине, сравнивать не с чем: шкала — с первого дня учёта, а не
-    // с пустых двух третей экрана.
-    if (from > 0 && !race.prev && from < race.fact.length) {
-      return {
-        unit: 'day', n: race.days - from, start: dayAt(race.start, from), from: 0,
-        fact: race.fact.slice(from), ahead: race.ahead, low: race.low, high: race.high, prev: null, budget: race.budget, open: !race.complete,
-      }
+    const days = race.days - from
+    const seen = foresees(o, race)
+    const line = {
+      unit: 'day' as const, fact: race.fact, prev: race.prev, budget: race.budget, open: !race.complete,
+      ahead: seen ? race.ahead : [], low: seen ? race.low : [], high: seen ? race.high : [],
     }
-    return {
-      unit: 'day', n: race.days, start: race.start, from: Math.min(from, race.fact.length - 1),
-      fact: race.fact, ahead: race.ahead, low: race.low, high: race.high, prev: race.prev, budget: race.budget, open: !race.complete,
+    // Сравнивать не с чем: шкала — с первого дня учёта, а не с пустых двух третей экрана.
+    // Нет и прогноза — она кончается завтрашним днём.
+    if (!race.prev && from < race.fact.length) {
+      const fact = race.fact.slice(from)
+      return { ...line, n: seen || race.complete ? days : Math.min(days, fact.length + 1), start: dayAt(race.start, from), from: 0, fact }
     }
+    return { ...line, n: race.days, start: race.start, from: Math.min(from, race.fact.length - 1) }
   }
   // «За всё время»: сравнивать не с чем, но дорога до сегодняшней суммы видна.
   if (o.daily.length > 2) {
@@ -484,7 +498,7 @@ function ticksOf(model: Model, W: number, lang: Lang, mode: Period['mode']): Tic
   const { n, start, unit } = model
   const mid = (a: number, b: number) => ((a + b) / 2 / n) * W
   if (unit === 'day' && n <= 7) {
-    return Array.from({ length: n }, (_, i) => ({ text: dayjs(dayAt(start, i)).format('dd').toLowerCase(), x: mid(i, i + 1) }))
+    return Array.from({ length: n }, (_, i) => ({ text: lang === 'en' ? dayjs(dayAt(start, i)).format('ddd') : dayjs(dayAt(start, i)).format('dd').toLowerCase(), x: mid(i, i + 1) }))
   }
   if (unit === 'day' && n <= 92 && mode !== 'year') {
     if (mode === 'month') return []
@@ -532,7 +546,7 @@ interface Verdict {
 /** «ноября», «прошлой недели», «2025 года» — с чем сравниваем, в родительном. */
 function ofPrev(o: Overview, race: Race, mode: Period['mode'], lang: Lang, t: Say): string {
   const at = race.prevStart ?? o.startKey
-  if (mode === 'month') return lang === 'en' ? dayjs(at).format('MMMM') : dayjs(at).format('D MMMM').split(' ')[1]
+  if (mode === 'month') return lang === 'en' ? 'in' + NBSP + dayjs(at).format('MMMM') : dayjs(at).format('D MMMM').split(' ')[1]
   if (mode === 'week') return t('of_week')
   return t('of_year', { year: new Date(at).getFullYear() })
 }
@@ -547,16 +561,55 @@ function whenOf(o: Overview, mode: Period['mode'], lang: Lang, t: Say): string {
   if (whole && mode === 'year') return t('in_year', { year: d.getFullYear() })
   if (first === last) return (lang === 'en' ? 'on ' : '') + formatDay(first).replace(' ', NBSP)
   const same = new Date(last).getMonth() === d.getMonth()
-  if (lang === 'en') return `from ${dayjs(first).format('MMMM\u00A0D')} to ${dayjs(last).format(same ? 'D' : 'MMMM\u00A0D')}`
+  if (lang === 'en') return t('from_to', { a: dayjs(first).format('MMMM\u00A0D'), b: dayjs(last).format(same ? 'D' : 'MMMM\u00A0D') })
   return t('from_to', { a: dayjs(first).format(same ? 'D' : 'D\u00A0MMMM'), b: dayjs(last).format('D\u00A0MMMM') })
 }
 
 /** Первые два дня месяца: разница с прошлым — случай, а не вывод. */
 const isEarly = (o: Overview) => !o.complete && o.daysTotal > 7 && o.daysPassed < 3
 
+/**
+ * Платёж, вынесенный из сравнения: аренда 3-го вместо 28-го (shift > 0) или ещё не
+ * записанная (shift < 0). Самый крупный; мелкий сдвиг словами не объясняем.
+ */
+function heldOf(bridge: Bridge | null, prev: number): BridgeStep | undefined {
+  if (!bridge || Math.abs(bridge.shifted ?? 0) <= prev * SAME) return undefined
+  return bridge.steps.reduce<BridgeStep | undefined>((a, s) => (s.shift && Math.abs(s.shift) > Math.abs(a?.shift ?? 0) ? s : a), undefined)
+}
+
+/**
+ * Сколько в разнице дня `i` от сдвига платежа. Сегодня — ровно столько, сколько вычел
+ * вывод. На остальных днях крупный платёж видно по ступеньке на линиях: он в разнице
+ * между своим днём сейчас и своим днём тогда. Ступенек такого размера несколько или
+ * сдвинулось сразу несколько платежей — чьи они, не угадываем: null, без сравнения.
+ */
+function shiftsOf(m: Model, bridge: Bridge | null): (i: number) => number | null {
+  const total = bridge?.shifted ?? 0
+  if (!total || !m.prev) return () => 0
+  const now = m.fact.length - 1
+  const parts = bridge!.steps.map((s) => s.shift ?? 0).filter((v) => Math.abs(v) > m.prev![now] * SAME)
+  if (!parts.length) return (i) => (i === now ? total : 0)
+  const early = parts[0] > 0
+  // Платёж мог подорожать или подешеветь на четверть — это всё ещё он.
+  const size = Math.min(...parts.map(Math.abs)) * 0.74
+  const jumps = (xs: number[]) => xs.flatMap((v, i) => (v - (i > 0 ? xs[i - 1] : 0) >= size ? [i] : []))
+  const ours = jumps([...m.fact, ...m.ahead.slice(1)])
+  const theirs = jumps(m.prev)
+  const mine = ours.filter((i) => i <= now === early)
+  const his = theirs.filter((i) => i > now === early)
+  const [open, close] = early ? [mine, his] : [his, mine]
+  const sure = parts.length === 1 && open.length === 1 && (close.length === 1 || (!early && !close.length))
+  const first = Math.min(ours[0] ?? Infinity, theirs[0] ?? Infinity)
+  return (i) => {
+    if (i === now) return total
+    if (sure) return i >= open[0] && i < (close[0] ?? Infinity) ? parts[0] : 0
+    return i < first ? 0 : null
+  }
+}
+
 function verdictOf(o: Overview, race: Race | null, bridge: Bridge | null, period: Period, lang: Lang, t: Say, nameOf: (id: string) => string): Verdict {
   const mode = period.mode
-  const money = (v: number) => formatMoney(roundish(Math.abs(v)), o.currency)
+  const money = (v: number) => formatMoney(exact(v), o.currency)
   if (o.mixedCurrency) return { text: t('mixed'), tone: 'ink' }
 
   // День — сам по себе: один день дороже другого — ещё не вывод о жизни.
@@ -581,7 +634,7 @@ function verdictOf(o: Overview, race: Race | null, bridge: Bridge | null, period
       if (mode === 'month') {
         // 31-е против ноября: сравниваем со всем ноябрём.
         if (d.getMonth() !== new Date(at).getMonth()) d.setDate(0)
-        return t('by_day', { day: formatDay(+d).replace(' ', NBSP) })
+        return t('by_day', { day: formatDay(+d).replace(' ', NBSP), month: monthIn(lang, d.getMonth()) })
       }
       if (mode === 'week') return t('by_week', { day: lang === 'en' ? dayjs(+d).format('dddd') : LAST_DAY_RU[d.getDay()] })
       if (mode === 'year') return t('by_year')
@@ -602,38 +655,39 @@ function verdictOf(o: Overview, race: Race | null, bridge: Bridge | null, period
   // это календарь, а не экономия и не перерасход: в разницу он не идёт.
   const shift = prev === null ? 0 : bridge?.shifted ?? 0
   const diff = prev === null ? 0 : now - prev - shift
-  const shifted = prev !== null && Math.abs(shift) > prev * SAME ? bridge!.steps.find((s) => s.waiting || s.early) : undefined
+  const shifted = prev === null ? undefined : heldOf(bridge, prev)
   const drivers = (bridge?.drivers ?? []).map((id) => bridge!.steps.find((s) => s.categoryId === id)!).filter(Boolean)
   let why = ''
-  if (shifted) why = t(shifted.waiting ? 'why_wait' : 'why_early', { what: nameOf(shifted.categoryId) })
+  let what = ''
+  if (shifted) why = t(shifted.shift! < 0 ? 'why_wait' : 'why_early', { what: nameOf(shifted.categoryId) })
   else if (drivers.length && prev !== null) {
-    const what = drivers.length > 1 ? t('and', { a: nameOf(drivers[0].categoryId), b: nameOf(drivers[1].categoryId) }) : nameOf(drivers[0].categoryId)
-    const share = drivers.reduce((a, s) => a + s.delta, 0) / (diff || 1)
-    if (share > 0.8 && share < 1.3 && drivers.length === 1) why = t(diff > 0 ? 'why_all' : 'why_less_all', { what })
-    else why = t(diff > 0 ? 'why_most' : 'why_less', { what })
+    what = drivers.length > 1 ? t('and', { a: nameOf(drivers[0].categoryId), b: nameOf(drivers[1].categoryId) }) : nameOf(drivers[0].categoryId)
+    why = t('why', { what })
   }
   const same = prev !== null && Math.abs(diff) < prev * SAME
 
   // Записанное наперёд входит в крупную сумму, а сравнение — по сегодня: без
   // этой строки они спорили бы.
   const logged = o.complete ? 0 : o.spent - o.spentToDate
-  const aheadSum = formatMoney(logged >= 100 ? Math.round(logged) : logged, o.currency)
-  const tail = logged > 0.5 ? `, ${t('logged_in', { sum: aheadSum })}` : ''
+  const tail = logged > 0.5 ? `, ${t('logged_in', { sum: money(logged) })}` : ''
 
   if (o.budget > 0 && mode === 'month') {
     if (o.spent > o.budget) {
-      const of = race && prev !== null && !same ? ofPrev(o, race, mode, lang, t) : ''
-      const than = !of ? '' : why ? `${t(diff > 0 ? 'over_more' : 'over_less', { of })}, ${why}` : t(diff > 0 ? 'over_more_by' : 'over_less_by', { prev: prevName(), sum: money(diff) })
+      const than =
+        prev === null || same ? ''
+        : what ? t('over_why', { than: t(diff > 0 ? 'over_more' : 'over_less', { prev: prevName() }), what })
+        : why ? `${t(diff > 0 ? 'over_more' : 'over_less', { prev: prevName() })}, ${why}`
+        : t(diff > 0 ? 'over_more_by' : 'over_less_by', { prev: prevName(), sum: money(diff) })
       return {
         text: t('over', { sum: money(o.spent - o.budget) }),
         tone: 'up',
-        more: (tail && t('logged', { sum: aheadSum })) || than || undefined,
+        more: (tail && t('logged', { sum: money(logged) })) || than || undefined,
         tap: 'budget',
       }
     }
-    if (o.forecast.length > 0 && o.projected > o.budget * 1.02) {
+    if (foresees(o, race) && o.projected > o.budget * 1.02) {
       return {
-        text: t('pace', { pct: Math.round((o.spent / o.budget) * 100), sum: money(o.projected - o.budget) }),
+        text: t('pace', { pct: Math.round((o.spent / o.budget) * 100), sum: money(endOf(o) - o.budget) }),
         tone: 'up',
         tap: 'budget',
       }
@@ -658,7 +712,9 @@ const LAST_DAY_RU = ['прошлому воскресенью', 'прошлом�
 const TONE_TEXT: Record<Tone, string> = { up: 'an-t-up', ok: 'an-t-ok', ink: '' }
 
 function paint(text: string, tone: Tone): ReactNode {
-  const m = /^(.*)\[(.+)\](.*)$/.exec(text)
+  // Скобки в тексте вывода — первые и только у цветного: дальше они могут быть в
+  // названии категории («Кофе [вкусный]»), это уже не разметка.
+  const m = tone === 'ink' ? null : /^(.*?)\[(.+?)\](.*)$/.exec(text)
   if (!m) return text
   return (
     <>
@@ -667,6 +723,14 @@ function paint(text: string, tone: Tone): ReactNode {
       {m[3]}
     </>
   )
+}
+
+/** Обрезка по видимым знакам: «👨‍👩‍👧» — один знак, половины эмодзи не бывает. */
+function shorten(s: string, max: number): string {
+  if (s.length <= max) return s
+  const Seg = (Intl as unknown as { Segmenter?: new () => { segment(s: string): Iterable<{ segment: string }> } }).Segmenter
+  const chars = Seg ? Array.from(new Seg().segment(s), (x) => x.segment) : Array.from(s)
+  return chars.length > max ? chars.slice(0, max - 1).join('').trimEnd() + '…' : s
 }
 
 /* ---------- Блок ---------- */
@@ -686,13 +750,15 @@ export const RaceBlock = memo(function RaceBlock({ o, data, period, on }: BlockP
     (id: string) => {
       const c = selectAllCategories(data).find((x) => x.id === id)
       const name = categoryName(lang, id, c?.name ?? id)
-      const short = name.length > 18 ? name.slice(0, 17).trimEnd() + '…' : name
+      const short = shorten(name, 18)
       // Свои категории назвал человек — регистр не трогаем.
       return (c?.custom ? short : short.toLowerCase()).replace(/ /g, NBSP)
     },
     [data, lang],
   )
   const say = useMemo(() => verdictOf(o, race, bridge, period, lang, t, nameOf), [o, race, bridge, period, lang, t, nameOf])
+
+  const held = race?.prev && o.prevSpent ? heldOf(bridge, o.prevSpent) : undefined
 
   const root = useRef<HTMLElement>(null)
   const sum = useRef<HTMLDivElement>(null)
@@ -704,9 +770,9 @@ export const RaceBlock = memo(function RaceBlock({ o, data, period, on }: BlockP
   // под пальцем он не должен.
   const widest = useMemo(() => {
     const rest = emsOf(formatMoney(o.spent, o.currency))
-    const run = model?.ahead.length ? emsOf(formatMoney(roundish(o.projected), o.currency)) + 0.62 : 0
+    const run = model?.ahead.length ? emsOf(formatMoney(endOf(o), o.currency)) + 0.62 : 0
     return Math.max(rest, run)
-  }, [o.spent, o.projected, o.currency, model])
+  }, [o, model])
 
   // Крупный шрифт в системе (Android) увеличивает и пиксели: число тогда ужимаем до
   // ширины экрана, а подписям графика даём больше места.
@@ -738,18 +804,19 @@ export const RaceBlock = memo(function RaceBlock({ o, data, period, on }: BlockP
       open: (yes: boolean) => root.current?.toggleAttribute('data-live', yes),
       money: (v: number, guess: boolean) => {
         if (!num.current || !approx.current) return
-        const s = formatMoney(guess ? roundish(v) : v >= 100 ? Math.round(v) : v, o.currency)
+        const s = formatMoney(guess ? v : exact(v), o.currency)
         const whole = s.slice(0, s.lastIndexOf(NBSP))
         if (num.current.textContent !== whole) num.current.textContent = whole
         approx.current.hidden = !guess
       },
-      say: (head: string, rest: string, tone: Tone) => {
+      say: (head: string, rest: string, tone: Tone, aside = '') => {
         const el = line.current
         if (!el) return
-        const [a, b] = el.children as unknown as HTMLElement[]
+        const [a, b, c] = el.children as unknown as HTMLElement[]
         a.textContent = rest ? head + ', ' : head
         b.textContent = rest
         b.className = TONE_TEXT[tone]
+        c.textContent = aside && ', ' + aside
       },
     }),
     [o.currency],
@@ -788,7 +855,7 @@ export const RaceBlock = memo(function RaceBlock({ o, data, period, on }: BlockP
               on.plan('budget')
             }}
           >
-            {body}
+            <span className="race-body">{body}</span>
           </button>
         ) : (
           <p className="race-rest">{body}</p>
@@ -796,12 +863,13 @@ export const RaceBlock = memo(function RaceBlock({ o, data, period, on }: BlockP
         <div ref={line} className="race-live" aria-hidden>
           <span />
           <span />
+          <span />
         </div>
       </div>
 
-      {model && <Chart o={o} zoom={zoom} model={model} race={race} mode={mode} lang={lang} t={t} live={live} />}
+      {model && <Chart o={o} tone={say.tone} zoom={zoom} model={model} race={race} bridge={bridge} aside={held ? nameOf(held.categoryId) : ''} mode={mode} lang={lang} t={t} live={live} />}
 
-      {!o.mixedCurrency && <Flow o={o} mode={mode} t={t} onAddIncome={on.addIncome} />}
+      {!o.mixedCurrency && <Flow o={o} race={race} mode={mode} t={t} onAddIncome={on.addIncome} />}
     </section>
   )
 })
@@ -829,7 +897,7 @@ function emsOf(money: string): number {
 }
 
 /** Пришло и осталось. Доходов нет — предложение записать, а не «0 ₽». */
-function Flow({ o, mode, t, onAddIncome }: { o: Overview; mode: Period['mode']; t: Say; onAddIncome: () => void }) {
+function Flow({ o, race, mode, t, onAddIncome }: { o: Overview; race: Race | null; mode: Period['mode']; t: Say; onAddIncome: () => void }) {
   if (o.income <= 0) {
     if (mode === 'day') return null
     return (
@@ -849,9 +917,10 @@ function Flow({ o, mode, t, onAddIncome }: { o: Overview; mode: Period['mode']; 
     )
   }
   // null — доход пришёл ещё не весь: «в минус» в день аванса было бы неправдой.
-  const left = o.leftProjected
-  const guess = !o.complete
-  const sum = left === null ? '' : formatMoney(guess ? roundish(Math.abs(left)) : Math.abs(left), o.currency)
+  // «Всё время» и последний день, в котором ждать уже нечего, — факт.
+  const guess = !o.complete && mode !== 'all' && o.projected - o.spent > 0.5
+  const left = o.leftProjected === null || (o.forecast.length > 0 && !foresees(o, race)) ? null : guess ? o.income - endOf(o) : o.leftProjected
+  const sum = left === null ? '' : formatMoney(guess ? exact(left) : Math.abs(left), o.currency)
   return (
     <div className="race-flow">
       <div>
@@ -873,7 +942,7 @@ function Flow({ o, mode, t, onAddIncome }: { o: Overview; mode: Period['mode']; 
 interface Live {
   open: (yes: boolean) => void
   money: (v: number, guess: boolean) => void
-  say: (head: string, rest: string, tone: Tone) => void
+  say: (head: string, rest: string, tone: Tone, aside?: string) => void
 }
 
 const EASE_OPEN = [0.3, 0, 0.15, 1] as const
@@ -911,20 +980,11 @@ const move = (x: number, y: number) => `translate3d(${x.toFixed(1)}px, ${y.toFix
 
 let uid = 0
 
-const Chart = memo(function Chart({ o, zoom, model, race, mode, lang, t, live }: { o: Overview; zoom: number; model: Model; race: Race | null; mode: Period['mode']; lang: Lang; t: Say; live: Live }) {
+const Chart = memo(function Chart({ o, tone, zoom, model, race, bridge, aside, mode, lang, t, live }: { o: Overview; tone: Tone; zoom: number; model: Model; race: Race | null; bridge: Bridge | null; aside: string; mode: Period['mode']; lang: Lang; t: Say; live: Live }) {
   const active = useTabActive()
   const track = useStore((s) => s.track)
   // Ширину экрана узнаём у самого блока; до первого замера — ширина устройства.
   const [W, setW] = useState(() => screen.width || 390)
-
-  const tone: Tone = useMemo(() => {
-    const p = model.prev
-    const i = model.fact.length - 1
-    if (!p) return o.budget > 0 && o.spent > o.budget ? 'up' : 'ink'
-    const d = model.fact[i] - p[i]
-    if (model.fact[i] <= 0 || isEarly(o)) return 'ink'
-    return d > p[i] * SAME ? 'up' : d < -p[i] * SAME ? 'ok' : 'ink'
-  }, [model, o])
 
   const plot = useMemo(() => {
     const start = race?.prevStart ?? 0
@@ -937,7 +997,7 @@ const Chart = memo(function Chart({ o, zoom, model, race, mode, lang, t, live }:
       model,
       W,
       tone,
-      { prev, budget: t('budget', { sum: bare(model.budget, o.currency) }), ahead: `≈${NBSP}${bare(roundish(o.projected), o.currency)}` },
+      { prev, budget: t('budget', { sum: bare(model.budget, o.currency) }), ahead: `≈${NBSP}${bare(endOf(o), o.currency)}` },
       ticksOf(model, W / zoom, lang, mode).map((x) => ({ ...x, x: x.x * zoom })),
       zoom,
     )
@@ -952,6 +1012,12 @@ const Chart = memo(function Chart({ o, zoom, model, race, mode, lang, t, live }:
 
   const box = useRef<HTMLDivElement>(null)
   const curtain = useRef<HTMLDivElement>(null)
+  // В последний день периода «сегодня» — самый край: точка ушла бы за экран наполовину.
+  const dotAt = (x: number, c: Curve) => {
+    const inside = Math.max(9, Math.min(plot.W - 9, x))
+    return move(inside, c.at(inside))
+  }
+  const rest = dotAt(plot.end[0], plot.fact)
   const inner = useRef<HTMLDivElement>(null)
   const notes = useRef<HTMLDivElement>(null)
   const dot = useRef<HTMLDivElement>(null)
@@ -990,7 +1056,7 @@ const Chart = memo(function Chart({ o, zoom, model, race, mode, lang, t, live }:
       if (u >= 1) return finish()
       const guess = at > p.end[0] + 0.5 && p.ahead !== null
       const c = guess ? p.ahead! : p.fact
-      live.money(at >= p.end[0] && !guess ? total : Math.max(0, p.V(c.at(at))), guess)
+      live.money(guess ? guessed(p.V(c.at(at)), total) : at >= p.end[0] ? total : Math.max(0, p.V(c.at(at))), guess)
       frame = requestAnimationFrame(step)
     }
     // Свёрнутый мини-апп кадров не рисует — конец наступит всё равно.
@@ -1078,6 +1144,7 @@ const Chart = memo(function Chart({ o, zoom, model, race, mode, lang, t, live }:
 
   const { fact, ahead, prev, n, from } = model
   const now = fact.length - 1
+  const shiftAt = useMemo(() => shiftsOf(model, bridge), [model, bridge])
   const valueAt = (i: number) => (i <= now ? fact[i] : ahead.length ? ahead[Math.min(ahead.length - 1, i - now)] : fact[now])
   /** Дальше прожитого без прогноза показывать нечего. */
   const max = ahead.length ? n - 1 : now
@@ -1090,14 +1157,18 @@ const Chart = memo(function Chart({ o, zoom, model, race, mode, lang, t, live }:
     // У года день — пиксель: отклик на каждом слился бы в гул, поэтому по месяцам.
     if (was >= 0 && (n <= 62 || model.unit === 'month' || new Date(key).getMonth() !== new Date(dayAt(model.start, was)).getMonth())) hapticSelect()
 
-    const v = valueAt(i)
     const guess = i > now
+    // Прогноз круглый сразу: разница под числом считается из того, что на экране.
+    const raw = valueAt(i)
+    const v = !guess ? raw : i === n - 1 ? endOf(o) : guessed(raw, fact[now])
     const p = prev ? prev[Math.min(prev.length - 1, i)] : null
     // У самого края точка наполовину ушла бы за экран.
     const x = Math.max(9, Math.min(plot.W - 9, plot.X(i)))
-    const y = x === plot.X(i) ? plot.Y(v) : (guess ? plot.ahead! : plot.fact).at(x)
-    const diff = p === null ? 0 : v - p
-    const mark: Tone = p === null ? tone : diff > 0 ? 'up' : diff < 0 ? 'ok' : 'ink'
+    const y = x === plot.X(i) ? plot.Y(raw) : (guess ? plot.ahead! : plot.fact).at(x)
+    // Сдвинутый платёж — не рост и не экономия: вычитаем, как вывод; не знаем чей — не сравниваем.
+    const off = p === null ? 0 : shiftAt(i)
+    const diff = p === null || off === null ? 0 : v - p - off
+    const mark: Tone = p === null ? tone : Math.abs(diff) <= p * SAME ? 'ink' : diff > 0 ? 'up' : 'ok'
     dot.current.style.transform = move(x, y)
     dot.current.dataset.tone = mark
     dot.current.toggleAttribute('data-guess', guess)
@@ -1110,13 +1181,13 @@ const Chart = memo(function Chart({ o, zoom, model, race, mode, lang, t, live }:
     }
 
     live.money(v, guess)
-    const money = (s: number) => (guess ? `≈${NBSP}` : '') + formatMoney(roundish(Math.abs(s)), o.currency)
+    const money = (s: number) => (guess ? `≈${NBSP}` : '') + formatMoney(guess ? roundish(Math.abs(s)) : exact(s), o.currency)
     const all = mode === 'all'
     const head =
       model.unit === 'month' ? dayjs(key).format('MMMM YYYY')
       : (all && lang !== 'en' ? dayjs(key).format('D MMMM YYYY') : all ? dayjs(key).format('MMMM D, YYYY') : formatDay(key)).replace(/ /g, NBSP)
     let rest: string
-    if (p !== null && race) {
+    if (p !== null && off !== null && race) {
       const sum = money(diff)
       if (Math.abs(diff) < 1) rest = t('at_same')
       else if (mode === 'range') rest = t(diff > 0 ? 'at_more_before' : 'at_less_before', { sum })
@@ -1124,9 +1195,9 @@ const Chart = memo(function Chart({ o, zoom, model, race, mode, lang, t, live }:
     } else if (guess) rest = t('at_pace')
     else {
       const own = fact[i] - (i > 0 ? fact[i - 1] : 0)
-      rest = own > 0 ? t(model.unit === 'month' ? 'at_month' : 'at_day', { sum: formatMoney(own, o.currency) }) : t('at_free')
+      rest = own > 0 ? t(model.unit === 'month' ? 'at_month' : 'at_day', { sum: formatMoney(exact(own), o.currency) }) : t('at_free')
     }
-    live.say(model.unit === 'month' ? head[0].toUpperCase() + head.slice(1) : head, rest, p === null ? 'ink' : mark)
+    live.say(model.unit === 'month' ? head[0].toUpperCase() + head.slice(1) : head, rest, p === null ? 'ink' : mark, off && aside ? t('at_aside', { what: aside }) : '')
   }
 
   const indexAt = (x: number) => Math.max(from, Math.min(max, Math.round(((x - left.current) / plot.W) * n) - 1))
@@ -1165,7 +1236,7 @@ const Chart = memo(function Chart({ o, zoom, model, race, mode, lang, t, live }:
     at.current = -1
     // Переход при смене периода — свой; здесь точку ведёт готовая анимация.
     el.style.transition = 'none'
-    el.style.transform = move(plot.end[0], plot.end[1])
+    el.style.transform = rest
     el.dataset.tone = tone
     el.removeAttribute('data-guess')
     if (now_ || still()) return live.open(false)
@@ -1176,7 +1247,7 @@ const Chart = memo(function Chart({ o, zoom, model, race, mode, lang, t, live }:
     const c = x0 > x1 && plot.ahead ? plot.ahead : plot.fact
     const frames = Array.from({ length: 19 }, (_, k) => {
       const x = x0 + (x1 - x0) * ease(k / 18)
-      return { transform: move(x, c.at(x)) }
+      return { transform: dotAt(x, c) }
     })
     root(b)?.setAttribute('data-live', 'run')
     count(ms, (u) => x0 + (x1 - x0) * ease(u), plot, [el.animate(frames, { duration: ms })])
@@ -1218,7 +1289,7 @@ const Chart = memo(function Chart({ o, zoom, model, race, mode, lang, t, live }:
 
   return (
     <div ref={box} className="race-box" data-prev={prev ? '' : undefined} data-swipe-ignore {...handlers}>
-      <span className="sr-only">{ahead.length > 0 && t('to_end', { sum: formatMoney(roundish(o.projected), o.currency) })}</span>
+      <span className="sr-only">{ahead.length > 0 && t('to_end', { sum: formatMoney(endOf(o), o.currency) })}</span>
       <div ref={curtain} className="race-curtain" aria-hidden>
         <div ref={inner} className="race-inner">
           {layers.map((l) => (
@@ -1237,7 +1308,7 @@ const Chart = memo(function Chart({ o, zoom, model, race, mode, lang, t, live }:
         <span ref={ghost} className="race-ghost" />
       </div>
       {/* Место точки в покое — «сегодня»; палец и возврат пишут transform сами. */}
-      <div ref={dot} className="race-dot" style={{ transform: move(plot.end[0], plot.end[1]) }} data-tone={tone} data-open={model.open || undefined} aria-hidden>
+      <div ref={dot} className="race-dot" style={{ transform: rest }} data-tone={tone} data-open={model.open || undefined} aria-hidden>
         <i />
       </div>
     </div>

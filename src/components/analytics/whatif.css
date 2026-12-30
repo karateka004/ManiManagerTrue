@@ -1,9 +1,8 @@
 /* «А если»: стопки монет цветом категории растут под пальцем. */
 .wi-cats {
   display: flex;
-  gap: 8px;
-  margin-top: 12px;
-  padding: 0 20px;
+  margin-top: 6px;
+  padding: 0 9px;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -13,13 +12,22 @@
   flex-shrink: 0;
   align-items: center;
   gap: 8px;
-  height: 38px;
-  padding: 0 14px 0 12px;
-  border-radius: 19px;
+  position: relative;
+  isolation: isolate;
+  height: 44px;
+  padding: 0 13px 0 11px;
   font-size: 15px;
   font-weight: 700;
   color: rgb(var(--c-ink-muted));
-  background: rgb(var(--c-ink) / 0.07);
+}
+/* Касаться можно по всей высоте 44, плашка ниже; светлое в блоке — только ручка ползунка. */
+.wi-cat[aria-pressed='true']::before {
+  content: '';
+  position: absolute;
+  inset: 4px 0;
+  z-index: -1;
+  border-radius: 18px;
+  background: rgb(var(--c-ink) / 0.13);
 }
 .wi-cat i {
   width: 11px;
@@ -28,14 +36,13 @@
   background: var(--wi-c);
 }
 .wi-cat[aria-pressed='true'] {
-  color: rgb(var(--c-surface));
-  background: rgb(var(--c-ink));
+  color: rgb(var(--c-ink));
 }
 
 /* Число лежит в пустом углу лестницы. */
 .wi-scene {
   position: relative;
-  margin-top: 14px;
+  margin-top: 8px;
   padding-top: 58px;
   overflow: hidden;
 }
@@ -46,19 +53,24 @@
   top: 0;
   contain: layout;
 }
+/* Набор — как у числа героя (.race-num). */
 .wi-num {
-  white-space: nowrap;
   font-weight: 800;
   line-height: 1.12;
-  letter-spacing: -0.035em;
+  letter-spacing: -0.045em;
+  word-spacing: -0.05em;
   color: rgb(var(--c-ink));
 }
-.wi-num small {
-  margin-left: -0.12em;
-  font-size: 0.62em;
-  opacity: 0.52;
+.wi-num .money-sym {
+  font-weight: 700;
+  opacity: 0.5;
 }
-.wi-num small:first-child { margin: 0 -0.12em 0 0; }
+.wi-about {
+  margin-right: 0.12em;
+  font-size: 0.56em;
+  font-weight: 700;
+  opacity: 0.5;
+}
 
 .wi-row {
   position: relative;
@@ -78,7 +90,7 @@
   inset: 5px 0 0;
   display: block;
   background:
-    linear-gradient(90deg, rgb(255 255 255 / 0.34), rgb(255 255 255 / 0) 42%, rgb(0 0 0 / 0.3)),
+    linear-gradient(90deg, rgb(255 255 255 / 0.12), rgb(255 255 255 / 0.32) 24%, rgb(255 255 255 / 0) 58%, rgb(0 0 0 / 0.3)),
     var(--wi-c);
   transition: transform 420ms cubic-bezier(0.22, 0.9, 0.3, 1);
 }
@@ -90,7 +102,7 @@
   top: -4px;
   height: 8px;
   border-radius: 50%;
-  background: linear-gradient(rgb(255 255 255 / 0.42), rgb(255 255 255 / 0.42)), var(--wi-c);
+  background: linear-gradient(100deg, rgb(255 255 255 / 0.5), rgb(255 255 255 / 0.34)), var(--wi-c);
 }
 .wi-stack svg {
   position: absolute;
@@ -124,7 +136,7 @@
   width: 2px;
   height: 100%;
   border-radius: 1px;
-  background: rgb(var(--c-ink));
+  background: rgb(var(--c-ink) / 0.7);
 }
 .wi-flag b {
   position: absolute;
@@ -140,8 +152,12 @@
   font-size: 12px;
   line-height: 16px;
   font-weight: 800;
-  color: rgb(var(--c-surface));
-  background: rgb(var(--c-ink));
+  color: rgb(var(--c-ink));
+  background: #393c39;
+}
+html:not(.dark) .wi-flag b {
+  background: #fff;
+  box-shadow: 0 1px 5px rgb(0 0 0 / 0.16);
 }
 .wi-flag[data-side='end'] b { left: auto; right: 0; transform: none; }
 .wi-flag[data-side='start'] b { left: 0; transform: none; }
@@ -250,8 +266,8 @@
   background: rgb(var(--c-ink) / 0.1);
 }
 .wi-set svg { display: none; }
-.wi-set[data-done] { color: rgb(var(--c-ink-muted)); background: none; }
-.wi-set[data-done] svg { display: block; }
+.wi-set:disabled { color: rgb(var(--c-ink-muted)); background: none; }
+.wi-set:disabled svg { display: block; }
 
 @media (max-width: 359px) {
   .wi-months b { display: none; }

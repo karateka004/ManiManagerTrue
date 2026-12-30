@@ -1,4 +1,4 @@
-import { lazy, Suspense, useRef, useState, type ReactNode } from 'react'
+import { lazy, Suspense, useRef, useState } from 'react'
 import { Check, ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react'
 import { useStore, periodLabel, type PeriodMode } from '../../store/transactions'
 import { dayjs } from '../../lib/format'
@@ -22,10 +22,9 @@ const MODES: { id: PeriodMode; label: string }[] = [
 
 /**
  * Шапка Аналитики — одна строка: период заголовком («Декабрь 2026 ⌄», касание
- * открывает меню вида периода) и стрелки справа. У завершённого месяца под
- * заголовком — вход в его итоги (`story`). Период общий с Главной.
+ * открывает меню вида периода) и стрелки справа. Период общий с Главной.
  */
-export function PeriodBar({ onCalendar, story }: { onCalendar: () => void; story?: ReactNode }) {
+export function PeriodBar({ onCalendar }: { onCalendar: () => void }) {
   const period = useStore((s) => s.period)
   const setPeriodMode = useStore((s) => s.setPeriodMode)
   const shiftPeriod = useStore((s) => s.shiftPeriod)
@@ -69,7 +68,7 @@ export function PeriodBar({ onCalendar, story }: { onCalendar: () => void; story
             }}
             aria-expanded={menu}
             aria-haspopup="menu"
-            className="press-soft flex min-w-0 items-center gap-1.5 text-left"
+            className="press-soft relative flex min-w-0 items-center gap-1.5 text-left after:absolute after:-inset-x-2 after:-inset-y-2.5"
           >
             <span className="sr-only">{t('mode')}: </span>
             <span
@@ -138,7 +137,6 @@ export function PeriodBar({ onCalendar, story }: { onCalendar: () => void; story
           </div>
         )}
       </div>
-      {story}
     </div>
   )
 }

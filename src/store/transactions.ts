@@ -2284,11 +2284,11 @@ export const selectFixedMonth: (s: State) => FixedMonth = memo1(
     const start = +dayjs().startOf('month')
     const end = +dayjs().startOf('month').add(1, 'month')
     const cur = s.account ?? s.currency
-    const tx: { categoryId: string; amount: number; at: number }[] = []
+    const tx: { categoryId: string; amount: number; at: number; note?: string }[] = []
     for (const t of activeTransactions(s)) {
       if (t.type !== 'expense' || t.adjust || txCurrency(t, s) !== cur) continue
       const at = parseDay(t.date)
-      if (at >= start && at < end) tx.push({ categoryId: t.categoryId, amount: t.amount, at })
+      if (at >= start && at < end) tx.push({ categoryId: t.categoryId, amount: t.amount, at, note: t.note })
     }
     tx.sort((a, b) => a.at - b.at)
     return fixedOfMonth(selectRecurring(s), tx, end)

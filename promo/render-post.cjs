@@ -1,10 +1,11 @@
 /**
- * Ролик поста 3.0 (1080×1350, без звука): сцена progress.html → mp4. ffmpeg не нужен —
- * кадры кодирует сам Chrome (WebCodecs), файл собирает сцена (moov впереди, как любит Telegram).
+ * Ролик поста в канал (1080×1350, без звука): сцена post.html + монтаж posts/<версия>.js → mp4.
+ * ffmpeg не нужен — кадры кодирует сам Chrome (WebCodecs), файл собирает сцена (moov впереди, как любит Telegram).
  *
- *   node promo/capture-scenes.cjs && node promo/capture-progress.cjs      (vite preview --port 4180)
- *   node promo/render-progress.cjs [файл.mp4]                             → promo/out/koshel-post-3.0-1080x1350.mp4
- *   node promo/render-progress.cjs --stills 0,3.2,8                       → promo/out/still-*.jpg
+ *   node promo/capture-analytics.cjs                       съёмка для 3.1 (vite preview --port 4180)
+ *   node promo/capture-scenes.cjs && node promo/capture-progress.cjs         для 3.0
+ *   node promo/render-post.cjs 3.1                         → promo/out/koshel-post-3.1-1080x1350.mp4
+ *   node promo/render-post.cjs 3.1 --stills 0,3.2,8        → promo/out/still-*.jpg
  */
 const fs = require('node:fs')
 const path = require('node:path')
@@ -12,11 +13,14 @@ const { chromium } = require('playwright')
 
 const argv = process.argv.slice(2)
 const flag = (name, def) => (argv.includes(name) ? argv[argv.indexOf(name) + 1] : def)
-const FILE = argv.find((a) => a.endsWith('.mp4')) ?? path.join(__dirname, 'out', 'koshel-post-3.0-1080x1350.mp4')
+const ID = argv[0]
+const FILE = path.join(__dirname, 'out', `koshel-post-${ID}-1080x1350.mp4`)
+const POST = path.join(__dirname, 'posts', `${ID}.js`)
+const dir = fs.readFileSync(POST, 'utf8').match(/dir: '(\w+)'/)[1]
 const stills = flag('--stills')?.split(',').map(Number)
 const FPS = 30
-/** Куски кодируются разом, каждый в своей вкладке: до какой секунды и сколько Мбит/с. Сцены с зерном просят втрое больше экранов. */
-const PARTS = [[6.5, 4], [13.5, 4], [Infinity, 1.2]]
+/** Куски кодируются разом, каждый в своей вкладке: до какой секунды и сколько Мбит/с. Сцены с зерном (3.0) просят втрое больше экранов. */
+const PARTS = { '3.0': [[6.5, 4], [13.5, 4], [Infinity, 1.2]], '3.1': [[8.5, 2], [17, 2], [Infinity, 2.4]] }[ID]
 const FONT = path.join(__dirname, '..', 'node_modules', '@fontsource-variable', 'manrope')
 const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2', '.jpg': 'image/jpeg' }
 
@@ -29,10 +33,10 @@ const TYPE = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css
     // https — WebCodecs работает только в защищённом контексте; наружу запросы не идут.
     await page.route('https://promo.test/**', (r) => {
       const p = new URL(r.request().url()).pathname
-      const f = p.startsWith('/font/') ? path.join(FONT, p.slice(6)) : path.join(__dirname, p)
+      const f = p === '/post.js' ? POST : p === '/timeline.js' ? path.join(__dirname, 'out', dir, 'timeline.js') : p.startsWith('/font/') ? path.join(FONT, p.slice(6)) : path.join(__dirname, p)
       return fs.existsSync(f) ? r.fulfill({ body: fs.readFileSync(f), contentType: TYPE[path.extname(f)] }) : r.fulfill({ status: 404, body: '' })
     })
-    await page.goto('https://promo.test/progress.html')
+    await page.goto('https://promo.test/post.html')
     await page.evaluate(() => window.ready)
     return page
   }

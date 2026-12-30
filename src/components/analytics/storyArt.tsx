@@ -183,7 +183,7 @@ function heap({ w, h }: Box, count: number): Spot[] {
 
 export function TotalArt({ box, count, sign }: { box: Box; count: number; sign: string }) {
   const coins = heap(box, count)
-  const from = box.h < 640 ? 318 : Math.max(346, box.h * 0.4)
+  const from = box.h < 640 ? 326 : Math.max(372, box.h * 0.42)
   // Верхняя монета вырастает в следующий экран.
   let top = 0
   coins.forEach((c, i) => c.y < coins[top].y && (top = i))
@@ -369,7 +369,7 @@ export function TopArt({ box, from, list }: { box: Box; from: number; list: { na
 
 /* ---------- Чек ---------- */
 
-export function BiggestArt({ box, color, icon, name, sum, day, peak }: { box: Box; color: string; icon: string; name: string; sum: string; day: string; peak: { n: string; month: string } }) {
+export function BiggestArt({ box, color, icon, name, sum, day }: { box: Box; color: string; icon: string; name: string; sum: string; day: { n: string; month: string } }) {
   const { w, h } = box
   const pw = Math.min(328, w - 56)
   const low = h < 640
@@ -394,7 +394,6 @@ export function BiggestArt({ box, color, icon, name, sum, day, peak }: { box: Bo
               <span className="ms-paper-name" style={{ fontSize: size }}>
                 {name}
               </span>
-              <span>{day}</span>
             </span>
             <span className="ms-paper-sum" style={{ fontSize: fit(sum, inner, low ? 44 : 60) }}>
               {sum}
@@ -409,8 +408,8 @@ export function BiggestArt({ box, color, icon, name, sum, day, peak }: { box: Bo
         </div>
       </div>
       <span className="ms-sticker ms-stamp" data-seed="#FF8A3C" style={{ animationDelay: '1.2s' }}>
-        <b>{peak.n}</b>
-        <span>{peak.month}</span>
+        <b>{day.n}</b>
+        <span>{day.month}</span>
       </span>
     </div>
   )

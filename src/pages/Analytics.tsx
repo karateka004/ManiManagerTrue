@@ -1,5 +1,5 @@
 import { lazy, memo, startTransition, Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { ArrowUpRight, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { AccountSwitcher } from '../components/AccountSwitcher'
 import { CategorySheet } from '../components/analytics/CategorySheet'
 import { PeriodBar, PeriodCalendar } from '../components/analytics/PeriodBar'
@@ -14,7 +14,7 @@ import { PaymentsBlock } from '../components/analytics/Payments'
 import { WhatIfBlock } from '../components/analytics/WhatIf'
 import { AskBlock } from '../components/analytics/Ask'
 import { DaySheet } from '../components/analytics/DaySheet'
-import { monthOf, useAnT } from '../components/analytics/text'
+import { useAnT } from '../components/analytics/text'
 import { useStore, type Period, type State, type Transaction } from '../store/transactions'
 import { selectDataState, selectFeedState, selectMonthStory, selectOverview, warmPreviousOverview } from '../store/analytics'
 import type { Overview } from '../lib/overview'
@@ -59,7 +59,12 @@ export function AnalyticsPage({ onEditTx, onAdd, onAddIncome, onAsk }: Props) {
   if (plan.open) planSeen.current = true
   const [calendar, setCalendar] = useState(false)
   const openCalendar = useCallback(() => setCalendar(true), [])
-  const [story, setStory] = useState<number | null>(null)
+  const [story, setStory] = useState<{ start: number; from?: { x: number; y: number } } | null>(null)
+  // История вырастает из места касания; точку помним сами — её чанк ленивый, событие к его приходу уже прошло.
+  const openStory = useCallback((start: number) => {
+    const e = window.event
+    setStory({ start, from: e instanceof MouseEvent && e.detail > 0 ? { x: e.clientX, y: e.clientY } : undefined })
+  }, [])
 
   // Действия блоков — один объект на всю жизнь страницы: свежие обработчики App берём из ref.
   const props = useRef({ onEditTx, onAdd, onAddIncome, onAsk })
@@ -86,8 +91,8 @@ export function AnalyticsPage({ onEditTx, onAdd, onAddIncome, onAsk }: Props) {
   return (
     <>
       <div className="an-page pb-32">
-        <Head onCalendar={openCalendar} onStory={setStory} />
-        <FeedHost on={on} />
+        <Head onCalendar={openCalendar} />
+        <FeedHost on={on} onStory={openStory} />
       </div>
       {/* Шторки — рядом со страницей, а не в ней: .an-page — свой слой (isolation),
           и лист внутри него ложился под нижнюю панель. */}
@@ -96,20 +101,20 @@ export function AnalyticsPage({ onEditTx, onAdd, onAddIncome, onAsk }: Props) {
       {daySeen.current && <DaySheet dayKey={day} onClose={() => setDay(null)} onEditTx={onEditTx} />}
       <Suspense fallback={null}>
         {planSeen.current && <PlanningSheet open={plan.open} initialTab={plan.tab} onClose={() => setPlan((p) => ({ ...p, open: false }))} />}
-        {story !== null && <MonthStory monthStart={story} onClose={() => setStory(null)} />}
+        {story !== null && <MonthStory monthStart={story.start} from={story.from} onClose={() => setStory(null)} />}
       </Suspense>
     </>
   )
 }
 
-/** Первые дни месяца, пока в шапке есть вход в итоги прошлого. */
+/** Первые дни месяца, пока лента зовёт в итоги прошлого. */
 const STORY_DAYS = 10
 
 /** Шапка: подписана на стор сама и лентой не перерисовывается. */
-const Head = memo(function Head({ onCalendar, onStory }: { onCalendar: () => void; onStory: (monthStart: number) => void }) {
+const Head = memo(function Head({ onCalendar }: { onCalendar: () => void }) {
   return (
     <>
-      <PeriodBar onCalendar={onCalendar} story={<StoryEntry onStory={onStory} />} />
+      <PeriodBar onCalendar={onCalendar} />
       <div className="mt-2">
         <AccountSwitcher />
       </div>
@@ -117,34 +122,13 @@ const Head = memo(function Head({ onCalendar, onStory }: { onCalendar: () => voi
   )
 })
 
-/** Вход в итоги: открыт завершённый месяц — его, первые дни нового — прошлого. */
-function StoryEntry({ onStory }: { onStory: (monthStart: number) => void }) {
-  const period = useStore((s) => s.period)
-  const lang = useStore((s) => s.lang)
-  const t = useAnT()
-  let start = 0
-  if (period.mode === 'month') {
-    const m = dayjs(period.anchor).startOf('month')
-    const now = dayjs()
-    if (m.isBefore(now, 'month')) start = +m
-    else if (now.date() <= STORY_DAYS) start = +m.subtract(1, 'month')
-  }
-  const has = useStore((s) => start > 0 && selectMonthStory(s, start) !== null)
-  if (!has) return null
-  return (
-    <button
-      type="button"
-      data-an="story"
-      onClick={() => {
-        hapticTap()
-        onStory(start)
-      }}
-      className="an-story press-soft mt-2 flex items-center gap-1.5 rounded-full py-2 pl-4 pr-3 text-[14px] font-extrabold"
-    >
-      {t('story', { month: monthOf(lang, new Date(start).getMonth()) })}
-      <ArrowUpRight size={16} strokeWidth={2.8} aria-hidden />
-    </button>
-  )
+/** Чьи итоги предложить: открытого завершённого месяца, а в первые дни нового — прошлого. */
+function storyOf(state: State): number | null {
+  if (state.period.mode !== 'month') return null
+  const m = dayjs(state.period.anchor).startOf('month')
+  const now = dayjs()
+  const start = m.isBefore(now, 'month') ? +m : now.date() <= STORY_DAYS ? +m.subtract(1, 'month') : 0
+  return start > 0 && selectMonthStory(state, start) !== null ? start : null
 }
 
 /**
@@ -202,6 +186,7 @@ function useAhead(shown: Shown, state: State) {
 
 interface FeedProps {
   on: BlockActions
+  onStory: (monthStart: number) => void
   state: State
   /** Показать всё сразу, без ступеней. */
   whole: boolean
@@ -212,6 +197,8 @@ interface Shown {
   o: Overview
   period: Period
   data: State
+  /** Месяц, итоги которого зовём посмотреть. */
+  story: number | null
 }
 
 const isEmpty = (o: Overview) => o.spent === 0 && o.income === 0
@@ -224,7 +211,7 @@ const isEmpty = (o: Overview) => o.spent === 0 && o.income === 0
  * со свежими числами, без отложенных ступеней. То же, если изменение придёт
  * следом, в том же кадре.
  */
-const FeedHost = memo(function FeedHost({ on }: { on: BlockActions }) {
+const FeedHost = memo(function FeedHost({ on, onStory }: { on: BlockActions; onStory: (monthStart: number) => void }) {
   const live = useStore(selectFeedState)
   const later = useDeferredValue(live)
   const active = useTabActive()
@@ -241,7 +228,7 @@ const FeedHost = memo(function FeedHost({ on }: { on: BlockActions }) {
     }
   }, [active])
   const whole = (active && !wasActive.current) || opening.current
-  return <Feed on={on} state={whole ? live : later} whole={whole} />
+  return <Feed on={on} onStory={onStory} state={whole ? live : later} whole={whole} />
 })
 
 /** Следующим кадром; кадры стоят (мини-апп свёрнут) — по таймеру. Возвращает отмену. */
@@ -285,14 +272,14 @@ function useCascade<T>(now: T, steps: number, whole: boolean): T[] {
   return whole ? Array<T>(steps).fill(now) : shown
 }
 
-const Feed = memo(function Feed({ state, whole, on }: FeedProps) {
+const Feed = memo(function Feed({ state, whole, on, onStory }: FeedProps) {
   const o = selectOverview(state)
   const hasAny = state.demoMode || state.transactions.length > 0
   const t = useAnT()
   // Сверху вниз, по ступени на кадр: герой, находки, шары, календарь, покупки, остальное.
   // Из пустого периода — сразу всё: старого под героем не было.
   const data = selectDataState(state)
-  const now = useMemo<Shown>(() => ({ o, period: state.period, data }), [o, state.period, data])
+  const now = useMemo<Shown>(() => ({ o, period: state.period, data, story: storyOf(state) }), [o, state.period, data])
   const [finds, orbs, when, swarm, low] = useCascade(now, 5, whole).map((s) => (isEmpty(s.o) ? now : s))
 
   useAhead(low, state)
@@ -301,32 +288,38 @@ const Feed = memo(function Feed({ state, whole, on }: FeedProps) {
   // Вторая краска ауры — главная категория периода: страница окрашена данными.
   const accent = o.categories[0]?.color
   const canAsk = tg.isInTelegram && isBackendConfigured()
+  // Прошлое не планируют: у завершённого периода «Платежей» и «А если» нет.
+  const going = !low.o.complete
 
   return (
     <>
       <div className="an-aura" aria-hidden style={accent ? ({ '--an-accent': rgbTriplet(accent) } as React.CSSProperties) : undefined} />
       {empty ? (
-        <div className="px-8 pb-10 pt-24 text-center">
-          {/* Записи есть, но не в этом периоде — «запиши первую трату» тут неправда. */}
-          <div className="text-[24px] font-extrabold leading-tight tracking-tight text-ink">{t(hasAny ? 'empty.period_title' : 'empty.title')}</div>
-          {!hasAny && <p className="mx-auto mt-3 max-w-[280px] text-[15px] leading-snug text-ink-muted">{t('empty.text')}</p>}
-          <button
-            type="button"
-            data-add-from="empty"
-            onClick={() => {
-              hapticTap()
-              on.add()
-            }}
-            className="press-soft mx-auto mt-6 flex items-center gap-1.5 rounded-full bg-brand-500 px-6 py-3 text-[15px] font-bold text-white"
-          >
-            <Plus size={17} strokeWidth={2.8} />
-            {t('empty.add')}
-          </button>
-        </div>
+        <>
+          <div className="px-8 pb-10 pt-24 text-center">
+            {/* Записи есть, но не в этом периоде — «запиши первую трату» тут неправда. */}
+            <div className="text-[24px] font-extrabold leading-tight tracking-tight text-ink">{t(hasAny ? 'empty.period_title' : 'empty.title')}</div>
+            {!hasAny && <p className="mx-auto mt-3 max-w-[280px] text-[15px] leading-snug text-ink-muted">{t('empty.text')}</p>}
+            <button
+              type="button"
+              data-add-from="empty"
+              onClick={() => {
+                hapticTap()
+                on.add()
+              }}
+              className="press-soft mx-auto mt-6 flex items-center gap-1.5 rounded-full bg-brand-500 px-6 py-3 text-[15px] font-bold text-white"
+            >
+              <Plus size={17} strokeWidth={2.8} />
+              {t('empty.add')}
+            </button>
+          </div>
+          {/* 1 января трат ещё нет, а итоги декабря уже есть. */}
+          {now.story !== null && <FindsBlock {...now} on={on} onStory={onStory} />}
+        </>
       ) : (
         <>
           <RaceBlock {...now} on={on} />
-          <FindsBlock {...finds} on={on} />
+          <FindsBlock {...finds} on={on} onStory={onStory} />
           <OrbsBlock {...orbs} on={on} />
           <Below>
             <WhenBlock {...when} on={on} />
@@ -343,12 +336,16 @@ const Feed = memo(function Feed({ state, whole, on }: FeedProps) {
       )}
       {!empty && (
         <>
-          <Below>
-            <PaymentsBlock {...low} on={on} />
-          </Below>
-          <Below>
-            <WhatIfBlock {...low} on={on} />
-          </Below>
+          {going && (
+            <>
+              <Below>
+                <PaymentsBlock {...low} on={on} />
+              </Below>
+              <Below>
+                <WhatIfBlock {...low} on={on} />
+              </Below>
+            </>
+          )}
           {canAsk && <AskBlock {...low} on={on} />}
         </>
       )}

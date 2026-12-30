@@ -35,6 +35,49 @@ export interface ReleaseNote {
 /** Новые записи — сверху. */
 export const RELEASES: ReleaseNote[] = [
   {
+    version: '3.1.0',
+    date: '2026-12-30',
+    title: { ru: 'Новая «Аналитика»', en: 'All-new Analytics' },
+    items: [
+      {
+        text: {
+          ru: 'Главный график: линия этого месяца идёт рядом с прошлым. Сразу видно, больше ты тратишь или меньше, из-за чего и сколько останется к концу месяца. Веди по нему пальцем.',
+          en: 'The main chart draws this month next to the last one. See at once if you spend more or less, what caused it and how much will be left by the end of the month. Drag your finger along it.',
+        },
+      },
+      {
+        text: {
+          ru: '«Находки»: сколько раз был кофе и во что он обошёлся, что дорожает который месяц, какие дни съели половину денег. Каждая находка со своим рисунком.',
+          en: '“Did you notice?”: how many coffees you had and what they cost, what keeps getting pricier, which days ate half the money. Every find has its own picture.',
+        },
+      },
+      {
+        text: {
+          ru: 'Категории теперь шары: чем больше ушло, тем крупнее шар. Их можно толкать пальцем, а строка под ними откроет полгода по категории.',
+          en: 'Categories are now balls: the more you spent, the bigger the ball. Push them around, or tap a row below to see six months of that category.',
+        },
+      },
+      {
+        text: {
+          ru: 'Календарь раскрывается в карту года, а блок «А если» покажет, сколько ты сэкономишь, если тратить на кафе или такси чуть меньше.',
+          en: 'The calendar opens into a map of the year, and “What if” shows how much you would save by spending a little less on cafes or taxis.',
+        },
+      },
+      {
+        text: {
+          ru: '«Итоги месяца»: короткая история на весь экран. Первые десять дней месяца ждёт на Главной, потом живёт в «Находках».',
+          en: 'Monthly recap: a short full-screen story. It waits on Home for the first ten days of the month and then lives among the finds.',
+        },
+      },
+      {
+        text: {
+          ru: 'Прогноз и сравнения стали точнее: незаписанная аренда больше не выглядит экономией, а подорожавшая узнаётся как тот же платёж.',
+          en: 'Forecasts and comparisons are more accurate: rent you haven’t recorded yet no longer looks like savings, and a higher rent is recognised as the same bill.',
+        },
+      },
+    ],
+  },
+  {
     version: '3.0.0',
     date: '2026-12-29',
     title: { ru: 'Новый «Прогресс»: 30 уровней', en: 'New Progress: 30 levels' },

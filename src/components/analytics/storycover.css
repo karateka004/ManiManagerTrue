@@ -1,0 +1,111 @@
+/* Обложка «Итогов месяца». Цвета — первый экран истории (MonthStory, total). */
+.sc {
+  position: relative;
+  display: block;
+  flex: 0 0 auto;
+  width: 250px;
+  height: 272px;
+  border-radius: 30px;
+  overflow: hidden;
+  text-align: left;
+  color: #fff;
+  isolation: isolate;
+  background: radial-gradient(90% 60% at 84% 104%, rgb(236 72 153 / 0.6), transparent 72%), linear-gradient(#2a1072, #4a20ae 56%, #7427b8);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+}
+.sc:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -5px;
+}
+
+/* Полоски сверху — как в сторис: внутри листается. */
+.sc-bars {
+  position: absolute;
+  top: 14px;
+  left: 20px;
+  right: 20px;
+  display: flex;
+  gap: 4px;
+}
+.sc-bar {
+  position: relative;
+  flex: 1;
+  height: 3px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: rgb(255 255 255 / 0.32);
+}
+.sc-bar > i {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: #fff;
+}
+
+.sc-text {
+  position: absolute;
+  top: 27px;
+  left: 20px;
+  font-size: 21px;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.028em;
+  white-space: nowrap;
+}
+/* Самый длинный месяц («Сентябрь», «September») — во всю ширину карточки, короткие не крупнее 46 px. */
+.sc-text b {
+  display: block;
+  font-size: min(46px, calc(350px / var(--sc-n)));
+  line-height: 1.12;
+  letter-spacing: -0.04em;
+  font-weight: 800;
+}
+
+.sc-heap {
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 440px;
+  height: 272px;
+  margin-left: -208px;
+}
+.sc-coin {
+  position: absolute;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: #b1640a;
+  background: radial-gradient(circle at 34% 26%, #fff3c2 0, #ffd662 34%, #f9b233 74%, #ea9417 100%);
+  box-shadow: inset 0 0 0 0.16em rgb(255 250 220 / 0.38), inset 0 0 0 0.2em rgb(178 100 10 / 0.18), 0 0.1em 0 #b86a10, 0 0.28em 0.4em rgb(28 6 60 / 0.4);
+}
+.sc-coin > i {
+  font-style: normal;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.04em;
+  text-shadow: 0 0.04em 0 rgb(255 244 196 / 0.9);
+}
+.sc-coin > svg {
+  fill: #a65a06;
+  filter: drop-shadow(0 1px 0 rgb(255 244 196 / 0.9));
+}
+
+/* Низкая и широкая: слова слева, горка справа; правый верхний угол — под крестик. */
+.sc.is-wide {
+  width: 100%;
+  height: 150px;
+  border-radius: 24px;
+}
+.sc.is-wide .sc-bars { right: 56px; }
+.sc.is-wide .sc-text { font-size: 19px; }
+.sc.is-wide .sc-text b { font-size: min(36px, calc(270px / var(--sc-n))); }
+.sc.is-wide .sc-heap {
+  left: auto;
+  right: -148px;
+  height: 150px;
+  margin-left: 0;
+}
+@media (max-width: 359px) {
+  .sc.is-wide .sc-text { font-size: 16px; }
+}

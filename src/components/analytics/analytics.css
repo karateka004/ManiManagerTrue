@@ -67,8 +67,7 @@ html:not(.dark) .an-t-ok { color: #17764f; }
   color: rgb(var(--c-ink));
 }
 
-/* Вход в итоги месяца и вопросы ассистенту: стекло без размытия. */
-.an-story,
+/* Вопросы ассистенту: стекло без размытия. */
 .an-ask {
   background: rgb(var(--c-ink) / 0.08);
   color: rgb(var(--c-ink));

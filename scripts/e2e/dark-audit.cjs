@@ -69,9 +69,8 @@ let bright = 0
   const budget = page.getByText('Задать бюджет месяца').first()
   if (await budget.count()) { await budget.click(); await shot('sheet-planning'); await esc() }
   await tab('Аналитика'); await shot('analytics')
-  for (const sub of ['Доходы', 'Динамика', 'Календарь']) {
-    const b2 = page.getByRole('button', { name: sub }).first()
-    if (await b2.count()) { await b2.click(); await shot('analytics-' + sub) }
+  for (const [i, y] of [900, 1700, 2500, 3300].entries()) {
+    await page.evaluate((v) => scrollTo(0, v), y); await page.waitForTimeout(700); await shot('analytics-' + (i + 2))
   }
   await tab('Прогресс'); await shot('rewards')
   await page.mouse.wheel(0, 900); await shot('rewards-scrolled')

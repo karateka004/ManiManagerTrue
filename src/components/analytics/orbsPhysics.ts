@@ -306,7 +306,7 @@ export const guessHeight = (list: readonly Sized[], w: number) => {
 }
 
 /** Сколько места отдаём куче: одинокому шару — его рост, десяти — почти квадрат экрана. */
-const pileHeight = (n: number) => (n <= 1 ? 190 : n === 2 ? 200 : n === 3 ? 236 : n === 4 ? 256 : 286)
+const pileHeight = (n: number) => (n <= 1 ? 176 : n === 2 ? 184 : n === 3 ? 214 : n === 4 ? 230 : 252)
 /** Доля поля, занятая шарами: круги разного размера ложатся на 60–72 %. */
 const FILL = 0.62
 
@@ -336,8 +336,8 @@ export function sizes(items: readonly { id: string; amount: number }[], w: numbe
 export const heightOf = (balls: readonly Ball[]) => balls.reduce((m, b) => Math.max(m, b.r - b.y), 0)
 
 /**
- * Насколько куча хороша, меньше — лучше: ровный верх без провала у края, середина
- * масс — по центру, большие внизу.
+ * Насколько куча хороша, меньше — лучше: невысокая, ровный верх без провала у края,
+ * середина масс — по центру, большие внизу.
  */
 export function ugly(balls: readonly Ball[], w: number): number {
   const N = 16
@@ -377,7 +377,9 @@ export function ugly(balls: readonly Ball[], w: number): number {
     up += a * -b.y
   }
   const h = heightOf(balls)
-  return dev / N / h + (Math.abs(left - right) / N / h) * 1.4 + (Math.abs(mx / m - w / 2) / w) * 3 + (up / m / h) * 0.8 + ((x0 + (w - x1)) / w) * 0.5
+  // Низкая куча лучше высокой: место под строками дороже воздуха над шарами.
+  const tall = balls.length > 3 ? Math.max(0, (h * w * 0.66) / (m * Math.PI) - 1) : 0
+  return tall * 1.3 + dev / N / h + (Math.abs(left - right) / N / h) * 1.4 + (Math.abs(mx / m - w / 2) / w) * 3 + (up / m / h) * 0.8 + ((x0 + (w - x1)) / w) * 0.5
 }
 
 /** Своя «случайность»: от номера, а не от часов. */
@@ -386,7 +388,7 @@ function dice(seed: number) {
   return () => (s = (s * 16807) % 2147483647) / 2147483647
 }
 
-const TRIES = 9
+const TRIES = 12
 
 export interface Pile {
   balls: Ball[]
@@ -595,16 +597,23 @@ function turn(h: number, to: number, by: number) {
 export interface Paint {
   /** Ход цвета от глубокой тени к свету: ступени по r, g, b (0…255). */
   ramp: Float32Array
-  /** Подпись на шаре: белая или тёмная того же оттенка. */
+  /** Имя на шаре: ≥ 4,5 : 1 в самом неудачном месте под ним. */
   ink: string
+  /** Значок: тон глубже тела, будто вдавлен в него, — ≥ 3 : 1. */
+  mark: string
+  /** Освещённая кромка вдавленного значка. */
+  lip: string
   /** Тень, которую шар бросает на соседа и на пол, r g b. */
   shade: string
 }
 
 /** Ступень, на которой лежит сам цвет категории: столько света приходит в середину шара. */
-const BASE = 0.62
-/** С белой подписью тело темнее не бывает светлее этого: контраст от 3 : 1. */
-const WHITE_L = 0.65
+const BASE = 0.6
+/** Темнее этого цвет категории — подпись белая; все цвета палитры светлее. */
+const DEEP = 0.56
+/** Контраст с запасом: у точки касания подпись может накрыть тень соседа. */
+const NAME_RATIO = 4.75
+const MARK_RATIO = 3.3
 
 const css = (c: Lch) => `rgb(${inside(c).map((v) => Math.round(255 * toGamma(Math.min(1, Math.max(0, v))))).join(' ')})`
 
@@ -626,21 +635,22 @@ function inside(c: Lch): [number, number, number] {
   return unlch([c[0], lo, c[2]])
 }
 
-/** Краски шара по цвету категории. Серое остаётся серым: у него нет оттенка. */
-export function paintOf(hex: string): Paint {
-  const [l0, C, h] = lch(rgbOf(hex))
-  const dark = l0 > 0.755
-  const L = dark ? l0 : Math.min(l0, WHITE_L)
-  // Под белой подписью свет сдержаннее: она начинается у самого блика.
-  const lit = dark ? 0.66 : 0.6
+/** Яркость по WCAG — из линейных r, g, b. */
+const lumOf = ([r, g, b]: [number, number, number]) => 0.2126 * r + 0.7152 * g + 0.0722 * b
+const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)
+
+/**
+ * Ход цвета шара со светлотой тела L — кривой без изломов: на большом шаре излом
+ * виден полосой. Тень глубока только у самого края: под подписью тело ровное.
+ */
+function course(L: number, C: number, h: number, lit: number) {
   const stops: [number, Lch][] = [
-    [0, [L * 0.53, C * 0.92, turn(h, 5.06, 0.28)]],
-    [0.32, [L * 0.81, C * 1.1, turn(h, 5.06, 0.1)]],
+    [0, [L * 0.56, C * 0.95, turn(h, 5.06, 0.28)]],
+    [0.3, [L * 0.895, C * 1.14, turn(h, 5.06, 0.09)]],
     [BASE, [L, C * 1.04, h]],
-    [0.84, [L + (1 - L) * lit * 0.55, C * 0.88, turn(h, 1.66, 0.09)]],
-    [1, [L + (1 - L) * lit, C * 0.56, turn(h, 1.66, 0.14)]],
+    [0.84, [L + (1 - L) * lit * 0.55, C * 0.86, turn(h, 1.66, 0.09)]],
+    [1, [L + (1 - L) * lit, C * 0.52, turn(h, 1.66, 0.14)]],
   ]
-  // Ход — кривой без изломов: на большом шаре излом виден полосой.
   const at = (t: number): Lch => {
     let s = 0
     while (s < stops.length - 2 && t > stops[s + 1][0]) s++
@@ -649,19 +659,63 @@ export function paintOf(hex: string): Paint {
     const k = Math.min(1, Math.max(0, (t - t0) / (t1 - t0)))
     return [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + Math.atan2(Math.sin(b[2] - a[2]), Math.cos(b[2] - a[2])) * k]
   }
-  const ramp = new Float32Array((STEPS + 1) * 3)
-  for (let i = 0; i <= STEPS; i++) {
+  return (t: number): [number, number, number] => {
     const c: Lch = [0, 0, 0]
     for (let q = -3; q <= 3; q++) {
-      const v = at(i / STEPS + q * 0.035)
+      const v = at(t + q * 0.035)
       for (let z = 0; z < 3; z++) c[z] += v[z] / 7
     }
-    const rgb = inside(c)
+    return inside(c)
+  }
+}
+
+/** Крайнее значение между `from` (не годится) и `to` (годится), при котором условие ещё верно. */
+function edge(from: number, to: number, ok: (v: number) => boolean) {
+  if (ok(from)) return from
+  for (let k = 0; k < 7; k++) {
+    const mid = (from + to) / 2
+    if (ok(mid)) to = mid
+    else from = mid
+  }
+  return to
+}
+
+const PAINTS = new Map<string, Paint>()
+/** Краски шара по цвету категории: у шара и у строки они одни. */
+export function paintOf(hex: string): Paint {
+  let p = PAINTS.get(hex)
+  if (!p) PAINTS.set(hex, (p = mix(hex)))
+  return p
+}
+
+/** Серое остаётся серым: у него нет оттенка. */
+function mix(hex: string): Paint {
+  const [l0, C, h] = lch(rgbOf(hex))
+  const dark = l0 >= DEEP
+  const { name, mark } = zones()
+  // Подпись — тёмный оттенок того же цвета; тело светлеет ровно настолько, чтобы она читалась.
+  let L = l0
+  let ink: Lch = [1, 0, 0]
+  let deep: Lch = [1, 0, 0]
+  if (dark) {
+    ink = [0.17, Math.min(0.06, C * 0.5), turn(h, 5.06, 0.2)]
+    const li = lumOf(inside(ink))
+    L = edge(l0, 0.92, (v) => ratio(lumOf(course(v, C, h, 0.66)(name[0])), li) >= NAME_RATIO)
+    const body = lumOf(course(L, C, h, 0.66)(mark[0]))
+    const tone = (v: number): Lch => [v, Math.min(0.13, C * 0.95), turn(h, 5.06, 0.2)]
+    deep = tone(edge(0.46, 0.17, (v) => ratio(body, lumOf(inside(tone(v)))) >= MARK_RATIO))
+  } else L = edge(l0, 0.15, (v) => ratio(lumOf(course(v, C, h, 0.4)(name[1])), 1) >= NAME_RATIO)
+  const go = course(L, C, h, dark ? 0.66 : 0.4)
+  const ramp = new Float32Array((STEPS + 1) * 3)
+  for (let i = 0; i <= STEPS; i++) {
+    const rgb = go(i / STEPS)
     for (let q = 0; q < 3; q++) ramp[i * 3 + q] = 255 * toGamma(Math.min(1, Math.max(0, rgb[q])))
   }
   return {
     ramp,
-    ink: dark ? css([0.27, Math.min(0.09, C * 0.8), turn(h, 5.06, 0.25)]) : '#fff',
+    ink: css(ink),
+    mark: css(deep),
+    lip: dark ? css([L + (1 - L) * 0.62, C * 0.6, h]) : 'transparent',
     shade: css([L * 0.42, C * 0.85, turn(h, 5.06, 0.3)]).slice(4, -1),
   }
 }
@@ -669,41 +723,69 @@ export function paintOf(hex: string): Paint {
 /** Сторона картинки шара, px: свет мягкий, на большом шаре её растягивают без потерь. */
 export const TEXEL = 160
 
-let light: { tone: Float32Array; gloss: Float32Array } | null = null
+/** Картинка маленького шара в строке: 28 px на экране 3×. */
+export const TEXEL_ROW = 84
 
 /**
- * Свет на шаре — один на всех, считается один раз. Матовая поверхность: ключевой
- * свет слева сверху с мягким переходом в тень, небо сверху, отсвет от пола снизу,
+ * Свет в точке шара (x, y — в долях радиуса). Матовая поверхность: ключевой свет
+ * слева сверху с мягким переходом в тень, небо сверху, отсвет от пола снизу,
  * широкий атласный блик без края и тонкий светлый ободок.
  */
-function lights() {
-  if (light) return light
-  const n = TEXEL
-  const tone = new Float32Array(n * n)
-  const gloss = new Float32Array(n * n)
-  const K = unit(-0.46, -0.7, 0.6)
-  const F = unit(0.3, 0.93, 0.2)
-  const S = unit(K[0], K[1], K[2] + 1)
+function shine(x: number, y: number): [tone: number, gloss: number] {
+  const q = x * x + y * y
+  // За краем — цвет кромки: сглаживание обрезки не ловит пустоту.
+  const s = q > 1 ? 1 / Math.sqrt(q) : 1
+  const X = x * s
+  const Y = y * s
+  const Z = Math.sqrt(Math.max(0, 1 - X * X - Y * Y))
+  const key = Math.max(0, (X * K[0] + Y * K[1] + Z * K[2] + 0.62) / 1.62)
+  const sky = 0.5 - 0.5 * Y
+  const edge = (1 - Z) ** 3
+  const floor = Math.max(0, X * F[0] + Y * F[1] + Z * F[2]) ** 2.4
+  const spec = Math.max(0, X * S[0] + Y * S[1] + Z * S[2])
+  // Тень собрана у края, где подписи нет: объём остаётся, а под именем ровно.
+  const away = Math.max(0, -(X * K[0] + Y * K[1])) * Math.max(0, (q * s * s - 0.4) / 0.6) ** 1.5
+  return [0.1 + 0.57 * key ** 1.2 + 0.14 * sky + 0.34 * floor * (0.25 + 0.75 * edge) + 0.13 * spec ** 11 - 0.3 * away, 0.1 * spec ** 30 + edge ** 2.6 * (0.16 + 0.4 * sky * sky)]
+}
+
+type Light = { tone: Float32Array; gloss: Float32Array }
+const lit = new Map<number, Light>()
+
+/** Свет на шаре n × n — один на все цвета, считается один раз. */
+function lights(n: number): Light {
+  let l = lit.get(n)
+  if (l) return l
+  l = { tone: new Float32Array(n * n), gloss: new Float32Array(n * n) }
   for (let y = 0; y < n; y++)
     for (let x = 0; x < n; x++) {
-      const nx = ((x + 0.5) / n) * 2 - 1
-      const ny = ((y + 0.5) / n) * 2 - 1
-      const q = nx * nx + ny * ny
-      // За краем — цвет кромки: сглаживание обрезки не ловит пустоту.
-      const s = q > 1 ? 1 / Math.sqrt(q) : 1
-      const X = nx * s
-      const Y = ny * s
-      const Z = Math.sqrt(Math.max(0, 1 - X * X - Y * Y))
-      const key = Math.max(0, (X * K[0] + Y * K[1] + Z * K[2] + 0.42) / 1.42)
-      const sky = 0.5 - 0.5 * Y
-      const edge = (1 - Z) ** 3
-      const floor = Math.max(0, X * F[0] + Y * F[1] + Z * F[2]) ** 2.4
-      const spec = Math.max(0, X * S[0] + Y * S[1] + Z * S[2])
-      const i = y * n + x
-      tone[i] = 0.1 + 0.57 * key ** 1.2 + 0.14 * sky + 0.34 * floor * (0.25 + 0.75 * edge) + 0.13 * spec ** 11
-      gloss[i] = 0.1 * spec ** 30 + edge ** 2.6 * (0.16 + 0.4 * sky * sky)
+      const [t, g] = shine(((x + 0.5) / n) * 2 - 1, ((y + 0.5) / n) * 2 - 1)
+      l.tone[y * n + x] = t
+      l.gloss[y * n + x] = g
     }
-  return (light = { tone, gloss })
+  lit.set(n, l)
+  return l
+}
+
+/** Где на шаре лежит подпись, в долях радиуса: полуширина, верх и низ. Раскладку держит `fit` в Orbs.tsx. */
+export const NAME_AT = { x: 0.6, top: 0.14, bottom: 0.46 }
+export const MARK_AT = { x: 0.46, top: -0.56, bottom: 0.46 }
+
+let spans: { name: [number, number]; mark: [number, number] } | null = null
+/** Самый тёмный и самый светлый тон под именем и под значком. */
+function zones() {
+  if (spans) return spans
+  const span = (z: { x: number; top: number; bottom: number }): [number, number] => {
+    let lo = 1
+    let hi = 0
+    for (let i = 0; i <= 8; i++)
+      for (let j = 0; j <= 4; j++) {
+        const t = shine(-z.x + (i / 4) * z.x, z.top + (j / 4) * (z.bottom - z.top))[0]
+        lo = Math.min(lo, t)
+        hi = Math.max(hi, t)
+      }
+    return [lo, hi]
+  }
+  return (spans = { name: span(NAME_AT), mark: span(MARK_AT) })
 }
 
 const unit = (x: number, y: number, z: number) => {
@@ -711,9 +793,13 @@ const unit = (x: number, y: number, z: number) => {
   return [x / d, y / d, z / d]
 }
 
-/** Нарисовать шар в пиксели TEXEL × TEXEL (rgba). Край круга режет вызывающий. */
-export function paint(out: Uint8ClampedArray, p: Paint) {
-  const { tone, gloss } = lights()
+const K = unit(-0.46, -0.7, 0.6)
+const F = unit(0.3, 0.93, 0.2)
+const S = unit(K[0], K[1], K[2] + 1)
+
+/** Нарисовать шар в пиксели n × n (rgba). Край круга режет вызывающий. */
+export function paint(out: Uint8ClampedArray, p: Paint, n = TEXEL) {
+  const { tone, gloss } = lights(n)
   const { ramp } = p
   let seed = 7
   for (let i = 0; i < tone.length; i++) {

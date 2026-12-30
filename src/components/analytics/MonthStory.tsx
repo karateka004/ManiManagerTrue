@@ -35,7 +35,8 @@ const useSay = says({
     back: 'Назад',
     done: 'Готово',
     total_a: 'обошёлся в',
-    total_b: 'и\u00A0уместился в\u00A0{n}',
+    total_b: 'и\u00A0уместился\u00A0в\u00A0{n}',
+    and: '{a} и\u00A0{b}',
     more: 'больше, чем {m}',
     less: 'меньше, чем {m}',
     on: 'На {v}',
@@ -62,7 +63,8 @@ const useSay = says({
     back: 'Back',
     done: 'Done',
     total_a: 'came to',
-    total_b: 'across {n}',
+    total_b: 'across\u00A0{n}',
+    and: '{a} and\u00A0{b}',
     more: 'more than {m}',
     less: 'less than {m}',
     on: '{v}',
@@ -85,8 +87,8 @@ const useSay = says({
 })
 
 const FORMS = {
-  ru: { buy: ['трату', 'траты', 'трат'], time: ['раз', 'раза', 'раз'], day: ['день', 'дня', 'дней'] },
-  en: { buy: ['expense', 'expenses', 'expenses'], time: ['time', 'times', 'times'], day: ['day', 'days', 'days'] },
+  ru: { buy: ['покупку', 'покупки', 'покупок'], bill: ['платёж', 'платежа', 'платежей'], time: ['раз', 'раза', 'раз'], day: ['день', 'дня', 'дней'] },
+  en: { buy: ['purchase', 'purchases', 'purchases'], bill: ['bill', 'bills', 'bills'], time: ['time', 'times', 'times'], day: ['day', 'days', 'days'] },
 }
 type Lang = keyof typeof FORMS
 const RULES = { ru: new Intl.PluralRules('ru'), en: new Intl.PluralRules('en') }
@@ -151,14 +153,15 @@ function direct(facts: MonthFact[] | null): Shot[] | null {
 type Shot = MonthFact | { kind: 'end' }
 const toneOf = (s: Shot) => (s.kind === 'end' ? 'left' : s.kind)
 
-export function MonthStory({ monthStart, onClose }: { monthStart: number; onClose: () => void }) {
+/** from — точка касания (clientX/clientY): история вырастет из неё. Без неё берём событие, в котором открыли. */
+export function MonthStory({ monthStart, onClose, from }: { monthStart: number; onClose: () => void; from?: Point }) {
   const [facts] = useState(() => selectMonthStory(useStore.getState(), monthStart))
   const shots = useMemo(() => direct(facts), [facts])
   useEffect(() => {
     if (!shots) onClose()
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shots])
-  return shots ? <Player shots={shots} facts={facts!} monthStart={monthStart} onClose={onClose} /> : null
+  return shots ? <Player shots={shots} facts={facts!} monthStart={monthStart} onClose={onClose} from={from} /> : null
 }
 
 /* ---------- Проигрыватель ---------- */
@@ -171,7 +174,17 @@ interface Cut {
   n: number
 }
 
-function Player({ shots, facts, monthStart, onClose, start = 0 }: { shots: Shot[]; facts: MonthFact[]; monthStart: number; onClose: () => void; start?: number }) {
+interface Point {
+  x: number
+  y: number
+}
+/** Касание, которым открыли. С клавиатуры координаты нулевые — точки нет. */
+function tapped(): Point | null {
+  const e = window.event as Partial<MouseEvent> | undefined
+  return e?.clientX || e?.clientY ? { x: e.clientX ?? 0, y: e.clientY ?? 0 } : null
+}
+
+function Player({ shots, facts, monthStart, onClose, start = 0, from }: { shots: Shot[]; facts: MonthFact[]; monthStart: number; onClose: () => void; start?: number; from?: Point }) {
   const say = useSay()
   const root = useRef<HTMLDivElement>(null)
   const stage = useRef<HTMLDivElement>(null)
@@ -201,6 +214,11 @@ function Player({ shots, facts, monthStart, onClose, start = 0 }: { shots: Shot[
     a.oncancel = onClose
   }, [onClose, still])
   useBackButton(true, close, true)
+
+  // Открыли касанием — экран вырастает из этой точки (в широком окне история — карточка, там просто появляется).
+  const wide = size.w / k > box.w + 1
+  const [grow, setGrow] = useState(() => (still || wide ? null : (from ?? tapped())))
+  const seed = useRef<HTMLElement>(null)
 
   const go = useCallback(
     (step: 1 | -1) =>
@@ -251,7 +269,14 @@ function Player({ shots, facts, monthStart, onClose, start = 0 }: { shots: Shot[
     const back = document.activeElement as HTMLElement | null
     hideToast()
     el.focus({ preventScroll: true })
-    if (!still) el.animate([{ opacity: 0, transform: 'translate3d(0, 5%, 0) scale(.96)' }, {}], { duration: 260, easing: 'cubic-bezier(.16,1,.3,1)' })
+    const dot = seed.current
+    if (grow && dot) {
+      const R = Math.hypot(Math.max(grow.x, el.clientWidth - grow.x), Math.max(grow.y, el.clientHeight - grow.y)) * 1.04
+      Object.assign(dot.style, { left: `${grow.x - R}px`, top: `${grow.y - R}px`, width: `${R * 2}px`, height: `${R * 2}px` })
+      const a = dot.animate([{ transform: 'scale(.04)' }, { transform: 'none' }], { duration: 460, easing: 'cubic-bezier(.4,0,.2,1)', fill: 'both' })
+      // Фон экрана проявляется поверх круга до 730 мс — тогда круг и страница под ним больше не нужны.
+      a.onfinish = () => setTimeout(() => setGrow(null), 340)
+    } else if (!still) el.animate([{ opacity: 0, transform: 'translate3d(0, 5%, 0) scale(.96)' }, {}], { duration: 260, easing: 'cubic-bezier(.16,1,.3,1)' })
     const fitIn = () => setSize((s) => (s.w === el.clientWidth && s.h === el.clientHeight ? s : { w: el.clientWidth, h: el.clientHeight }))
     fitIn()
     const ro = new ResizeObserver(fitIn)
@@ -439,7 +464,8 @@ function Player({ shots, facts, monthStart, onClose, start = 0 }: { shots: Shot[
       aria-label={say('label', { m: dayjs(monthStart).format('MMMM YYYY') })}
       tabIndex={-1}
       data-still={still ? '' : undefined}
-      data-card={size.w / k > box.w + 1 ? '' : undefined}
+      data-card={wide ? '' : undefined}
+      data-grow={grow ? '' : undefined}
       style={{ background: tone[0] }}
       onPointerDown={down}
       onPointerMove={move}
@@ -448,6 +474,7 @@ function Player({ shots, facts, monthStart, onClose, start = 0 }: { shots: Shot[
       onKeyDown={key}
       onContextMenu={(e) => e.preventDefault()}
     >
+      {grow && <i ref={seed} className="ms-seed" style={{ background: tone[1] }} aria-hidden />}
       <div ref={stage} className="ms-stage" style={{ width: box.w, height: box.h, marginLeft: (-box.w * k) / 2, transform: k < 1 ? `scale(${k})` : undefined }}>
         <ThingDefs />
         <div {...MASK}>
@@ -464,7 +491,7 @@ function Player({ shots, facts, monthStart, onClose, start = 0 }: { shots: Shot[
                 aria-hidden={out || undefined}
               >
                 <div
-                  className={`ms-bg ${i === cut.i && !cut.back && cut.n > 0 && !still ? 'ms-late' : ''}`}
+                  className={`ms-bg ${i === cut.i && !cut.back && (cut.n > 0 || grow) && !still ? 'ms-late' : ''}`}
                   style={{ background: `${GLOW[toneOf(shots[i])]}, linear-gradient(${t[0]}, ${t[1]} 52%, ${t[2]})` }}
                 />
                 <Scene shot={shots[i]} facts={facts} box={box} monthStart={monthStart} share={share} />
@@ -530,17 +557,20 @@ function Scene({ shot, facts, box, monthStart, share }: { shot: Shot; facts: Mon
   switch (shot.kind) {
     case 'total': {
       const sum = money(shot.spent)
-      const buys = `${shot.count}\u00A0${word(lang, 'buy', shot.count)}`
+      // Покупки — как в «Покупках» на вкладке: регулярные платежи отдельно.
+      const part = (what: 'buy' | 'bill', n: number) => `${n}\u00A0${word(lang, what, n)}`
+      const got = shot.count - shot.bills
+      const buys = !shot.bills ? part('buy', got) : !got ? part('bill', shot.bills) : say('and', { a: part('buy', got), b: part('bill', shot.bills) })
       const s = low ? 24 : 28
       return frame(
         `${cap(m)} ${say('total_a')} ${sum} ${say('total_b', { n: buys })}`,
         <div className="ms-copy is-head" style={{ ...side, gap: low ? 0 : 4 }} aria-hidden>
-          <Word text={cap(m)} size={fit(cap(m), room, low ? 78 : 104)} at={0.08} />
+          <Word text={cap(m)} size={fit(cap(m), room, low ? 78 : 104)} at={0.16} />
           <Line size={s} at={0.3}>
             {say('total_a')}
           </Line>
           <Roll text={sum} size={fitSum(sum, room, low ? 60 : 78)} at={0.3} />
-          <Line size={s} at={0.5}>
+          <Line size={fit(say('total_b', { n: got ? part('buy', got) : buys }), room, s)} at={0.5}>
             {say('total_b', { n: buys })}
           </Line>
         </div>,
@@ -604,7 +634,7 @@ function Scene({ shot, facts, box, monthStart, share }: { shot: Shot; facts: Mon
       const name = shot.tx.note?.trim() || nameOf(shot.tx.categoryId)
       const sum = money(shot.tx.amount)
       const peak = at === shot.peakDay ? say('peak_same', { v: money(shot.peakAmount) }) : say('peak', { d: formatDay(shot.peakDay).replace(' ', '\u00A0'), v: money(shot.peakAmount) })
-      const [a, b] = formatDay(shot.peakDay).split(' ')
+      const [a, b] = formatDay(at).split(' ')
       return frame(
         `${say('biggest')}: ${name}, ${sum}, ${formatDay(at)}. ${peak}`,
         <div className="ms-copy is-foot" style={{ ...side, gap: low ? 8 : 12 }} aria-hidden>
@@ -615,7 +645,7 @@ function Scene({ shot, facts, box, monthStart, share }: { shot: Shot; facts: Mon
             {peak}
           </Line>
         </div>,
-        <BiggestArt box={box} color={shot.color} icon={cat.icon} name={glue(name)} sum={sum} day={formatDay(at)} peak={lang === 'en' ? { n: b, month: a } : { n: a, month: b }} />,
+        <BiggestArt box={box} color={shot.color} icon={cat.icon} name={glue(name)} sum={sum} day={lang === 'en' ? { n: b, month: a } : { n: a, month: b }} />,
       )
     }
 
@@ -761,7 +791,7 @@ export function StoryBlock() {
       <button type="button" onClick={() => setOpen(true)}>
         Итоги ноября
       </button>
-      {open && shots && <Player shots={shots} facts={facts} monthStart={monthStart} start={+(q.get('scr') ?? 0)} onClose={() => setOpen(false)} />}
+      {open && shots && <Player shots={shots} facts={facts} monthStart={monthStart} start={+(q.get('scr') ?? 0)} from={q.get('tap') ? { x: +q.get('tap')!.split(',')[0], y: +q.get('tap')!.split(',')[1] } : undefined} onClose={() => setOpen(false)} />}
     </div>
   )
 }
@@ -786,7 +816,7 @@ function fixture(fx: string, monthStart: number): MonthFact[] | null {
   const tx = { id: 'x', type: 'expense' as const, amount: v(fx === 'long' ? 5890.45 : 5890), categoryId: 'clothes', date: new Date(day(14) + 5e7).toISOString(), note, currency: 'RUB' as const }
   const over = fx === 'over' || fx === 'budget'
   const all: MonthFact[] = [
-    { kind: 'total', spent: v(spent), count: fx === 'few' ? 5 : 62, days: 30 },
+    { kind: 'total', spent: v(spent), count: fx === 'few' ? 5 : 62, bills: fx === 'few' ? 0 : fx === 'long' ? 11 : 3, days: 30 },
     fx === 'less'
       ? { kind: 'change', diff: v(-13600), prev: v(87848), prevStart: day(-30), driver: { categoryId: 'cafe', color: '#F4A261', delta: v(-9200) } }
       : { kind: 'change', diff: v(11948), prev: v(62300), prevStart: day(-30), driver: fx === 'nodriver' ? null : { categoryId: 'clothes', color: '#B48EAD', delta: v(8720) } },

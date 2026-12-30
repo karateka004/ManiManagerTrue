@@ -389,7 +389,7 @@ export function thingOf(categoryId: string, title = '', name = ''): ThingId {
 
 /* ---------- Слои ---------- */
 
-type Motion = 'hop' | 'rise' | 'land' | 'rock' | 'lamp' | 'print' | 'flip' | 'stone' | 'sun' | 'bite' | 'float' | 'swell' | 'glow'
+type Motion = 'hop' | 'rise' | 'land' | 'rock' | 'lamp' | 'print' | 'flip' | 'stone' | 'sun' | 'bite' | 'float' | 'swell'
 
 function Sp({
   x,
@@ -454,7 +454,7 @@ interface Spot {
  * порядке. Годятся только ровные расклады: все ряды равны (сдвиг на полшага) или
  * чередуются через один — 14 = 5 + 4 + 5.
  */
-function crowd(n: number, w: number, h: number, W: number, top: number, bottom: number): Spot[] {
+function crowd(n: number, w: number, h: number, W: number, top: number, bottom: number, cap = 1.95): Spot[] {
   const room = W - 30
   let best = { s: 0, count: [n] }
   for (let rows = 1; rows <= Math.min(5, n); rows++) {
@@ -468,7 +468,7 @@ function crowd(n: number, w: number, h: number, W: number, top: number, bottom: 
     const count = [...Array(rows).keys()].map((r) => base + (wide.includes(r) ? 1 : 0))
     const cols = Math.max(...count) + (rows > 1 && !extra ? 0.5 : 0)
     if (rows > 1 && cols < rows) continue
-    const s = Math.min(room / (cols * w * 1.07), (bottom - top) / (h * (1 + 0.62 * (rows - 1))), 1.95)
+    const s = Math.min(room / (cols * w * 1.07), (bottom - top) / (h * (1 + 0.62 * (rows - 1))), cap)
     if (s > best.s + 0.02) best = { s, count }
   }
   const { s, count } = best
@@ -717,14 +717,15 @@ function draw(a: ArtProps): ReactNode {
     }
 
     case 'trend': {
-      const max = Math.max(...f.values)
+      const steps = f.values.slice(-3)
+      const max = Math.max(...steps)
       const sw = (W - 34) / 3
       const { w, h } = THINGS[thing]
       const k = Math.min(1.12, (sw - 10) / w)
       const top = (v: number) => (v / max) * 104
       return (
         <>
-          {f.values.map((v, i) => {
+          {steps.map((v, i) => {
             const y = r1(CARD_H - 4 - top(v))
             const bh = CARD_H - y + 20
             return (
@@ -760,13 +761,23 @@ function draw(a: ArtProps): ReactNode {
     case 'often': {
       const [was, now] = f.count
       if (f.byCount > f.byPrice && now > was) {
-        // Прежние визиты — бледные, прибавка — в полном цвете. Много — один предмет за несколько раз.
+        // Прежние визиты — вдалеке и бледные, прибавка — впереди, крупно. Много — один предмет за несколько раз.
         const per = Math.ceil(now / MAX_SINGLE)
-        const old = Math.round(was / per)
+        const old = Math.max(1, Math.round(was / per))
         const { w, h } = THINGS[thing]
-        return crowd(Math.max(old + 1, Math.round(now / per)), w, h, W, 108, 256).map((s, i) => (
-          <One key={i} thing={thing} spot={s} i={i < old ? 0 : i - old + 1} id={id} ghost={i < old ? 'faded' : undefined} m={i < old ? null : 'hop'} />
-        ))
+        const front = crowd(Math.max(1, Math.round(now / per) - old), w, h, W, 140, 257)
+        const line = Math.min(...front.map((s) => s.y - h * s.s))
+        const back = crowd(old, w, h, W, Math.max(98, line - 46), line + 9, front[0].s * 0.66)
+        return (
+          <>
+            {back.map((s, i) => (
+              <One key={i} thing={thing} spot={s} i={0} id={id} ghost="faded" m={null} />
+            ))}
+            {front.map((s, i) => (
+              <One key={old + i} thing={thing} spot={s} i={i} id={id} />
+            ))}
+          </>
+        )
       }
       // Чек вырос: длина ленты — чек, выделенный верх — прирост.
       const [a0, a1] = f.check
@@ -944,21 +955,16 @@ function Lamps({ a, keys }: { a: ArtProps; keys: number[] }) {
   const day = (k: number) => Math.round((k - start) / 864e5)
   const lit = new Map(keys.map((k) => [day(k), k]))
   const from = (new Date(start).getDay() + 6) % 7
-  const long = total > 62
-  const cols = long ? 31 : total <= 7 ? total : 7
+  const cols = total <= 7 ? total : 7
   const spots: { x: number; y: number; i: number }[] = []
-  const rows = long ? Math.ceil(total / 31) : Math.ceil((total + (total <= 7 ? 0 : from)) / cols)
+  const rows = Math.ceil((total + (total <= 7 ? 0 : from)) / cols)
   const cw = (W - 30) / cols
-  const ch = Math.min(long ? cw * 1.75 : cw, 152 / rows)
-  const size = Math.min(cw * (long ? 0.94 : 0.76), ch * 0.84, 34)
+  const ch = Math.min(cw, 152 / rows)
+  const size = Math.min(cw * 0.76, ch * 0.84, 34)
   const y0 = 258 - ch * rows + (total <= 7 ? -36 : 0)
   for (let i = 0; i < total; i++) {
-    const cell = i + (long || total <= 7 ? 0 : from)
-    const date = new Date(start)
-    date.setDate(date.getDate() + i)
-    const col = long ? date.getDate() - 1 : cell % cols
-    const row = long ? (date.getFullYear() - new Date(start).getFullYear()) * 12 + date.getMonth() - new Date(start).getMonth() : Math.floor(cell / cols)
-    spots.push({ x: 15 + cw * (col + 0.5), y: y0 + ch * (row + 0.5), i })
+    const cell = i + (total <= 7 ? 0 : from)
+    spots.push({ x: 15 + cw * ((cell % cols) + 0.5), y: y0 + ch * (Math.floor(cell / cols) + 0.5), i })
   }
   const off = spots.filter((s) => !lit.has(s.i))
   const on = spots.filter((s) => lit.has(s.i))
@@ -980,29 +986,11 @@ function Lamps({ a, keys }: { a: ArtProps; keys: number[] }) {
             .join(''),
         )}
       />
-      {long &&
-        // Год — сотня огоньков: загораются месяцами, один слой на ряд.
-        Array.from({ length: rows }, (_, row) => on.filter((s) => Math.floor((s.y - y0) / ch) === row)).map((list, i) => (
-          <Sp
-            key={i}
-            x={0}
-            y={0}
-            w={W}
-            h={CARD_H}
-            m="glow"
-            i={i}
-            art={at(
-              list.map((s) => `<circle cx="${r1(s.x)}" cy="${r1(s.y)}" r="${r1(r * 2)}" fill="#FFCD6E" opacity=".24"/>`).join('') +
-                list.map((s) => `<circle cx="${r1(s.x)}" cy="${r1(s.y)}" r="${r1(r * 1.08)}" fill="url(#$gb)"/>`).join(''),
-            )}
-          />
-        ))}
-      {!long &&
-        on.map((s, i) => (
-          <Sp key={s.i} x={r1(s.x - r * 2.4)} y={r1(s.y - r * 2.4)} w={r1(r * 4.8)} h={r1(r * 4.8)} m="lamp" i={i} className="find-lamp">
-            <i style={{ width: r1(r * 2.24), height: r1(r * 2.24), fontSize: Math.max(11.5, r1(r * 0.98)) }}>{size >= 17 ? new Date(lit.get(s.i)!).getDate() : ''}</i>
-          </Sp>
-        ))}
+      {on.map((s, i) => (
+        <Sp key={s.i} x={r1(s.x - r * 2.4)} y={r1(s.y - r * 2.4)} w={r1(r * 4.8)} h={r1(r * 4.8)} m="lamp" i={i} className="find-lamp">
+          <i style={{ width: r1(r * 2.24), height: r1(r * 2.24), fontSize: Math.max(11.5, r1(r * 0.98)) }}>{size >= 17 ? new Date(lit.get(s.i)!).getDate() : ''}</i>
+        </Sp>
+      ))}
     </>
   )
 }
@@ -1257,10 +1245,6 @@ const MOVES: Record<Motion, { in: Frames; wake: Frames }> = {
   swell: {
     in: [[{ transform: 'scale(1.5)', opacity: 0, easing: EASE }, { transform: 'scale(.94)', opacity: 1, offset: 0.7, easing: EASE }, { transform: 'none' }], 620, 0],
     wake: [[{ transform: 'none', easing: EASE }, { transform: 'scale(1.18)', offset: 0.35, easing: EASE }, { transform: 'scale(.95)', offset: 0.75, easing: EASE }, { transform: 'none' }], 620, 0],
-  },
-  glow: {
-    in: [[{ opacity: 0, easing: EASE }, { opacity: 1 }], 380, 55],
-    wake: [[{ opacity: 1, easing: 'ease-in-out' }, { opacity: 0.2, offset: 0.4, easing: 'ease-in-out' }, { opacity: 1 }], 520, 45],
   },
 }
 

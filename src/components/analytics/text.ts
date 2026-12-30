@@ -6,7 +6,6 @@ import { useStore } from '../../store/transactions'
  */
 const RU = {
   'mode': 'Период',
-  'story': 'Итоги {month}',
   'empty.title': 'Здесь пока пусто',
   'empty.period_title': 'За этот период записей нет',
   'empty.text': 'Запиши первую трату\u00A0— и здесь появятся график, находки и\u00A0календарь.',
@@ -17,7 +16,6 @@ type Key = keyof typeof RU
 
 const EN: Record<Key, string> = {
   'mode': 'Period',
-  'story': '{month} recap',
   'empty.title': 'Nothing here yet',
   'empty.period_title': 'No records for this period',
   'empty.text': 'Log your first expense\u00A0— the chart, findings and the calendar will show up here.',
@@ -41,12 +39,6 @@ const MONTH_IN_RU = ['январе', 'феврале', 'марте', 'апрел
 const MONTH_EN = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 export function monthIn(lang: string, monthIndex: number): string {
   return (lang === 'en' ? MONTH_EN : MONTH_IN_RU)[monthIndex]
-}
-
-/** «(итоги) декабря», «December»: родительный падеж. */
-const MONTH_OF_RU = ['января', 'февраля', 'марта', 'апреля', 'мая', 'июня', 'июля', 'августа', 'сентября', 'октября', 'ноября', 'декабря']
-export function monthOf(lang: string, monthIndex: number): string {
-  return (lang === 'en' ? MONTH_EN : MONTH_OF_RU)[monthIndex]
 }
 
 const MONTH_SHORT_RU = ['янв', 'фев', 'мар', 'апр', 'май', 'июн', 'июл', 'авг', 'сен', 'окт', 'ноя', 'дек']

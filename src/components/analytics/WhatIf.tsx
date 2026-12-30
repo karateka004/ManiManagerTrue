@@ -19,28 +19,28 @@ import './whatif.css'
 const useSay = says({
   ru: {
     title: 'А если на {n}\u00A0% меньше',
-    same: 'А если ничего не менять',
-    year: 'останется за год',
+    year: 'сэкономишь за год',
     slider: 'На сколько меньше, в процентах',
     reach: 'На «{goal}» хватит через {n}',
     sooner: 'На «{goal}» хватит на {n} раньше',
     alone: 'Эти деньги закроют «{goal}» за {n}',
-    limit: 'Сделать лимитом {v} в\u00A0месяц',
-    has: 'Лимит {v} в\u00A0месяц',
+    limit: 'Поставить лимит {v}',
+    lower: 'Лимит {was}\u00A0→\u00A0{v}',
+    has: 'Лимит {was}',
     done: 'Лимит на «{name}»',
     per: '{v} в\u00A0месяц',
     undo: 'Отменить',
   },
   en: {
-    title: 'What if {n}% less',
-    same: 'What if nothing changes',
-    year: 'left in a year',
+    title: 'What if you spent {n}% less',
+    year: 'saved in a year',
     slider: 'How much less, percent',
     reach: 'Enough for “{goal}” in {n}',
     sooner: 'Enough for “{goal}” {n} sooner',
     alone: 'This alone covers “{goal}” in {n}',
-    limit: 'Set a limit of {v} a\u00A0month',
-    has: 'Limit: {v} a\u00A0month',
+    limit: 'Set a limit of {v}',
+    lower: 'Limit {was}\u00A0→\u00A0{v}',
+    has: 'Limit {was}',
     done: 'Limit for “{name}”',
     per: '{v} a\u00A0month',
     undo: 'Undo',
@@ -48,6 +48,8 @@ const useSay = says({
 })
 
 const STEP = 5
+/** Ноль — не «а если»: меньше шага не бывает. */
+const MIN = 5
 const MAX = 50
 const START = 20
 /** Самая высокая стопка (двенадцатый месяц при 50 %), px. */
@@ -58,6 +60,8 @@ const COIN = 7
 const EDGES = Array.from({ length: Math.ceil(H / COIN) }, (_, i) => `M0 ${(i + 1) * COIN}A12 4 0 0 0 24 ${(i + 1) * COIN}`).join('')
 /** С чего начать: на чём проще сэкономить. */
 const FIRST = ['cafe', 'fun', 'clothes']
+/** Ради меньшей разницы менять действующий лимит незачем. */
+const WORTH = 0.05
 /** Дальше десяти лет «хватит на цель» — уже не ответ. */
 const FAR = 120
 
@@ -74,9 +78,9 @@ function span(lang: string, n: number, bare = false): string {
 }
 
 /**
- * «А если»: сколько останется за год, если в одной категории тратить меньше. Двенадцать
+ * «А если»: сколько сэкономишь за год, если в одной категории тратить меньше. Двенадцать
  * стопок — накопленное к каждому из следующих месяцев; палец ведёт ползунок, стопки и
- * число растут вместе с ним. Есть цель — флажок стоит на месяце, когда на неё хватит.
+ * число растут вместе с ним. Экономия приближает цель — флажок стоит на месяце, когда на неё хватит.
  */
 export const WhatIfBlock = memo(function WhatIfBlock({ data }: BlockProps) {
   const bases = selectCutBases(data)
@@ -97,29 +101,33 @@ function Cut({ bases, data }: { bases: CutBase[] } & Pick<BlockProps, 'data'>) {
   const fixed = selectRecurring(data).reduce((a, r) => (r.categoryId === base.categoryId ? a + r.amount : a), 0)
   const limitOf = (p: number) => roundish(fixed + base.typical * (1 - p / 100))
   // Лимит меняют и отсюда, и в Планировании: `data` на него не откликается.
-  const limit = useStore((s) => s.budgets[base.categoryId])
+  const limit = useStore((s) => s.budgets[base.categoryId]) ?? 0
   const canLimit = !data.demoMode && currency === data.currency
 
-  // Ближайшая незакрытая цель в этой валюте; лучше та, которую экономия и правда приближает.
+  // Ближайшая незакрытая цель в этой валюте из тех, которые экономия и правда приближает —
+  // хотя бы на месяц при начальных 20 %. Таких нет — про цели молчим.
   const pace = selectSavingPace(data)
-  const goals = data.goals
+  const goal = data.goals
     .filter((g) => (g.currency ?? data.currency) === currency)
     .map((g) => ({ title: g.title, rest: g.target - goalSavedAmount(data, g) }))
     .filter((g) => g.rest > 0)
     .sort((a, b) => a.rest - b.rest)
-  const sooner = (rest: number) => !pace || pace < 0 || Math.ceil(rest / pace) > Math.ceil(rest / (pace + base.typical * 0.2))
-  const goal = goals.find((g) => sooner(g.rest)) ?? goals[0]
-  /** Когда хватит на цель: месяц (0 — не скоро) и фраза. */
-  const reach = (p: number): { at: number; text: string } => {
-    const add = (base.typical * p) / 100
-    const per = (pace ?? 0) + add
-    if (!goal || per <= 0) return { at: 0, text: '' }
-    const n = Math.max(1, Math.ceil(goal.rest / per))
-    if (n > FAR) return { at: 0, text: '' }
-    const vars = { goal: goal.title, n: span(lang, n, true) }
+    .find((g) => reach(g, START).at > 0)
+
+  /** Когда хватит на цель: месяц (0 — рычаг ничего не меняет или ждать дольше десяти лет) и фраза. */
+  function reach(g: { title: string; rest: number } | undefined, p: number): { at: number; text: string } {
+    const none = { at: 0, text: '' }
+    const per = (pace ?? 0) + (base.typical * p) / 100
+    if (!g || per <= 0) return none
+    const n = Math.max(1, Math.ceil(g.rest / per))
+    if (n > FAR) return none
+    const vars = { goal: g.title, n: span(lang, n, true) }
     if (pace === null) return { at: n, text: t('alone', vars) }
-    const won = pace > 0 ? Math.ceil(goal.rest / pace) - n : 0
-    return { at: n, text: won > 0 && won <= FAR ? t('sooner', { goal: goal.title, n: span(lang, won, true) }) : t('reach', vars) }
+    // Сейчас накоплений нет вовсе — с экономией цель впервые достижима.
+    if (pace <= 0) return { at: n, text: t('reach', vars) }
+    const won = Math.ceil(g.rest / pace) - n
+    if (won < 1) return none
+    return { at: n, text: won > FAR ? t('reach', vars) : t('sooner', { goal: g.title, n: span(lang, won, true) }) }
   }
 
   const root = useRef<HTMLElement>(null)
@@ -157,17 +165,16 @@ function Cut({ bases, data }: { bases: CutBase[] } & Pick<BlockProps, 'data'>) {
   const paint = (p: number, jump = false) => {
     const box = root.current
     if (!box) return
-    text('pct', t(p ? 'title' : 'same', { n: p }))
-    box.querySelectorAll<HTMLElement>('.wi-ticks i').forEach((x, i) => (x.style.opacity = i * STEP <= p + STEP ? '0' : ''))
-    text('about', p ? '≈' : '')
+    text('pct', t('title', { n: p }))
+    box.querySelectorAll<HTMLElement>('.wi-ticks i').forEach((x, i) => (x.style.opacity = MIN + i * STEP <= p + STEP ? '0' : ''))
     const sum = roundish((base.typical * p * 12) / 100)
     if (jump) {
       cancelAnimationFrame(raf.current)
       write(sum)
     } else run(sum)
     const high = (k: number) => (H * k * p) / 12 / MAX
-    box.querySelectorAll<HTMLElement>('.wi-stack').forEach((s, i) => (s.style.transform = `translateY(${(p ? H - high(i + 1) : H + 8).toFixed(1)}px)`))
-    const r = reach(p)
+    box.querySelectorAll<HTMLElement>('.wi-stack').forEach((s, i) => (s.style.transform = `translateY(${(H - high(i + 1)).toFixed(1)}px)`))
+    const r = reach(goal, p)
     text('goal', r.text)
     const flag = at('flag')
     if (flag) {
@@ -175,14 +182,16 @@ function Cut({ bases, data }: { bases: CutBase[] } & Pick<BlockProps, 'data'>) {
       flag.toggleAttribute('data-on', on)
       if (on) {
         flag.style.transform = `translate(${(r.at - 1) * 100}%, ${-high(r.at).toFixed(1)}px)`
-        // Высокий столбик в первой половине года: подпись вправо от ножки, иначе заденет «останется за год».
-        flag.dataset.side = r.at > 9 ? 'end' : r.at < 3 || (r.at < 7 && high(r.at) > 40) ? 'start' : ''
+        // Высокий столбик в первой половине года: подпись вправо от ножки, иначе заденет «сэкономишь за год».
+        flag.dataset.side = r.at > 9 ? 'end' : r.at < 3 || (r.at < 8 && high(r.at) > 40) ? 'start' : ''
       }
     }
     const next = limitOf(p)
-    const same = limit === next
-    text('limit', t(same ? 'has' : 'limit', { v: money(next) }))
-    at('set')?.toggleAttribute('data-done', same)
+    // Действующий лимит не мягче или почти такой же — вместо кнопки он сам, место то же.
+    const kept = limit > 0 && next > limit * (1 - WORTH)
+    text('limit', t(kept ? 'has' : limit > 0 ? 'lower' : 'limit', { v: money(next), was: money(limit) }))
+    const set = at('set') as HTMLButtonElement | null
+    if (set) set.disabled = kept
     const s = at('slider')
     s?.setAttribute('aria-valuenow', String(p))
     s?.setAttribute('aria-valuetext', p + '%')
@@ -193,15 +202,17 @@ function Cut({ bases, data }: { bases: CutBase[] } & Pick<BlockProps, 'data'>) {
   useLayoutEffect(() => {
     live.current(pct.current, first.current)
     first.current = false
-    slide(pct.current / MAX)
+    slide(along(pct.current))
   }, [base, data, lang, limit])
 
+  /** Процент → доля хода ручки. */
+  const along = (p: number) => (p - MIN) / (MAX - MIN)
   const slide = (f: number) => {
     const m = at('move')
     if (m) m.style.transform = `translateX(${(f * 100).toFixed(2)}%)`
   }
   const set = (p: number) => {
-    const v = Math.min(MAX, Math.max(0, p))
+    const v = Math.min(MAX, Math.max(MIN, p))
     if (v === pct.current) return
     pct.current = v
     hapticSelect()
@@ -214,7 +225,7 @@ function Cut({ bases, data }: { bases: CutBase[] } & Pick<BlockProps, 'data'>) {
     const d = drag.current
     const f = Math.min(1, Math.max(0, (x - d.off - d.left) / d.way))
     slide(f)
-    set(Math.round((f * MAX) / STEP) * STEP)
+    set(MIN + Math.round((f * (MAX - MIN)) / STEP) * STEP)
   }
   const handlers = {
     onPointerDown: (e: ReactPointerEvent<HTMLElement>) => {
@@ -223,7 +234,7 @@ function Cut({ bases, data }: { bases: CutBase[] } & Pick<BlockProps, 'data'>) {
       const knob = 48
       d.left = r.left + 4 + knob / 2
       d.way = r.width - knob - 8
-      const centre = d.left + (pct.current / MAX) * d.way
+      const centre = d.left + along(pct.current) * d.way
       // Взяли за саму ручку — не дёргаем её под центр пальца.
       d.off = Math.abs(e.clientX - centre) <= knob / 2 ? e.clientX - centre : 0
       d.x = e.clientX
@@ -250,19 +261,19 @@ function Cut({ bases, data }: { bases: CutBase[] } & Pick<BlockProps, 'data'>) {
       d.held = false
       e.currentTarget.removeAttribute('data-drag')
       if (!d.on) to(e.clientX)
-      slide(pct.current / MAX)
+      slide(along(pct.current))
     },
     onPointerCancel: (e: ReactPointerEvent<HTMLElement>) => {
       drag.current.held = false
       e.currentTarget.removeAttribute('data-drag')
-      slide(pct.current / MAX)
+      slide(along(pct.current))
     },
     onKeyDown: (e: KeyboardEvent) => {
       const by = { ArrowRight: STEP, ArrowUp: STEP, ArrowLeft: -STEP, ArrowDown: -STEP, Home: -MAX, End: MAX }[e.key]
       if (!by) return
       e.preventDefault()
       set(pct.current + by)
-      slide(pct.current / MAX)
+      slide(along(pct.current))
     },
   }
 
@@ -320,8 +331,10 @@ function Cut({ bases, data }: { bases: CutBase[] } & Pick<BlockProps, 'data'>) {
 
       <div ref={scene} className="wi-scene" style={{ '--wi-h': `${H}px` } as CSSProperties}>
         <div className="wi-sum" {...MASK}>
-          <div className="wi-num tabular" style={{ fontSize: `min(${size}px, ${(size / 3.75).toFixed(1)}vw)` }}>
-            <small data-w="about" /> <span data-w="sum" /> <small>{symbol}</small>
+          <div className="wi-num money" style={{ fontSize: `min(${size}px, ${(size / 3.75).toFixed(1)}vw)` }}>
+            <span className="wi-about">≈</span>
+            <span data-w="sum" />
+            <span className="money-sym">{symbol}</span>
           </div>
           <div className="text-[17px] font-bold tracking-tight text-ink">{t('year')}</div>
         </div>
@@ -352,9 +365,9 @@ function Cut({ bases, data }: { bases: CutBase[] } & Pick<BlockProps, 'data'>) {
         </div>
       </div>
 
-      <div className="wi-slider" data-w="slider" data-swipe-ignore role="slider" tabIndex={0} aria-label={t('slider')} aria-valuemin={0} aria-valuemax={MAX} {...handlers}>
+      <div className="wi-slider" data-w="slider" data-swipe-ignore role="slider" tabIndex={0} aria-label={t('slider')} aria-valuemin={MIN} aria-valuemax={MAX} {...handlers}>
         <span className="wi-ticks" aria-hidden>
-          {Array.from({ length: MAX / STEP + 1 }, (_, i) => (
+          {Array.from({ length: (MAX - MIN) / STEP + 1 }, (_, i) => (
             <i key={i} />
           ))}
         </span>

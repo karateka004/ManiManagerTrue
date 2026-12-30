@@ -29,8 +29,25 @@ type IsRegular = ReturnType<typeof regularTest>
 
 /** Период длиннее — не строим разбивку по дням и прогноз (режим «за всё время»). */
 const MAX_DAILY_DAYS = 400
-/** Меньше — прогнозу не на чем держаться. */
-const MIN_DAYS_FOR_FORECAST = 3
+/**
+ * Меньше дней учёта — прогнозу не на чем держаться. Месяцу хватает трёх, а году
+ * нужен месяц: по первым трём дням января год «выходил» в пять раз дешевле
+ * прошлого. Между ними — та же доля длины периода.
+ */
+const minDaysForForecast = (daysTotal: number) => Math.min(28, Math.max(3, Math.round(daysTotal * 0.08)))
+/**
+ * «Дешевле обычного» — не в первые дни: первого января на еду не ушло ничего у
+ * всех. Неделе хватает трёх завершённых дней, месяцу нужно семь, году — месяц.
+ */
+const minDaysForDrop = (daysTotal: number) => Math.max(minDaysForForecast(daysTotal), Math.min(7, Math.ceil((daysTotal * 3) / 7)))
+/** Дальше этого остаток не обещаем: за больший срок придёт доход, которого прогноз не знает. */
+const LEFT_MAX_DAYS = 45
+/** Доход пришёл «в обычном объёме» — с такой доли прошлого. */
+const INCOME_IN_SHARE = 0.9
+/** «Обычно» — по стольким прошлым периодам (для одного дня — по всем переданным, это две недели). */
+const NORM_WINDOWS = 3
+/** Рост категории от периода к периоду, с которого говорим «дорожает». */
+const TREND_STEP = 1.1
 /** Ритм недели показываем, только когда каждый день недели успел встретиться. */
 const MIN_DAYS_FOR_WEEKDAY = 14
 /**
@@ -111,7 +128,11 @@ export type Insight = InsightBase &
     | ({ kind: 'spike'; amount: number; usual: number; pct: number } & CatRef)
     /** Категория заметно дешевле обычного — повод себя похвалить. */
     | ({ kind: 'drop'; amount: number; usual: number; pct: number } & CatRef)
-    /** Категория дорожает несколько завершённых периодов подряд. */
+    /**
+     * Категория дорожает несколько завершённых периодов подряд, и сейчас не дешевле.
+     * values — весь растущий ряд, старые первыми; последняя сумма — период перед
+     * открытым. Повышений — на одно меньше, чем сумм.
+     */
     | ({ kind: 'trend'; values: number[] } & CatRef)
     /** Одна покупка забрала заметную долю периода. */
     | { kind: 'one_off'; categoryId: string; name: string; note: string; color: string; amount: number; share: number }
@@ -140,9 +161,18 @@ export interface Overview {
   endKey: number
   spent: number
   income: number
-  /** Период закончился (прошлый месяц) — сравнения идут по полным периодам. */
+  /**
+   * Период закончился — сегодня позже его последнего дня (у «за всё время» —
+   * наперёд ничего не записано). Последний день ещё идёт: аренду могут записать вечером.
+   */
   complete: boolean
-  /** С чем сравниваем расходы: прошлый период к тому же дню (или целиком). */
+  /**
+   * Прожиты все дни периода — и последний, который ещё идёт. Тогда prevSpent и
+   * prev категорий — прошлый период ЦЕЛИКОМ: 30 ноября — против всего октября,
+   * а не против 1–30 октября.
+   */
+  whole: boolean
+  /** С чем сравниваем расходы: прошлый период к тому же дню (или целиком — см. whole). */
   prevSpent: number | null
   /** Прошлый период целиком — для подписи «в октябре всего…». */
   prevSpentFull: number | null
@@ -170,7 +200,10 @@ export interface Overview {
    * регулярные платежи. Меньше этого прогноз дня быть не может.
    */
   sure: number[]
-  /** Сколько ещё ждём сегодня: день не кончился. projected = spentToDate + todayRest + Σforecast. */
+  /**
+   * Сколько ещё ждём сегодня: день не кончился. projected = spentToDate + todayRest + Σforecast.
+   * В последний день периода сюда входят и незаписанные платежи: ждать их больше некогда.
+   */
   todayRest: number
   /** Гибкие траты по дням периода: daily без регулярных платежей. */
   flex: number[]
@@ -186,12 +219,15 @@ export interface Overview {
   perDay: number
   /** Обычный расход в день — медиана прошлых периодов (для одного дня — среднее двух недель); null — истории нет. */
   usualPerDay: number | null
-  /** Расходы к концу периода: прожитое плюс прогноз. */
+  /** Расходы к концу периода: прожитое плюс прогноз; прогноза нет — всё записанное (и наперёд). */
   projected: number
   /**
-   * Сколько останется от дохода: у завершённого периода — факт, у идущего — по
-   * прогнозу (второго числа «отложено 94 %» — это ещё не потраченная зарплата).
-   * null — доходов нет, прогноза нет или доход пришёл ещё не весь.
+   * Сколько останется от дохода: у завершённого периода и «за всё время» — факт,
+   * у идущего — по прогнозу (второго числа «отложено 94 %» — это ещё не
+   * потраченная зарплата). null — не посчитать честно: доходов нет, прогноза нет,
+   * доход пришёл ещё не весь или судить о нём не по чему (нет полного прошлого
+   * периода с доходом; период длиннее полутора месяцев — расходы прогноз
+   * продлевает, а будущих зарплат не знает).
    */
   leftProjected: number | null
   /** Сколько покупок и средний чек — без регулярных платежей; у прошлого периода — к тому же дню. */
@@ -316,6 +352,7 @@ function sliceWindow(
   txs: Transaction[],
   bounds: { start: number; end: number } | undefined,
   daysPassed: number,
+  whole: boolean,
   firstDay: number,
   isRegular: IsRegular,
 ): Window {
@@ -350,9 +387,9 @@ function sliceWindow(
     if (flex) addFlex(w.flex, t)
     // Без начала окна «к тому же дню» не посчитать — считаем окно целиком.
     const day = start === undefined ? -1 : daysBetween(start, d)
-    if (day < daysPassed) {
+    if (day < daysPassed - 1) w.spentBefore += t.amount
+    if (whole || day < daysPassed) {
       w.spentToDate += t.amount
-      if (day < daysPassed - 1) w.spentBefore += t.amount
       w.catsToDate.set(t.categoryId, (w.catsToDate.get(t.categoryId) ?? 0) + t.amount)
       if (flex) addFlex(w.flexToDate, t)
     }
@@ -434,7 +471,13 @@ export function buildOverview(input: OverviewInput): Overview {
   const todayKey = localDayKey(now)
   const daysPassed =
     todayKey >= endKey ? daysTotal : todayKey < startKey ? 0 : Math.min(daysTotal, daysBetween(startKey, todayKey) + 1)
-  const complete = daysPassed >= daysTotal
+  // Сегодня внутри периода — и в его последний день тоже: до полуночи ещё могут
+  // записать и ужин, и аренду. Раньше 31-е считалось уже законченным, и аренда,
+  // которой ждут, превращалась в экономию на 32 000.
+  const live = todayKey >= startKey && todayKey < endKey
+  const whole = daysPassed >= daysTotal
+  const complete = openEnded ? whole : todayKey >= endKey
+  const lastDay = live && whole && !openEnded
   // С какого дня периода идёт учёт (индекс) и сколько таких дней уже прожито.
   const trackFrom =
     input.firstDay !== undefined && Number.isFinite(input.firstDay) && input.firstDay > startKey
@@ -444,13 +487,17 @@ export function buildOverview(input: OverviewInput): Overview {
 
   /* ---------- Прошлые периоды: целиком и к тому же дню ---------- */
   const firstDay = input.firstDay !== undefined && Number.isFinite(input.firstDay) ? input.firstDay : -Infinity
-  const windows = previous.map((txs, i) => sliceWindow(txs, input.previousBounds?.[i], daysPassed, firstDay, isRegular))
+  const allWindows = previous.map((txs, i) => sliceWindow(txs, input.previousBounds?.[i], daysPassed, whole, firstDay, isRegular))
+  const windows = daysTotal > 1 ? allWindows.slice(0, NORM_WINDOWS) : allWindows
   // Окна, учтённые не целиком, в сравнения не идут вовсе (Window.partial).
   const filled = windows.filter((w) => !w.partial && (w.spent > 0 || w.income > 0))
   const prev0 = windows.length && !windows[0].partial ? windows[0] : null
 
-  const spentToDate = trackDaily ? sumRange(daily, 0, daysPassed) : spent
-  const prevSpent = prev0 ? (complete ? prev0.spent : prev0.spentToDate) : null
+  // По дням разбивки нет (история длиннее 400 дней) — всё равно без записанного
+  // наперёд: иначе билеты на январь поднимали средний день с 922 до 958.
+  let spentToDate = trackDaily ? sumRange(daily, 0, daysPassed) : spent
+  if (!trackDaily && live) for (const t of current) if (t.type !== 'income' && txDay(t) > todayKey) spentToDate -= t.amount
+  const prevSpent = prev0 ? prev0.spentToDate : null
   const prevSpentFull = prev0 ? prev0.spent : null
   const base = complete ? spent : spentToDate
   const deltaPct = prevSpent && prevSpent > 0 ? ((base - prevSpent) / prevSpent) * 100 : null
@@ -476,7 +523,7 @@ export function buildOverview(input: OverviewInput): Overview {
      Сегодня — особый день: он не кончился. Утром четвёртого числа ноль за
      сегодня опускал темп на четверть, и прогноз обещал экономию, которая к
      вечеру исчезала. Поэтому сегодняшний день меняет среднее только вверх. */
-  const todayOpen = trackDaily && !complete && daysTracked >= 2
+  const todayOpen = trackDaily && live && daysTracked >= 2
   const paceOf = (row: number[]) => {
     if (daysTracked <= 0) return 0
     const all = sumRange(row, trackFrom, daysPassed) / daysTracked
@@ -485,17 +532,20 @@ export function buildOverview(input: OverviewInput): Overview {
   const perDay = trackDaily ? paceOf(daily) : daysTracked > 0 ? spentToDate / daysTracked : 0
   /** Среднее взято без сегодня — и прошлые периоды мерить на день короче. */
   const skipToday = todayOpen && perDay > spentToDate / daysTracked
-  // Прогноз — когда учёт идёт хотя бы три дня: по одной записи новичка
-  // «к концу месяца выйдет 553 ₽» — не прогноз, а шум.
+  // Прогноз — когда учёт идёт хотя бы три дня (для года — месяц): по одной записи
+  // новичка «к концу месяца выйдет 553 ₽» — не прогноз, а шум.
   // «За всё время» — не период с концом: запись наперёд растягивала окно до
   // января, и герой обещал «к 5 января ≈ 95 000, ещё 47 дней».
-  const canForecast = !openEnded && trackDaily && daysTracked >= MIN_DAYS_FOR_FORECAST && daysPassed < daysTotal
+  const known = !openEnded && trackDaily && daysTotal > 1 && daysTracked >= minDaysForForecast(daysTotal)
+  const canForecast = known && daysPassed < daysTotal
   const expected = canForecast ? expectedPayments(input.upcoming ?? [], startKey, todayKey, daysPassed, daysTotal) : []
   // Темп — по тем же «ровным» тратам: без регулярных и разовых.
-  const pace = canForecast ? paceOf(steady) : 0
+  const pace = known && live ? paceOf(steady) : 0
   const factor = weekdayFactors(weekday)
   // Обычный сегодняшний день минус то, что сегодня уже потрачено: остальное ещё впереди.
-  const todayRest = canForecast ? Math.max(0, pace * factor[(new Date(todayKey).getDay() + 6) % 7] - habit[daysPassed - 1]) : 0
+  let todayRest = known && live ? Math.max(0, pace * factor[(new Date(todayKey).getDay() + 6) % 7] - habit[daysPassed - 1]) : 0
+  // Последний день: дней впереди нет, и незаписанный платёж ждём сегодня.
+  if (lastDay && known) for (const u of input.upcoming ?? []) if (u.day <= todayKey) todayRest += u.amount
   const forecast = canForecast
     ? buildForecast({
         pace,
@@ -508,7 +558,8 @@ export function buildOverview(input: OverviewInput): Overview {
         daysTotal,
       })
     : []
-  const projected = spentToDate + todayRest + forecast.reduce((a, b) => a + b, 0)
+  // Прогноза нет — в конце периода будет хотя бы всё, что уже записано, и наперёд тоже.
+  const projected = canForecast ? spentToDate + todayRest + forecast.reduce((a, b) => a + b, 0) : spent + todayRest
   // Что до конца периода уже не изменить: записано наперёд и ждущие платежи.
   // «В день можно до…» считается за их вычетом — иначе аренда 25-го съедала
   // бы деньги, которые подсказка уже разрешила потратить.
@@ -526,10 +577,10 @@ export function buildOverview(input: OverviewInput): Overview {
           filled
             .filter((w) => w.days > 0)
             .map((w) =>
-              complete || daysPassed <= 0
-                ? w.spent / w.days
-                : skipToday
-                  ? w.spentBefore / Math.min(daysPassed - 1, w.days)
+              skipToday
+                ? w.spentBefore / Math.min(daysPassed - 1, w.days)
+                : whole || daysPassed <= 0
+                  ? w.spent / w.days
                   : w.spentToDate / Math.min(daysPassed, w.days),
             ),
         ) || null
@@ -540,7 +591,7 @@ export function buildOverview(input: OverviewInput): Overview {
   let noSpendStreak = 0
   let noSpendOf = daysTracked
   if (trackDaily) {
-    const emptyToday = !complete && daysPassed > trackFrom && daily[daysPassed - 1] === 0
+    const emptyToday = live && daysPassed > trackFrom && daily[daysPassed - 1] === 0
     const lastDone = emptyToday ? daysPassed - 1 : daysPassed
     if (emptyToday) noSpendOf -= 1
     for (let i = trackFrom; i < lastDone; i++) if (daily[i] === 0) noSpendDays += 1
@@ -571,7 +622,7 @@ export function buildOverview(input: OverviewInput): Overview {
     addFlex(flexAll, t)
     if (txDay(t) < tomorrowKey) addFlex(flexToDate, t)
   }
-  const prevCats = prev0 ? (complete ? prev0.cats : prev0.catsToDate) : null
+  const prevCats = prev0 ? prev0.catsToDate : null
   const cats: CatDelta[] = [...curCats.entries()]
     .map(([categoryId, amount]) => {
       const was = prevCats?.get(categoryId) ?? 0
@@ -597,11 +648,17 @@ export function buildOverview(input: OverviewInput): Overview {
   // Чек — тоже по покупкам: аренда поднимала его с 600 до 2 470.
   const expenseCount = flexAll.count
   const avgCheck = expenseCount > 0 ? flexAll.sum / expenseCount : 0
-  const prevFlex = prev0 ? (complete ? prev0.flex : prev0.flexToDate) : null
+  const prevFlex = prev0 ? prev0.flexToDate : null
   const prevAvgCheck = prevFlex && prevFlex.count > 0 ? prevFlex.sum / prevFlex.count : null
 
-  const incomeDue = !complete && windows.length > 0 && windows[0].income > 0 && income < windows[0].income * 0.9
-  const leftProjected = !(income > 0) || incomeDue ? null : complete ? income - spent : forecast.length ? income - projected : null
+  // Расходы прогноз продлевает до конца периода, а доход — нет: год с зарплатой
+  // 100 000 в месяц «уходил в минус на 630 000», хотя кончался плюсом. Поэтому
+  // остаток идущего периода — только когда видно, что доход уже весь.
+  const incomeDue = windows.length > 0 && windows[0].income > 0 && income < windows[0].income * INCOME_IN_SHARE
+  const incomeKnown = lastDay
+    ? daysTotal === 1 || !incomeDue
+    : forecast.length > 0 && daysTotal <= LEFT_MAX_DAYS && prev0 !== null && prev0.income > 0 && !incomeDue
+  const leftProjected = !(income > 0) ? null : complete || openEnded ? income - spent : incomeKnown ? income - projected : null
 
   const hints = buildInsights({
     cats,
@@ -615,8 +672,9 @@ export function buildOverview(input: OverviewInput): Overview {
     daysPassed,
     daysTotal,
     complete,
-    live: todayKey >= startKey && todayKey < endKey,
+    live,
     windows,
+    trendWindows: allWindows,
     spent,
     spentToDate,
     perDay,
@@ -640,6 +698,7 @@ export function buildOverview(input: OverviewInput): Overview {
     spent,
     income,
     complete,
+    whole,
     spentToDate,
     perDay,
     usualPerDay,
@@ -842,6 +901,8 @@ interface InsightInput {
   /** Период идёт сейчас (сегодня внутри него) — последний день месяца тоже. */
   live: boolean
   windows: Window[]
+  /** Все переданные прошлые периоды: растёт ли категория подряд, видно только по длинному ряду. */
+  trendWindows: Window[]
   spent: number
   spentToDate: number
   perDay: number
@@ -876,7 +937,7 @@ function buildInsights(x: InsightInput): Insight[] {
   // какие они сейчас: аренда, которую ещё не записали, — не экономия, а
   // записанная на три дня раньше — не всплеск. Без регулярных это просто медиана.
   const usualOf = (categoryId: string, amount: number) =>
-    median(filled.map((w) => (x.complete ? w.flex : w.flexToDate).cats.get(categoryId) ?? 0)) + amount - (x.flexNow.get(categoryId) ?? 0)
+    median(filled.map((w) => w.flexToDate.cats.get(categoryId) ?? 0)) + amount - (x.flexNow.get(categoryId) ?? 0)
 
   /* 1. Куда придём к концу периода: к бюджету, если он задан. И сколько тогда
         можно в день, чтобы уложиться, — это и есть совет, а не упрёк. Бюджет
@@ -918,7 +979,7 @@ function buildInsights(x: InsightInput): Insight[] {
         пришёл в обычном объёме: иначе зарплата 25-го просто ещё впереди. */
   const w0 = x.windows[0] && !x.windows[0].partial ? x.windows[0] : null
   const prevIncome = w0?.income ?? 0
-  const incomeIn = x.complete || (prevIncome > 0 && x.income >= prevIncome * 0.9)
+  const incomeIn = x.complete || (prevIncome > 0 && x.income >= prevIncome * INCOME_IN_SHARE)
   if (x.income > 0 && x.spent > x.income && incomeIn) {
     out.push({ id: 'overspend', kind: 'overspend', score: 86, diff: x.spent - x.income })
   } else if (x.income > 0 && x.complete) {
@@ -964,8 +1025,10 @@ function buildInsights(x: InsightInput): Insight[] {
       out.push({ id: 'spike:' + cat.categoryId, kind: 'spike', score: 70 + Math.min(15, pct / 20), ...x.ref(cat.categoryId), amount, usual, pct })
     }
     let drop: { categoryId: string; usual: number; amount: number } | null = null
-    // День, который ещё идёт, ни с чем не сравниваем: утром «дешевле» всё.
-    for (const [categoryId] of x.live && x.daysTotal === 1 ? [] : filled[0].cats) {
+    // День, который ещё идёт, ни с чем не сравниваем: утром «дешевле» всё. И первые
+    // дни периода — тоже: сегодняшний не завершён, в счёт не идёт.
+    const soon = x.live && (x.daysTotal === 1 || x.daysPassed - 1 < minDaysForDrop(x.daysTotal))
+    for (const [categoryId] of soon ? [] : filled[0].cats) {
       const c = x.cats.find((v) => v.categoryId === categoryId)
       const amount = c ? now(c) : 0
       const usual = usualOf(categoryId, amount)
@@ -978,17 +1041,31 @@ function buildInsights(x: InsightInput): Insight[] {
     }
   }
 
-  /* 6. Категория дорожает три завершённых периода подряд — тренд, а не всплеск.
-        Три дня подряд — ещё не тренд. */
-  if (x.daysTotal > 1 && x.windows.length >= 3 && x.windows.every((w) => !w.partial && w.spent > 0)) {
-    const [w0, w1, w2] = x.windows
+  /* 6. Категория дорожает завершённый период за периодом — тренд, а не всплеск.
+        Ряд отдаём целиком, сколько он растёт: «третий месяц подряд» — это три
+        повышения, то есть четыре суммы. И сейчас категория не должна быть дешевле,
+        чем тогда к этому дню: иначе она уже не дорожает. Три дня подряд — не тренд. */
+  if (x.daysTotal > 1) {
+    const chain: Window[] = []
+    for (const w of x.trendWindows) {
+      if (w.partial || !(w.spent > 0)) break
+      chain.push(w)
+    }
     let best: { categoryId: string; values: number[]; growth: number } | null = null
-    for (const [categoryId, a0] of w0.cats) {
-      const a1 = w1.cats.get(categoryId) ?? 0
-      const a2 = w2.cats.get(categoryId) ?? 0
-      if (a2 <= 0 || a1 < a2 * 1.1 || a0 < a1 * 1.1 || a0 < w0.spent * 0.05) continue
-      const growth = a0 / a2
-      if (!best || growth > best.growth) best = { categoryId, values: [a2, a1, a0], growth }
+    for (const [categoryId, last] of chain.length >= 3 ? chain[0].cats : []) {
+      if (last < chain[0].spent * 0.05) continue
+      const values = [last]
+      for (let i = 1; i < chain.length; i++) {
+        const v = chain[i].cats.get(categoryId) ?? 0
+        if (v <= 0 || values[0] < v * TREND_STEP) break
+        values.unshift(v)
+      }
+      if (values.length < 3) continue
+      const c = x.cats.find((v) => v.categoryId === categoryId)
+      if ((c ? now(c) : 0) < (chain[0].catsToDate.get(categoryId) ?? 0)) continue
+      // Средний шаг, а не весь путь: длинный ряд и так растёт дальше короткого.
+      const growth = (last / values[0]) ** (1 / (values.length - 1))
+      if (!best || values.length > best.values.length || (values.length === best.values.length && growth > best.growth)) best = { categoryId, values, growth }
     }
     if (best) out.push({ id: 'trend:' + best.categoryId, kind: 'trend', score: 50, ...x.ref(best.categoryId), values: best.values })
   }

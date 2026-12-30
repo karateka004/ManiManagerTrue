@@ -13,7 +13,7 @@ import { useBackButton } from '../../lib/useBackButton'
 import { useTabActive } from '../../lib/tabActive'
 import { MASK, UNMASK } from '../../lib/clarity'
 import type { BlockProps } from './block'
-import { says } from './say'
+import { roundish, says } from './say'
 import './when.css'
 
 const useSay = says({
@@ -21,27 +21,25 @@ const useSay = says({
     title: 'Когда',
     expense: 'Траты',
     income: 'Доходы',
-    both: 'Оба',
+    both: 'Траты и доходы',
     net: 'Итог',
     what: 'Что показать',
     month: 'Месяц',
     year: 'Год',
     span: 'Месяц или год',
     average: '{day}: в среднем {sum}',
-    plus: ' + {sum}',
   },
   en: {
     title: 'When',
     expense: 'Spending',
     income: 'Income',
-    both: 'Both',
+    both: 'Spending and income',
     net: 'Net',
     what: 'What to show',
     month: 'Month',
     year: 'Year',
     span: 'Month or year',
     average: '{day}: {sum} on average',
-    plus: ' + {sum}',
   },
 })
 
@@ -107,6 +105,29 @@ const stepOf = (v: number, steps: readonly number[]) =>
 
 /** Доход дня без «Сверить баланс»: корректировка — не заработок, день она не красит. */
 const earned = (d: CalendarDay | null | undefined) => (d ? d.income - (d.adjustIncome ?? 0) : 0)
+/** Траты дня — так же. Обязательные платежи здесь есть: цвет клетки — про ту же сумму, что на ней написана. */
+const spent = (d: CalendarDay | null | undefined) => (d ? d.expense - (d.adjustExpense ?? 0) : 0)
+
+/** Траты года по дням — [месяц][число], тем же счётом, что и клетка месяца. */
+function spentByDay(s: State, year: number): number[][] {
+  const out = Array.from({ length: 12 }, () => new Array<number>(32).fill(0))
+  const cur = s.account ?? s.currency
+  const from = +new Date(year, 0, 1)
+  const to = +new Date(year + 1, 0, 1)
+  for (const t of activeTransactions(s)) {
+    if (t.type !== 'expense' || t.adjust || txCurrency(t, s) !== cur) continue
+    const x = parseDay(t.date)
+    if (!(x >= from && x < to)) continue
+    const d = new Date(x)
+    out[d.getMonth()][d.getDate()] += t.amount
+  }
+  return out
+}
+
+/** Год рисуем, когда в нём есть хотя бы два месяца с тратами. */
+const isYear = (map: YearMap) => map.days.filter((m) => m.some((v) => v !== null && v > 0)).length > 1
+/** Свои даты длиннее — это уже не месяц: сразу карта года. */
+const LONG_SPAN = 62 * 86_400_000
 
 /** Доходы и итог: по четвертям, а пока дней мало — долей самого большого. */
 function quartiles(values: number[]): [number, number, number, number] {
@@ -117,7 +138,7 @@ function quartiles(values: number[]): [number, number, number, number] {
   return [q(0.25), q(0.5), q(0.8), max]
 }
 
-/** Обязательные платежи месяца: число → цвет категории платежа. Днём трат они не делают. */
+/** Обязательные платежи месяца: число → цвет категории платежа. Шарик объясняет, почему день горячий. */
 function paidDays(s: State, monthStart: number): Map<number, string> {
   const out = new Map<number, string>()
   const recurring = selectRecurring(s)
@@ -147,11 +168,17 @@ export const WhenBlock = memo(function WhenBlock({ o, data, period, on }: BlockP
   const monthStart = monthOfPeriod(period)
   const first = new Date(monthStart)
   const map = selectYearMap(data, first.getFullYear())
+  const own = useMemo(() => isYear(map), [map])
+  // В январе своего года ещё нет: на карте — прошлый, и ступени тепла его же.
+  const past = selectYearMap(data, first.getFullYear() - 1)
+  const pastFits = useMemo(() => !own && isYear(past), [own, past])
+  const wide = pastFits ? past : map
+  const { start, end } = periodBounds(period)
   const [mode, setMode] = useState<CalMode>(readMode)
   // Выбор «Месяц / Год» живёт, пока не сменили вид периода: у года и «за всё время» сразу карта года.
-  const byDefault = period.mode === 'year' || period.mode === 'all' ? 'year' : 'month'
+  const byDefault = own && (period.mode === 'year' || period.mode === 'all' || +end - +start > LONG_SPAN) ? 'year' : 'month'
   const [chosen, setChosen] = useState<{ of: string; view: 'month' | 'year' }>({ of: period.mode, view: byDefault })
-  const hasYear = useMemo(() => map.days.filter((m) => m.some((v) => v !== null && v > 0)).length > 1, [map])
+  const hasYear = own || pastFits
   const view = !hasYear ? 'month' : chosen.of === period.mode ? chosen.view : byDefault
   const readRef = useRef<HTMLDivElement>(null)
   const days = selectCalendarMonth(data, monthStart)
@@ -170,15 +197,17 @@ export const WhenBlock = memo(function WhenBlock({ o, data, period, on }: BlockP
     <section className="an-block wh" data-an="when">
       <div className="wh-head" ref={readRef}>
         <div className="wh-title">
-          <h2 className="an-h" {...UNMASK}>
-            {say('title')}
-          </h2>
-          {view === 'month' && <ModeMenu mode={mode} onPick={setMode} />}
+          <div className="wh-name">
+            <h2 className="an-h" {...UNMASK}>
+              {say('title')}
+            </h2>
+            {view === 'month' && <ModeMenu mode={mode} onPick={setMode} />}
+          </div>
           {hasYear && (
             <div role="group" aria-label={say('span')} className="wh-views" {...UNMASK}>
               {(['month', 'year'] as const).map((v) => (
                 <button key={v} type="button" aria-pressed={view === v} onClick={() => pick(v)}>
-                  {v === 'month' ? monthName : say('year')}
+                  {v === 'month' ? monthName : own ? say('year') : past.year}
                 </button>
               ))}
             </div>
@@ -192,18 +221,20 @@ export const WhenBlock = memo(function WhenBlock({ o, data, period, on }: BlockP
         )}
       </div>
       {view === 'month' ? (
-        <MonthView o={o} data={data} period={period} monthStart={monthStart} days={days} map={map} mode={mode} onDay={on.day} />
+        <MonthView o={o} data={data} period={period} monthStart={monthStart} days={days} flex={map.days[first.getMonth()]} steps={wide.steps} mode={mode} onDay={on.day} />
       ) : (
         <YearView
           data={data}
-          map={map}
-          shown={period.mode === 'year' || period.mode === 'all' ? -1 : first.getMonth()}
+          map={wide}
+          shown={own && (period.mode === 'month' || period.mode === 'week' || period.mode === 'day') ? first.getMonth() : -1}
+          lo={own && period.mode === 'range' ? localDayKey(+start) : -Infinity}
+          hi={own && period.mode === 'range' ? localDayKey(+end) : Infinity}
           currency={o.currency}
           headRef={readRef}
           onMonth={(m) => {
             hapticTap()
             setChosen({ of: 'month', view: 'month' })
-            on.month(+new Date(map.year, m, 1))
+            on.month(+new Date(wide.year, m, 1))
           }}
         />
       )}
@@ -240,7 +271,7 @@ function ModeMenu({ mode, onPick }: { mode: CalMode; onPick: (m: CalMode) => voi
           <div
             role="menu"
             data-swipe-ignore
-            className="menu-in absolute left-0 top-full z-50 mt-1 w-44 overflow-hidden rounded-2xl bg-surface-raised p-1 shadow-raised ring-1 ring-black/5 dark:shadow-raised-dark dark:ring-white/10"
+            className="menu-in absolute left-0 top-full z-50 mt-1 w-56 overflow-hidden rounded-2xl bg-surface-raised p-1 shadow-raised ring-1 ring-black/5 dark:shadow-raised-dark dark:ring-white/10"
           >
             {MODES.map((m) => (
               <button
@@ -258,7 +289,7 @@ function ModeMenu({ mode, onPick }: { mode: CalMode; onPick: (m: CalMode) => voi
                     /* приватный режим: выбор не запомнится */
                   }
                 }}
-                className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-left text-[15px] font-semibold ${
+                className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3 py-2.5 text-left text-[15px] font-semibold ${
                   m === mode ? 'bg-brand-500/15 text-brand-700 dark:text-brand-200' : 'text-ink active:bg-surface-sunken'
                 }`}
               >
@@ -278,12 +309,15 @@ function ModeMenu({ mode, onPick }: { mode: CalMode; onPick: (m: CalMode) => voi
 interface MonthProps extends Pick<BlockProps, 'o' | 'data' | 'period'> {
   monthStart: number
   days: (CalendarDay | null)[]
-  map: YearMap
+  /** Гибкие траты месяца по числам: null — день ещё не вели. */
+  flex: (number | null)[]
+  /** Ступени тепла — от гибких трат года: аренда красит свой день, но шкалу не сдвигает. */
+  steps: readonly number[]
   mode: CalMode
   onDay: (dayKey: number) => void
 }
 
-function MonthView({ o, data, period, monthStart, days, map, mode, onDay }: MonthProps) {
+function MonthView({ o, data, period, monthStart, days, flex, steps, mode, onDay }: MonthProps) {
   const lang = useStore((s) => s.lang)
   const first = new Date(monthStart)
   const month = first.getMonth()
@@ -293,7 +327,6 @@ function MonthView({ o, data, period, monthStart, days, map, mode, onDay }: Mont
   const { start, end } = periodBounds(period)
   const lo = localDayKey(+start)
   const hi = localDayKey(+end)
-  const flex = map.days[month]
   const paid = useMemo(() => paidDays(data, monthStart), [data, monthStart])
 
   // Траты — ступенями года: спокойный месяц и выглядит спокойным, а не перекрашивается от своих же максимумов.
@@ -327,16 +360,16 @@ function MonthView({ o, data, period, monthStart, days, map, mode, onDay }: Mont
   const sum = (v: number) => cellSum(v, o.currency, lang, mode === 'both' || mode === 'net')
 
   const look = (d: number, day: CalendarDay | null, ahead: boolean): { heat: string; lines: { text: string; tone?: string }[] } => {
-    const inc = day?.income ?? 0
-    const exp = day?.expense ?? 0
-    const daily = flex[d] ?? 0
-    if (mode === 'expense') return { heat: ahead ? '' : 'e' + stepOf(daily, map.steps), lines: exp > 0 ? [{ text: sum(exp) }] : [] }
-    if (mode === 'income') return { heat: 'i' + stepOf(earned(day), scale.income), lines: inc > 0 ? [{ text: sum(inc) }] : [] }
+    // «Сверить баланс» — не трата и не доход: в клетке её нет, она видна в карточке дня.
+    const inc = earned(day)
+    const exp = spent(day)
+    if (mode === 'expense') return { heat: ahead ? '' : 'e' + stepOf(exp, steps), lines: exp > 0 ? [{ text: sum(exp) }] : [] }
+    if (mode === 'income') return { heat: 'i' + stepOf(inc, scale.income), lines: inc > 0 ? [{ text: sum(inc) }] : [] }
     if (mode === 'net') {
       if (!inc && !exp) return { heat: 'e0', lines: [] }
       const v = inc - exp
-      const step = stepOf(Math.abs(earned(day) - daily), scale.net)
-      return { heat: (v > 0 ? 'i' : 'e') + (v ? Math.max(step, 1) : 0), lines: [{ text: (v > 0 ? '+' : v < 0 ? '−' : '') + sum(v) }] }
+      const step = v ? Math.max(1, stepOf(Math.abs(v), scale.net)) : 0
+      return { heat: (step && v > 0 ? 'i' : 'e') + step, lines: [{ text: (v > 0 ? '+' : v < 0 ? '−' : '') + sum(v) }] }
     }
     const lines = []
     if (inc > 0) lines.push({ text: '+' + sum(inc), tone: 'an-t-ok' })
@@ -382,8 +415,8 @@ function MonthView({ o, data, period, monthStart, days, map, mode, onDay }: Mont
                 {/* Для диктора — текстом под маской: атрибуты Clarity пишет как есть. */}
                 <span className="sr-only" {...MASK}>
                   {formatDay(key)}
-                  {day?.expense ? ', −' + money(day.expense) : ''}
-                  {day?.income ? ', +' + money(day.income) : ''}
+                  {spent(day) > 0 ? ', −' + money(spent(day)) : ''}
+                  {earned(day) > 0 ? ', +' + money(earned(day)) : ''}
                 </span>
                 <span aria-hidden className="wh-num">
                   {d}
@@ -453,6 +486,8 @@ function WeekBars({ o, shown, picked, onPick }: { o: BlockProps['o']; shown: boo
     <div className="wh-week" ref={ref}>
       {o.weekday.map((v, i) => {
         const h = Math.max(v / max, 0.04)
+        // Среднее до рубля не бывает: «≈ 4 700», и видно, что это не сумма какого-то дня.
+        const about = roundish(v) || v
         return (
           <button
             key={i}
@@ -465,13 +500,13 @@ function WeekBars({ o, shown, picked, onPick }: { o: BlockProps['o']; shown: boo
             className={`wh-col ${i === lit ? 'is-lit' : ''}`}
           >
             <span className="sr-only" {...MASK}>
-              {say('average', { day: full[i], sum: formatMoney(Math.round(v), o.currency) })}
+              {say('average', { day: full[i], sum: '≈\u00A0' + formatMoney(about, o.currency) })}
             </span>
             <span aria-hidden className="wh-bar">
               <i style={{ transform: `translate3d(0, ${((1 - h) * 100).toFixed(1)}%, 0)` }} />
               {i === lit && (
                 <b className="tabular" style={{ transform: `translate3d(-50%, ${(-h * 56 - 4).toFixed(1)}px, 0)` }} {...MASK}>
-                  {cellSum(v, o.currency, lang, false)}
+                  ≈&nbsp;{cellSum(about, o.currency, lang, false)}
                 </b>
               )}
             </span>
@@ -501,6 +536,8 @@ function YearView({
   data,
   map,
   shown,
+  lo,
+  hi,
   currency,
   headRef,
   onMonth,
@@ -509,33 +546,38 @@ function YearView({
   map: YearMap
   /** Месяц, который открыт во всей Аналитике; −1 — не месяц. */
   shown: number
+  /** Свои даты: дни вне [lo, hi) приглушены. */
+  lo: number
+  hi: number
   currency: Currency
   headRef: RefObject<HTMLDivElement>
   onMonth: (m: number) => void
 }) {
-  const say = useSay()
-  const { paths, dots, filled } = useMemo(() => {
+  const sums = useMemo(() => spentByDay(data, map.year), [data, map.year])
+  const { paths, faint, dots, filled } = useMemo(() => {
     const paths = ['', '', '', '', '', '']
+    const faint = ['', '', '', '', '', '']
     let dots = ''
     const filled: boolean[] = []
     for (let m = 0; m < 12; m++) {
       const len = new Date(map.year, m + 1, 0).getDate()
       let any = false
       for (let d = 1; d <= len; d++) {
-        const v = map.days[m]?.[d] ?? null
         const x = (d - 0.5) * CELL_W
         const y = (m + 0.5) * CELL_H
-        if (v === null) {
+        if ((map.days[m]?.[d] ?? null) === null) {
           dots += `M${x} ${y}v0`
           continue
         }
         any = true
-        paths[stepOf(v, map.steps)] += `M${x} ${y - 4.5}v9`
+        const key = +new Date(map.year, m, d)
+        const to = key >= lo && key < hi ? paths : faint
+        to[stepOf(sums[m][d], map.steps)] += `M${x} ${y - 4.5}v9`
       }
       filled.push(any)
     }
-    return { paths, dots, filled }
-  }, [map])
+    return { paths, faint, dots, filled }
+  }, [map, sums, lo, hi])
 
   /* Палец по карте: дата и сумма — в строке заголовка, крупно и не под пальцем. */
   const markRef = useRef<HTMLSpanElement>(null)
@@ -569,24 +611,15 @@ function YearView({
       if (a >= 1 && (row[a] ?? null) !== null) d = a
       else if (b <= 31 && (row[b] ?? null) !== null) d = b
     }
-    const v = row[d] ?? null
-    if (v === null) return
+    if ((row[d] ?? null) === null) return
     const id = m + '.' + d
     if (id === last.current) return
     if (last.current) hapticSelect()
     last.current = id
     const key = +new Date(map.year, m, d)
-    const total = selectCalendarMonth(data, +new Date(map.year, m, 1))[d]?.expense ?? v
-    const rest = Math.round(total - v)
     const [name, amount] = headRef.current!.querySelectorAll<HTMLElement>('.wh-read > span')
     name.textContent = formatDay(key)
-    amount.textContent = formatMoney(Math.round(v), currency)
-    // Обязательный платёж дня — приглушённо рядом: клетку он не греет, но в этот день ушёл.
-    if (rest > 0) {
-      const extra = document.createElement('small')
-      extra.textContent = say('plus', { sum: formatMoney(rest, currency) })
-      amount.append(extra)
-    }
+    amount.textContent = formatMoney(Math.round(sums[m][d]), currency)
     const mark = markRef.current!
     mark.style.transform = `translate3d(${(((d - 0.5) * width) / 31).toFixed(1)}px, ${(((m + 0.5) * height) / 12).toFixed(1)}px, 0)`
     headRef.current!.setAttribute('data-read', '')
@@ -658,6 +691,7 @@ function YearView({
             <div ref={inner}>
               <svg viewBox={`0 0 ${W} ${H}`} aria-hidden>
                 <path d={dots} className="wh-dots" />
+                <g className="wh-faint">{faint.map((d, i) => d && <path key={i} d={d} className={'wh-p' + i} />)}</g>
                 {paths.map((d, i) => (
                   <path key={i} d={d} className={'wh-p' + i} />
                 ))}

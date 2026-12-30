@@ -7,7 +7,7 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  color: #fff;
+  color: var(--on, #fff);
   background:
     radial-gradient(circle at 34% 24%, rgb(255 255 255 / 0.45), rgb(255 255 255 / 0) 54%),
     radial-gradient(circle at 60% 108%, rgb(0 0 0 / 0.32), rgb(0 0 0 / 0) 62%),

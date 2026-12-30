@@ -382,6 +382,7 @@ const grows = (a) => a.every((v, i) => i === 0 || v >= a[i - 1] - 1e-9)
   const spent = 38000 + 27 * 900 + 9 * 350 + 12000
   eq('итоги: экраны по порядку', f.map((x) => x.kind), ['total', 'change', 'top', 'biggest', 'habit', 'free', 'left', 'budget'])
   check('итоги: всего', of('total').spent === spent && of('total').days === 31 && of('total').count === 1 + 27 + 9 + 1, of('total'))
+  check('итоги: покупок столько же, сколько в «Покупках», остальное — платежи', of('total').bills === 1 && of('total').count - of('total').bills === A.selectPurchases(set(list, { mode: 'month', anchor: '2026-10-15' })).length, of('total'))
   check('итоги: разница с сентябрём и её причина — куртка', of('change').prevStart === day(2026, 9, 1) && of('change').driver.categoryId === 'clothes' && Math.abs(of('change').prev + of('change').diff - spent) < 0.01, of('change'))
   check('итоги: крупная покупка — куртка, а не аренда; самый дорогой день — её', of('biggest').tx.note === 'Куртка' && of('biggest').peakDay === day(2026, 10, 17) && of('biggest').peakAmount === 12900, of('biggest'))
   check('итоги: дни без трат и остаток', of('free').days === 4 && of('free').of === 31 && of('left').left === 100000 - spent, [of('free'), of('left')])

@@ -144,6 +144,35 @@ export function cleanManual(x: unknown): ManualRecur | null {
   }
 }
 
+/** Предлоги и месяцы ничего не говорят о том, за что заплатили: «Аренда ноябрь» и «Кредит ноябрь» — разное. */
+const NOTE_SKIP =
+  /^(?:за|на|по|от|до|из|для|и|в|с|к|the|for|of|to|in|and|январ.*|феврал.*|март.?|апрел.*|ма[йяе]|июн.?|июл.?|август.?|сентябр.*|октябр.*|ноябр.*|декабр.*|jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)$/u
+const noteWords = (note: string): string[] =>
+  note
+    .toLowerCase()
+    .replace(/ё/g, 'е')
+    .replace(/#\S+/g, ' ')
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter((w) => /\p{L}/u.test(w) && !NOTE_SKIP.test(w))
+/** Одно слово в разных формах: «аренда» и «аренду». */
+const sameWord = (a: string, b: string): boolean => {
+  if (a === b) return true
+  let p = 0
+  while (p < a.length && a[p] === b[p]) p++
+  return p >= 4 && p >= Math.max(a.length, b.length) - 3
+}
+
+/**
+ * Могут ли две подписи быть об одном платеже: есть общее слово или одна из них
+ * пустая. «Диван» на 34 500 — не аренда 32 000, хоть категория и сумма близкие;
+ * «Аренда за ноябрь» — она.
+ */
+export function noteFits(a: string | undefined, b: string | undefined): boolean {
+  const x = a ? noteWords(a) : []
+  const y = b ? noteWords(b) : []
+  return !x.length || !y.length || x.some((v) => y.some((w) => sameWord(v, w)))
+}
+
 /** Ключ регулярного платежа: категория и сумма в копейках. */
 export const recurringKey = (categoryId: string, amount: number) => categoryId + '|' + Math.round(amount * 100)
 
@@ -331,7 +360,8 @@ function neighbour(r: Rhythm, day: number, dir: 1 | -1): number {
  * Тот же платёж по новой цене: аренду подняли с 30 000 до 32 000. Вокруг
  * очередного срока в той же категории записана сумма в пределах четверти от
  * прежней — срок сдвигается от неё, а запись не просрочка и не разовая покупка.
- * В частой категории — только с той же заметкой. Цена, которую платили, пока
+ * Подписана иначе («Диван» рядом с «Арендой») — это не новая цена, а в частой
+ * категории нужна ровно та же заметка. Цена, которую платили, пока
  * шла и старая, — это другой платёж (кино и музыка рядом), а не новая цена этого.
  */
 function reprice(r: Rhythm, l: Ledger, day: number, amount: number, dir: 1 | -1): CatTx | null {
@@ -344,7 +374,7 @@ function reprice(r: Rhythm, l: Ledger, day: number, amount: number, dir: 1 | -1)
     const late = daysBetween(due, x.at)
     if ((x.at - day) * dir <= 0 || late < -RECUR_REPRICE_EARLY_DAYS || late > RECUR_GRACE_DAYS) continue
     if (Math.abs(x.amount - amount) > amount * RECUR_REPRICE_SHARE) continue
-    if (r.busy && lowerNote(x) !== r.title) continue
+    if (r.busy ? lowerNote(x) !== r.title : !noteFits(r.title, x.raw)) continue
     if (x.cents === r.g.cents || list.some((y) => y.cents === x.cents && y.at >= from && y.at <= to)) continue
     if (!best || Math.abs(daysBetween(due, x.at)) < Math.abs(daysBetween(due, best.at))) best = x
   }
@@ -404,13 +434,14 @@ export function regularKeysEver(
   for (const m of manual) {
     if (m.currency && fallbackCurrency && m.currency !== fallbackCurrency) continue
     out.add(recurringKey(m.categoryId, m.amount))
-    for (const x of l.byCategory.get(m.categoryId) ?? []) if (nearManual(m, x.amount)) out.add(recurringKey(m.categoryId, x.amount))
+    for (const x of l.byCategory.get(m.categoryId) ?? []) if (nearManual(m, x.amount, x.raw)) out.add(recurringKey(m.categoryId, x.amount))
   }
   return out
 }
 
-/** Трата — это ручной платёж: сумма в пределах четверти. */
-const nearManual = (m: ManualRecur, amount: number) => Math.abs(amount - m.amount) <= m.amount * RECUR_REPRICE_SHARE
+/** Трата — это ручной платёж: та же сумма или в пределах четверти и не подписана как что-то другое. */
+const nearManual = (m: ManualRecur, amount: number, note: string | undefined) =>
+  Math.round(amount * 100) === Math.round(m.amount * 100) || (Math.abs(amount - m.amount) <= m.amount * RECUR_REPRICE_SHARE && noteFits(m.title, note))
 
 /**
  * Все регулярные платежи: одна и та же сумма в одной категории, три и больше
@@ -503,9 +534,9 @@ export function buildRecurring(
   const taken = new Set<string>()
   for (const m of manual) {
     if (m.currency && fallbackCurrency && m.currency !== fallbackCurrency) continue
-    const paid = (byCategory.get(m.categoryId) ?? []).filter((x) => nearManual(m, x.amount))
+    const paid = (byCategory.get(m.categoryId) ?? []).filter((x) => nearManual(m, x.amount, x.raw))
     const keys = [...new Set([recurringKey(m.categoryId, m.amount), ...paid.map((x) => recurringKey(m.categoryId, x.amount))])]
-    for (const r of out) if (r.categoryId === m.categoryId && nearManual(m, r.amount)) taken.add(r.id)
+    for (const r of out) if (r.categoryId === m.categoryId && nearManual(m, r.amount, r.title)) taken.add(r.id)
     const thisOcc = occurrence(todayKey, m.day, 0)
     const created = localDayKey(m.createdAt)
     let next: number
@@ -558,35 +589,57 @@ export interface FixedMonth {
 /**
  * Обязательные платежи месяца: какие уже оплачены, какие впереди. Так считают
  * «свободные деньги» в Simplifi и Monarch: бюджет минус то, что всё равно
- * спишется, — остальное можно тратить. Оплачен — трата этого месяца с ключом
- * платежа или той же категории в пределах четверти суммы (каждая трата идёт
- * в зачёт одному платежу). Не оплачен и срок до конца месяца — впереди.
+ * спишется, — остальное можно тратить. Не оплачен и срок до конца месяца — впереди.
+ *
+ * Оплачен — нашлась своя трата месяца, и каждая трата идёт в зачёт одному
+ * платежу. Пары подбираем для всех платежей сразу, от верных к похожим: та же
+ * сумма, прежняя цена, сумма в пределах четверти — ближайшая к сроку и не раньше
+ * чем за 10 дней до него. Подписанная иначе похожая сумма платёж не закрывает.
+ * По одному, как раньше, ипотека 17 000 пятого числа закрывала аренду 20 000
+ * двадцать пятого, и Главная разрешала тратить деньги, отложенные на аренду.
  */
 export function fixedOfMonth(
   recurring: readonly Recurring[],
-  monthTx: readonly { categoryId: string; amount: number; at?: number }[],
+  monthTx: readonly { categoryId: string; amount: number; at?: number; note?: string }[],
   monthEnd: number,
 ): FixedMonth {
+  const pairs: { r: Recurring; i: number; rank: number; far: number; diff: number }[] = []
+  for (const r of recurring) {
+    // Срок этого месяца: у уже оплаченного nextDay стоит на следующем.
+    const due = r.nextDay < monthEnd ? r.nextDay : occurrence(monthEnd - 1, domOf(r.nextDay), 0)
+    for (let i = 0; i < monthTx.length; i++) {
+      const t = monthTx[i]
+      if (t.categoryId !== r.categoryId) continue
+      const diff = Math.abs(t.amount - r.amount)
+      const exact = Math.round(t.amount * 100) === Math.round(r.amount * 100)
+      // У ручного платежа в ключах — все похожие траты, прежней ценой они не считаются.
+      const known = !r.manual && r.keys.includes(recurringKey(t.categoryId, t.amount))
+      if (!exact && !known && diff > r.amount * RECUR_REPRICE_SHARE) continue
+      const fits = noteFits(r.title, t.note)
+      if (!exact && !fits) continue
+      const late = t.at === undefined ? 0 : daysBetween(due, t.at)
+      if (!exact && !known && late < -MANUAL_EARLY_DAYS) continue
+      pairs.push({ r, i, rank: exact ? (fits ? 0 : 1) : known ? 2 : 3, far: Math.abs(late), diff })
+    }
+  }
+  pairs.sort((a, b) => a.rank - b.rank || a.far - b.far || a.diff - b.diff || a.i - b.i)
+  const paidBy = new Map<Recurring, number>()
   const used = new Set<number>()
+  for (const p of pairs) {
+    if (paidBy.has(p.r) || used.has(p.i)) continue
+    paidBy.set(p.r, p.i)
+    used.add(p.i)
+  }
+
   const items: FixedItem[] = []
   let paid = 0
   let pending = 0
   for (const r of recurring) {
-    const keys = new Set(r.keys)
-    let hit = -1
-    for (let i = 0; i < monthTx.length; i++) {
-      if (used.has(i)) continue
-      const t = monthTx[i]
-      if (t.categoryId !== r.categoryId) continue
-      if (keys.has(recurringKey(t.categoryId, t.amount)) || Math.abs(t.amount - r.amount) <= r.amount * RECUR_REPRICE_SHARE) {
-        hit = i
-        break
-      }
-    }
-    if (hit >= 0) {
-      used.add(hit)
-      paid += monthTx[hit].amount
-      items.push({ r, paid: monthTx[hit].amount, ...(monthTx[hit].at !== undefined ? { paidAt: monthTx[hit].at } : {}) })
+    const hit = paidBy.get(r)
+    if (hit !== undefined) {
+      const t = monthTx[hit]
+      paid += t.amount
+      items.push({ r, paid: t.amount, ...(t.at !== undefined ? { paidAt: t.at } : {}) })
     } else if (r.nextDay < monthEnd) {
       pending += r.amount
       items.push({ r, pending: r.amount })

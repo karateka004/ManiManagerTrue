@@ -12,13 +12,14 @@ import { hapticTap } from '../../lib/telegram'
 import { useTabActive } from '../../lib/tabActive'
 import type { BlockActions, BlockProps } from './block'
 import { says } from './say'
+import { StoryCover } from './StoryCover'
 import { monthIn, monthShort } from './text'
 import { FindArt, playArt, thingOf, tones, type ArtProps } from './findArt'
 import './finds.css'
 
 const useSay = says({
   ru: { title: 'Находки', limit: 'Лимит' },
-  en: { title: 'Did you notice?', limit: 'Set limit' },
+  en: { title: 'Did you notice?', limit: 'Set a limit' },
 })
 
 type Lang = 'ru' | 'en'
@@ -50,14 +51,16 @@ function spanWord(lang: Lang, period: Period, o: Overview): string {
     case 'day':
       return ru ? `за${NB}день` : `that${NB}day`
     case 'all':
-      return ru ? `за${NB}всё время` : `of${NB}all${NB}time`
+      return ru ? `за${NB}всё время` : `so${NB}far`
     default:
-      return ru ? `за${NB}${o.daysTotal}${NB}${daysWord(lang, o.daysTotal)}` : `in${NB}${o.daysTotal}${NB}${daysWord(lang, o.daysTotal)}`
+      return ru ? `за${NB}${o.daysTotal}${NB}${daysWord(lang, o.daysTotal)}` : `over${NB}${o.daysTotal}${NB}${daysWord(lang, o.daysTotal)}`
   }
 }
 
 const NUM_RU = ['', 'один', 'два', 'три', 'четыре', 'пять', 'шесть', 'семь', 'восемь', 'девять', 'десять']
 const NUM_EN = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten']
+const NTH_M = ['', 'первый', 'второй', 'третий', 'четвёртый', 'пятый', 'шестой']
+const NTH_F = ['', 'первую', 'вторую', 'третью', 'четвёртую', 'пятую', 'шестую']
 const cap = (s: string) => s.charAt(0).toUpperCase() + s.slice(1)
 
 /** Во сколько раз — словами, с точностью до половины: «почти три будня», «два с половиной будня». */
@@ -88,17 +91,17 @@ const CAT_RU: Record<string, { up: string; on: string; verb: string }> = {
   phone: { up: 'Связь дорожает', on: 'На\u00A0связь', verb: 'За\u00A0связь платишь' },
 }
 const CAT_EN: Record<string, { on: string; verb: string }> = {
-  food: { on: 'groceries', verb: 'You shop for food' },
+  food: { on: 'groceries', verb: 'You buy groceries' },
   cafe: { on: 'cafes', verb: 'You eat out' },
-  transport: { on: 'transport', verb: 'You ride' },
+  transport: { on: 'transport', verb: 'You travel' },
   car: { on: 'the car', verb: 'You pay for the car' },
-  home: { on: 'housing', verb: 'You pay for housing' },
+  home: { on: 'your home', verb: 'You buy for the home' },
   health: { on: 'health', verb: 'You pay for health' },
   clothes: { on: 'clothes', verb: 'You buy clothes' },
   fun: { on: 'fun', verb: 'You go out for fun' },
   gift: { on: 'gifts', verb: 'You buy gifts' },
   sport: { on: 'sport', verb: 'You pay for sport' },
-  phone: { on: 'mobile', verb: 'You pay for mobile' },
+  phone: { on: 'your phone', verb: 'You top up your phone' },
 }
 
 const PARTS: [number, string, string][] = [
@@ -125,15 +128,18 @@ function phrase(f: Find, { lang, span, o, period, money, name }: Ctx): string {
     case 'habit': {
       const { title, count, total } = f.habit
       const times = `${count}${NB}${few(count, ['раз', 'раза', 'раз'])}`
-      return ru ? `${cap(title)} ${span}:\n${times} на${NB}${money(total)}` : `${cap(title)} ${span}:\n${count}${NB}times for${NB}${money(total)}`
+      return ru ? `${cap(title)} ${span}:\n${times} на${NB}${money(total)}` : `${cap(title)} ${span}:\n${count}${NB}times, ${money(total)} in${NB}all`
     }
     case 'weekend':
-      return ru ? `Один выходной стоит как ${daysOf(lang, f.ratio)}` : `One day off costs as${NB}much as ${daysOf(lang, f.ratio)}`
+      return ru ? `Один выходной стоит как ${daysOf(lang, f.ratio)}` : `A${NB}weekend day costs as${NB}much as${NB}${daysOf(lang, f.ratio)}`
     case 'trend': {
-      const third = { month: ['третий месяц', 'three months'], week: ['третью неделю', 'three weeks'], year: ['третий год', 'three years'], day: ['третий день', 'three days'] }[period.mode as 'month'] ?? ['третий раз', 'three times']
-      if (!ru) return `${name(f.categoryId)}: up ${third[1]} in${NB}a${NB}row`
+      // Сколько раз подряд выросло — считаем по самим суммам: три ступени — это два повышения.
+      const n = f.values.reduce<number>((k, v, i) => (i > 0 && v > f.values[i - 1] ? k + 1 : 0), 0)
+      const [ru1, week, en1] = { month: ['месяц', false, 'months'], week: ['неделю', true, 'weeks'], year: ['год', false, 'years'] }[period.mode as 'month'] ?? ['раз', false, 'times']
+      if (!ru) return `${name(f.categoryId)}: up ${NUM_EN[n] ?? n}${NB}${en1} in${NB}a${NB}row`
+      const nth = `${(week ? NTH_F : NTH_M)[n] ?? n + (week ? '-ю' : '-й')}${NB}${ru1} подряд`
       const c = CAT_RU[f.categoryId]
-      return c ? `${c.up} ${third[0]} подряд` : `${name(f.categoryId)}: дороже ${third[0]} подряд`
+      return c ? `${c.up} ${nth}` : `${name(f.categoryId)}: дороже ${nth}`
     }
     case 'often': {
       const [was, now] = f.count
@@ -142,7 +148,7 @@ function phrase(f: Find, { lang, span, o, period, money, name }: Ctx): string {
       if (f.byCount > f.byPrice && now > was) {
         const times = `${now}${NB}${few(now, ['раз', 'раза', 'раз'])}`
         if (ru) return CAT_RU[f.categoryId] ? `${CAT_RU[f.categoryId].verb} чаще:\n${times} вместо${NB}${was}` : `${name(f.categoryId)}: ${now}${NB}${few(now, ['покупка', 'покупки', 'покупок'])} вместо${NB}${was}`
-        return CAT_EN[f.categoryId] ? `${CAT_EN[f.categoryId].verb} more often:\n${now}${NB}times, up${NB}from${NB}${was}` : `${name(f.categoryId)}: ${now}${NB}buys, up${NB}from${NB}${was}`
+        return CAT_EN[f.categoryId] ? `${CAT_EN[f.categoryId].verb} more often:\n${now}${NB}times, up${NB}from${NB}${was}` : `${name(f.categoryId)}: ${now}${NB}purchases, up${NB}from${NB}${was}`
       }
       if (ru) {
         const c = CAT_RU[f.categoryId]
@@ -150,15 +156,16 @@ function phrase(f: Find, { lang, span, o, period, money, name }: Ctx): string {
         return same ? `${c.verb} так${NB}же часто, но${NB}чек вырос на${NB}${more}` : now < was ? `${c.verb} реже, но${NB}чек вырос на${NB}${more}` : `${c.verb} чаще, и${NB}чек вырос на${NB}${more}`
       }
       const c = CAT_EN[f.categoryId]
-      if (!c) return `${name(f.categoryId)}: each buy is ${more} dearer`
-      return same ? `${c.verb} just as often, but the bill is${NB}up ${more}` : now < was ? `${c.verb} less, but the bill is${NB}up ${more}` : `${c.verb} more, and the bill is${NB}up ${more}`
+      if (!c) return `${name(f.categoryId)}: each purchase is${NB}up ${more}`
+      const each = `each time costs ${more}${NB}more`
+      return same ? `${c.verb} just as${NB}often, but${NB}${each}` : now < was ? `${c.verb} less often, but${NB}${each}` : `${c.verb} more often, and${NB}${each}`
     }
     case 'half':
       return ru
         ? `Половина денег на${NB}покупки ушла за${NB}${f.days === 1 ? `один${NB}день` : `${f.days}${NB}${daysWord(lang, f.days)}`}`
-        : `Half of${NB}your shopping money went in${NB}${f.days === 1 ? `a${NB}single${NB}day` : `${f.days}${NB}days`}`
+        : `Half of${NB}your shopping money went in${NB}${f.days === 1 ? `a${NB}single${NB}day` : `just ${f.days}${NB}days`}`
     case 'fixed_day':
-      return ru ? `Столько стоит день\nдо${NB}первой покупки` : `What a${NB}day costs\nbefore you${NB}shop`
+      return ru ? `Столько стоит день\nдо${NB}первой покупки` : `What a${NB}day costs\nbefore any${NB}shopping`
     case 'one_off': {
       const part = PARTS.find(([v]) => Math.abs(f.share - v) <= 1.5)
       if (ru) return `Одна покупка откусила ${part ? part[1] : `${Math.round(f.share)}${NB}%`} всех трат`
@@ -167,7 +174,7 @@ function phrase(f: Find, { lang, span, o, period, money, name }: Ctx): string {
     case 'small':
       return ru
         ? `${f.count}${NB}${few(f.count, ['покупка', 'покупки', 'покупок'])} до${NB}${money(f.limit)},\nа${NB}вышло${NB}${money(f.total)}`
-        : `${f.count}${NB}buys under ${money(f.limit)} added up to${NB}${money(f.total)}`
+        : `${f.count}${NB}purchases under${NB}${money(f.limit)}\nadd up to${NB}${money(f.total)}`
     case 'no_spend': {
       const n = f.days
       if (ru) return `${o.complete ? '' : `Уже${NB}`}${o.complete ? cap(NUM_RU[n] ?? String(n)) : (NUM_RU[n] ?? n)}${NB}${daysWord(lang, n)} ни${NB}одной${NB}траты`
@@ -178,14 +185,14 @@ function phrase(f: Find, { lang, span, o, period, money, name }: Ctx): string {
       const c = CAT_RU[f.categoryId]
       if (f.amount < f.usual * 0.01) {
         const usual = money(f.usual)
-        if (ru) return c ? `${c.on} не${NB}ушло ничего, а${NB}обычно ${usual}` : `${name(f.categoryId)}: пока ничего, а${NB}обычно ${usual}`
-        return CAT_EN[f.categoryId] ? `Nothing went on ${CAT_EN[f.categoryId].on}. Usually it’s ${usual}` : `${name(f.categoryId)}: nothing yet, usually ${usual}`
+        if (ru) return c ? `${c.on} не${NB}ушло ничего, а${NB}обычно ${usual}` : `${name(f.categoryId)}: ${o.complete ? `не${NB}было${NB}трат` : `пока${NB}ничего`}, а${NB}обычно ${usual}`
+        return CAT_EN[f.categoryId] ? `You spent nothing on${NB}${CAT_EN[f.categoryId].on}. Usually it’s${NB}${usual}` : `${name(f.categoryId)}: nothing ${o.complete ? span : 'yet'}, usually ${usual}`
       }
       if (ru) return c ? `${c.on} ушло на${NB}${less} меньше обычного` : `${name(f.categoryId)}: на${NB}${less} меньше обычного`
-      return CAT_EN[f.categoryId] ? `${less} less than usual went on ${CAT_EN[f.categoryId].on}` : `${name(f.categoryId)}: ${less} less than usual`
+      return CAT_EN[f.categoryId] ? `You spent ${less} less than usual on${NB}${CAT_EN[f.categoryId].on}` : `${name(f.categoryId)}: ${less} less than usual`
     }
     case 'no_income':
-      return ru ? `Запиши доход, и${NB}станет видно, сколько осталось` : `Add your income to${NB}see what${NB}is${NB}left`
+      return ru ? `Запиши доход, и${NB}станет видно, сколько осталось` : `Add your income to${NB}see what’s${NB}left`
   }
 }
 
@@ -254,37 +261,52 @@ function follow(f: Find, on: BlockActions, o: Overview): boolean {
   }
 }
 
+/** Ключ для React. В разметку не выносить: в нём слова из заметок. */
 const keyOf = (f: Find) =>
   f.kind === 'habit' ? 'habit:' + f.habit.key : f.kind === 'one_off' ? 'one_off:' + f.tx.id : f.kind + ('categoryId' in f ? ':' + f.categoryId : '')
 
-export const FindsBlock = memo(function FindsBlock({ o, data, period, on }: BlockProps) {
+/** Дольше — «половина трат» превращается в узор из точек и ничего не говорит. */
+const HALF_MAX_SPAN = 62
+
+interface Props extends BlockProps {
+  /** Месяц, итоги которого зовём посмотреть: первой в ленте встаёт их обложка. */
+  story?: number | null
+  onStory?: (monthStart: number) => void
+}
+
+export const FindsBlock = memo(function FindsBlock({ o, data, period, on, story = null, onStory }: Props) {
   const say = useSay()
-  const finds = selectFinds(data)
+  const found = selectFinds(data)
+  const finds = useMemo(
+    // Пустой период (1 января): говорить о нём нечего, остаётся обложка прошлого.
+    () => (o.spent === 0 && o.income === 0 ? [] : o.daysTotal > HALF_MAX_SPAN ? found.filter((f) => f.kind !== 'half') : found),
+    [found, o],
+  )
   const row = useRef<HTMLDivElement>(null)
   const active = useTabActive()
-  const only = finds.length === 1
+  const cover = story !== null
+  const only = finds.length + (cover ? 1 : 0) === 1
   const ids = finds.map(keyOf).join()
 
   // Карточка встала на место — её рисунок один раз оживает. Первая — вместе с появлением блока
   // собирается с нуля; у остальных край уже был виден рядом, они оживают с места.
-  const seen = useRef(new Set<string>())
+  const seen = useRef(new Set<Element>())
   useEffect(() => {
     const el = row.current
     if (!active || !el) return
     const io = new IntersectionObserver(
       (list) => {
         for (const e of list) {
-          const id = (e.target as HTMLElement).dataset.find!
-          if (e.intersectionRatio < 0.72 || seen.current.has(id)) continue
-          playArt(e.target, seen.current.size === 0 ? 'in' : 'wake')
-          seen.current.add(id)
+          if (e.intersectionRatio < 0.72 || seen.current.has(e.target)) continue
+          playArt(e.target, seen.current.size === 0 && !cover ? 'in' : 'wake')
+          seen.current.add(e.target)
         }
       },
       { threshold: 0.72 },
     )
-    for (const c of el.children) io.observe(c)
+    for (const c of el.querySelectorAll('[data-find]')) io.observe(c)
     return () => io.disconnect()
-  }, [active, ids])
+  }, [active, ids, cover])
 
   // Сменился период — лента с начала и рисунки заново.
   const span = o.startKey + ':' + o.endKey
@@ -296,21 +318,21 @@ export const FindsBlock = memo(function FindsBlock({ o, data, period, on }: Bloc
     row.current?.scrollTo({ left: 0 })
   }, [span])
 
-  if (finds.length === 0) return null
+  if (finds.length === 0 && !cover) return null
   return (
     <section className="an-block" data-an="finds">
-      <h2 className="an-h">{say('title')}</h2>
+      {finds.length > 0 && <h2 className="an-h">{say('title')}</h2>}
       <div ref={row} className="finds no-scrollbar" data-swipe-ignore>
-        {finds.map((f) => (
-          <Card key={keyOf(f)} f={f} o={o} data={data} period={period} on={on} only={only} />
+        {cover && <StoryCover key={story} monthStart={story} onOpen={() => onStory?.(story)} className={'find-cover' + (only ? ' is-only' : '')} />}
+        {finds.map((f, i) => (
+          <Card key={keyOf(f)} f={f} i={i} o={o} data={data} period={period} on={on} only={only} />
         ))}
       </div>
     </section>
   )
 })
 
-const Card = memo(function Card({ f, o, data, period, on, only }: BlockProps & { f: Find; only: boolean }) {
-  const say = useSay()
+const Card = memo(function Card({ f, i, o, data, period, on, only }: BlockProps & { f: Find; i: number; only: boolean }) {
   const lang: Lang = useStore((s) => s.lang) === 'en' ? 'en' : 'ru'
   const id = 'fa' + useId().replace(/\W/g, '')
   const root = useRef<HTMLElement>(null)
@@ -333,8 +355,8 @@ const Card = memo(function Card({ f, o, data, period, on, only }: BlockProps & {
       // Миллионам на ступени тесно — знак валюты уступает место.
       const tight = Math.max(...f.values.map((v) => short(v).length)) > 7
       const onStep = (v: number) => (tight ? short(v).replace(currencySymbol(o.currency), '').trim() : short(v))
-      label.steps = f.values.map((v, i) => {
-        const back = 3 - i
+      label.steps = f.values.slice(-3).map((v, i, all) => {
+        const back = all.length - i
         const when =
           period.mode === 'month' ? monthShort(lang, (start.getMonth() - back + 12) % 12) : period.mode === 'year' ? String(start.getFullYear() - back) : ''
         return { sum: onStep(v), when }
@@ -348,14 +370,14 @@ const Card = memo(function Card({ f, o, data, period, on, only }: BlockProps & {
   }, [f, o, data, period, lang])
 
   const { t } = view
-  const limit = f.kind === 'trend' || (f.kind === 'often' && !(f.byCount > f.byPrice))
   // Одна находка — карточка во всю ширину, и рисунку просторнее.
   const W = only && matchMedia('(min-width: 372px)').matches ? 320 : 250
 
   return (
     <article
       ref={root}
-      data-find={keyOf(f)}
+      // Только вид и номер: атрибуты Clarity пишет как есть, а в ключе привычки — слова из заметки.
+      data-find={`${f.kind}-${i}`}
       className={'find press-soft' + (only ? ' is-only' : '')}
       style={{ '--find-bg': backdrop(f.kind, t), '--art': W + 'px' } as CSSProperties}
       {...MASK}
@@ -375,19 +397,27 @@ const Card = memo(function Card({ f, o, data, period, on, only }: BlockProps & {
           {view.text}
         </p>
         {f.kind === 'fixed_day' && <span className="sr-only">{view.label.price}</span>}
-        {limit && (
-          <button
-            type="button"
-            className="find-limit press"
-            onClick={() => {
-              hapticTap()
-              on.plan('limits')
-            }}
-          >
-            {say('limit')}
-          </button>
-        )}
+        {(f.kind === 'trend' || (f.kind === 'often' && !(f.byCount > f.byPrice))) && <LimitButton categoryId={f.categoryId} onPress={() => on.plan('limits')} />}
       </div>
     </article>
   )
 })
+
+/** «Лимит» — пока его на эту категорию нет. Подписан на стор сам: карточку лимит не перерисовывает. */
+function LimitButton({ categoryId, onPress }: { categoryId: string; onPress: () => void }) {
+  const say = useSay()
+  const has = useStore((s) => (s.budgets[categoryId] ?? 0) > 0)
+  if (has) return null
+  return (
+    <button
+      type="button"
+      className="find-limit press"
+      onClick={() => {
+        hapticTap()
+        onPress()
+      }}
+    >
+      {say('limit')}
+    </button>
+  )
+}

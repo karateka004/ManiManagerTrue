@@ -2,6 +2,7 @@ import { memo } from 'react'
 import { useCatName } from '../../lib/i18n'
 import { hapticTap } from '../../lib/telegram'
 import { MASK } from '../../lib/clarity'
+import { selectFinds } from '../../store/analytics'
 import type { BlockProps } from './block'
 import { says } from './say'
 
@@ -28,7 +29,7 @@ const useSay = says({
  * «Спроси Кошель» — готовые вопросы по своим цифрам, лентой вбок. Нажатие
  * открывает ассистента и сразу спрашивает.
  */
-export const AskBlock = memo(function AskBlock({ o, period, on }: BlockProps) {
+export const AskBlock = memo(function AskBlock({ o, data, period, on }: BlockProps) {
   const t = useSay()
   const catName = useCatName()
   // Ассистент отвечает про текущий месяц. Вопрос о всплеске категории — только
@@ -37,7 +38,8 @@ export const AskBlock = memo(function AskBlock({ o, period, on }: BlockProps) {
   const questions: string[] = []
   const spike = current ? o.insights.find((i) => i.kind === 'spike') : undefined
   if (spike && 'categoryId' in spike) questions.push(t('why', { name: catName(spike.categoryId, spike.name) }))
-  if (o.insights.some((i) => i.kind === 'weekend')) questions.push(t('weekend'))
+  // Про выходные уже сказала находка — второй раз тем же не беспокоим.
+  if (o.insights.some((i) => i.kind === 'weekend') && !selectFinds(data).some((f) => f.kind === 'weekend')) questions.push(t('weekend'))
   questions.push(t('save'), current ? t('per_day') : t('compare'))
 
   return (
@@ -52,7 +54,7 @@ export const AskBlock = memo(function AskBlock({ o, period, on }: BlockProps) {
               hapticTap()
               on.ask(q)
             }}
-            className="an-ask press-soft w-[196px] shrink-0 rounded-[22px] px-4 py-3.5 text-left text-[15px] font-bold leading-snug text-ink"
+            className="an-ask press-soft flex w-[196px] items-start shrink-0 rounded-[22px] px-4 py-3.5 text-left text-[15px] font-bold leading-snug text-ink"
             {...MASK}
           >
             {q}

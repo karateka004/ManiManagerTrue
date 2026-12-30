@@ -75,6 +75,11 @@
   width: 100%;
   text-align: left;
 }
+.race-body {
+  display: block;
+  /* Палец: не ниже 44 px даже у вывода в одну строку. */
+  min-height: 44px;
+}
 .race-go {
   display: inline-block;
   margin: -2px 0 0 1px;

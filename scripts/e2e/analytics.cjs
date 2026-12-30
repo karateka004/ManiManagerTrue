@@ -206,9 +206,11 @@ const heroSum = (page) => page.evaluate(() => {
     await page.waitForTimeout(1300)
     ok((await title(page)) !== month0, 'стрелка «назад»: прошлый месяц', await title(page))
 
-    // Завершённый месяц: в шапке — вход в итоги, история на весь экран.
-    const entry = panel(page).locator('.an-story')
-    ok((await entry.count()) === 1, 'завершённый месяц: в шапке — «Итоги»')
+    // Завершённый месяц: первая находка — обложка итогов, история на весь экран;
+    // планов («Платежи», «А если») у прошлого нет.
+    const entry = block(page, 'story')
+    ok((await entry.count()) === 1, 'завершённый месяц: первая карточка — итоги')
+    ok((await block(page, 'payments').count()) + (await block(page, 'whatif').count()) === 0, 'завершённый месяц: без «Платежей» и «А если»')
     if (await entry.count()) {
       await entry.click()
       await page.waitForTimeout(1600)
@@ -289,13 +291,13 @@ const heroSum = (page) => page.evaluate(() => {
     }
     const spent = await cells('−')
     ok(spent.length > 0 && spent.every((t) => /^\d/.test(t)), 'календарь «Траты»: в клетках сумма дня', spent.slice(0, 4))
-    await pickMode('Оба')
+    await pickMode('Траты и доходы')
     const both = await cells('+')
-    ok(both.length > 0 && both.every((t) => /\+\d/.test(t)), 'календарь «Оба»: доход и трата двумя строками', both.slice(0, 3))
+    ok(both.length > 0 && both.every((t) => /\+\d/.test(t)), 'календарь «Траты и доходы»: доход и трата двумя строками', both.slice(0, 3))
     await pickMode('Итог')
     ok((await cells('−')).some((t) => /[+−]\d/.test(t)), 'календарь «Итог»: итог дня со знаком', (await cells('−')).slice(0, 3))
     await pickMode('Траты')
-    const year = when.getByRole('button', { name: 'Год', exact: true })
+    const year = when.getByRole('button', { name: /^(Год|\d{4})$/ })
     if (await year.count()) {
       await year.click()
       await page.waitForTimeout(900)
@@ -335,7 +337,7 @@ const heroSum = (page) => page.evaluate(() => {
       return page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('finance-mini-app:v1')).state.budgets ?? {}).length)
     }
     const b0 = await budgets()
-    await wi.getByRole('button', { name: /Сделать лимитом/ }).click()
+    await wi.getByRole('button', { name: /лимит/i }).click()
     await page.waitForTimeout(500)
     ok((await budgets()) === b0 + 1, '«а если»: лимит поставлен')
     await page.locator('[data-toast]').getByRole('button', { name: 'Отменить' }).click()

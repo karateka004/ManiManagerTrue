@@ -56,6 +56,9 @@ const ROWS = 3
 const GAP = 9
 const WIDEST = 104
 
+/** До сотни копейки важны («ещё 0,99 €»), дальше только шумят. */
+const neat = (v: number) => (Math.abs(v) < 100 ? Math.round(v * 100) / 100 : Math.round(v))
+
 type Kind = 'paid' | 'due' | 'ahead'
 interface Ball {
   r: Recurring
@@ -92,7 +95,18 @@ export const PaymentsBlock = memo(function PaymentsBlock({ data }: BlockProps) {
   if (all.length === 0) return null
   return (
     <>
-      <Shelf data={data} all={all} onOpen={() => setOpen(true)} />
+      <section
+        className="an-block pay"
+        data-an="payments"
+        onClick={() => {
+          hapticTap()
+          setOpen(true)
+        }}
+      >
+        <Head data={data} all={all} />
+        {/* Всё оплачено — ленте рассказывать нечего, хватит строки. */}
+        {selectFixedMonth(data).pending > 0 && <Shelf data={data} />}
+      </section>
       {createPortal(<PaymentsSheet open={open} onClose={() => setOpen(false)} data={data} all={all} />, document.body)}
     </>
   )
@@ -186,7 +200,24 @@ function lay(order: Ball[], width: number, sub: (b: Ball) => string, lean: numbe
   return out
 }
 
-function Shelf({ data, all, onOpen }: { data: State; all: Recurring[]; onOpen: () => void }) {
+/** Строка блока. Нажатие ловит вся секция, кнопка — для клавиатуры и диктора. */
+function Head({ data, all }: { data: State; all: Recurring[] }) {
+  const t = useSay()
+  const { pending } = selectFixedMonth(data)
+  const v = formatMoney(neat(pending > 0 ? pending : all.reduce((a, r) => a + r.amount, 0)), selectAnalyticsCurrency(data))
+  return (
+    <div className="-my-2 flex min-h-11 items-baseline justify-between gap-3 px-5">
+      <h2 className="an-h !p-0">{t('title')}</h2>
+      <button type="button" className="press -mr-1.5 flex min-h-11 min-w-0 items-center gap-0.5 text-[15px] font-bold tabular text-ink">
+        <span className="truncate" {...MASK}>{t(pending > 0 ? 'left' : 'all', { v })}</span>
+        <ChevronRight size={18} strokeWidth={2.6} aria-hidden className="shrink-0 text-ink-subtle" />
+        <span className="sr-only">{t('open')}</span>
+      </button>
+    </div>
+  )
+}
+
+function Shelf({ data }: { data: State }) {
   const t = useSay()
   const lang = useStore((s) => s.lang)
   const catName = useCatName()
@@ -208,7 +239,7 @@ function Shelf({ data, all, onOpen }: { data: State; all: Recurring[]; onOpen: (
   const now = new Date()
   const today = now.getDate()
   const days = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate()
-  const money = (v: number) => formatMoney(Math.round(v), currency)
+  const money = (v: number) => formatMoney(neat(v), currency)
   const x = (day: number) => ((day - 0.5) / days) * width
 
   const { balls, labels } = useMemo(() => {
@@ -239,7 +270,6 @@ function Shelf({ data, all, onOpen }: { data: State; all: Recurring[]; onOpen: (
 
   const height = Math.max(BIG, ...balls.map((b) => b.y + b.d / 2))
   const rows = Math.max(0, ...labels.map((l) => l.row + 1))
-  const monthly = all.reduce((a, r) => a + r.amount, 0)
   // Числа на полке: сегодня — всегда, дни платежей — где не сливаются.
   const dates: { day: number; left: number }[] = [{ day: today, left: x(today) }]
   for (const b of [...balls].sort((p, q) => (p.kind === 'paid' ? 1 : 0) - (q.kind === 'paid' ? 1 : 0)))
@@ -265,64 +295,38 @@ function Shelf({ data, all, onOpen }: { data: State; all: Recurring[]; onOpen: (
   })
 
   return (
-    <section className="an-block pay" data-an="payments">
-      <div className="flex items-baseline justify-between gap-3 px-5">
-        <h2 className="an-h !p-0">{t('title')}</h2>
-        <button
-          type="button"
-          onClick={() => {
-            hapticTap()
-            onOpen()
-          }}
-          className="press -mr-1.5 flex min-w-0 items-center gap-0.5 text-[15px] font-bold tabular text-ink"
+    <div ref={box} className="pay-box" aria-hidden style={{ height: height + 34 + rows * 36 }}>
+      <div className="pay-shelf" style={{ top: height }}>
+        <i style={{ width: `${((today - 0.5) / days) * 100}%` }} />
+      </div>
+      {balls.map((b) => (
+        <span
+          key={b.r.id}
+          className="pay-ball"
+          data-kind={b.kind}
+          style={{ width: b.d, height: b.d, left: b.x - b.d / 2, top: height - b.y - b.d / 2, '--pay-c': b.r.color } as CSSProperties}
         >
-          <span className="truncate" {...MASK}>{month.pending > 0 ? t('left', { v: money(month.pending) }) : t('all', { v: money(monthly) })}</span>
-          <ChevronRight size={18} strokeWidth={2.6} aria-hidden className="shrink-0 text-ink-subtle" />
-          <span className="sr-only">{t('open')}</span>
-        </button>
-      </div>
-      <div
-        ref={box}
-        className="pay-box"
-        aria-hidden
-        onClick={() => {
-          hapticTap()
-          onOpen()
-        }}
-        style={{ height: height + 34 + rows * 36 }}
-      >
-        <div className="pay-shelf" style={{ top: height }}>
-          <i style={{ width: `${((today - 0.5) / days) * 100}%` }} />
-        </div>
-        {balls.map((b) => (
-          <span
-            key={b.r.id}
-            className="pay-ball"
-            data-kind={b.kind}
-            style={{ width: b.d, height: b.d, left: b.x - b.d / 2, top: height - b.y - b.d / 2, '--pay-c': b.r.color } as CSSProperties}
-          >
-            {b.kind === 'paid' ? b.d >= 20 && <Check size={Math.min(22, b.d * 0.5)} strokeWidth={3.4} /> : b.d >= 24 && <CategoryIcon id={b.r.icon} size={Math.min(22, b.d * 0.46)} />}
-          </span>
-        ))}
-        {dates.map((d) => (
-          <span key={d.day} className="pay-date" data-today={d.day === today || undefined} style={{ top: height + 7, transform: `translateX(${Math.min(width - (d.day === today ? 13 : 7), Math.max(d.day === today ? 13 : 4, d.left))}px) translateX(-50%)` }}>
-            {d.day}
-          </span>
-        ))}
-        {labels.map((l) => {
-          const top = height + 32 + l.row * 36
-          return (
-            <span key={l.ball.r.id}>
-              {l.row > 0 && <i className="pay-leg" style={{ left: l.ball.x, top: height + 26, height: top - height - 27 }} />}
-              <span className="pay-label" data-kind={l.ball.kind} data-side={l.left <= 1 ? 'start' : l.left + l.width >= width - 1 ? 'end' : undefined} style={{ left: l.left, top, width: l.width }} {...MASK}>
-                <b>{l.ball.title}</b>
-                <span>{l.sub}</span>
-              </span>
+          {b.kind === 'paid' ? b.d >= 20 && <Check size={Math.min(22, b.d * 0.5)} strokeWidth={3.4} /> : b.d >= 24 && <CategoryIcon id={b.r.icon} size={Math.min(22, b.d * 0.46)} />}
+        </span>
+      ))}
+      {dates.map((d) => (
+        <span key={d.day} className="pay-date" data-today={d.day === today || undefined} style={{ top: height + 7, transform: `translateX(${Math.min(width - (d.day === today ? 13 : 7), Math.max(d.day === today ? 13 : 4, d.left))}px) translateX(-50%)` }}>
+          {d.day}
+        </span>
+      ))}
+      {labels.map((l) => {
+        const top = height + 32 + l.row * 36
+        return (
+          <span key={l.ball.r.id}>
+            {l.row > 0 && <i className="pay-leg" style={{ left: l.ball.x, top: height + 26, height: top - height - 27 }} />}
+            <span className="pay-label" data-kind={l.ball.kind} data-side={l.left <= 1 ? 'start' : l.left + l.width >= width - 1 ? 'end' : undefined} style={{ left: l.left, top, width: l.width }} {...MASK}>
+              <b>{l.ball.title}</b>
+              <span>{l.sub}</span>
             </span>
-          )
-        })}
-      </div>
-    </section>
+          </span>
+        )
+      })}
+    </div>
   )
 }
 
@@ -350,7 +354,7 @@ function PaymentsSheet({ open, onClose, data, all }: { open: boolean; onClose: (
         <div className="flex flex-wrap gap-x-8 gap-y-2 pb-3 pt-1" {...MASK}>
           {([['month', monthly], ['year', monthly * 12]] as const).map(([k, v]) => (
             <div key={k} className="text-[22px] font-extrabold leading-tight tracking-tight tabular text-ink">
-              {formatMoney(Math.round(v), currency)}
+              {formatMoney(neat(v), currency)}
               <span className="block text-[14px] font-semibold tracking-normal text-ink-muted">{t(k)}</span>
             </div>
           ))}

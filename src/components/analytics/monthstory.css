@@ -35,6 +35,11 @@
 .ms-wipe { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .ms-wipe i { position: absolute; border-radius: 50%; will-change: transform; }
 
+/* Открыли касанием: история вырастает из-под пальца, под ней — ещё страница. */
+.ms-seed { position: absolute; border-radius: 50%; pointer-events: none; will-change: transform; }
+.ms[data-grow] { background: none !important; }
+.ms[data-grow] :is(.ms-top, .ms-x) { animation: ms-fade 260ms 280ms ease-out backwards; }
+
 /* ---------- Появление ---------- */
 @keyframes ms-fade { from { opacity: 0; } }
 @keyframes ms-line { from { opacity: 0; transform: translate3d(0, 26px, 0); } }
@@ -136,7 +141,7 @@
 .ms-paper { filter: drop-shadow(0 12px 14px rgb(0 24 18 / 0.34)); animation: ms-print 960ms cubic-bezier(0.3, 0, 0.3, 1) 300ms backwards; }
 .ms-paper-in { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 8px; color: #2b2118; background: linear-gradient(#d9c9ae, #fbf3e4 22px); }
 .ms-paper-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; width: 100%; overflow-wrap: anywhere; font-weight: 800; line-height: 1.12; letter-spacing: -0.03em; }
-.ms-paper-row { display: flex; flex-direction: column; gap: 4px; width: 100%; border-bottom: 2px dashed rgb(43 33 24 / 0.32); padding-bottom: 14px; font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+.ms-paper-row { display: flex; flex-direction: column; gap: 4px; width: 100%; border-bottom: 2px dashed rgb(43 33 24 / 0.32); padding-bottom: 16px; }
 .ms-paper-sum { font-weight: 800; line-height: 1; letter-spacing: -0.045em; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .ms-teeth { display: block; margin-top: -0.5px; }
 .ms-sticker { position: absolute; right: -6px; bottom: 4px; display: flex; width: 92px; height: 92px; flex-direction: column; align-items: center; justify-content: center; border-radius: 50%; color: #fff; background: radial-gradient(circle at 20% 4%, #ff9d5a, #c44d0c 24%, #a83d06); box-shadow: 0 8px 18px rgb(0 30 20 / 0.34); transform: rotate(9deg); line-height: 1; }

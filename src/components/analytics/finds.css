@@ -26,6 +26,9 @@
 .find.is-only {
   --w: 100%;
 }
+/* Обложка истории месяца (storycover.css) — первой в ленте. */
+.find-cover { scroll-snap-align: start; }
+.find-cover.is-only { width: 100%; }
 .find-hit {
   position: absolute;
   inset: 0;

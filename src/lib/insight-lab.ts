@@ -7,12 +7,18 @@ import type { PeriodMode, Transaction } from '../store/transactions'
 import type { Overview } from './overview'
 import { daysBetween, parseDay } from './day'
 import type { Recurring } from './recurring'
+import { noteFits, recurringKey } from '../../shared/recurring'
 
 /** Локальные полуночи, конец не входит. */
 export interface Span {
   start: number
   end: number
 }
+
+/** Порог «почти столько же», доля: один на весь экран — иначе герой говорит «столько же», а строка ниже — «+3 %». */
+export const SAME = 0.02
+/** «Почти столько же»: разница меньше SAME от большей из сумм. */
+export const same = (now: number, was: number): boolean => now === was || Math.abs(now - was) < Math.max(Math.abs(now), Math.abs(was)) * SAME
 
 /* ---------- Гонка ---------- */
 
@@ -54,6 +60,19 @@ export interface BridgeStep {
   early?: boolean
   /** Сколько из delta — сдвиг платежа по дням (со знаком): − ещё ждём, + записан раньше. */
   shift?: number
+  /**
+   * Категории не было никогда раньше — ни в этом прошлом периоде после того же
+   * дня, ни в любом до него. Только про неё можно сказать «новое».
+   */
+  fresh?: boolean
+}
+/** Платёж, вынесенный из сравнения. */
+export interface Held {
+  categoryId: string
+  /** waiting — тогда к этому дню прошёл, а сейчас ждёт записи; early — сейчас записан, а тогда прошёл позже. */
+  kind: 'waiting' | 'early'
+  /** Сколько вынесено, без знака. */
+  amount: number
 }
 export interface Bridge {
   /** Расход прошлого периода к этому дню и нынешний. from + Σdelta === to (до копейки). */
@@ -62,8 +81,9 @@ export interface Bridge {
   /** По убыванию |delta|, все категории — и исчезнувшие. */
   steps: BridgeStep[]
   /**
-   * Кто объясняет разницу: одна или две категории того же знака, что разница,
-   * дающие ≥ 60 % её. Пусто — «понемногу везде».
+   * Кто объясняет разницу по существу (to − from − shifted): одна или две категории
+   * того же знака, дающие ≥ 60 % её. Сдвиг платежа причиной не бывает — он в held.
+   * Пусто — «понемногу везде» или почти столько же (same).
    */
   drivers: string[]
   /**
@@ -71,6 +91,12 @@ export interface Bridge {
    * разница по существу: аренда 3-го вместо 28-го — не рост, а незаписанная — не экономия.
    */
   shifted?: number
+  /**
+   * Что именно вынесено за скобки, крупное первым; пусто — ничего. Σ early − Σ waiting
+   * === shifted. Есть и там, где у шага нет ни waiting, ни early: аренда ещё ждёт, но в
+   * «Жильё» купили диван, и сама категория выросла.
+   */
+  held: Held[]
 }
 
 /* ---------- Находки ---------- */
@@ -92,11 +118,14 @@ export type Find =
   | { kind: 'habit'; habit: Habit }
   /** Выходной против будня. */
   | { kind: 'weekend'; ratio: number; weekend: number; weekday: number }
-  /** Категория дорожает три завершённых периода подряд. */
-  | { kind: 'trend'; categoryId: string; color: string; values: [number, number, number] }
+  /**
+   * Категория дорожает подряд и сейчас не дешевле. values — весь растущий ряд (от трёх
+   * сумм), старые первыми; последняя — период перед открытым. Повышений — values.length − 1.
+   */
+  | { kind: 'trend'; categoryId: string; color: string; values: number[] }
   /** Покупки чаще или чек вырос: byCount + byPrice === разница. */
   | { kind: 'often'; categoryId: string; color: string; count: [was: number, now: number]; check: [was: number, now: number]; byCount: number; byPrice: number }
-  /** Половина гибких трат — за n дней. */
+  /** Половина гибких трат — за n дней. Только у периода до двух месяцев: 75 дней из года глазом не увидеть. */
   | { kind: 'half'; days: number; of: number; keys: number[] }
   /** Сколько стоит день ещё до первой покупки: регулярные × 12 / 365. */
   | { kind: 'fixed_day'; perDay: number; perMonth: number }
@@ -140,6 +169,8 @@ export interface MonthSum {
   partial: boolean
   /** Идёт сейчас. */
   current: boolean
+  /** Сколько из expense записано наперёд — позже сегодняшнего дня. */
+  logged?: number
 }
 
 /* ---------- А если ---------- */
@@ -156,8 +187,8 @@ export interface CutBase {
 /* ---------- Итоги месяца ---------- */
 
 export type MonthFact =
-  /** count — сколько трат, days — дней учёта в этом месяце. */
-  | { kind: 'total'; spent: number; count: number; days: number }
+  /** count — сколько трат всего, bills — из них регулярных платежей (остальные — покупки, как в «Покупках»), days — дней учёта в этом месяце. */
+  | { kind: 'total'; spent: number; count: number; bills: number; days: number }
   | { kind: 'change'; diff: number; prev: number; prevStart: number; driver: { categoryId: string; color: string; delta: number } | null }
   /** share — проценты расходов месяца, 0…100. */
   | { kind: 'top'; list: { categoryId: string; color: string; icon: string; amount: number; share: number }[] }
@@ -192,8 +223,10 @@ export interface Slice {
   bounds: Span[]
   /** Регулярный ли это платёж — по ценам за всю историю (regularKeysEver). */
   isRegular: IsRegular
-  /** Регулярные платежи, которые идут сейчас. */
+  /** Регулярные платежи, которые идут сейчас; у уже оплаченных nextDay — следующий. */
   recurring: readonly Recurring[]
+  /** День первой траты категории за всю историю. */
+  since: ReadonlyMap<string, number>
   cats: ReadonlyMap<string, CatLook>
 }
 
@@ -353,77 +386,98 @@ export function buildBridge(x: Slice): Bridge | null {
   const today = shiftDay(o.startKey, o.daysPassed)
   const was = new Map<string, number>()
   const now = new Map<string, number>()
-  const add = (m: Map<string, number>, t: Transaction) => void m.set(t.categoryId, (m.get(t.categoryId) ?? 0) + cents(t.amount))
-  // Платежи тогда: успели пройти к этому дню или прошли позже.
-  const early = new Map<string, number>()
+  const add = (m: Map<string, number>, id: string, amount: number) => void m.set(id, (m.get(id) ?? 0) + cents(amount))
+  // Траты прошлого периода: успели пройти к этому дню или прошли позже.
+  const before: Transaction[] = []
   const later: Transaction[] = []
   for (const t of x.previous[0]) {
     if (t.type !== 'expense') continue
-    const inTime = o.complete || daysBetween(start, parseDay(t.date)) < o.daysPassed
-    if (inTime) add(was, t)
-    if (!inTime) later.push(t)
-    else if (x.isRegular(t)) add(early, t)
+    const inTime = o.whole || daysBetween(start, parseDay(t.date)) < o.daysPassed
+    if (inTime) add(was, t.categoryId, t.amount)
+    ;(inTime ? before : later).push(t)
   }
-  // Сейчас уже записан, а тогда прошёл позже — это календарь, а не траты. Пару
-  // ищем среди тогдашних поздних. Та же сумма — тот же платёж, и когда история
-  // его ещё не узнала (второй месяц учёта), лишь бы крупный. Другая, в пределах
-  // четверти, — если оба регулярные или названы одинаково: диван по цене аренды — не аренда.
-  const ahead = new Map<string, number>()
+  const payments: Transaction[] = []
   const large = (o.prevSpentFull ?? 0) * LARGE_SHARE
   for (const t of x.current) {
     if (t.type !== 'expense' || (!o.complete && parseDay(t.date) >= today)) continue
-    add(now, t)
-    const regular = x.isRegular(t)
-    if (!regular && t.amount < large) continue
-    const named = t.note ? noteKey(t.note).key : ''
-    const i = later.findIndex(
-      (l) =>
-        l.categoryId === t.categoryId &&
-        (cents(l.amount) === cents(t.amount) ||
-          (x.isRegular(l) && Math.abs(l.amount - t.amount) <= t.amount * SAME_PAYMENT_SHARE && (regular || (named !== '' && named === noteKey(l.note ?? '').key)))),
-    )
-    if (i < 0) continue
-    later.splice(i, 1)
-    add(ahead, t)
+    add(now, t.categoryId, t.amount)
+    if (x.isRegular(t) || t.amount >= large) payments.push(t)
   }
-  const pending = pendingOf(x)
+
+  // Каждому нынешнему платежу — его пара из прошлого периода. Нашлась среди
+  // тогдашних поздних — сейчас записан раньше: это календарь, а не траты. Сперва
+  // ищем среди прошедших вовремя: музыка 349 пятого числа — та же, что пятого
+  // тогда, а не кино 399 двадцатого, хоть суммы и близкие. Та же сумма — тот же
+  // платёж, и когда история его ещё не узнала (второй месяц учёта). Другая, в
+  // пределах четверти, — если оба регулярные и не подписаны по-разному или
+  // подписаны одинаково: диван по цене аренды — не аренда.
+  const take = (list: Transaction[], fits: (l: Transaction) => boolean): Transaction | null => {
+    const i = list.findIndex(fits)
+    return i < 0 ? null : list.splice(i, 1)[0]
+  }
+  const near = (a: number, b: number) => Math.abs(a - b) <= b * SAME_PAYMENT_SHARE
+  const ahead = new Map<string, number>()
+  let rest = payments
+  for (const exact of [true, false]) {
+    rest = rest.filter((t) => {
+      const named = t.note ? noteKey(t.note).key : ''
+      const fits = (l: Transaction) =>
+        l.categoryId === t.categoryId &&
+        (exact
+          ? cents(l.amount) === cents(t.amount)
+          : x.isRegular(l) && near(l.amount, t.amount) && (x.isRegular(t) ? noteFits(t.note, l.note) : named !== '' && named === noteKey(l.note ?? '').key))
+      if (take(before, fits)) return false
+      if (!take(later, fits)) return true
+      add(ahead, t.categoryId, t.amount)
+      return false
+    })
+  }
+  // Платёж тогда к этому дню прошёл, а сейчас его ещё ждём, — не экономия.
+  const waits = new Map<string, number>()
+  if (!o.complete)
+    for (const r of x.recurring) {
+      if (r.nextDay >= o.endKey) continue
+      const paid = take(before, (l) => l.categoryId === r.categoryId && r.keys.includes(recurringKey(l.categoryId, l.amount)))
+      if (paid) add(waits, r.categoryId, paid.amount)
+    }
 
   let from = 0
   let to = 0
   let shifted = 0
+  const held: Held[] = []
   const steps: BridgeStep[] = [...new Set([...was.keys(), ...now.keys()])].map((categoryId) => {
     const a = was.get(categoryId) ?? 0
     const b = now.get(categoryId) ?? 0
     from += a
     to += b
     const step: BridgeStep = { categoryId, now: b / 100, was: a / 100, delta: (b - a) / 100 }
-    // Тогда прошёл, а сейчас ждёт записи — не экономия.
-    const waits = Math.min(pending.get(categoryId) ?? 0, early.get(categoryId) ?? 0)
+    const wait = waits.get(categoryId) ?? 0
     const came = ahead.get(categoryId) ?? 0
+    if (wait) held.push({ categoryId, kind: 'waiting', amount: wait / 100 })
+    if (came) held.push({ categoryId, kind: 'early', amount: came / 100 })
     // Помечаем, когда сдвиг — половина разницы и больше.
-    if (b < a && waits * 2 >= a - b) step.waiting = true
+    if (b < a && wait * 2 >= a - b) step.waiting = true
     if (b > a && came * 2 >= b - a) step.early = true
-    if (came !== waits) {
-      step.shift = (came - waits) / 100
-      shifted += came - waits
+    if (came !== wait) {
+      step.shift = (came - wait) / 100
+      shifted += came - wait
     }
+    if (!a && (x.since.get(categoryId) ?? -Infinity) >= o.startKey) step.fresh = true
     return step
   })
   steps.sort((a, b) => Math.abs(b.delta) - Math.abs(a.delta))
+  held.sort((a, b) => b.amount - a.amount)
 
-  const diff = (to - from) / 100
-  const same = steps.filter((s) => s.delta * diff > 0)
-  const explains = (n: number) => same.length >= n && same.slice(0, n).reduce((a, s) => a + s.delta, 0) / diff >= DRIVER_SHARE
-  const drivers = diff === 0 ? [] : explains(1) ? [same[0].categoryId] : explains(2) ? [same[0].categoryId, same[1].categoryId] : []
-  return { from: from / 100, to: to / 100, steps, drivers, ...(shifted ? { shifted: shifted / 100 } : {}) }
-}
-
-/** Регулярные платежи, которых ещё ждём в этом периоде, по категориям, в копейках. */
-function pendingOf(x: Slice): Map<string, number> {
-  const out = new Map<string, number>()
-  if (x.o.complete) return out
-  for (const r of x.recurring) if (r.nextDay < x.o.endKey) out.set(r.categoryId, (out.get(r.categoryId) ?? 0) + cents(r.amount))
-  return out
+  // Причина — про разницу по существу: диван, купленный, пока ждём аренду, объясняет
+  // рост на свои 45 000, а не на 13 000 «за вычетом аренды».
+  const diff = (to - from - shifted) / 100
+  const pull = steps
+    .map((s) => ({ id: s.categoryId, by: s.delta - (s.shift ?? 0) }))
+    .filter((s) => s.by * diff > 0)
+    .sort((a, b) => Math.abs(b.by) - Math.abs(a.by))
+  const explains = (n: number) => pull.length >= n && pull.slice(0, n).reduce((a, s) => a + s.by, 0) / diff >= DRIVER_SHARE
+  const n = same((to - shifted) / 100, from / 100) ? 0 : explains(1) ? 1 : explains(2) ? 2 : 0
+  return { from: from / 100, to: to / 100, steps, drivers: pull.slice(0, n).map((s) => s.id), held, ...(shifted ? { shifted: shifted / 100 } : {}) }
 }
 
 /* ---------- Привычки ---------- */
@@ -529,6 +583,8 @@ const OFTEN_MIN_SHARE = 0.03
 /** «Половина за n дней» — новость, когда дней с тратами много, а n — не больше четверти прожитых. */
 const HALF_MIN_SPEND_DAYS = 10
 const HALF_MAX_SHARE = 0.25
+/** Дольше двух месяцев «половина за 40 дней» уже ничего не говорит. */
+const HALF_MAX_SPAN = 62
 /** Постоянные меньше такой доли трат — «день стоит 12 ₽» не находка. */
 const FIXED_MIN_SHARE = 0.05
 
@@ -560,11 +616,16 @@ export function buildFinds(x: Slice, purchases: readonly Purchase[], bridge: Bri
     if (i.kind === 'weekend') {
       pool.push({ find: { kind: 'weekend', ratio: i.ratio, weekend: i.weekend, weekday: i.weekday }, score: 50 + Math.min(25, (i.ratio - 1.6) * 20) })
     } else if (i.kind === 'trend' && i.categoryId !== told) {
-      const [a, b, c] = i.values
-      pool.push({ find: { kind: 'trend', categoryId: i.categoryId, color: i.color, values: [a, b, c] }, score: 56 + Math.min(20, (c / a - 1) * 20), categoryId: i.categoryId })
+      const { values } = i
+      pool.push({
+        find: { kind: 'trend', categoryId: i.categoryId, color: i.color, values },
+        // Третий месяц подряд важнее второго, а размер роста — уже потом.
+        score: 48 + Math.min(4, values.length - 2) * 6 + Math.min(12, (values[values.length - 1] / values[0] - 1) * 10),
+        categoryId: i.categoryId,
+      })
     } else if (i.kind === 'one_off' && o.biggest[0]) {
       // Эта же покупка и есть причина, названная в выводе, — второй раз не говорим.
-      if (driver && driver.categoryId === i.categoryId && i.amount >= driver.delta * DRIVER_SHARE) continue
+      if (driver && driver.categoryId === i.categoryId && i.amount >= (driver.delta - (driver.shift ?? 0)) * DRIVER_SHARE) continue
       pool.push({ find: { kind: 'one_off', tx: o.biggest[0], share: i.share, color: i.color }, score: 46 + i.share / 2, categoryId: i.categoryId })
     } else if (i.kind === 'small') {
       pool.push({ find: { kind: 'small', count: i.count, total: i.total, limit: i.limit }, score: 44 + Math.min(20, i.share) })
@@ -638,7 +699,7 @@ function findOften(x: Slice, done: readonly Purchase[], told: string | undefined
   for (const p of done) add(now, p.tx)
   for (const t of x.previous[0]) {
     if (!isFlex(t, x)) continue
-    if (o.complete || daysBetween(x.bounds[0].start, parseDay(t.date)) < o.daysPassed) add(was, t)
+    if (o.whole || daysBetween(x.bounds[0].start, parseDay(t.date)) < o.daysPassed) add(was, t)
   }
   let best: { id: string; a: Side; b: Side; diff: number } | null = null
   for (const [id, b] of now) {
@@ -666,7 +727,7 @@ function findOften(x: Slice, done: readonly Purchase[], told: string | undefined
 
 /** Самые дорогие дни, на которые пришлась половина гибких трат. */
 function findHalf(o: Overview) {
-  if (!o.flex.length || !(o.daysTracked > 0)) return null
+  if (!o.flex.length || !(o.daysTracked > 0) || o.daysTotal > HALF_MAX_SPAN) return null
   const days = o.flex
     .slice(0, o.daysPassed)
     .map((v, i) => ({ v, i }))
@@ -749,27 +810,32 @@ export function listMonths(h: History, count: number, todayKey: number): MonthSu
     const start = monthStartOf(todayKey, i - count + 1)
     return { start, income: 0, expense: 0, partial: isPartialMonth(start, h.firstDay), current: i === count - 1 }
   })
-  eachMonth(h, out.map((m) => m.start), monthStartOf(todayKey, 1), (i, t) => {
-    if (t.type === 'income') out[i].income += t.amount
-    else out[i].expense += t.amount
+  eachMonth(h, out.map((m) => m.start), monthStartOf(todayKey, 1), (i, t, at) => {
+    const m = out[i]
+    if (t.type === 'income') m.income += t.amount
+    else {
+      m.expense += t.amount
+      if (at > todayKey) m.logged = (m.logged ?? 0) + t.amount
+    }
   })
   for (const m of out) {
     m.income = money(m.income)
     m.expense = money(m.expense)
+    if (m.logged) m.logged = money(m.logged)
   }
   const first = out.findIndex((m) => m.income > 0 || m.expense > 0)
   return first < 0 ? [] : out.slice(first)
 }
 
 /** Операции по месяцам `starts` (подряд, старые первыми) до `end`. */
-function eachMonth(h: History, starts: readonly number[], end: number, take: (month: number, t: Transaction) => void) {
+function eachMonth(h: History, starts: readonly number[], end: number, take: (month: number, t: Transaction, at: number) => void) {
   const from = starts[0]
   for (let i = 0; i < h.txs.length; i++) {
     const at = h.days[i]
     if (!(at >= from && at < end)) continue
     let m = starts.length - 1
     while (at < starts[m]) m--
-    take(m, h.txs[i])
+    take(m, h.txs[i], at)
   }
 }
 
@@ -831,7 +897,7 @@ export function buildMonthStory(x: Slice, purchases: readonly Purchase[], bridge
   if (!o.complete || x.current.length < STORY_MIN_TX || o.daysTracked < STORY_MIN_DAYS || !(o.spent > 0)) return null
   const spent = money(o.spent)
   const count = x.current.reduce((n, t) => n + (t.type === 'expense' ? 1 : 0), 0)
-  const out: MonthFact[] = [{ kind: 'total', spent, count, days: o.daysTracked }]
+  const out: MonthFact[] = [{ kind: 'total', spent, count, bills: count - purchases.length, days: o.daysTracked }]
 
   if (bridge) {
     const step = bridge.steps.find((s) => s.categoryId === bridge.drivers[0])

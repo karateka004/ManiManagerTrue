@@ -1,142 +1,79 @@
-import { useMemo, useState } from 'react'
+import { Suspense, useCallback, useEffect, useState } from 'react'
 import { X } from 'lucide-react'
-import { DeltaChip } from './ui/DeltaChip'
-import { useStore, selectMonthlySummary, selectAnalyticsCurrency } from '../store/transactions'
-import { monthKey } from '../lib/monthly'
-import { dayjs, formatDay, formatMoney } from '../lib/format'
-import { Money } from './ui/Money'
-import { useCatName, useT } from '../lib/i18n'
+import { useStore } from '../store/transactions'
+import { selectMonthStory } from '../store/analytics'
+import { monthKey, previousMonthBounds } from '../lib/monthly'
+import { afterFrame } from '../lib/afterFrame'
+import { useT } from '../lib/i18n'
 import { hapticTap } from '../lib/telegram'
-import { CategoryIcon } from './icons/CategoryIcon'
-import { MASK } from '../lib/clarity'
-import { StoryShare } from './StoryShare'
+import { lazyRetry } from '../lib/lazyRetry'
+import { StoryCover } from './analytics/StoryCover'
 
-/** Ключ последнего месяца, за который итоги уже посмотрели. */
+const MonthStory = lazyRetry(() => import('./analytics/MonthStory').then((m) => ({ default: m.MonthStory })))
+
+/** Ключ последнего месяца, за который итоги уже посмотрели или закрыли. */
 const SEEN_KEY = 'koshel:recap'
 
+function seenMonth(): string | null {
+  try {
+    return localStorage.getItem(SEEN_KEY)
+  } catch {
+    return null
+  }
+}
+
+function markSeen(start: number) {
+  try {
+    localStorage.setItem(SEEN_KEY, monthKey(start))
+  } catch {
+    /* приватный режим — закроется до перезагрузки */
+  }
+}
+
 /**
- * Итоги прошедшего месяца — карточка на Главной в первые дни нового месяца.
- *
- * Не модальное окно: раз в месяц перегораживать вход в приложение неуважительно,
- * а карточку человек видит сам и закрывает, когда прочитал. Закрытая не
- * возвращается — отметка о просмотре лежит рядом с флагом онбординга.
+ * Итоги прошедшего месяца — обложка на Главной в первые дни нового. По касанию —
+ * история на весь экран (та же, что в «Находках» Аналитики). Закрыл или посмотрел —
+ * со следующего запуска не показываем; пересмотреть можно в Аналитике.
  *
  * Ленивый чанк: нужна десять дней в месяц, даты проверяет RecapGate в Home.tsx.
  */
 export default function MonthlyRecap() {
-  const summary = useStore(selectMonthlySummary)
-  const currency = useStore(selectAnalyticsCurrency)
   const t = useT()
-  const catName = useCatName()
+  const [start] = useState(() => previousMonthBounds(Date.now()).start)
+  const [closed, setClosed] = useState(() => seenMonth() === monthKey(start))
+  const [story, setStory] = useState<{ from?: { x: number; y: number } } | null>(null)
 
-  const key = summary ? monthKey(summary.monthStart) : ''
-  const [dismissed, setDismissed] = useState(false)
+  // Месяц целиком считаем после кадра: Главная уже на экране, ждать обложку ей незачем.
+  const [ready, setReady] = useState(false)
+  useEffect(() => (closed ? undefined : afterFrame(() => setReady(true))), [closed])
+  const has = useStore((s) => ready && !closed && selectMonthStory(s, start) !== null)
 
-  // Отметку читаем на каждом рендере, а не один раз в начальном состоянии:
-  // на первом рендере итогов может ещё не быть (стор поднимается из хранилища),
-  // и тогда сравнивать было бы не с чем — карточка показалась бы повторно.
-  const seen = useMemo(() => {
-    if (!key) return false
-    try {
-      return localStorage.getItem(SEEN_KEY) === key
-    } catch {
-      return false
-    }
-  }, [key])
+  const open = useCallback(() => {
+    const e = window.event
+    markSeen(start)
+    setStory({ from: e instanceof MouseEvent && e.detail > 0 ? { x: e.clientX, y: e.clientY } : undefined })
+  }, [start])
 
-  if (!summary || dismissed || seen) return null
-
-  const close = () => {
-    hapticTap()
-    try {
-      localStorage.setItem(SEEN_KEY, key)
-    } catch {
-      /* приватный режим — просто закроем до перезагрузки */
-    }
-    setDismissed(true)
-  }
-
-  const delta = summary.deltaPct === null ? null : Math.round(summary.deltaPct)
-
+  if (!has) return null
   return (
-    <div className="card mx-4 mb-3 overflow-hidden">
-      <div className="flex items-start justify-between gap-2 px-4 pt-3.5">
-        <div>
-          <div className="caption text-ink-subtle">
-            {t('recap.title', { month: dayjs(summary.monthStart).format('MMMM') })}
-          </div>
-          <div className="mt-1 text-[26px] font-extrabold leading-none tracking-tight text-ink">
-            <Money value={summary.spent} currency={currency} />
-          </div>
-        </div>
-        <div className="flex shrink-0 items-center gap-1.5">
-          {delta !== null && delta !== 0 && (
-            <DeltaChip delta={delta} />
-          )}
-          <button
-            onClick={close}
-            aria-label={t('common.close')}
-            className="press-icon relative flex h-7 w-7 items-center justify-center rounded-full bg-surface-sunken text-ink-subtle after:absolute after:-inset-2"
-          >
-            <X size={15} strokeWidth={2.4} />
-          </button>
-        </div>
-      </div>
-
-      <div className="mt-3 border-t border-hairline">
-        {summary.topCategory && (
-          <Row
-            label={t('recap.top')}
-            icon={<CategoryIcon id={summary.topCategory.icon} size={16} />}
-            color={summary.topCategory.color}
-            name={catName(summary.topCategory.id, summary.topCategory.name)}
-            value={formatMoney(summary.topCategory.amount, currency)}
-          />
-        )}
-        {summary.biggest && (
-          <Row
-            label={t('recap.biggest')}
-            name={summary.biggest.note?.trim() || formatDay(summary.biggest.date)}
-            value={formatMoney(summary.biggest.amount, summary.biggest.currency ?? currency)}
-          />
-        )}
-        <Row label={t('recap.free_days')} value={String(summary.freeDays)} />
-        <Row label={t('recap.count')} value={String(summary.count)} />
-      </div>
-      <StoryShare monthStart={summary.monthStart} className="mx-4 mb-3.5 mt-3 !w-auto" />
-    </div>
-  )
-}
-
-function Row({
-  label,
-  icon,
-  color,
-  name,
-  value,
-}: {
-  label: string
-  icon?: React.ReactNode
-  color?: string
-  name?: string
-  value: string
-}) {
-  return (
-    // Имя с суммой не влезли рядом с подписью — уходят строкой ниже, а не режутся до «Жи…».
-    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-hairline px-4 py-2.5 first:border-t-0">
-      <span className="shrink-0 text-[12px] text-ink-subtle">{label}</span>
-      <span className="ml-auto flex min-w-0 items-center justify-end gap-2">
-        {icon && (
-          <span
-            className="flex h-5 w-5 shrink-0 items-center justify-center rounded-md"
-            style={{ background: (color ?? '#8A968F') + '28', color: color ?? '#8A968F' }}
-          >
-            {icon}
-          </span>
-        )}
-        {name && <span className="line-clamp-2 min-w-0 break-words text-[13px] font-semibold leading-snug text-ink" {...MASK}>{name}</span>}
-        <span className="tabular shrink-0 text-[13px] font-extrabold text-ink">{value}</span>
-      </span>
+    <div className="relative mx-4 mb-3">
+      <StoryCover monthStart={start} onOpen={open} wide />
+      <button
+        onClick={() => {
+          hapticTap()
+          markSeen(start)
+          setClosed(true)
+        }}
+        aria-label={t('common.close')}
+        className="press-icon absolute right-3 top-3 flex h-8 w-8 items-center justify-center rounded-full bg-black/25 text-white after:absolute after:-inset-2"
+      >
+        <X size={16} strokeWidth={2.4} />
+      </button>
+      {story && (
+        <Suspense fallback={null}>
+          <MonthStory monthStart={start} from={story.from} onClose={() => setStory(null)} />
+        </Suspense>
+      )}
     </div>
   )
 }

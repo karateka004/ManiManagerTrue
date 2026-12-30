@@ -5,6 +5,7 @@ import { useStore, selectAllCategories, selectAnalyticsCurrency, type Transactio
 import { selectDayTransactions } from '../../store/analytics'
 import { dayjs, formatMoney } from '../../lib/format'
 import { useCatName } from '../../lib/i18n'
+import { cardPaint } from '../../lib/categoryOrder'
 import { hapticTap } from '../../lib/telegram'
 import { MASK } from '../../lib/clarity'
 import { Money } from '../ui/Money'
@@ -50,19 +51,22 @@ function Body({ dayKey, onClose, onEditTx }: { dayKey: number; onClose: () => vo
   const catName = useCatName()
   const say = useSay()
   const byId = useMemo(() => new Map(categories.map((c) => [c.id, c])), [categories])
-  const spent = rows.reduce((a, x) => (x.type === 'expense' ? a + x.amount : a), 0)
-  const income = rows.reduce((a, x) => (x.type === 'income' ? a + x.amount : a), 0)
+  const spent = rows.reduce((a, x) => (x.type === 'expense' && !x.adjust ? a + x.amount : a), 0)
+  const income = rows.reduce((a, x) => (x.type === 'income' && !x.adjust ? a + x.amount : a), 0)
 
   if (rows.length === 0) return <div className="px-5 py-10 text-center text-[15px] text-ink-subtle">{say('empty')}</div>
 
+  // «Сверить баланс» — в списке, но не в сумме: это не трата.
   // Главное число — траты дня; день без трат — его доход.
   const hero = spent > 0 ? spent : income
   return (
     <div className="px-5 pb-2">
-      <div className={`text-[40px] font-extrabold leading-none tracking-[-0.04em] ${spent > 0 ? 'text-ink' : 'an-t-ok'}`} {...MASK}>
-        {spent > 0 ? '' : '+'}
-        <Money value={hero} currency={currency} />
-      </div>
+      {hero > 0 && (
+        <div className={`text-[40px] font-extrabold leading-none tracking-[-0.04em] ${spent > 0 ? 'text-ink' : 'an-t-ok'}`} {...MASK}>
+          {spent > 0 ? '' : '+'}
+          <Money value={hero} currency={currency} />
+        </div>
+      )}
       {spent > 0 && income > 0 && (
         <div className="an-t-ok mt-2 text-[15px] font-semibold" {...MASK}>
           {say('income', { sum: formatMoney(income, currency) })}
@@ -85,7 +89,7 @@ function Body({ dayKey, onClose, onEditTx }: { dayKey: number; onClose: () => vo
               }}
               className="flex w-full items-center gap-3 border-t border-hairline py-3 text-left first:border-t-0 active:opacity-70"
             >
-              <span className="cs-ico" style={{ '--c': color } as CSSProperties}>
+              <span className="cs-ico" style={{ '--c': color, '--on': cardPaint(color)?.color } as CSSProperties}>
                 <CategoryIcon id={c?.icon ?? 'other'} size={19} />
               </span>
               <span className="min-w-0 flex-1" {...MASK}>

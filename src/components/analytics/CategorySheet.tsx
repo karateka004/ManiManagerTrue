@@ -8,6 +8,7 @@ import { selectBridge, selectCategoryMonths, selectOverview, selectRace, type Ca
 import { dayjs, formatDay, formatMoney, type Currency } from '../../lib/format'
 import { useCatName, useT } from '../../lib/i18n'
 import '../../lib/dict/entry'
+import { cardPaint } from '../../lib/categoryOrder'
 import { hapticSelect, hapticTap } from '../../lib/telegram'
 import { MASK, UNMASK } from '../../lib/clarity'
 import type { PlanTab } from '../home/BudgetBlock'
@@ -120,7 +121,7 @@ function Body({ categoryId, onClose, onEditTx, onPlan }: Props & { categoryId: s
   }
 
   return (
-    <div className="px-5 pb-2" style={{ '--c': color } as CSSProperties}>
+    <div className="px-5 pb-2" style={{ '--c': color, '--on': cardPaint(color)?.color } as CSSProperties}>
       <SheetDragZone className="flex items-center gap-3">
         <span className="cs-ico">
           <CategoryIcon id={cat?.icon ?? 'other'} size={20} />

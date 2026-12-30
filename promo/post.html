@@ -3,16 +3,16 @@
 <head>
 <meta charset="utf-8">
 <!--
-  Пост 3.0 в канал, 1080×1350: ракета взлетает в телефоне, камера влетает в сцену
-  (Луна, Солнце, Созвездие, Галактика), потом снова телефон — «Путь», Магазин,
-  рейтинг, «Неделя». Всё рисуется на одном canvas по часам draw(t) и тут же
-  кодируется в H.264 (WebCodecs) — ffmpeg не нужен. Запуск — render-progress.cjs.
+  Ролик поста в канал, 1080×1350: телефон с настоящим приложением, надписи, камера.
+  Монтаж — posts/<версия>.js (window.POST). Всё рисуется на одном canvas по часам draw(t)
+  и тут же кодируется в H.264 (WebCodecs) — ffmpeg не нужен. Запуск — render-post.cjs.
 
-  Кадры: out/scenes/<ранг>/ (30 к/с, capture-scenes.cjs) и out/progress/<отрезок>/
-  (capture-progress.cjs) — настоящее приложение, данные выдуманные.
+  Кадры (30 к/с, данные выдуманные): 3.0 — out/scenes/<ранг>/ (capture-scenes.cjs) и
+  out/progress/<отрезок>/ (capture-progress.cjs), 3.1 — out/analytics/<отрезок>/ (capture-analytics.cjs).
 -->
 <link rel="stylesheet" href="/font/index.css">
-<script src="/out/progress/timeline.js"></script>
+<script src="/post.js"></script>
+<script src="/timeline.js"></script>
 <style>
   html, body { margin: 0; background: #000; }
   canvas { display: block; }
@@ -39,49 +39,10 @@ const out = (k) => 1 - Math.pow(1 - k, 3)
  * Кадр: src — откуда, a…b — когда на экране, from — с какой секунды съёмки,
  * rate — скорость. bg — небо за телефоном (верх, низ), glow — свет за корпусом.
  */
-const CUTS = [
-  { src: 11, a: 0, b: 6.5, from: 0, hold: 0.8, rate: 1, bg: ['#160c38', '#5a2b6e'], glow: '#c9719a' },
-  { src: 16, a: 6.5, b: 8.4, from: 2.55, rate: 1.05 },
-  { src: 21, a: 8.4, b: 10.6, from: 1.75, rate: 1.4 },
-  { src: 26, a: 10.6, b: 12.9, from: 1.95, rate: 1.2, bg: ['#170d3a', '#46227e'], glow: '#9a6cf0' },
-  { src: 'path', a: 12.9, b: 16.3, from: 0.15, rate: 1.12, bg: ['#1a1240', '#a4502f'], glow: '#ffb45e' },
-  { src: 'shop', a: 16.3, b: 19.1, from: 0.55, rate: 1.05, bg: ['#25070d', '#7c1a26'], glow: '#ff7d6b' },
-  { src: 'board', a: 19.1, b: 21.6, from: 0, rate: 1, bg: ['#04211f', '#12766a'], glow: '#5fe0c0' },
-  { src: 'hub', a: 21.6, b: 24.2, from: 0.2, rate: 1, bg: ['#2a1304', '#b0601a'], glow: '#ffc56a' },
-]
-const D = 24.2
-const LOOP = 0.5 // последние полсекунды — растворение в первый кадр
-
-/* Надписи над телефоном: заголовок и строка под ним. */
-const TITLES = [
-  { a: -1, b: 1.75, head: 'Кошель 3.0', sub: 'Новый «Прогресс»' },
-  { a: 13.35, b: 16.2, head: '«Путь» до галактики', sub: 'Видно, какой титул следующий' },
-  { a: 16.45, b: 19.0, head: 'Магазин-витрина', sub: 'Сначала примерь, потом покупай' },
-  { a: 19.25, b: 21.5, head: 'Рейтинг', sub: 'Видно, кто рядом и сколько до него' },
-  { a: 21.75, b: 23.7, head: 'Неделя', sub: 'Награды за дни с записями — с 4 января' },
-]
-/* Надписи поверх сцен во весь кадр. */
-const LABELS = [
-  { a: 3.15, b: 4.95, head: '30 уровней', sub: 'Вместо десяти' },
-  { a: 5.2, b: 6.45, head: 'Луна', sub: 'Уровни 11–15' },
-  { a: 6.6, b: 8.35, head: 'Солнце', sub: 'Уровни 16–20' },
-  { a: 9.2, b: 10.55, head: 'Созвездие', sub: 'Уровни 21–25' },
-  { a: 10.75, b: 12.45, head: 'Галактика', sub: 'Уровни 26–30' },
-]
+const { CUTS, TITLES = [], LABELS = [], D, LOOP = 0.5, dir } = window.POST // LOOP — последние полсекунды: растворение в первый кадр
+const BAR = 44 // строка состояния над экраном 390×844
 
 /* ---------- Камера ---------- */
-/* Телефон: экран 390×888 (44 — строка состояния). S — масштаб, top — верх экрана. */
-const BAR = 44
-const FULL = W / 390
-const NEAR = { S: 1.215, top: 232 } // телефон целиком — первый кадр
-const APP = { S: 1.62, top: 262 } // крупнее, низ уходит за край
-/** Верх окна во всю ширину, px приложения: камера ведёт за героем сцены. */
-const PAN = [
-  [0, 170], [3.4, 170], [4.4, 215], [5.3, 90], [6.5, 90],
-  [6.501, 95], [8.4, 75],
-  [8.401, 345], [9.1, 345], [10.0, 105], [10.6, 105],
-  [10.601, 330], [11.3, 300], [12.1, 60], [13.6, 60],
-]
 function track(keys, t) {
   for (let i = 1; i < keys.length; i++) {
     const [t1, v1] = keys[i]
@@ -95,13 +56,7 @@ function zoom(p, q, k) {
   const S = Math.exp(mix(Math.log(p.S), Math.log(q.S), k))
   return { S, top: p.top + ((q.top - p.top) * (S - p.S)) / (q.S - p.S) }
 }
-function camera(t) {
-  const full = { S: FULL, top: -(track(PAN, t) + BAR) * FULL }
-  if (t < 3.1) return zoom(NEAR, full, io(span(t, 1.75, 3.1)))
-  if (t < 13.55) return zoom(full, APP, io(span(t, 12.45, 13.55)))
-  // Конец: телефон отъезжает к виду первого кадра — круг смыкается без двоения.
-  return zoom(APP, NEAR, io(span(t, D - LOOP - 0.1, D - 0.05)))
-}
+const camera = (t) => window.POST.camera(t, { zoom, track, io, span })
 
 /* ---------- Кадры съёмки ---------- */
 const cache = new Map()
@@ -111,7 +66,7 @@ function fileOf(cut, t) {
   const F = window.TAKES[cut.src]
   let i = 0
   while (i + 1 < F.length && F[i + 1][0] <= at) i++
-  return `/out/progress/${cut.src}/${F[i][1]}`
+  return `/out/${dir}/${cut.src}/${F[i][1]}`
 }
 async function image(url) {
   if (!cache.has(url)) cache.set(url, fetch(url).then((r) => r.blob()).then((b) => createImageBitmap(b)))

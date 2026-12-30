@@ -1,9 +1,9 @@
 /* Платежи: шары на полке месяца. */
+.pay { cursor: pointer; }
 .pay-box {
   position: relative;
   isolation: isolate;
   margin: 16px 20px 0;
-  cursor: pointer;
 }
 .pay-shelf {
   position: absolute;

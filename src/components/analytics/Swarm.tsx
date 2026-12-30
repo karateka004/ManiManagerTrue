@@ -175,6 +175,27 @@ function stack(x: Float64Array, width: number, maxH: number): { x: Float64Array;
   }
 }
 
+/**
+ * Чьи флажки поставить: самая крупная покупка каждого названия — «Подарки» трижды ничего не говорят.
+ * Только крупные (среди верхней пятой части и не мельче четверти самой большой) и только те, к кому сверху свободный путь:
+ * древко, упёршееся в чужой кружок, подписало бы его. Самую крупную подписываем всегда.
+ */
+function flagged(dots: Dot[], order: number[], name: (p: Purchase) => string): Dot[] {
+  const seen = new Set<string>()
+  const out: Dot[] = []
+  for (const i of order.slice(0, Math.max(6, Math.ceil(order.length / 5)))) {
+    const d = dots[i]
+    if (d.p.tx.amount < dots[order[0]].p.tx.amount / 4) break
+    const key = name(d.p).toLocaleLowerCase()
+    if (seen.has(key)) continue
+    if (out.length && dots.some((o) => o !== d && o.y < d.y && Math.abs(o.x - d.x) < o.r + 1)) continue
+    seen.add(key)
+    out.push(d)
+    if (out.length === 3) break
+  }
+  return out
+}
+
 /** Подпись-флажок: древко идёт от кружка вверх, текст — слева от древка (не влез — справа). */
 interface Label {
   text: string
@@ -291,11 +312,17 @@ function layout(list: Purchase[], width: number, half: number, name: (p: Purchas
     hiY = placed.hi
   }
   const top = order.slice(0, 5).map((i) => dots[i])
+  // Рой симметричен: самую крупную загораживают сверху, а снизу нет — переворачиваем.
+  const blocked = (d: Dot, up: 1 | -1) => dots.some((o) => o !== d && o.y * up < d.y * up && Math.abs(o.x - d.x) < o.r + 1)
+  if (blocked(top[0], 1) && !blocked(top[0], -1)) {
+    for (const d of dots) d.y = -d.y
+    ;[loY, hiY] = [-hiY, -loY]
+  }
 
-  /* Три самые крупные — флажками. Правый кружок поднимает свой выше: его древко проходит справа от чужих подписей. */
+  /* До трёх крупных с разными названиями — флажками. Правый кружок поднимает свой выше: его древко проходит справа от чужих подписей. */
   const labels: Label[] = []
   const used: { row: number; from: number; to: number; x: number }[] = []
-  for (const dot of [...top.slice(0, 3)].sort((a, b) => b.x - a.x)) {
+  for (const dot of flagged(dots, order, name).sort((a, b) => b.x - a.x)) {
     const full = name(dot.p)
     const text = full.length > 17 ? full.slice(0, 16).trimEnd() + '…' : full
     const sum = formatMoney(dot.p.tx.amount >= 1000 ? Math.round(dot.p.tx.amount) : dot.p.tx.amount, currency)
@@ -551,14 +578,15 @@ function Swarm({ o, data, on, list, sorted }: Pick<BlockProps, 'o' | 'data' | 'o
         >
           {f?.ticks.map((t) => <i key={t.text} className="sw-line" style={{ left: t.x, top: f.from }} />)}
           {f && <i className="sw-line is-half" style={{ left: f.half.x, top: f.from }} />}
-          {f?.labels.map((l) => (
-            <i key={l.dot.p.tx.id} className="sw-lead" style={{ left: l.x, top: l.row * ROW + 3, height: Math.max(0, l.dot.y - l.row * ROW - 3) }} />
-          ))}
           <div ref={layers} className="sw-layers">
             {Array.from({ length: LAYERS }, (_, i) => (
               <canvas key={i} width={0} height={0} />
             ))}
           </div>
+          {/* Древко — поверх роя и до верхнего края своего кружка: видно, чей флажок. */}
+          {f?.labels.map((l) => (
+            <i key={l.dot.p.tx.id} className="sw-lead" style={{ left: l.x, top: l.row * ROW + 3, height: Math.max(0, l.dot.y - l.dot.r + 1 - l.row * ROW - 3) }} />
+          ))}
           {f?.labels.map((l) => (
             <span key={l.dot.p.tx.id} className={'sw-label' + (l.flip ? ' is-flip' : '')} style={{ left: l.at, top: l.row * ROW }}>
               {l.text} <b>{l.sum}</b>

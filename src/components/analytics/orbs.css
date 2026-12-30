@@ -3,11 +3,13 @@
 
 .orbs-h {
   display: flex;
-  flex-wrap: wrap;
   gap: 0 16px;
-  font-size: min(22px, 6.1vw);
+  white-space: nowrap;
 }
+/* Строка — 26 px, под палец — 46: поля внутри кнопки, снаружи их нет. */
 .orbs-h > button {
+  margin: -10px 0;
+  padding: 10px 0;
   font: inherit;
   letter-spacing: inherit;
   color: rgb(var(--c-ink-subtle));
@@ -78,25 +80,22 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 1px;
   line-height: 1.14;
-  letter-spacing: -0.03em;
   white-space: nowrap;
-  font-variant-numeric: tabular-nums;
 }
-/* Белая подпись — на тени своего цвета: мелкие цифры читаются и на светлом боку. */
-.orb[data-white] .orb-tag {
-  text-shadow: 0 0 0.45em rgb(var(--shade) / 0.3);
-}
-.orb-tag > span {
-  font-size: 0.76em;
-  font-weight: 700;
-  letter-spacing: -0.01em;
+/* Вдавлен в шар: дальняя от света кромка поймала блик. */
+.orb-tag > svg {
+  filter: drop-shadow(0.4px 1px 0 var(--lip));
 }
 .orb-tag > b {
   font-weight: 800;
+  letter-spacing: -0.04em;
+  text-shadow: 0.4px 1px 0 var(--lip);
 }
-.orb-tag > svg + b {
-  margin-top: 0.1em;
+.orb-tag > span {
+  font-weight: 700;
+  letter-spacing: -0.01em;
 }
 
 /* Тень на полу. */
@@ -117,10 +116,10 @@ html:not(.dark) .orb-floor {
 .orbs-row {
   display: flex;
   width: 100%;
-  min-height: 48px;
+  min-height: 44px;
   align-items: center;
-  gap: 12px;
-  padding: 7px 0;
+  gap: 11px;
+  padding: 5px 0;
   text-align: left;
   font-size: 16px;
   line-height: 1.2;
@@ -130,11 +129,24 @@ html:not(.dark) .orb-floor {
 .orbs-row:active {
   opacity: 0.6;
 }
-.orbs-row > i {
-  width: 12px;
-  height: 12px;
+.orbs-mini {
+  position: relative;
+  display: grid;
+  width: 28px;
+  height: 28px;
   flex: none;
+  place-items: center;
+  overflow: hidden;
   border-radius: 50%;
+}
+.orbs-mini > canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.orbs-mini > svg {
+  position: relative;
 }
 .orbs-name {
   min-width: 0;
@@ -171,10 +183,10 @@ html:not(.dark) .orbs-name > small.an-t-up {
 }
 .orbs-more {
   display: flex;
-  min-height: 48px;
+  min-height: 44px;
   align-items: center;
-  gap: 10px;
-  margin-left: -2px;
+  gap: 17px;
+  margin-left: 6px;
   font-size: 16px;
   font-weight: 700;
   letter-spacing: -0.01em;
@@ -182,4 +194,21 @@ html:not(.dark) .orbs-name > small.an-t-up {
 }
 .orbs-more > svg {
   transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+/* Самые узкие экраны: длинное имя и лимит — в одну строку. */
+@media (max-width: 350px) {
+  .orbs-row {
+    gap: 8px;
+  }
+  .orbs-more {
+    gap: 14px;
+  }
+  .orbs-d {
+    width: 58px;
+  }
+  .orbs-name > small {
+    font-size: 11.5px;
+    letter-spacing: -0.02em;
+  }
 }

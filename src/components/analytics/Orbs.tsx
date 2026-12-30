@@ -24,7 +24,6 @@ const useSay = says({
     out: 'Куда ушло',
     in: 'Откуда пришло',
     more: 'Ещё {n}',
-    rest: 'ещё {n}',
     less: 'Свернуть',
     fresh: 'новое',
     waits: 'ждёт',
@@ -34,10 +33,9 @@ const useSay = says({
     down: 'меньше на {sum}',
   },
   en: {
-    out: 'Spent on',
-    in: 'Earned from',
+    out: 'Where it went',
+    in: 'Where it came from',
     more: '{n} more',
-    rest: '{n} more',
     less: 'Show less',
     fresh: 'new',
     waits: 'due',
@@ -82,10 +80,10 @@ export const OrbsBlock = memo(function OrbsBlock({ o, data, period, on }: BlockP
     const cut = list.length > ORBS ? ORBS - 1 : list.length
     const out: Item[] = list.slice(0, cut).map((c) => ({ id: c.categoryId, amount: c.amount, color: c.color, icon: c.icon, name: catName(c.categoryId, c.name) }))
     const tail = list.slice(cut)
-    if (tail.length) out.push({ id: REST, amount: tail.reduce((s, c) => s + c.amount, 0), color: REST_COLOR, icon: '', name: say('rest', { n: tail.length }) })
+    if (tail.length) out.push({ id: REST, amount: tail.reduce((s, c) => s + c.amount, 0), color: REST_COLOR, icon: '', name: `+${tail.length}` })
     return out.filter((x) => x.amount > 0)
     // eslint-disable-next-line react-hooks/exhaustive-deps -- say и catName меняются только с языком
-  }, [list, say('rest')])
+  }, [list, say('out')])
 
   const pick = useRef((_id: string) => {})
   pick.current = (id) => {
@@ -111,7 +109,7 @@ export const OrbsBlock = memo(function OrbsBlock({ o, data, period, on }: BlockP
 
   return (
     <section className="an-block" data-an="orbs">
-      <h2 className="an-h orbs-h">
+      <h2 className="an-h orbs-h" style={both ? { fontSize: `min(22px, calc((100vw - 58px) / ${((ems(say('out')) + ems(say('in'))) * 0.9).toFixed(2)}))` } : undefined}>
         {both ? (
           (['expense', 'income'] as const).map((k) => (
             <button key={k} type="button" aria-pressed={k === kind} onClick={() => swap(k)}>
@@ -122,7 +120,7 @@ export const OrbsBlock = memo(function OrbsBlock({ o, data, period, on }: BlockP
           <span>{say(kind === 'expense' ? 'out' : 'in')}</span>
         )}
       </h2>
-      <Field items={items} currency={o.currency} pick={pick} />
+      <Field items={items} pick={pick} />
       <div className="px-5 pt-3">
         {rows.map((c) => (
           <Row
@@ -157,7 +155,7 @@ export const OrbsBlock = memo(function OrbsBlock({ o, data, period, on }: BlockP
 
 /** До сотни — с копейками, если они есть: «0,60 €» не должно стать «1 €». */
 const whole = (v: number) => (Math.abs(v) < 100 ? Math.round(v * 100) / 100 : Math.round(v))
-/** Сумма без знака валюты: в столбце и на шаре валюта и так одна. */
+/** Сумма без знака валюты: в столбце она и так одна. */
 function bare(v: number, currency: Currency, compact = false) {
   const { symbol } = getCurrency(currency)
   return formatMoney(v, currency, { compact }).replace(symbol, '').trim()
@@ -182,7 +180,7 @@ const Row = memo(function Row({ c, name, currency, step, compared, limit, onPick
   const near = limit > 0 && c.amount >= limit * NEAR
   return (
     <button type="button" className="orbs-row" onClick={() => onPick.current(c.categoryId)}>
-      <i style={{ background: c.color }} aria-hidden />
+      <Mini color={c.color} icon={c.icon} />
       <span className="orbs-name" {...MASK}>
         {name}
         {near && (
@@ -195,7 +193,7 @@ const Row = memo(function Row({ c, name, currency, step, compared, limit, onPick
           {same ? (
             step?.waiting && say('waits')
           ) : step.was === 0 && !step.early ? (
-            <span className="an-t-up">{say('fresh')}</span>
+            say('fresh')
           ) : (
             <>
               <span aria-hidden className={d > 0 ? 'an-t-up' : 'an-t-ok'}>
@@ -207,6 +205,19 @@ const Row = memo(function Row({ c, name, currency, step, compared, limit, onPick
         </span>
       )}
     </button>
+  )
+})
+
+/** Тот же шар в строке: связь с кучей видна без слов. Один неподвижный рисунок. */
+const Mini = memo(function Mini({ color, icon }: { color: string; icon: string }) {
+  const canvas = useRef<HTMLCanvasElement>(null)
+  const paint = useMemo(() => P.paintOf(color), [color])
+  useEffect(() => draw(canvas.current, color, paint, P.TEXEL_ROW), [color, paint])
+  return (
+    <span className="orbs-mini" style={{ background: color, color: paint.mark }} aria-hidden>
+      <canvas ref={canvas} width={P.TEXEL_ROW} height={P.TEXEL_ROW} />
+      <CategoryIcon id={icon} size={16} strokeWidth={2.3} />
+    </span>
   )
 })
 
@@ -227,13 +238,13 @@ interface Orb extends Item {
 const SIDE = 16
 const WIDEST = 460
 /** Воздух над кучей. */
-const AIR = 10
+const AIR = 4
 /** Насколько куча может подняться над полем, пока её двигают: иначе шарам некуда расступиться. */
 const ROOF = 84
 
 const pageWidth = () => Math.min(WIDEST, document.documentElement.clientWidth - 2 * SIDE)
 
-function Field({ items, currency, pick }: { items: Item[]; currency: Currency; pick: React.MutableRefObject<(id: string) => void> }) {
+function Field({ items, pick }: { items: Item[]; pick: React.MutableRefObject<(id: string) => void> }) {
   const active = useTabActive()
   const [w, setW] = useState(pageWidth)
   const orbs = useMemo<Orb[]>(() => {
@@ -266,35 +277,33 @@ function Field({ items, currency, pick }: { items: Item[]; currency: Currency; p
           <i key={x.id} className="orb-floor" data-floor={x.id} style={{ width: x.r * 1.9, '--c': x.color } as CSSProperties} />
         ))}
         {[...view.orbs, ...view.gone].map((x) => (
-          <Ball key={x.id} orb={x} currency={currency} />
+          <Ball key={x.id} orb={x} />
         ))}
       </div>
     </div>
   )
 }
 
-/** Один шар: картинка света, тень соседей, подпись. Место ему задаёт Stage. */
-const Ball = memo(function Ball({ orb, currency }: { orb: Orb; currency: Currency }) {
-  const { color, r, icon, name, amount } = orb
+/** Один шар: картинка света, тень соседей, значок и имя. Место ему задаёт Stage. */
+const Ball = memo(function Ball({ orb }: { orb: Orb }) {
+  const { color, r, icon, name } = orb
   const canvas = useRef<HTMLCanvasElement>(null)
   const paint = useMemo(() => P.paintOf(color), [color])
-  const label = useMemo(() => fit(r, name, amount, currency, icon === ''), [r, name, amount, currency, icon])
+  const label = useMemo(() => fit(r, icon ? name : ''), [r, name, icon])
 
-  useEffect(() => {
-    // Свет — не в отрисовке и не в нажатии: девять шаров — несколько миллисекунд.
-    const c = canvas.current
-    if (c) draw(c, color, paint)
-  }, [color, paint])
+  // Свет — не в отрисовке и не в нажатии: девять шаров — несколько миллисекунд.
+  useEffect(() => draw(canvas.current, color, paint, P.TEXEL), [color, paint])
 
   return (
-    <div className="orb" data-orb={orb.id} data-white={paint.ink === '#fff' || undefined} style={{ width: r * 2, height: r * 2, color: paint.ink, '--shade': paint.shade } as CSSProperties}>
+    <div className="orb" data-orb={orb.id} style={{ width: r * 2, height: r * 2, '--shade': paint.shade } as CSSProperties}>
       <div className="orb-body" style={{ background: color }}>
         <canvas ref={canvas} width={P.TEXEL} height={P.TEXEL} />
         <i className="orb-near" />
-        <span className="orb-tag" style={{ fontSize: label.size }}>
-          {label.icon && <CategoryIcon id={icon} size={label.icon} strokeWidth={2.1} />}
-          {label.name && <span>{label.name}</span>}
-          {label.sum && <b>{label.sum}</b>}
+        <span className="orb-tag" style={{ color: paint.mark, '--lip': paint.lip } as CSSProperties}>
+          {icon ? <CategoryIcon id={icon} size={label.mark} strokeWidth={label.stroke} /> : <b style={{ fontSize: r * 0.62 }}>{name}</b>}
+          {label.name && (
+            <span style={{ fontSize: label.name, color: paint.ink }}>{name}</span>
+          )}
         </span>
       </div>
     </div>
@@ -303,15 +312,16 @@ const Ball = memo(function Ball({ orb, currency }: { orb: Orb; currency: Currenc
 
 /** Готовые картинки: тот же цвет в другом периоде рисуется копией. */
 const PAINTED = new Map<string, ImageData>()
-function draw(c: HTMLCanvasElement, color: string, paint: P.Paint) {
-  let img = PAINTED.get(color)
+function draw(c: HTMLCanvasElement | null, color: string, paint: P.Paint, n: number) {
+  const key = color + n
+  let img = PAINTED.get(key)
   if (!img) {
-    img = new ImageData(P.TEXEL, P.TEXEL)
-    P.paint(img.data, paint)
-    if (PAINTED.size > 40) PAINTED.clear()
-    PAINTED.set(color, img)
+    img = new ImageData(n, n)
+    P.paint(img.data, paint, n)
+    if (PAINTED.size > 60) PAINTED.clear()
+    PAINTED.set(key, img)
   }
-  c.getContext('2d')?.putImageData(img, 0, 0)
+  c?.getContext('2d')?.putImageData(img, 0, 0)
 }
 
 /** Ширина строки в долях кегля (Manrope 800): точнее не нужно, мерить DOM — дорого. */
@@ -321,34 +331,22 @@ function ems(s: string) {
   return w
 }
 
-/** Мельче подписи не бывает. */
-const TINY = 11.5
-const NAME = 0.76
-
 interface Label {
-  size: number
-  name?: string
-  sum?: string
-  icon?: number
+  mark: number
+  stroke: number
+  /** Кегль имени; нет — не поместилось, остаётся один значок. */
+  name?: number
 }
 
-/** Что помещается на шаре: имя и сумма; значок и сумма; только значок. */
-function fit(r: number, name: string, amount: number, currency: Currency, rest: boolean): Label {
-  // «3,5к» вместо «3 549» — ни к чему: коротко пишем только длинное.
-  const sums = amount < 1e5 ? [bare(whole(amount), currency)] : [bare(whole(amount), currency), bare(amount, currency, true)]
-  // Половина хорды на высоте dy: текст не выходит к тёмному краю.
-  const room = (dy: number) => 2 * Math.sqrt(Math.max(0, (r * 0.88) ** 2 - dy * dy))
-  const most = Math.min(24, Math.max(TINY / NAME, r * 0.27))
-  for (const sum of sums) {
-    for (let f = most; f >= TINY / NAME; f -= 0.5)
-      if (ems(sum) * f <= room(f * 1.05) && ems(name) * f * NAME <= room(f * 1.05)) return { size: f, name, sum }
+/** Значок растёт с шаром; имя — под ним, если входит целиком: длинному кегль чуть меньше, но не мельче 12. */
+function fit(r: number, name: string): Label {
+  const own = Math.min(17, Math.max(12, r * 0.2))
+  for (let f = own; name && r >= 36 && f >= Math.max(12, own * 0.8); f -= 0.5) {
+    const bottom = Math.max(P.NAME_AT.bottom * r, f * 1.7)
+    const room = 2 * Math.min(P.NAME_AT.x * r, Math.sqrt(Math.max(0, (r * 0.86) ** 2 - bottom * bottom)))
+    if (ems(name) * 0.95 * f <= room) return { mark: Math.round(r * 0.7), stroke: 2, name: f }
   }
-  if (rest) return ems(name) * 12 <= room(6) ? { size: 12, sum: name } : { size: 12, sum: '+' + name.replace(/\D+/g, '') }
-  for (const sum of sums) {
-    for (let f = Math.min(16, r * 0.4); f >= TINY; f -= 0.5)
-      if (ems(sum) * f <= room(f * 1.25) && r > f * 2) return { size: f, sum, icon: Math.round(f * 1.35) }
-  }
-  return { size: TINY, icon: Math.round(Math.min(26, r * 0.92)) }
+  return { mark: Math.round(r * 0.98), stroke: r > 34 ? 2 : 2.2 }
 }
 
 /* ---------- Сцена ---------- */
@@ -608,7 +606,7 @@ class Stage {
       const spot = (nx: number, ny: number, size: number, tint: string | null, k: number) => {
         const p = `${(50 + 50 * nx).toFixed(1)}% ${(50 + 50 * ny).toFixed(1)}%`
         const a = (v: number) => (v * k).toFixed(3)
-        bg.push(`radial-gradient(circle ${(size * 0.8).toFixed(0)}px at ${p}, rgb(var(--shade) / ${a(0.42)}), rgb(var(--shade) / ${a(0.21)}) 28%, rgb(var(--shade) / ${a(0.07)}) 62%, rgb(var(--shade) / 0))`)
+        bg.push(`radial-gradient(circle ${(size * 0.9).toFixed(0)}px at ${p}, rgb(var(--shade) / ${a(0.36)}), rgb(var(--shade) / ${a(0.17)}) 26%, rgb(var(--shade) / ${a(0.055)}) 60%, rgb(var(--shade) / 0))`)
         if (tint) bg.push(`radial-gradient(circle ${(size * 0.6).toFixed(0)}px at ${p}, ${tint}2b, ${tint}00)`)
       }
       for (const q of balls) {
