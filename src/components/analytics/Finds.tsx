@@ -265,9 +265,6 @@ function follow(f: Find, on: BlockActions, o: Overview): boolean {
 const keyOf = (f: Find) =>
   f.kind === 'habit' ? 'habit:' + f.habit.key : f.kind === 'one_off' ? 'one_off:' + f.tx.id : f.kind + ('categoryId' in f ? ':' + f.categoryId : '')
 
-/** Дольше — «половина трат» превращается в узор из точек и ничего не говорит. */
-const HALF_MAX_SPAN = 62
-
 interface Props extends BlockProps {
   /** Месяц, итоги которого зовём посмотреть: первой в ленте встаёт их обложка. */
   story?: number | null
@@ -279,7 +276,7 @@ export const FindsBlock = memo(function FindsBlock({ o, data, period, on, story 
   const found = selectFinds(data)
   const finds = useMemo(
     // Пустой период (1 января): говорить о нём нечего, остаётся обложка прошлого.
-    () => (o.spent === 0 && o.income === 0 ? [] : o.daysTotal > HALF_MAX_SPAN ? found.filter((f) => f.kind !== 'half') : found),
+    () => (o.spent === 0 && o.income === 0 ? [] : found),
     [found, o],
   )
   const row = useRef<HTMLDivElement>(null)

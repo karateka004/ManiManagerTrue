@@ -13,7 +13,7 @@ import './monthstory.css'
 import { activeTransactions, selectAllCategories, selectAnalyticsCurrency, useStore } from '../../store/transactions'
 import { selectMonthStory } from '../../store/analytics'
 import { DEFAULT_CATEGORIES, getCategory } from '../../store/categories'
-import type { MonthFact } from '../../lib/insight-lab'
+import { same as alike, type MonthFact } from '../../lib/insight-lab'
 import { useCatName } from '../../lib/i18n'
 import { dayjs, formatDay, formatMoney, type Currency } from '../../lib/format'
 import { currencySymbol } from '../../lib/currencies'
@@ -581,7 +581,7 @@ function Scene({ shot, facts, box, monthStart, share }: { shot: Shot; facts: Mon
     case 'change': {
       const now = shot.prev + shot.diff
       const was = inMonth(lang, shot.prevStart)
-      const same = Math.abs(shot.diff) < shot.prev * 0.02
+      const same = alike(now, shot.prev)
       const tail = say(shot.diff > 0 ? 'more' : 'less', { m: was })
       const head = say('on', { v: money(shot.diff) })
       const d = shot.driver && !same ? shot.driver : null

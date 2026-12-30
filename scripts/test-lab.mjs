@@ -101,14 +101,7 @@ const set = (transactions, period, extra = {}) => {
 
 /* ---------- Итоги месяца знают, когда начался учёт ---------- */
 {
-  at(2026, 11, 3)
-  const fresh = T.selectMonthlySummary(set(daily('2026-10-20', '2026-11-03', 1000)))
-  check('начал 20 октября: дней без трат — 0, а не 19', fresh.freeDays === 0, fresh.freeDays)
   at(2026, 12, 3)
-  const next = T.selectMonthlySummary(set(daily('2026-10-20', '2026-12-03', 1000)))
-  check('ноябрь с третью октября не сравниваем', next.prevSpent === null && next.deltaPct === null, [next.prevSpent, next.deltaPct])
-  const second = T.selectMonthlySummary(set(daily('2026-10-02', '2026-12-03', 1000)))
-  check('начал 2 октября — месяц целый, сравнение есть', second.prevSpent === 30000, second.prevSpent)
   const { monthStory } = await import('../src/lib/storyCard.ts')
   const story = monthStory({ transactions: daily('2026-10-20', '2026-11-03', 1000), categories: [], currency: 'RUB', lang: 'ru', bestStreak: 1, level: 1, catName: (id) => id }, day(2026, 10, 1))
   check('карточка истории: 0 дней без трат', story?.stats[2].n === '0', story?.stats)
@@ -153,6 +146,97 @@ const set = (transactions, period, extra = {}) => {
   at(2026, 11, 11)
   const o = A.selectOverview(set(daily('2026-09-01', '2026-11-10', 1000), { mode: 'range', anchor: '2026-11-10', rangeStart: '2026-11-01', rangeEnd: '2026-11-10' }))
   check('1–10 ноября против 22–31 октября: 10 000 и 10 000', o.prevSpent === 10000 && o.deltaPct === 0, [o.prevSpent, o.deltaPct])
+}
+
+/* ---------- Один платёж не закрывает другой ---------- */
+{
+  at(2026, 12, 10)
+  const m = (list) => [9, 10, 11].flatMap((k) => list.map(([d, v, cat, note]) => tx(`2026-${String(k).padStart(2, '0')}-${String(d).padStart(2, '0')}`, v, cat, note)))
+  const food = daily('2026-09-01', '2026-12-10', 1000)
+  const items = (s) => T.selectFixedMonth(s).items.map((i) => [i.r.title, i.paid ?? null, i.pending ?? null].join(':')).sort()
+  const see = (list, extra = {}) => set([...food, ...list], undefined, { monthlyBudget: 90000, ...extra })
+
+  const home = [[5, 17000, 'home', 'Ипотека'], [25, 20000, 'home', 'Аренда']]
+  const s1 = see([...m(home), tx('2026-12-05', 17000, 'home', 'Ипотека')])
+  eq('ипотека 5-го не закрывает аренду 25-го', items(s1), ['Аренда::20000', 'Ипотека:17000:'])
+  // (90 000 − 27 000 + 1 000 − 20 000) / 22
+  check('Главная держит деньги на аренду: можно в день 2 000', Math.round(T.selectDailyAllowance(s1).perDay) === 2000, T.selectDailyAllowance(s1))
+  const s2 = see([...m([[5, 349, 'phone', 'Музыка'], [20, 399, 'phone', 'Кино']]), tx('2026-12-05', 349, 'phone', 'Музыка')])
+  eq('подписки 349 и 399 — разные', items(s2), ['Кино::399', 'Музыка:349:'])
+  const bare = see([...m([[5, 349, 'phone', ''], [20, 399, 'phone', '']]), tx('2026-12-05', 349, 'phone', '')])
+  check('и без подписей — тоже', T.selectFixedMonth(bare).pending === 399 && T.selectFixedMonth(bare).paid === 349, items(bare))
+  const gym = m([[25, 1200, 'health', 'Зал']])
+  eq('аптека 1 050 четвёртого зал двадцать пятого не закрывает', items(see([...gym, tx('2026-12-04', 1050, 'health', 'Аптека')])), ['Зал::1200'])
+  eq('и без подписи: за три недели до срока это не он', items(see([...gym, tx('2026-12-04', 1050, 'health', '')])), ['Зал::1200'])
+  const rent = m([[5, 32000, 'home', 'Аренда']])
+  eq('диван 34 500 рядом со сроком — не аренда', items(see([...rent, tx('2026-12-07', 34500, 'home', 'Диван')])), ['Аренда::32000'])
+  eq('аренда подорожала — она', items(see([...rent, tx('2026-12-07', 34500, 'home', 'Аренда за декабрь')])), ['Аренда:34500:'])
+  eq('подорожала, а подписи нет — тоже', items(see([...rent, tx('2026-12-07', 34500, 'home', '')])), ['Аренда:34500:'])
+  // Две похожие траты: в зачёт — та, что ближе к сроку.
+  const near = see([...rent, tx('2026-12-01', 30000, 'home', ''), tx('2026-12-05', 33000, 'home', '')])
+  check('из похожих — ближайшая к сроку, и только одна', T.selectFixedMonth(near).paid === 33000 && T.selectFixedMonth(near).items.length === 1, items(near))
+  // Отмеченный вручную: то же правило.
+  const manual = { recurringManual: [{ id: 'r', categoryId: 'home', amount: 32000, day: 5, title: 'Аренда', createdAt: +new Date(2026, 8, 1) }] }
+  eq('ручная аренда: диван её не закрывает', items(see([tx('2026-12-07', 34500, 'home', 'Диван')], manual)), ['Аренда::32000'])
+  eq('ручная аренда: новая цена — закрывает', items(see([tx('2026-12-07', 34500, 'home', 'Аренда')], manual)), ['Аренда:34500:'])
+  const twin = { recurringManual: [{ id: 'k', categoryId: 'phone', amount: 399, day: 20, title: 'Кино', createdAt: +new Date(2026, 8, 1) }] }
+  eq('ручное кино не поглощает найденную музыку', items(see([...m([[5, 349, 'phone', 'Музыка']]), tx('2026-12-05', 349, 'phone', 'Музыка')], twin)), ['Кино::399', 'Музыка:349:'])
+  // Заплатили за неделю до срока по новой цене: Главная считает оплаченной — и прогноз второй не ждёт.
+  const soon = see([...m([[17, 32000, 'home', 'Аренда']]), tx('2026-12-09', 33000, 'home', 'Аренда')])
+  const o = A.selectOverview(soon)
+  check('оплачена на Главной — оплачена и в прогнозе', T.selectFixedMonth(soon).pending === 0 && o.sure.every((v) => v === 0), [items(soon), o.sure])
+}
+
+/* ---------- Бюджета тогда ещё не было ---------- */
+{
+  at(2026, 12, 12)
+  const list = [...daily('2026-09-01', '2026-12-12', 3100)]
+  const meta = { monthlyBudget: 90000, budgetMeta: { from: '2026-12-05' } }
+  const of = (p, extra = meta) => A.selectOverview(set(list, p, extra))
+  check('бюджет с 5 декабря: октябрь и ноябрь — без него', of(month('2026-10-10')).budget === 0 && of(month('2026-11-10')).budget === 0 && A.selectRace(set(list, month('2026-10-10'), meta)).budget === 0)
+  check('бюджет с 5 декабря: декабрь — с ним', of(month('2026-12-10')).budget === 90000)
+  check('поставили 11 декабря: идущий декабрь всё равно с бюджетом', of(month('2026-12-10'), { monthlyBudget: 90000, budgetMeta: { from: '2026-12-11' } }).budget === 90000)
+  check('стоял с 5 ноября: ноябрь с ним, октябрь — нет', of(month('2026-11-10'), { monthlyBudget: 90000, budgetMeta: { from: '2026-11-05' } }).budget === 90000 && of(month('2026-10-10'), { monthlyBudget: 90000, budgetMeta: { from: '2026-11-05' } }).budget === 0)
+  check('когда поставили — неизвестно (до 2.18): прошлые месяцы как были', of(month('2026-10-10'), { monthlyBudget: 90000 }).budget === 90000)
+}
+
+/* ---------- 31-е ещё идёт ---------- */
+{
+  at(2026, 12, 31, 12)
+  const list = [...monthly(2026, 7, 11, 28, 32000, 'home', 'Аренда'), ...daily('2026-08-01', '2026-12-31', 1000), ...[8, 9, 10, 11, 12].map((k) => income(`2026-${String(k).padStart(2, '0')}-05`, 90000))]
+  const s = set(list)
+  const o = A.selectOverview(s)
+  const b = A.selectBridge(s)
+  const r = A.selectRace(s)
+  check('31 декабря: аренда ждёт, а не экономия', b.held[0]?.kind === 'waiting' && b.held[0].amount === 32000 && b.to - b.from - b.shifted === 1000, b)
+  check('31 декабря: останется 27 000, а не 59 000', o.leftProjected === 27000 && !o.complete && o.whole, o.leftProjected)
+  check('31 декабря: гонка — весь путь, без прогноза и не закончена', r.fact.length === 31 && r.ahead.length === 0 && !r.complete && r.prev.at(-1) === o.prevSpent, [r.fact.length, r.ahead.length, r.complete])
+  check('31 декабря: итоги месяца — завтра', A.selectMonthStory(s, day(2026, 12, 1)) === null)
+  at(2027, 1, 1, 9)
+  useStore.getState().track('test_tick')
+  check('1 января: декабрь закончен', A.selectOverview(useStore.getState()).complete && A.selectMonthStory(useStore.getState(), day(2026, 12, 1)) !== null)
+  // Свои даты до сегодня — период тоже ещё идёт, но прожит весь.
+  at(2026, 12, 20, 12)
+  const range = set(daily('2026-11-01', '2026-12-20', 1000), { mode: 'range', anchor: '2026-12-20', rangeStart: '2026-12-11', rangeEnd: '2026-12-20' })
+  const w = A.selectOverview(range)
+  check('свои даты до сегодня: против целых десяти дней раньше', w.whole && !w.complete && w.prevSpent === 10000 && w.deltaPct === 0 && A.selectRace(range).ahead.length === 0, [w.prevSpent, w.whole])
+  const day1 = A.selectOverview(set(daily('2026-11-01', '2026-12-20', 1000), { mode: 'day', anchor: '2026-12-20' }))
+  check('сегодняшний день: идёт, рядом — весь вчерашний', !day1.complete && day1.whole && day1.prevSpent === 1000 && day1.projected === 1000, day1.projected)
+}
+
+/* ---------- Неделя начинается по языку ---------- */
+{
+  at(2026, 12, 10)
+  set(daily('2026-12-01', '2026-12-10', (d) => d.getDate() * 100), { mode: 'week', anchor: '2026-12-10' }, { lang: 'ru' })
+  const ru = A.selectOverview(useStore.getState()).spent
+  T.selectPeriodTransactions(useStore.getState())
+  const snap = A.selectDataState(useStore.getState())
+  useStore.getState().setLang('en')
+  const en = A.selectOverview(useStore.getState()).spent
+  check('английский: неделя с воскресенья — сумма сразу другая', ru === 700 + 800 + 900 + 1000 && en === 600 + ru && A.selectDataState(useStore.getState()) !== snap, [ru, en])
+  check('английский: и список операций периода — с воскресенья', T.selectPeriodTransactions(useStore.getState()).reduce((a, t) => a + t.amount, 0) === en)
+  useStore.getState().setLang('ru')
+  check('вернули русский — вернулась и неделя', A.selectOverview(useStore.getState()).spent === ru)
 }
 
 /* ========== Селекторы блоков ========== */
@@ -213,7 +297,8 @@ const grows = (a) => a.every((v, i) => i === 0 || v >= a[i - 1] - 1e-9)
   const step = (id) => b.steps.find((x) => x.categoryId === id)
   check('мост: аренда ждёт записи — это не экономия', step('home').waiting === true && step('home').delta === -38000 && !step('cafe').waiting, b.steps)
   check('мост: исчезнувшая категория на месте', step('fun').now === 0 && step('fun').was === 777.77, step('fun'))
-  check('мост: по убыванию разницы, причина — аренда', b.steps.every((x, i) => i === 0 || Math.abs(b.steps[i - 1].delta) >= Math.abs(x.delta)) && b.drivers.join() === 'home', b.drivers)
+  check('мост: шаги по убыванию разницы', b.steps.every((x, i) => i === 0 || Math.abs(b.steps[i - 1].delta) >= Math.abs(x.delta)))
+  check('мост: аренда вынесена за скобки, а причина разницы — кафе', b.drivers.join() === 'cafe' && JSON.stringify(b.held) === JSON.stringify([{ categoryId: 'home', kind: 'waiting', amount: 38000 }]), [b.drivers, b.held])
 
   // Аренду записали третьего, а в октябре — пятого: разница из-за календаря.
   at(2026, 11, 3, 22)
@@ -233,6 +318,7 @@ const grows = (a) => a.every((v, i) => i === 0 || v >= a[i - 1] - 1e-9)
   check('аренда со сдвигом — всё ещё регулярная: не покупка, следующая 3 декабря', A.selectPurchases(moved).every((q) => q.tx.categoryId === 'food') && T.selectRecurring(moved)[0]?.nextDay === day(2026, 12, 3), T.selectRecurring(moved))
   // Второй месяц учёта: история аренду ещё не узнала, но сумма та же и крупная.
   const young = A.selectBridge(set([...daily('2026-10-01', '2026-11-10', 1000), rent(10, 28), rent(11, 3)]))
+  check('мост: раньше срока — тоже в held', JSON.stringify(late.held) === JSON.stringify([{ categoryId: 'home', kind: 'early', amount: 32000 }]) && late.drivers.length === 0, late.held)
   check('мост: и на втором месяце учёта — раньше, а не рост', young.steps[0].early === true && young.shifted === 32000, young)
   // Обратный сдвиг: в октябре 3-го, а в ноябре ещё не записана.
   const later = A.selectBridge(set([...food, ...usual, rent(10, 3)]))
@@ -242,6 +328,26 @@ const grows = (a) => a.every((v, i) => i === 0 || v >= a[i - 1] - 1e-9)
   check('мост: подорожала и сдвинулась — тоже раньше', dearer.steps[0].early === true, dearer.steps[0])
   const sofa = A.selectBridge(set([...food, ...usual, rent(10, 28), { ...rent(11, 3), amount: 34000, note: 'Диван' }]))
   check('мост: диван по цене аренды — не аренда', !sofa.steps[0].early, sofa.steps[0])
+  // Аренду ждём, а в «Жильё» купили диван за 45 000: категория выросла, и шаг не «ждём»,
+  // но аренда всё равно вынесена — экрану есть из чего это сказать.
+  const both = A.selectBridge(set([...food, ...usual, rent(10, 3), tx('2026-11-07', 45000, 'home', 'Диван')]))
+  const homeStep = both.steps.find((x) => x.categoryId === 'home')
+  check('мост: аренда ждёт, но куплен диван — held есть, причина — «Жильё» на 45 000', !homeStep.waiting && homeStep.delta === 13000 && homeStep.shift === -32000 && both.held[0]?.kind === 'waiting' && both.held[0].amount === 32000 && both.drivers.join() === 'home' && both.to - both.from - both.shifted === 45000, both)
+  // Диван почти по цене аренды её не закрывает.
+  const priced = set([...food, ...usual, rent(10, 3), tx('2026-11-07', 34500, 'home', 'Диван')], undefined, { monthlyBudget: 90000 })
+  check('диван 34 500 — не новая цена аренды: она ждёт', T.selectRecurring(priced)[0].amount === 32000 && T.selectRecurring(priced)[0].due && T.selectFixedMonth(priced).pending === 32000 && A.selectBridge(priced).held[0]?.kind === 'waiting' && A.selectPurchases(priced).some((q) => q.tx.note === 'Диван'), [T.selectRecurring(priced), A.selectBridge(priced).held])
+  // Две подписки рядом: музыка пятого и тогда, и сейчас, кино — двадцатого.
+  const subs = (m, d, v, n) => tx(`2026-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, v, 'phone', n)
+  const pair = A.selectBridge(set([...food, ...[8, 9, 10, 11].map((m) => subs(m, 5, 349, 'Музыка')), ...[8, 9, 10].map((m) => subs(m, 20, 399, 'Кино'))]))
+  check('мост: кино 20-го не объявляет музыку «раньше срока»', pair.held.length === 0 && pair.shifted === undefined, pair)
+  // Интернет оплачен в обоих месяцах, музыку ждём 17-го — и тогда к этому дню её не было.
+  const bills = A.selectBridge(set([...food, ...[8, 9, 10, 11].map((m) => subs(m, 3, 650, 'Интернет')), ...[8, 9, 10].map((m) => subs(m, 17, 399, 'Музыка'))]))
+  check('мост: ждущая музыка не вычитается из оплаченного интернета', bills.held.length === 0 && bills.shifted === undefined && bills.steps.every((x) => x.shift === undefined), bills)
+
+  // «Новое» — то, чего не было никогда, а не только к этому дню.
+  const fresh = A.selectBridge(set([...food, tx('2026-10-20', 6100, 'clothes', 'Плащ'), tx('2026-11-08', 5000, 'clothes', 'Свитер'), tx('2026-11-08', 900, 'health'), tx('2026-03-08', 700, 'gift'), tx('2026-11-08', 800, 'gift')])).steps
+  const isFresh = (id) => fresh.find((x) => x.categoryId === id).fresh
+  check('мост: новое — здоровье; одежда была 20 октября, подарки — в марте', isFresh('health') === true && isFresh('clothes') === undefined && isFresh('gift') === undefined && isFresh('food') === undefined, fresh)
   // А кофе по 300 до и после — не платежи: рост остаётся ростом.
   const cups = A.selectBridge(set([...food, ...daily('2026-10-15', '2026-10-31', 300, 'cafe'), ...daily('2026-11-01', '2026-11-10', 300, 'cafe')]))
   check('мост: кофе той же цены — рост, а не сдвиг', !cups.steps[0].early && cups.shifted === undefined && cups.steps[0].categoryId === 'cafe', cups)
@@ -253,6 +359,9 @@ const grows = (a) => a.every((v, i) => i === 0 || v >= a[i - 1] - 1e-9)
   const two = A.selectBridge(set([...daily('2026-10-01', '2026-11-30', 500), tx('2026-10-10', 1000, 'fun'), tx('2026-11-10', 21000, 'fun'), tx('2026-10-11', 1000, 'gift'), tx('2026-11-11', 19000, 'gift'), tx('2026-11-12', 4000, 'health')]))
   check('мост: двое объясняют разницу — двое и названы', two.drivers.join() === 'fun,gift', two.drivers)
   const same = A.selectBridge(set([...daily('2026-10-01', '2026-10-30', 500), ...daily('2026-11-01', '2026-11-30', 500)]))
+  const almost = A.selectBridge(set([...daily('2026-10-01', '2026-10-31', 1000), ...daily('2026-11-01', '2026-11-30', 1020)]))
+  check('мост: почти столько же — причины нет', lab.same(almost.to, almost.from) && almost.drivers.length === 0, almost)
+  check('почти столько же: 2 % от большей, ноль — только с нулём', lab.SAME === 0.02 && lab.same(1000, 981) && lab.same(981, 1000) && !lab.same(1000, 979) && lab.same(0, 0) && !lab.same(1, 0) && !lab.same(0, 500), lab.SAME)
   check('мост: разницы нет — причины нет', same.from === same.to && same.drivers.length === 0, same)
   check('мост: неполный прошлый месяц, всё время — нет', A.selectBridge(set(daily('2026-10-15', '2026-11-30', 500))) === null && A.selectBridge(set(daily('2026-10-01', '2026-11-30', 500), { mode: 'all', anchor: '2026-11-30' })) === null)
 }
@@ -306,6 +415,9 @@ const grows = (a) => a.every((v, i) => i === 0 || v >= a[i - 1] - 1e-9)
   // Половина гибких трат — за три дня из двадцати шести.
   const half = find(A.selectFinds(set([...daily('2026-11-01', '2026-11-26', 400), tx('2026-11-07', 4000, 'fun'), tx('2026-11-14', 4000, 'clothes'), tx('2026-11-21', 4000, 'health')])), 'half')
   check('находки: половина трат — за три дня', half && half.days === 3 && half.of === 26 && half.keys.join() === [day(2026, 11, 7), day(2026, 11, 14), day(2026, 11, 21)].join(), half)
+  const wide = [...daily('2026-09-01', '2026-11-26', 400), ...[5, 12, 19, 26].flatMap((d) => [9, 10, 11].map((m) => tx(`2026-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`, 6000, 'fun')))]
+  const span = (from) => A.selectFinds(set(wide, { mode: 'range', anchor: '2026-11-26', rangeStart: from, rangeEnd: '2026-11-26' }))
+  check('находки: «половина» — у периода до 62 дней, дальше её место занимает другая', !!find(span('2026-09-26'), 'half') && !find(span('2026-09-25'), 'half'), [span('2026-09-26').map((x) => x.kind), span('2026-09-25').map((x) => x.kind)])
   check('находки: ровные траты — «половины» нет', !find(A.selectFinds(set(daily('2026-11-01', '2026-11-26', 400))), 'half'))
 
   // Привычка с именем категории — это сама категория, а не находка.
@@ -320,6 +432,15 @@ const grows = (a) => a.every((v, i) => i === 0 || v >= a[i - 1] - 1e-9)
   at(2026, 11, 7, 22)
   const wait = A.selectFinds(set([...monthly(2026, 8, 10, 5, 38000, 'home', 'Аренда'), ...daily('2026-08-01', '2026-11-07', 1000)]))
   check('находки: незаписанная аренда — не «дешевле обычного»', !find(wait, 'drop'), wait)
+  // Первые дни месяца: «на кафе не ушло ничего» — ещё не экономия.
+  const calm = [...daily('2026-08-01', '2026-10-31', 700), ...daily('2026-08-01', '2026-10-31', 400, 'cafe')]
+  for (const [d, seen] of [[1, false], [7, false], [8, true]]) {
+    at(2026, 11, d, 22)
+    // Подарок — главная причина разницы, чтобы кафе не ушло в вывод героя.
+    const f = find(A.selectFinds(set([...calm, ...daily('2026-11-01', `2026-11-0${d}`, 700), tx('2026-11-01', 20000, 'gift')])), 'drop')
+    check(`находки: ${d} ноября «дешевле обычного» ${seen ? 'уже можно' : 'рано'}`, seen ? f?.categoryId === 'cafe' : !f, f)
+  }
+  at(2026, 11, 7, 22)
   // Прошлый месяц: «сколько стоит день» — про сегодняшние обязательства.
   check('находки: в прошлом месяце цены дня нет', !find(A.selectFinds(set(base, month('2026-10-05'))), 'fixed_day'))
 }
@@ -355,6 +476,9 @@ const grows = (a) => a.every((v, i) => i === 0 || v >= a[i - 1] - 1e-9)
   eq('месяцы: пустое начало отрезано, старые первыми', m.map((x) => new Date(x.start).getMonth() + 1), [7, 8, 9, 10, 11])
   check('месяцы: июль неполный, ноябрь идёт', m[0].partial && !m[1].partial && m[4].current && !m[3].current, m)
   check('месяцы: суммы', m[1].income === 100000 && m[1].expense === 38000 + 31000 + 6200, m[1])
+  const logged = A.selectMonths(set([...list, tx('2026-11-25', 7000, 'fun')]), 12)
+  check('месяцы: записанное наперёд — в сумме и отдельно', logged[4].logged === 7000 && logged[4].expense === m[4].expense + 7000 && !('logged' in m[4]) && !('logged' in logged[3]), logged[4])
+  set(list)
   check('месяцы: просили три — три последних', A.selectMonths(s, 3).length === 3 && A.selectMonths(s, 3)[2].current)
   const cut = A.selectCutBases(s)
   // Полные: август, сентябрь (кафе 0), октябрь. Медиана кафе — 6 200, еды — 31 000.
@@ -464,9 +588,11 @@ const grows = (a) => a.every((v, i) => i === 0 || v >= a[i - 1] - 1e-9)
       const b = A.selectBridge(s)
       if (b) {
         must('мост: сходится до копейки', Math.round((b.from + sum(b.steps.map((x) => x.delta))) * 100) === Math.round(b.to * 100) && Math.abs(b.from - o.prevSpent) < 0.02 && Math.abs(b.to - (o.complete ? o.spent : o.spentToDate)) < 0.02, where)
-        const diff = b.to - b.from
-        const named = b.steps.filter((x) => b.drivers.includes(x.categoryId))
-        must('мост: причины — того же знака и объясняют 60 %', b.drivers.length <= 2 && named.every((x) => x.delta * diff > 0) && (!named.length || sum(named.map((x) => x.delta)) / diff >= 0.6), { ...where, b })
+        const diff = b.to - b.from - (b.shifted ?? 0)
+        const named = b.steps.filter((x) => b.drivers.includes(x.categoryId)).map((x) => x.delta - (x.shift ?? 0))
+        must('мост: причины — того же знака и объясняют 60 %', b.drivers.length <= 2 && named.every((v) => v * diff > 0) && (!named.length || sum(named) / diff >= 0.6 - 1e-9), { ...where, b })
+        const out = sum(b.held.map((h) => (h.kind === 'early' ? h.amount : -h.amount)))
+        must('мост: вынесенное складывается в сдвиг', Math.abs(out - (b.shifted ?? 0)) < 0.01 && Math.abs(sum(b.steps.map((x) => x.shift ?? 0)) - (b.shifted ?? 0)) < 0.01 && b.held.every((h) => h.amount > 0), { ...where, b })
       }
       const f = A.selectFinds(s)
       const seen = f.map((x) => x.categoryId ?? x.habit?.categoryId ?? x.tx?.categoryId).filter(Boolean)

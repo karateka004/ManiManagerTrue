@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react'
 import { ChevronDown } from 'lucide-react'
 import type { CatDelta } from '../../lib/overview'
-import type { BridgeStep } from '../../lib/insight-lab'
+import { same as alike, type BridgeStep } from '../../lib/insight-lab'
 import { MASK } from '../../lib/clarity'
 import { getCurrency, type Currency } from '../../lib/currencies'
 import { formatMoney } from '../../lib/format'
@@ -54,8 +54,6 @@ const REST = '~rest'
 const REST_COLOR = '#7F8780'
 /** Лимит «почти»: столько от него уже потрачено. */
 const NEAR = 0.85
-/** Изменение меньше такой доли — «то же самое», место остаётся пустым. */
-const SAME = 0.03
 
 type Kind = 'expense' | 'income'
 
@@ -175,7 +173,8 @@ const Row = memo(function Row({ c, name, currency, step, compared, limit, onPick
   const say = useSay()
   // По существу: платёж, сдвинувшийся на другие дни, — не подорожание и не экономия.
   const d = step ? step.delta - (step.shift ?? 0) : 0
-  const same = !step || Math.abs(d) < Math.max(step.now, step.was) * SAME || whole(d) === 0
+  // «То же самое» — место остаётся пустым.
+  const same = !step || alike(step.was + d, step.was) || whole(d) === 0
   const left = limit - c.amount
   const near = limit > 0 && c.amount >= limit * NEAR
   return (
@@ -192,7 +191,7 @@ const Row = memo(function Row({ c, name, currency, step, compared, limit, onPick
         <span className="orbs-d" {...MASK}>
           {same ? (
             step?.waiting && say('waits')
-          ) : step.was === 0 && !step.early ? (
+          ) : step.fresh ? (
             say('fresh')
           ) : (
             <>

@@ -2,14 +2,15 @@ import { Suspense, useCallback, useEffect, useState } from 'react'
 import { X } from 'lucide-react'
 import { useStore } from '../store/transactions'
 import { selectMonthStory } from '../store/analytics'
-import { monthKey, previousMonthBounds } from '../lib/monthly'
+import { monthKey, previousMonthStart } from '../lib/monthly'
 import { afterFrame } from '../lib/afterFrame'
 import { useT } from '../lib/i18n'
 import { hapticTap } from '../lib/telegram'
 import { lazyRetry } from '../lib/lazyRetry'
 import { StoryCover } from './analytics/StoryCover'
 
-const MonthStory = lazyRetry(() => import('./analytics/MonthStory').then((m) => ({ default: m.MonthStory })))
+const importStory = () => import('./analytics/MonthStory')
+const MonthStory = lazyRetry(() => importStory().then((m) => ({ default: m.MonthStory })))
 
 /** Ключ последнего месяца, за который итоги уже посмотрели или закрыли. */
 const SEEN_KEY = 'koshel:recap'
@@ -39,7 +40,7 @@ function markSeen(start: number) {
  */
 export default function MonthlyRecap() {
   const t = useT()
-  const [start] = useState(() => previousMonthBounds(Date.now()).start)
+  const [start] = useState(() => previousMonthStart(Date.now()))
   const [closed, setClosed] = useState(() => seenMonth() === monthKey(start))
   const [story, setStory] = useState<{ from?: { x: number; y: number } } | null>(null)
 
@@ -56,7 +57,8 @@ export default function MonthlyRecap() {
 
   if (!has) return null
   return (
-    <div className="relative mx-4 mb-3">
+    // Чанк истории просим уже по касанию: к отпусканию пальца он часто на месте.
+    <div className="relative mx-4 mb-3" onPointerDown={() => void importStory().catch(() => {})}>
       <StoryCover monthStart={start} onOpen={open} wide />
       <button
         onClick={() => {

@@ -8,6 +8,7 @@ import { selectBridge, selectCategoryMonths, selectOverview, selectRace, type Ca
 import { dayjs, formatDay, formatMoney, type Currency } from '../../lib/format'
 import { useCatName, useT } from '../../lib/i18n'
 import '../../lib/dict/entry'
+import { same as alike } from '../../lib/insight-lab'
 import { cardPaint } from '../../lib/categoryOrder'
 import { hapticSelect, hapticTap } from '../../lib/telegram'
 import { MASK, UNMASK } from '../../lib/clarity'
@@ -94,7 +95,7 @@ function Body({ categoryId, onClose, onEditTx, onPlan }: Props & { categoryId: s
 
   // Разница — та же, что в строке категории: по существу, без сдвига платежа по дням.
   const delta = step ? step.delta - (step.shift ?? 0) : 0
-  const same = !step || Math.abs(delta) < Math.max(step.now, step.was) * 0.05
+  const same = !step || alike(step.was + delta, step.was)
   const sum = (v: number) => formatMoney(Math.round(Math.abs(v)), o.currency)
   const month = months[at]
 
@@ -104,7 +105,7 @@ function Body({ categoryId, onClose, onEditTx, onPlan }: Props & { categoryId: s
   const when = () => {
     if (!since || mode === 'day') return say('last')
     const first = dayjs(since)
-    if (o.complete) return mode === 'month' ? say('in_month', { month: monthIn(lang, first.month()) }) : say('last')
+    if (o.complete || o.whole) return mode === 'month' ? say('in_month', { month: monthIn(lang, first.month()) }) : say('last')
     const d = first.add(o.daysPassed - 1, 'day')
     const day = mode === 'month' && d.month() !== first.month() ? first.endOf('month') : d
     return say('by', { day: formatDay(day).replace(' ', '\u00A0') })
