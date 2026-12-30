@@ -11,9 +11,9 @@ import {
   memo1,
   memo2,
   periodBounds,
-  selectAccountTransactions,
   selectAllCategories,
   selectAnalyticsCurrency,
+  selectDailyAllowance,
   selectRecurring,
   txCurrency,
   UNIT,
@@ -22,7 +22,29 @@ import {
   type Transaction,
 } from './transactions'
 import { buildOverview, type Overview } from '../lib/overview'
-import { localDayKey, parseDay } from '../lib/day'
+import { daysBetween, localDayKey, parseDay } from '../lib/day'
+import { regularKeysEver, regularTest } from '../../shared/recurring'
+import {
+  buildBridge,
+  buildCutBases,
+  buildFinds,
+  buildMonthStory,
+  buildRace,
+  buildYearMap,
+  listMonths,
+  listPurchases,
+  savingPace,
+  type Bridge,
+  type CutBase,
+  type Find,
+  type History,
+  type MonthFact,
+  type MonthSum,
+  type Purchase,
+  type Race,
+  type Slice,
+  type YearMap,
+} from '../lib/insight-lab'
 
 /* ---------- Тренды (виджет «Динамика» Аналитики) ---------- */
 
@@ -126,8 +148,12 @@ export const selectFeedState: (s: State) => State = memo1(
   (s) => [...dataDeps(s), s.period, s.monthlyBudget, s.budgetMeta],
 )
 
-/** То же без периода и бюджета — для виджетов, которым период не важен. */
-export const selectDataState: (s: State) => State = memo1((s) => s, dataDeps)
+/**
+ * Снимок для блоков ленты. Тот же самый: блоки зовут от него и селекторы
+ * периода (гонка, находки, покупки), и без периода в зависимостях снимок
+ * отдавал бы прошлый месяц после нажатия на стрелку.
+ */
+export const selectDataState = selectFeedState
 
 function dataDeps(s: State): readonly unknown[] {
   return [activeTransactions(s), s.account, s.currency, s.customCategories, s.recurringManual, s.demoMode, localDayKey(Date.now())]
@@ -137,6 +163,8 @@ function dataDeps(s: State): readonly unknown[] {
 
 /** Сколько прошлых периодов берём для «обычной нормы» категории. */
 const OVERVIEW_LOOKBACK = 3
+/** Для одного дня три прошлых — ничто: два из них легко пустые. Берём две недели. */
+const DAY_LOOKBACK = 14
 
 /**
  * Границы предыдущих периодов такой же длины, свежайший первым.
@@ -147,10 +175,11 @@ function previousWindows(p: Period, n: number): { start: number; end: number }[]
   const out: { start: number; end: number }[] = []
 
   if (p.mode === 'range') {
-    // Произвольный диапазон сдвигаем на собственную длину.
+    // Произвольный диапазон сдвигаем на собственную длину — днями, а не часами:
+    // через перевод часов границы съезжали с полуночи, и крайний день выпадал.
     const { start, end } = periodBounds(p)
-    const len = +end - +start
-    for (let i = 1; i <= n; i++) out.push({ start: +start - len * i, end: +end - len * i })
+    const len = daysBetween(+start, +end)
+    for (let i = 1; i <= n; i++) out.push({ start: +start.subtract(len * i, 'day'), end: +end.subtract(len * i, 'day') })
     return out
   }
 
@@ -191,14 +220,17 @@ const overviewDeps = (s: State): readonly unknown[] => [
 
 /** Сколько посчитанных периодов помним. */
 const OVERVIEWS_KEPT = 12
-let kept: { deps: readonly unknown[]; byPeriod: Map<string, Overview> } | null = null
+let kept: { deps: readonly unknown[]; byPeriod: Map<string, Slice> } | null = null
 
 /**
  * Обзор периода с памятью: пока данные те же, уже виденный (или посчитанный
  * заранее, warmPreviousOverview) период не считается второй раз. Расчёт —
  * одна неделимая задача, ~20 мс под CPU ×4 на каждое нажатие стрелки.
  */
-function overviewOf(s: State, period: Period): Overview {
+const overviewOf = (s: State, period: Period): Overview => sliceOf(s, period).o
+
+/** Обзор вместе с операциями, из которых он посчитан: гонке, мосту и находкам не проходить историю второй раз. */
+function sliceOf(s: State, period: Period): Slice {
   const deps = overviewDeps(s)
   if (!kept?.deps.every((d, i) => Object.is(d, deps[i]))) kept = { deps, byPeriod: new Map() }
   const { byPeriod } = kept
@@ -208,19 +240,10 @@ function overviewOf(s: State, period: Period): Overview {
   const key = `${period.mode}:${lo}:${hi}`
   const known = byPeriod.get(key)
   if (known) return known
-  const cur = s.account ?? s.currency
-  const inPeriod =
-    period === s.period
-      ? selectAccountTransactions(s)
-      : activeTransactions(s).filter((t) => {
-          if (txCurrency(t, s) !== cur) return false
-          const x = parseDay(t.date)
-          return x >= lo && x < hi
-        })
-  const o = overviewFor(s, period, inPeriod)
+  const slice = overviewFor(s, period, lo, hi)
   if (byPeriod.size >= OVERVIEWS_KEPT) byPeriod.delete(byPeriod.keys().next().value!)
-  byPeriod.set(key, o)
-  return o
+  byPeriod.set(key, slice)
+  return slice
 }
 
 /** Прошлый период — заранее, в простое: назад листают чаще всего. */
@@ -247,75 +270,145 @@ export const selectMonthOverview = (s: State): Overview => {
 }
 
 const selectThisMonth: (s: State) => Overview = memo1(
-  (s) => {
-    const p: Period = { mode: 'month', anchor: localDayKeyIso() }
-    const { start, end } = periodBounds(p)
-    const cur = s.account ?? s.currency
-    const lo = +start
-    const hi = +end
-    const current = activeTransactions(s).filter((t) => {
-      if (txCurrency(t, s) !== cur) return false
-      const x = parseDay(t.date)
-      return x >= lo && x < hi
-    })
-    return overviewFor(s, p, current)
-  },
-  (s) => [activeTransactions(s), s.account, s.currency, s.monthlyBudget, s.budgetMeta, s.customCategories, localDayKey(Date.now())],
+  (s) => overviewOf(s, { mode: 'month', anchor: localDayKeyIso() }),
+  overviewDeps,
 )
 
-/** Обзор периода `period`; `inPeriod` — его операции в валюте счёта (с корректировками). */
-function overviewFor(s: State, period: Period, inPeriod: Transaction[]): Overview {
-  const { start, end } = periodBounds(period)
+/** Обзор периода `period` с границами [lo, hi). */
+function overviewFor(s: State, period: Period, lo: number, hi: number): Slice {
   const recurring = selectRecurring(s)
-  // Одна валюта, как и везде: текущий период уже отфильтрован
-  // selectAccountTransactions, и прошлые окна должны считаться так же —
-  // иначе сравнение «стало/было» складывало бы разные валюты.
-  const cur = s.account ?? s.currency
-  // Корректировки «Сверить баланс» — не траты: в обзор, подсказки и прогноз не идут.
-  const inAccount = (t: Transaction) => !t.adjust && txCurrency(t, s) === cur
-  const all = activeTransactions(s)
-
-  const windows = previousWindows(period, OVERVIEW_LOOKBACK)
+  // Одна валюта и без корректировок «Сверить баланс» (это не траты) — и для
+  // самого периода, и для прошлых: иначе «стало/было» складывало бы разное.
+  const { txs, days, firstDay, keys, isRegular } = historyOf(s)
+  const windows = previousWindows(period, period.mode === 'day' ? DAY_LOOKBACK : OVERVIEW_LOOKBACK)
   const previous: Transaction[][] = windows.map(() => [])
+  const current: Transaction[] = []
 
   // Один проход по истории на все окна сразу: операций может быть тысячи.
-  // Заодно — первый день учёта (дни до него — не «без трат»).
-  let firstDay = Infinity
-  for (const t of all) {
-    if (!inAccount(t)) continue
-    const x = parseDay(t.date)
-    if (!Number.isFinite(x)) continue
-    if (x < firstDay) firstDay = x
-    for (let i = 0; i < windows.length; i++) {
-      if (x >= windows[i].start && x < windows[i].end) {
-        previous[i].push(t)
+  const from = windows.length ? windows[windows.length - 1].start : lo
+  for (let i = 0; i < txs.length; i++) {
+    const x = days[i]
+    if (x >= lo) {
+      if (x < hi) current.push(txs[i])
+      continue
+    }
+    if (x < from) continue
+    for (let w = 0; w < windows.length; w++) {
+      if (x >= windows[w].start && x < windows[w].end) {
+        previous[w].push(txs[i])
         break
       }
     }
   }
 
-  return buildOverview({
-    current: inPeriod.filter((t) => !t.adjust),
+  const bounds = windows.map((w) => ({ start: localDayKey(w.start), end: localDayKey(w.end) }))
+  const categories = selectAllCategories(s)
+  const now = Date.now()
+  const allowance = period.mode === 'month' && now >= lo && now < hi ? selectDailyAllowance(s) : null
+  const o = buildOverview({
+    current,
     previous,
-    previousBounds: windows.map((w) => ({ start: localDayKey(w.start), end: localDayKey(w.end) })),
-    categories: selectAllCategories(s),
+    previousBounds: bounds,
+    categories,
     currency: selectAnalyticsCurrency(s),
-    startKey: localDayKey(+start),
-    endKey: localDayKey(+end),
-    now: Date.now(),
+    startKey: localDayKey(lo),
+    endKey: localDayKey(hi),
+    now,
     // С перенесённым из прошлого месяца остатком (2.18) — для того месяца, куда перенесли.
-    budget: effectiveBudget(s, +start),
+    budget: effectiveBudget(s, lo),
+    allowance: allowance?.perDay,
     // Бюджет месячный — на неделе или годе полоса врала бы.
     budgetApplies: period.mode === 'month',
     // «За всё время» — окно 1970…2100, реальных границ у него нет.
     openEnded: period.mode === 'all',
-    // Аренда и подписки — не «разовые покупки» и не «мелочь».
-    // Подорожавший платёж узнаётся и по новой цене (Recurring.keys).
-    recurringKeys: new Set(recurring.flatMap((r) => r.keys)),
+    // Аренда и подписки — не «разовые покупки» и не «мелочь». Ключи — за всю
+    // историю: в апреле аренда стоила 30 000, и в апреле это тоже аренда.
+    recurringKeys: keys,
     upcoming: recurring.map((r) => ({ amount: r.amount, day: r.nextDay })),
     firstDay: firstDay === Infinity ? undefined : firstDay,
   })
+  return { o, mode: period.mode, current, previous, bounds, isRegular, recurring, cats: new Map(categories.map((c) => [c.id, c])) }
 }
+
+/* ---------- Блоки новой ленты (расчёты — lib/insight-lab) ---------- */
+
+const periodDeps = (s: State): readonly unknown[] => [...overviewDeps(s), s.period]
+const slice = (s: State) => sliceOf(s, s.period)
+
+/** Гонка: накопление против прошлого такого же периода. */
+export const selectRace: (s: State) => Race | null = memo1((s) => buildRace(slice(s)), periodDeps)
+
+/** Мост: из чего сложилась разница с прошлым периодом. */
+export const selectBridge: (s: State) => Bridge | null = memo1((s) => buildBridge(slice(s)), periodDeps)
+
+/** Гибкие траты периода по дате. */
+export const selectPurchases: (s: State) => Purchase[] = memo1((s) => listPurchases(slice(s)), periodDeps)
+
+/** Находки: до восьми, лучшие первыми. */
+export const selectFinds: (s: State) => Find[] = memo1((s) => buildFinds(slice(s), selectPurchases(s), selectBridge(s)), periodDeps)
+
+/**
+ * Вся история счёта: своя валюта, без корректировок, с разобранными днями и
+ * ключами регулярных платежей. Общая для обзора любого периода, карты года,
+ * месяцев и «а если». Память своя: разницы между двумя Set memo1 не видит.
+ */
+let past: { deps: readonly unknown[]; h: History & { keys: ReadonlySet<string> } } | null = null
+function historyOf(s: State) {
+  const recurring = selectRecurring(s)
+  const deps = [...historyDeps(s), recurring]
+  if (past?.deps.every((d, i) => Object.is(d, deps[i]))) return past.h
+  const cur = s.account ?? s.currency
+  const txs: Transaction[] = []
+  const days: number[] = []
+  let firstDay = Infinity
+  for (const t of activeTransactions(s)) {
+    if (t.adjust || txCurrency(t, s) !== cur) continue
+    const x = parseDay(t.date)
+    if (!Number.isFinite(x)) continue
+    txs.push(t)
+    days.push(x)
+    if (x < firstDay) firstDay = x
+  }
+  const keys = regularKeysEver(txs, s.demoMode ? [] : s.recurringManual, selectAnalyticsCurrency(s), days)
+  for (const r of recurring) for (const k of r.keys) keys.add(k)
+  past = { deps, h: { txs, days, firstDay, keys, isRegular: regularTest(keys) } }
+  return past.h
+}
+
+function historyDeps(s: State): readonly unknown[] {
+  return [activeTransactions(s), s.account, s.currency, s.customCategories, s.recurringManual, s.demoMode, localDayKey(Date.now())]
+}
+
+const looks = (s: State) => new Map(selectAllCategories(s).map((c) => [c.id, c]))
+
+/** Карта года: гибкие траты по дням. */
+export const selectYearMap: (s: State, year: number) => YearMap = memo2(
+  (s, year) => buildYearMap(historyOf(s), year, localDayKey(Date.now())),
+  (s, year) => [...historyDeps(s), year],
+)
+
+/** Последние `count` месяцев, старые первыми; пустое начало отрезано. */
+export const selectMonths: (s: State, count: number) => MonthSum[] = memo2(
+  (s, count) => listMonths(historyOf(s), count, localDayKey(Date.now())),
+  (s, count) => [...historyDeps(s), count],
+)
+
+/** Гибкие категории с обычным месяцем — основа ползунков «а если». */
+export const selectCutBases: (s: State) => CutBase[] = memo1((s) => buildCutBases(historyOf(s), looks(s), localDayKey(Date.now())), historyDeps)
+
+/** Сколько обычно остаётся за месяц; null — не посчитать. */
+export const selectSavingPace: (s: State) => number | null = memo1((s) => savingPace(historyOf(s), localDayKey(Date.now())), historyDeps)
+
+/** Итоги завершённого месяца: экраны истории по порядку. null — подводить нечего. */
+export const selectMonthStory: (s: State, monthStart: number) => MonthFact[] | null = memo2(
+  (s, monthStart) => {
+    const x = sliceOf(s, { mode: 'month', anchor: dayjs(monthStart).format('YYYY-MM-DD') })
+    // Бюджет поставили позже 10-го — с полным месяцем не сравниваем (как итог бюджета в Планировании).
+    const late = s.demoMode || (s.budgetMeta.from ?? '') > dayjs(monthStart).format('YYYY-MM') + '-10'
+    return buildMonthStory(x, listPurchases(x), buildBridge(x), late ? 0 : effectiveBudget(s, monthStart))
+  },
+  (s, monthStart) => [...overviewDeps(s), s.demoMode, monthStart],
+)
 
 /* ---------- Календарь Аналитики ---------- */
 
@@ -324,6 +417,13 @@ export interface CalendarDay {
   expense: number
   income: number
   count: number
+  /**
+   * Сколько из этого — корректировки «Сверить баланс». Календарь — список
+   * записей, и они в нём есть, но это не траты: в тепло и «самый дорогой день»
+   * их брать нельзя. Полей нет — корректировок в этот день не было.
+   */
+  adjustExpense?: number
+  adjustIncome?: number
 }
 
 /**
@@ -348,6 +448,10 @@ export const selectCalendarMonth: (s: State, monthStart: number) => (CalendarDay
       if (t.type === 'income') day.income += t.amount
       else day.expense += t.amount
       day.count += 1
+      if (t.adjust) {
+        const k = t.type === 'income' ? 'adjustIncome' : 'adjustExpense'
+        day[k] = (day[k] ?? 0) + t.amount
+      }
     }
     return out
   },
@@ -394,7 +498,9 @@ export const selectCategoryMonths: (s: State, categoryId: string) => CategoryMon
     // Тип не фильтруем: категория либо расходная, либо доходная — у «Зарплаты»
     // след по месяцам тоже есть (раньше считались только расходы — нули).
     for (const t of activeTransactions(s)) {
-      if (t.categoryId !== categoryId) continue
+      // Без корректировок — как и сумма категории в обзоре: иначе у «Прочего»
+      // месяц в карточке не сходился с тем же месяцем в списке.
+      if (t.categoryId !== categoryId || t.adjust) continue
       if (txCurrency(t, s) !== cur) continue
       const x = parseDay(t.date)
       if (!Number.isFinite(x)) continue

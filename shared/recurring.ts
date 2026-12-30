@@ -23,8 +23,13 @@ type Transaction = RecurTx
 
 /** Столько раз подряд — уже не совпадение. */
 const RECUR_MIN_TIMES = 3
-/** Сколько промежутков вправе выбиваться из месячного ритма. */
+/**
+ * Сколько промежутков вправе выбиваться из месячного ритма: один всегда, а
+ * дальше — один на три ровных. Аренда, раз заплаченная 28-го вместо 3-го, даёт
+ * сразу два неровных промежутка — год ровных платежей этим не перечеркнуть.
+ */
 const RECUR_MAX_OUTLIERS = 1
+const RECUR_EVEN_PER_OUTLIER = 3
 /** Разрыв между списаниями, дней: «раз в месяц» с запасом на плавающую дату. */
 const RECUR_MIN_GAP = 25
 const RECUR_MAX_GAP = 36
@@ -145,16 +150,6 @@ export const recurringKey = (categoryId: string, amount: number) => categoryId +
 /** Первая буква — заглавная; «iCloud», «eBay» — имена собственные, их не трогаем. */
 const capitalize = (v: string) => (/^\p{Ll}\p{Lu}/u.test(v) ? v : v.charAt(0).toUpperCase() + v.slice(1))
 
-/** То же число в следующем месяце; в коротком месяце — его последний день. */
-function sameDayNextMonth(key: number): Date {
-  const next = new Date(key)
-  const dom = next.getDate()
-  next.setDate(1)
-  next.setMonth(next.getMonth() + 1)
-  next.setDate(Math.min(dom, new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate()))
-  return next
-}
-
 /** Число месяца и разница между двумя числами по кругу (31 → 2 — это 2 дня). */
 const domOf = (key: number) => new Date(key).getDate()
 const domDrift = (a: number, b: number) => {
@@ -167,6 +162,7 @@ interface Group {
   categoryId: string
   /** Сумма в копейках — как в recurringKey. */
   cents: number
+  /** Дни трат; после rhythmOf — разные и по порядку. */
   days: number[]
   /** Заметки трат группы как записаны (непустые). */
   notes: string[]
@@ -176,10 +172,245 @@ interface Group {
 interface CatTx {
   at: number
   amount: number
+  cents: number
   raw?: string
 }
 /** Заметка без пробелов по краям и в нижнем регистре. */
 const lowerNote = (x: CatTx) => x.raw?.trim().toLowerCase() ?? ''
+
+interface Ledger {
+  /** Суммы, повторявшиеся в категории достаточно раз; порядок — первой траты. */
+  groups: Group[]
+  /** Траты категорий, где такие суммы есть (и ручных): искать новую цену платежа. */
+  byCategory: Map<string, CatTx[]>
+  /** Первый и последний день; у пустой истории — Infinity и −Infinity. */
+  first: number
+  last: number
+}
+
+/**
+ * Траты с дня `since` по категориям и суммам — в два прохода. Почти все суммы
+ * встречаются раз-другой, и заводить под каждую группу дорого: трат тысячи, а
+ * расчёт идёт на каждую запись операции. Поэтому сперва считаем повторы, а
+ * собираем только то, что повторилось. Группы — тот же recurringKey, но без
+ * строки ключа на каждую трату. `days` — готовые дни операций, если они есть.
+ */
+function groupExpenses(
+  history: readonly Transaction[],
+  since: number,
+  fallbackCurrency: Currency,
+  manual: readonly ManualRecur[],
+  days?: readonly number[],
+): Ledger {
+  const times = new Map<string, Map<number, number>>()
+  const hot = new Set(manual.map((m) => m.categoryId))
+  let first = Infinity
+  let last = -Infinity
+  for (let i = 0; i < history.length; i++) {
+    const t = history[i]
+    if (t.type !== 'expense') continue
+    const at = days ? days[i] : parseDay(t.date)
+    if (!(at >= since)) continue
+    if (at < first) first = at
+    if (at > last) last = at
+    const cents = Math.round(t.amount * 100)
+    let inCat = times.get(t.categoryId)
+    if (!inCat) times.set(t.categoryId, (inCat = new Map()))
+    const n = (inCat.get(cents) ?? 0) + 1
+    inCat.set(cents, n)
+    if (n === RECUR_MIN_TIMES) hot.add(t.categoryId)
+  }
+
+  const groups: Group[] = []
+  const known = new Map<string, Map<number, Group>>()
+  const byCategory = new Map<string, CatTx[]>()
+  if (hot.size) for (let i = 0; i < history.length; i++) {
+    const t = history[i]
+    if (t.type !== 'expense' || !hot.has(t.categoryId)) continue
+    const at = days ? days[i] : parseDay(t.date)
+    if (!(at >= since)) continue
+    const cents = Math.round(t.amount * 100)
+    let list = byCategory.get(t.categoryId)
+    if (!list) byCategory.set(t.categoryId, (list = []))
+    list.push({ at, amount: t.amount, cents, raw: t.note })
+    if (times.get(t.categoryId)!.get(cents)! < RECUR_MIN_TIMES) continue
+    let inCat = known.get(t.categoryId)
+    if (!inCat) known.set(t.categoryId, (inCat = new Map()))
+    let g = inCat.get(cents)
+    if (!g) {
+      g = { categoryId: t.categoryId, cents, days: [], notes: [], currency: t.currency ?? fallbackCurrency }
+      inCat.set(cents, g)
+      groups.push(g)
+    }
+    g.days.push(at)
+    if (t.note) g.notes.push(t.note)
+  }
+  return { groups, byCategory, first, last }
+}
+
+/** Группа с месячным ритмом: это платёж, а не совпадение сумм. */
+interface Rhythm {
+  g: Group
+  /** Обычный промежуток, дней. */
+  gap: number
+  /** Одним числом месяца: ждём пятого, а не «через 30,7 дня». */
+  fixedDay: boolean
+  /** Частая категория: свой платёж узнаём ещё и по заметке. */
+  busy: boolean
+  /** Самая частая заметка — в нижнем регистре и как её пишет человек. */
+  title: string
+  spelled: string
+}
+
+function rhythmOf(g: Group, catTx: readonly CatTx[], months: number): Rhythm | null {
+  const times = g.days.length
+  const days = [...new Set(g.days)].sort((a, b) => a - b)
+  if (days.length < RECUR_MIN_TIMES) return null
+
+  // Один промежуток может выпасть из месячного ритма — люди записывают
+  // задним числом и с опозданием. Требовать идеального ряда нельзя: тогда
+  // запись платежа, просроченного на полтора месяца, ломала бы группу и
+  // платёж исчезал бы из панели сразу после того, как его внесли.
+  let inRange = 0
+  let outliers = 0
+  let total = 0
+  let fixedDay = true
+  for (let i = 1; i < days.length; i++) {
+    const step = daysBetween(days[i - 1], days[i])
+    if (step < RECUR_MIN_GAP || step > RECUR_MAX_GAP) {
+      outliers += 1
+      continue
+    }
+    inRange += 1
+    total += step
+    if (domDrift(days[i - 1], days[i]) > RECUR_DOM_DRIFT) fixedDay = false
+  }
+  if (inRange < RECUR_MIN_TIMES - 1 || outliers > Math.max(RECUR_MAX_OUTLIERS, Math.floor(inRange / RECUR_EVEN_PER_OUTLIER))) return null
+
+  // Заметки группы: сколько раз какая (без регистра) и как её пишет человек.
+  const notes = new Map<string, number>()
+  const spelledAs = new Map<string, string>()
+  for (const raw of g.notes) {
+    const spelled = raw.trim()
+    const note = spelled.toLowerCase()
+    if (spelled && note) {
+      notes.set(note, (notes.get(note) ?? 0) + 1)
+      // Как человек это пишет — «Яндекс Плюс», а не «Яндекс плюс».
+      if (!spelledAs.has(note)) spelledAs.set(note, spelled)
+    }
+  }
+  // Самая частая заметка группы; при равенстве — первая встреченная.
+  let title = ''
+  let best = 0
+  for (const [note, count] of notes) {
+    if (count > best) {
+      best = count
+      title = note
+    }
+  }
+  const busy = catTx.length / months >= RECUR_BUSY_PER_MONTH
+  if (busy && best / times < RECUR_NOTE_SHARE) return null
+  g.days = days
+  return { g, gap: Math.round(total / inRange), fixedDay, busy, title, spelled: spelledAs.get(title) ?? title }
+}
+
+/**
+ * Когда ждать следующее (dir 1) или когда было прошлое (−1) списание. Платёж
+ * одним числом (аренда — пятого) — в то же число соседнего месяца, а не через
+ * «средние 30,7 дня»: те давали шестое. Платёж раз в четыре недели гуляет по
+ * месяцу — его ждём через свой промежуток.
+ */
+function neighbour(r: Rhythm, day: number, dir: 1 | -1): number {
+  if (r.fixedDay && r.gap >= 28) return occurrence(day, domOf(day), dir)
+  const d = new Date(day)
+  d.setDate(d.getDate() + r.gap * dir)
+  return +d
+}
+
+/**
+ * Тот же платёж по новой цене: аренду подняли с 30 000 до 32 000. Вокруг
+ * очередного срока в той же категории записана сумма в пределах четверти от
+ * прежней — срок сдвигается от неё, а запись не просрочка и не разовая покупка.
+ * В частой категории — только с той же заметкой. Цена, которую платили, пока
+ * шла и старая, — это другой платёж (кино и музыка рядом), а не новая цена этого.
+ */
+function reprice(r: Rhythm, l: Ledger, day: number, amount: number, dir: 1 | -1): CatTx | null {
+  const due = neighbour(r, day, dir)
+  const from = r.g.days[0]
+  const to = r.g.days[r.g.days.length - 1]
+  let best: CatTx | null = null
+  const list = l.byCategory.get(r.g.categoryId)!
+  for (const x of list) {
+    const late = daysBetween(due, x.at)
+    if ((x.at - day) * dir <= 0 || late < -RECUR_REPRICE_EARLY_DAYS || late > RECUR_GRACE_DAYS) continue
+    if (Math.abs(x.amount - amount) > amount * RECUR_REPRICE_SHARE) continue
+    if (r.busy && lowerNote(x) !== r.title) continue
+    if (x.cents === r.g.cents || list.some((y) => y.cents === x.cents && y.at >= from && y.at <= to)) continue
+    if (!best || Math.abs(daysBetween(due, x.at)) < Math.abs(daysBetween(due, best.at))) best = x
+  }
+  return best
+}
+
+/** Глубина цепочки цен: дальше — уже не один и тот же платёж, а страховка от бесконечного цикла. */
+const REPRICE_MAX = 60
+
+/**
+ * «Это регулярный платёж?» по набору ключей — без строки ключа на каждую трату:
+ * в большинстве категорий регулярных нет вовсе, и ответ приходит сразу.
+ */
+export function regularTest(keys: ReadonlySet<string>): (t: { categoryId: string; amount: number }) => boolean {
+  const byCat = new Map<string, Set<number>>()
+  for (const k of keys) {
+    const sep = k.lastIndexOf('|')
+    const id = k.slice(0, sep)
+    let set = byCat.get(id)
+    if (!set) byCat.set(id, (set = new Set()))
+    set.add(Number(k.slice(sep + 1)))
+  }
+  return (t) => byCat.get(t.categoryId)?.has(Math.round(t.amount * 100)) ?? false
+}
+
+/**
+ * Ключи всех регулярных платежей за всю историю — и прежние цены, и давно
+ * закончившиеся. «Идёт ли платёж сейчас» решает buildRecurring; а апрель,
+ * открытый в сентябре, обязан знать, что 30 000 тогда были арендой, а не
+ * разовой покупкой на 60 % месяца. `days` — дни операций (parseDay), если уже есть.
+ */
+export function regularKeysEver(
+  history: readonly Transaction[],
+  manual: readonly ManualRecur[] = [],
+  fallbackCurrency: Currency = '',
+  days?: readonly number[],
+): Set<string> {
+  const l = groupExpenses(history, -Infinity, fallbackCurrency, manual, days)
+  const out = new Set<string>()
+  const months = Math.max(1, daysBetween(l.first, l.last) / 30.4)
+  for (const g of l.groups) {
+    const r = rhythmOf(g, l.byCategory.get(g.categoryId)!, months)
+    if (!r) continue
+    out.add(g.categoryId + '|' + g.cents)
+    for (const dir of [1, -1] as const) {
+      let at = dir > 0 ? g.days[g.days.length - 1] : g.days[0]
+      let amount = g.cents / 100
+      for (let i = 0; i < REPRICE_MAX; i++) {
+        const x = reprice(r, l, at, amount, dir)
+        if (!x) break
+        out.add(recurringKey(g.categoryId, x.amount))
+        at = x.at
+        amount = x.amount
+      }
+    }
+  }
+  for (const m of manual) {
+    if (m.currency && fallbackCurrency && m.currency !== fallbackCurrency) continue
+    out.add(recurringKey(m.categoryId, m.amount))
+    for (const x of l.byCategory.get(m.categoryId) ?? []) if (nearManual(m, x.amount)) out.add(recurringKey(m.categoryId, x.amount))
+  }
+  return out
+}
+
+/** Трата — это ручной платёж: сумма в пределах четверти. */
+const nearManual = (m: ManualRecur, amount: number) => Math.abs(amount - m.amount) <= m.amount * RECUR_REPRICE_SHARE
 
 /**
  * Все регулярные платежи: одна и та же сумма в одной категории, три и больше
@@ -200,150 +431,70 @@ export function buildRecurring(
   fallbackCurrency: Currency,
   manual: readonly ManualRecur[] = [],
 ): Recurring[] {
-  const since = now - RECUR_WINDOW_DAYS * DAY_MS
-  // Группы — категория и сумма в копейках (тот же recurringKey), но без строки
-  // ключа на каждую трату: строка и разбор заметок нужны только группам, которые
-  // прошли проверку ритма, — их единицы, а трат за 400 дней — тысячи (расчёт
-  // идёт на каждую запись операции). Порядок групп — порядок первой траты.
-  const groups: Group[] = []
-  const byCents = new Map<string, Map<number, Group>>()
-  // Траты по категориям — искать новую цену платежа (RECUR_REPRICE_*) и
-  // ручные платежи. Заметка — как записана: в нижний регистр — только если нужна.
-  const byCategory = new Map<string, CatTx[]>()
-  let first = Infinity
-
-  for (const t of history) {
-    if (t.type !== 'expense') continue
-    const at = parseDay(t.date)
-    if (!Number.isFinite(at) || at < since) continue
-    if (at < first) first = at
-    let list = byCategory.get(t.categoryId)
-    if (!list) byCategory.set(t.categoryId, (list = []))
-    list.push({ at, amount: t.amount, raw: t.note })
-    const cents = Math.round(t.amount * 100)
-    let inCat = byCents.get(t.categoryId)
-    if (!inCat) byCents.set(t.categoryId, (inCat = new Map()))
-    let g = inCat.get(cents)
-    if (!g) {
-      g = { categoryId: t.categoryId, cents, days: [], notes: [], currency: t.currency ?? fallbackCurrency }
-      inCat.set(cents, g)
-      groups.push(g)
-    }
-    g.days.push(at)
-    if (t.note) g.notes.push(t.note)
-  }
-
+  const l = groupExpenses(history, now - RECUR_WINDOW_DAYS * DAY_MS, fallbackCurrency, manual)
+  const { byCategory, first } = l
   const todayKey = localDayKey(now)
   const months = first === Infinity ? 1 : Math.max(1, daysBetween(first, todayKey) / 30.4)
   const out: Recurring[] = []
   const manualOut: Recurring[] = []
 
-  for (const group of groups) {
-    const rawDays = group.days
-    if (rawDays.length < RECUR_MIN_TIMES) continue
-    const days = [...new Set(rawDays)].sort((a, b) => a - b)
-    if (days.length < RECUR_MIN_TIMES) continue
-    const last = days[days.length - 1]
-
-    // Один промежуток может выпасть из месячного ритма — люди записывают
-    // задним числом и с опозданием. Требовать идеального ряда нельзя: тогда
-    // запись платежа, просроченного на полтора месяца, ломала бы группу и
-    // платёж исчезал бы из панели сразу после того, как его внесли.
-    let inRange = 0
-    let outliers = 0
-    let total = 0
-    let fixedDay = true
-    for (let i = 1; i < days.length; i++) {
-      const step = daysBetween(days[i - 1], days[i])
-      if (step < RECUR_MIN_GAP || step > RECUR_MAX_GAP) {
-        outliers += 1
-        continue
-      }
-      inRange += 1
-      total += step
-      if (domDrift(days[i - 1], days[i]) > RECUR_DOM_DRIFT) fixedDay = false
+  const found = new Map<string, { keys: string[]; times: number }>()
+  const rhythms: Rhythm[] = []
+  for (const g of l.groups) {
+    const r = rhythmOf(g, byCategory.get(g.categoryId)!, months)
+    if (r) {
+      rhythms.push(r)
+      found.set(g.categoryId + '|' + g.cents, { keys: [g.categoryId + '|' + g.cents], times: g.days.length })
     }
-    if (inRange < RECUR_MIN_TIMES - 1 || outliers > RECUR_MAX_OUTLIERS) continue
+  }
+  // Старые цены первыми: они отдают свою историю новой.
+  rhythms.sort((x, y) => x.g.days[x.g.days.length - 1] - y.g.days[y.g.days.length - 1])
 
-    const gap = Math.round(total / inRange)
-    if (daysBetween(last, todayKey) > gap + RECUR_GRACE_DAYS) continue
-
-    const categoryId = group.categoryId
-    // То же, что recurringKey(categoryId, amount) первой траты группы.
-    const key = categoryId + '|' + group.cents
-    const sep = key.lastIndexOf('|')
-    const catTx = byCategory.get(categoryId) ?? []
-
-    // Заметки группы: сколько раз какая (без регистра) и как её пишет человек.
-    const notes = new Map<string, number>()
-    const spelledAs = new Map<string, string>()
-    for (const raw of group.notes) {
-      const spelled = raw.trim()
-      const note = spelled.toLowerCase()
-      if (spelled && note) {
-        notes.set(note, (notes.get(note) ?? 0) + 1)
-        // Как человек это пишет — «Яндекс Плюс», а не «Яндекс плюс».
-        if (!spelledAs.has(note)) spelledAs.set(note, spelled)
-      }
+  for (const r of rhythms) {
+    const { g } = r
+    const id = g.categoryId + '|' + g.cents
+    const mine = found.get(id)!
+    // Платёж подорожал (подешевел) — идём по новым ценам до последней. Терпение
+    // к пропаже (ниже) считаем от неё, а не от последней старой: иначе аренда,
+    // выросшая в июне, пропадала к концу июня и возвращалась только в августе,
+    // а новая цена всё это время значилась «разовой покупкой».
+    let at = g.days[g.days.length - 1]
+    let amount = g.cents / 100
+    let heir: { keys: string[]; times: number } | undefined
+    for (let i = 0; i < REPRICE_MAX; i++) {
+      const x = reprice(r, l, at, amount, 1)
+      if (!x) break
+      heir = found.get(recurringKey(g.categoryId, x.amount))
+      if (heir) break
+      at = x.at
+      amount = x.amount
+      const key = recurringKey(g.categoryId, amount)
+      if (!mine.keys.includes(key)) mine.keys.push(key)
+      mine.times += 1
     }
-    // Самая частая заметка группы; при равенстве — первая встреченная.
-    let title = ''
-    let best = 0
-    for (const [note, count] of notes) {
-      if (count > best) {
-        best = count
-        title = note
-      }
+    // Новая цена сама уже набрала три раза — это она и есть; старую отдельной строкой не показываем.
+    if (heir) {
+      heir.keys.push(...mine.keys)
+      heir.times += mine.times
+      continue
     }
-    const busy = catTx.length / months >= RECUR_BUSY_PER_MONTH
-    if (busy && best / rawDays.length < RECUR_NOTE_SHARE) continue
+    if (daysBetween(at, todayKey) > r.gap + RECUR_GRACE_DAYS) continue
 
-    // Платёж одним числом (аренда — пятого) ждём в то же число следующего
-    // месяца, а не через «средние 30,7 дня» — те давали шестое. Платёж раз в
-    // четыре недели гуляет по месяцу — его ждём через свой промежуток.
-    const c = byId.get(categoryId)
-    const nextAfter = (day: number) => {
-      if (fixedDay && gap >= 28) return sameDayNextMonth(day)
-      const next = new Date(day)
-      next.setDate(next.getDate() + gap)
-      return next
-    }
-    let amount = Number(key.slice(sep + 1)) / 100
-    const keys = [key]
-    let next = nextAfter(last)
-
-    // Платёж подорожал (подешевел): после последнего списания по старой цене,
-    // не раньше чем за три дня до срока, в той же категории записана сумма в
-    // пределах четверти от прежней. Это очередной платёж — по новой цене: срок
-    // сдвигается от него, а запись не считается ни просрочкой, ни разовой
-    // покупкой. В частой категории — только с той же заметкой.
-    const from = +next - RECUR_REPRICE_EARLY_DAYS * DAY_MS
-    let repriced: { at: number; amount: number } | null = null
-    for (const x of catTx) {
-      if (x.at <= last || x.at < from || x.amount === amount) continue
-      if (Math.abs(x.amount - amount) > amount * RECUR_REPRICE_SHARE) continue
-      if (busy && lowerNote(x) !== title) continue
-      if (!repriced || x.at > repriced.at) repriced = x
-    }
-    if (repriced) {
-      amount = repriced.amount
-      keys.push(recurringKey(categoryId, repriced.amount))
-      next = nextAfter(repriced.at)
-    }
-
+    const next = neighbour(r, at, 1)
+    const c = byId.get(g.categoryId)
     out.push({
-      id: key,
-      categoryId,
-      title: title ? capitalize(spelledAs.get(title) ?? title) : '',
-      name: c?.name ?? categoryId,
+      id,
+      categoryId: g.categoryId,
+      title: r.title ? capitalize(r.spelled) : '',
+      name: c?.name ?? g.categoryId,
       color: c?.color ?? '#8A968F',
       icon: c?.icon ?? 'other',
       amount,
-      keys,
-      currency: group.currency,
-      times: days.length + (repriced ? 1 : 0),
-      nextDay: +next,
-      due: +next <= todayKey,
+      keys: mine.keys,
+      currency: g.currency,
+      times: mine.times,
+      nextDay: next,
+      due: next <= todayKey,
     })
   }
 
@@ -352,10 +503,9 @@ export function buildRecurring(
   const taken = new Set<string>()
   for (const m of manual) {
     if (m.currency && fallbackCurrency && m.currency !== fallbackCurrency) continue
-    const near = (amount: number) => Math.abs(amount - m.amount) <= m.amount * RECUR_REPRICE_SHARE
-    const paid = (byCategory.get(m.categoryId) ?? []).filter((x) => near(x.amount))
+    const paid = (byCategory.get(m.categoryId) ?? []).filter((x) => nearManual(m, x.amount))
     const keys = [...new Set([recurringKey(m.categoryId, m.amount), ...paid.map((x) => recurringKey(m.categoryId, x.amount))])]
-    for (const r of out) if (r.categoryId === m.categoryId && near(r.amount)) taken.add(r.id)
+    for (const r of out) if (r.categoryId === m.categoryId && nearManual(m, r.amount)) taken.add(r.id)
     const thisOcc = occurrence(todayKey, m.day, 0)
     const created = localDayKey(m.createdAt)
     let next: number

@@ -1,0 +1,185 @@
+/* «Куда ушло»: шары категорий. Свет на шаре — картинка (orbsPhysics.ts, paint), здесь тени,
+   подписи и строки. Места шарам пишет Orbs.tsx, движение — готовыми кадрами. */
+
+.orbs-h {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 16px;
+  font-size: min(22px, 6.1vw);
+}
+.orbs-h > button {
+  font: inherit;
+  letter-spacing: inherit;
+  color: rgb(var(--c-ink-subtle));
+  transition: color 0.2s;
+}
+.orbs-h > button[aria-pressed='true'] {
+  color: inherit;
+}
+
+.orbs-wrap {
+  padding: 14px 16px 0;
+}
+.orbs {
+  position: relative;
+  z-index: 1;
+  max-width: 460px;
+  margin: 0 auto;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+/* Ждут первого показа: упадут, когда поле въедет в экран. Ставит скрипт, до него всё видно. */
+.orbs[data-wait] > * {
+  visibility: hidden;
+}
+
+.orb {
+  position: absolute;
+  left: 0;
+  top: 0;
+}
+.orb[data-on] {
+  z-index: 2;
+}
+.orb-body {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 50%;
+  transition: transform 0.22s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.orb[data-on] .orb-body {
+  transform: scale(0.965);
+}
+.orb[data-on='grab'] .orb-body {
+  transform: scale(1.05);
+}
+.orb-body > canvas,
+.orb-near {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.orb-near {
+  opacity: 0;
+  transition: opacity 0.12s linear;
+}
+.orbs[data-still] .orb-near {
+  opacity: 1;
+  transition-duration: 0.45s;
+}
+.orb-tag {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.14;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+/* Белая подпись — на тени своего цвета: мелкие цифры читаются и на светлом боку. */
+.orb[data-white] .orb-tag {
+  text-shadow: 0 0 0.45em rgb(var(--shade) / 0.3);
+}
+.orb-tag > span {
+  font-size: 0.76em;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+.orb-tag > b {
+  font-weight: 800;
+}
+.orb-tag > svg + b {
+  margin-top: 0.1em;
+}
+
+/* Тень на полу. */
+.orb-floor {
+  position: absolute;
+  left: 0;
+  bottom: -8px;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(0 0 0 / 0.85), rgb(0 0 0 / 0.4) 40%, transparent);
+}
+html:not(.dark) .orb-floor {
+  background: radial-gradient(closest-side, rgb(40 36 60 / 0.34), rgb(40 36 60 / 0.13) 48%, transparent);
+}
+
+/* ---------- Строки ---------- */
+
+.orbs-row {
+  display: flex;
+  width: 100%;
+  min-height: 48px;
+  align-items: center;
+  gap: 12px;
+  padding: 7px 0;
+  text-align: left;
+  font-size: 16px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: rgb(var(--c-ink));
+}
+.orbs-row:active {
+  opacity: 0.6;
+}
+.orbs-row > i {
+  width: 12px;
+  height: 12px;
+  flex: none;
+  border-radius: 50%;
+}
+.orbs-name {
+  min-width: 0;
+  flex: 1;
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+.orbs-name > small {
+  display: block;
+  margin-top: 2px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: rgb(var(--c-ink-subtle));
+}
+.orbs-name > small.an-t-up {
+  color: #ff8a93;
+}
+html:not(.dark) .orbs-name > small.an-t-up {
+  color: #c2323e;
+}
+.orbs-row > b {
+  flex: none;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.orbs-d {
+  width: 66px;
+  flex: none;
+  text-align: right;
+  font-size: 13.5px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: rgb(var(--c-ink-subtle));
+}
+.orbs-more {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  gap: 10px;
+  margin-left: -2px;
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: rgb(var(--c-ink-subtle));
+}
+.orbs-more > svg {
+  transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.2, 1);
+}

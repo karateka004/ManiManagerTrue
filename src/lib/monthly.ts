@@ -17,11 +17,11 @@ export interface MonthlySummary {
   monthStart: number
   spent: number
   income: number
-  /** Расходы за месяц до него; null — сравнивать не с чем. */
+  /** Расходы за месяц до него; null — сравнивать не с чем (нет или учтён не целиком). */
   prevSpent: number | null
   deltaPct: number | null
   count: number
-  /** Дни месяца, в которые не было ни одного расхода. */
+  /** Дни месяца без единого расхода — из тех, когда учёт уже шёл. */
   freeDays: number
   topCategory: { id: string; name: string; color: string; icon: string; amount: number } | null
   biggest: Transaction | null
@@ -35,21 +35,32 @@ export interface MonthlyInput {
   categories: Category[]
   monthStart: number
   monthEnd: number
+  /** Первый день учёта (локальная полночь): дни до него — не «без трат», а месяц, начатый посреди, — не для сравнения. */
+  firstDay?: number
 }
+
+/** Запаздывание учёта, которое месяцу прощаем: начал второго числа — месяц целый (как в обзоре Аналитики). */
+const PARTIAL_GRACE = 0.07
 
 const sumExpense = (txs: Transaction[]) =>
   txs.reduce((acc, t) => (t.type === 'expense' ? acc + t.amount : acc), 0)
 
 export function buildMonthlySummary(input: MonthlyInput): MonthlySummary | null {
   const { month, prev, categories, monthStart, monthEnd } = input
+  const firstDay = input.firstDay ?? -Infinity
   if (month.length < RECAP_MIN_TX) return null
 
   const spent = sumExpense(month)
   const income = month.reduce((acc, t) => (t.type === 'income' ? acc + t.amount : acc), 0)
-  const prevSpent = prev.length ? sumExpense(prev) : null
+  // Пришёл 20 октября — октябрь не «дешёвый», а записан на треть: ноябрь был бы «на 150 % дороже».
+  const d = new Date(monthStart)
+  const prevStart = +new Date(d.getFullYear(), d.getMonth() - 1, 1)
+  const prevWhole = firstDay <= prevStart || daysBetween(prevStart, firstDay) <= Math.floor(daysBetween(prevStart, monthStart) * PARTIAL_GRACE)
+  const prevSpent = prev.length && prevWhole ? sumExpense(prev) : null
 
   // Дни без единого расхода — та редкая метрика, которой приятно похвастаться.
   const days = Math.max(1, daysBetween(monthStart, monthEnd))
+  const untracked = firstDay > monthStart ? Math.min(days, daysBetween(monthStart, firstDay)) : 0
   const spentDays = new Set<number>()
   let count = 0
   for (const t of month) {
@@ -88,7 +99,7 @@ export function buildMonthlySummary(input: MonthlyInput): MonthlySummary | null 
     prevSpent,
     deltaPct: prevSpent && prevSpent > 0 ? ((spent - prevSpent) / prevSpent) * 100 : null,
     count,
-    freeDays: days - spentDays.size,
+    freeDays: Math.max(0, days - untracked - spentDays.size),
     topCategory: cat ? { id: cat.id, name: cat.name, color: cat.color, icon: cat.icon, amount: topAmount } : null,
     biggest,
   }

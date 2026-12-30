@@ -1,0 +1,224 @@
+/* Находки: лента карточек. Прокрутка и остановка — браузер (scroll-snap), без JS. */
+.finds {
+  display: flex;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 0 20px;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x mandatory;
+  scroll-padding: 0 20px;
+}
+.find {
+  --w: 250px;
+  position: relative;
+  flex: 0 0 auto;
+  width: var(--w);
+  height: 272px;
+  border-radius: 30px;
+  overflow: hidden;
+  scroll-snap-align: start;
+  color: #fff;
+  isolation: isolate;
+  background: var(--find-bg);
+  box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.07);
+}
+.find.is-only {
+  --w: 100%;
+}
+.find-hit {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+}
+.find-hit:focus-visible {
+  outline: 3px solid #fff;
+  outline-offset: -5px;
+}
+.find-top {
+  position: relative;
+  z-index: 3;
+  padding: 18px 12px 0 20px;
+  pointer-events: none;
+}
+.find-say {
+  font-size: 21px;
+  line-height: 1.16;
+  font-weight: 800;
+  letter-spacing: -0.028em;
+  text-wrap: pretty;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+  overflow: hidden;
+  /* Хвосты «р», «у», «g» последней строки не режем. */
+  padding-bottom: 4px;
+  margin-bottom: -4px;
+}
+.find-say.is-long { font-size: 18.5px; }
+.find.is-only .find-say { font-size: 23px; }
+.find.is-only .find-say.is-long { font-size: 20px; }
+.find-limit {
+  position: relative;
+  margin-top: 9px;
+  height: 30px;
+  padding: 0 13px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 0.26);
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+  pointer-events: auto;
+}
+/* Палец не промахнётся: зона касания 44 px. */
+.find-limit::after {
+  content: '';
+  position: absolute;
+  inset: -7px -8px;
+}
+
+/* ---------- Рисунок ---------- */
+.find-art {
+  position: absolute;
+  inset: 0;
+  left: 50%;
+  width: var(--art, 250px);
+  margin-left: calc(var(--art, 250px) / -2);
+  z-index: 1;
+  pointer-events: none;
+}
+.fa {
+  position: absolute;
+  transform-origin: 50% 100%;
+}
+.fa > svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.fa.is-ghost { opacity: 0.24; }
+.find-defs { position: absolute; }
+
+/* Ступени: сумма и месяц на лице ступени. */
+.find-step {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 7px;
+  text-align: center;
+  font-size: 11.5px;
+  line-height: 1.25;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #fff;
+}
+.find-step b {
+  display: block;
+  font-size: 14px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+/* Лента чека выходит из прорези: лишнее срезает рамка. */
+.find-slot { overflow: hidden; }
+.find-grow {
+  position: absolute;
+  inset: 2px 0 auto;
+  display: grid;
+  place-items: center;
+  font-size: 13px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  white-space: nowrap;
+}
+
+/* Огонёк дня. */
+.find-lamp {
+  display: grid;
+  place-items: center;
+  transform-origin: 50% 50%;
+  background: radial-gradient(closest-side, rgb(255 205 110 / 0.62), rgb(255 190 90 / 0.2) 58%, transparent);
+}
+.find-lamp > i {
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  font-style: normal;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: #4a2600;
+  background: radial-gradient(circle at 34% 26%, #fff6d8, #ffd778 48%, #f6a93c);
+}
+
+/* Перекидные часы. */
+.find-clock {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  width: 190px;
+  height: 67px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+}
+.find-clock > b {
+  position: relative;
+  display: grid;
+  place-items: center;
+  border-radius: 7px;
+  color: #fff3df;
+  font-weight: 800;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
+  background: linear-gradient(#5a3a6c, #48295c 49%, #1d0d2c 49%, #1d0d2c 52%, #553469 52%, #6a457d);
+  transform-origin: 50% 50%;
+}
+.find-clock > i { font-style: normal; }
+.find-clock > .is-dot {
+  align-self: flex-end;
+  padding-bottom: 12px;
+  text-align: center;
+  font-size: 22px;
+  font-weight: 800;
+  color: #fff3df;
+}
+
+/* Бирка с покупкой. */
+.find-tag {
+  position: absolute;
+  right: 12px;
+  bottom: 14px;
+  max-width: 168px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 13px 8px 10px;
+  border-radius: 13px;
+  background: #fffaf1;
+  box-shadow: 0 8px 16px -6px rgb(0 0 0 / 0.45);
+  font-size: 15px;
+  line-height: 1.2;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  transform: rotate(4deg);
+  white-space: nowrap;
+}
+.find-tag > i {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+.find-tag > span { min-width: 0; }
+.find-tag em {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-style: normal;
+}

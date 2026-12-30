@@ -1,0 +1,67 @@
+/* Карточки категории и дня: крупная сумма, столбики месяцев, строки записей. */
+.cs-ico {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  color: #fff;
+  background:
+    radial-gradient(circle at 34% 24%, rgb(255 255 255 / 0.45), rgb(255 255 255 / 0) 54%),
+    radial-gradient(circle at 60% 108%, rgb(0 0 0 / 0.32), rgb(0 0 0 / 0) 62%),
+    var(--c);
+}
+.cs-months {
+  position: relative;
+  display: flex;
+  height: 148px;
+  margin-top: 20px;
+  touch-action: pan-y;
+  user-select: none;
+  -webkit-user-select: none;
+}
+.cs-month {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  align-items: center;
+  min-width: 0;
+}
+.cs-track {
+  display: flex;
+  flex: 1 1 0;
+  align-items: flex-end;
+  width: 64%;
+  max-width: 40px;
+}
+/* Прошлые месяцы — тот же цвет тише: главный здесь — идущий. */
+.cs-track i {
+  display: block;
+  width: 100%;
+  border-radius: 9px 9px 4px 4px;
+  background: linear-gradient(90deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0) 45%, rgb(0 0 0 / 0.14)), var(--c);
+  opacity: 0.45;
+  transition: opacity 160ms ease;
+}
+.cs-month[data-now] i,
+.cs-month[data-on] i { opacity: 1; }
+.cs-month[data-off] i { opacity: 0.28; }
+.cs-name {
+  height: 20px;
+  padding-top: 5px;
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 700;
+  color: rgb(var(--c-ink-subtle));
+}
+.cs-month[data-now] .cs-name,
+.cs-month[data-on] .cs-name { color: rgb(var(--c-ink)); }
+.cs-limit {
+  position: absolute;
+  left: 0;
+  right: 0;
+  z-index: 1;
+  border-top: 2px dotted rgb(var(--c-ink) / 0.4);
+}

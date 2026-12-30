@@ -51,7 +51,7 @@ addDict({
   'quest.see_analytics.title': { ru: 'Загляни в Аналитику', en: 'Check Analytics' },
   'quest.see_analytics.desc': { ru: 'Открой вкладку «Аналитика» внизу', en: 'Open the Analytics tab below' },
   'quest.see_charts.title': { ru: 'Посмотри динамику', en: 'View the trend' },
-  'quest.see_charts.desc': { ru: 'В Аналитике проведи пальцем по «Динамике»', en: 'Swipe across the Trend chart in Analytics' },
+  'quest.see_charts.desc': { ru: 'В Аналитике проведи пальцем по графику', en: 'Swipe across the chart in Analytics' },
   'quest.try_period.title': { ru: 'Переключи период', en: 'Switch period' },
   'quest.try_period.desc': { ru: 'Смени период — день / неделя / месяц', en: 'Change the period — day / week / month' },
   'quest.make_category.title': { ru: 'Своя категория', en: 'Own category' },

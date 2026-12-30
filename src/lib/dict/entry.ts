@@ -24,8 +24,6 @@ addDict({
   'common.apply': { ru: 'Применить', en: 'Apply' },
 
   /* Обзор — первый сегмент Аналитики */
-  'cat.half_year': { ru: 'Полгода', en: 'Last six months' },
-  'cat.in_period': { ru: 'Записи за период', en: 'Entries in this period' },
   'cat.more': { ru: 'Показать ещё, осталось {n}', en: 'Show more, {n} left' },
   'cat.empty': { ru: 'В этом периоде записей нет', en: 'No entries in this period' },
 

@@ -460,5 +460,126 @@ const find = (o, kind) => o.insights.find((i) => i.kind === kind)
   check('одни доходы — без «N дней подряд без трат»', !inc.insights.some((i) => i.kind === 'no_spend'), kinds(inc))
 }
 
+/* ---------- 19. Незаписанная аренда — не экономия, записанная раньше — не всплеск ---------- */
+{
+  const pad = (d) => String(d).padStart(2, '0')
+  const list = []
+  for (const m of [8, 9, 10]) {
+    list.push(tx(`2026-${pad(m)}-05`, 'expense', 38000, 'home', 'Аренда'))
+    list.push(tx(`2026-${pad(m)}-02`, 'expense', 1500, 'home', 'Свет и вода'))
+    for (let d = 1; d <= 30; d++) list.push(tx(`2026-${pad(m)}-${pad(d)}`, 'expense', 1000, 'food'))
+  }
+  for (let d = 1; d <= 7; d++) list.push(tx(`2026-11-${pad(d)}`, 'expense', 1000, 'food'))
+  const keys = new Set([recurringKey('home', 38000)])
+  const due = [{ amount: 38000, day: key(2026, 11, 5) }]
+  const now7 = +new Date(2026, 10, 7, 15)
+  const o = overview([...list, tx('2026-11-02', 'expense', 1500, 'home', 'Свет и вода')], { now: now7, recurringKeys: keys, upcoming: due })
+  check('аренда ждёт записи: «Жильё дешевле обычного» не говорим', !find(o, 'drop'), find(o, 'drop'))
+  // А настоящая экономия рядом с ней видна — и без аренды в сумме «обычно».
+  const o2 = overview(list, { now: now7, recurringKeys: keys, upcoming: due })
+  const d2 = find(o2, 'drop')
+  check('аренда ждёт, а света не было: 0 вместо 1 500, не вместо 39 500', d2 && d2.categoryId === 'home' && d2.amount === 0 && d2.usual === 1500, d2)
+  // Аренду записали третьего, а не пятого: к третьему числу «обычно» её ещё не было.
+  const o3 = overview([...list.filter((t) => !t.date.startsWith('2026-11')), tx('2026-11-01', 'expense', 1000, 'food'), tx('2026-11-02', 'expense', 1500, 'home', 'Свет'), tx('2026-11-03', 'expense', 38000, 'home', 'Аренда')], { now: +new Date(2026, 10, 3, 20), recurringKeys: keys, upcoming: [] })
+  check('аренда на два дня раньше — не всплеск «Жилья»', !find(o3, 'spike'), find(o3, 'spike'))
+  // День, который ещё идёт, с прошлыми не сравниваем: утром «дешевле» всё.
+  const day = (y, m, d) => ({ start: key(y, m, d), end: key(y, m, d + 1) })
+  const bounds = [day(2026, 11, 6), day(2026, 11, 5), day(2026, 11, 4)]
+  const on = (b) => list.filter((t) => { const x = +new Date(t.date); return x >= b.start && x < b.end })
+  const morning = buildOverview({ current: [tx('2026-11-07 08:00', 'expense', 90, 'transport')], previous: bounds.map(on), previousBounds: bounds, categories: DEFAULT_CATEGORIES, currency: 'RUB', startKey: key(2026, 11, 7), endKey: key(2026, 11, 8), now: +new Date(2026, 10, 7, 9), budget: 0, budgetApplies: false, recurringKeys: keys, firstDay: key(2026, 8, 1) })
+  check('утро: «Еда 0 вместо 1 000» за сегодня не говорим', !find(morning, 'drop'), find(morning, 'drop'))
+}
+
+/* ---------- 20. Подорожавшая аренда не пропадает ---------- */
+{
+  const rent = (from, to, amount) => Array.from({ length: to - from + 1 }, (_, i) => tx(`2026-${String(from + i).padStart(2, '0')}-05`, 'expense', amount, 'home', 'Аренда'))
+  const old = rent(1, 5, 30000)
+  const seen = (list, y, m, d) => buildRecurring(list, +new Date(y, m - 1, d, 12), byId, 'RUB').filter((r) => r.categoryId === 'home')
+  const short = (rows) => rows.map((r) => [r.amount, new Date(r.nextDay).toLocaleDateString('ru'), r.keys.length, r.times])
+  for (const [m, d, list, next] of [
+    [6, 10, [...old, ...rent(6, 6, 32000)], 7],
+    [6, 30, [...old, ...rent(6, 6, 32000)], 7],
+    [7, 20, [...old, ...rent(6, 7, 32000)], 8],
+    [8, 20, [...old, ...rent(6, 8, 32000)], 9],
+  ]) {
+    const rows = seen(list, 2026, m, d)
+    check(`аренда 30 000 → 32 000 в июне, смотрим ${d}.0${m}: одна строка, 32 000, дальше — 5.0${next}`, rows.length === 1 && rows[0].amount === 32000 && rows[0].nextDay === key(2026, next, 5) && rows[0].keys.includes(recurringKey('home', 30000)) && rows[0].keys.includes(recurringKey('home', 32000)), short(rows))
+  }
+  const twice = seen([...old, ...rent(6, 6, 32000), ...rent(7, 7, 35000)], 2026, 7, 25)
+  check('подняли дважды подряд: 35 000, все три цены — одна аренда', twice.length === 1 && twice[0].amount === 35000 && twice[0].keys.length === 3 && twice[0].times === 7, short(twice))
+  const back = seen([...rent(1, 2, 32000), ...rent(3, 6, 30000), ...rent(7, 7, 32000)], 2026, 7, 28)
+  check('цена вернулась к прежней — та же аренда, 32 000', back.length === 1 && back[0].amount === 32000 && back[0].nextDay === key(2026, 8, 5), short(back))
+  check('аренду перестали платить — строки нет', seen(old, 2026, 6, 30).length === 0, short(seen(old, 2026, 6, 30)))
+  check('съехали в мае, диван в сентябре за 28 000 — аренда не оживает', seen([...old, tx('2026-09-06', 'expense', 28000, 'home', 'Диван')], 2026, 9, 10).length === 0)
+  // Две подписки рядом с близкой ценой — две строки: чужой платёж не «новая цена».
+  const subs = []
+  for (const m of [8, 9, 10, 11]) {
+    if (m < 11) subs.push(tx(`2026-${String(m).padStart(2, '0')}-10`, 'expense', 499, 'fun', 'Кино'))
+    subs.push(tx(`2026-${String(m).padStart(2, '0')}-12`, 'expense', 599, 'fun', 'Музыка'))
+  }
+  const two = buildRecurring(subs, +new Date(2026, 10, 14, 12), byId, 'RUB')
+  check('две подписки, одна просрочена: обе на месте и со своей ценой', two.length === 2 && two.some((r) => r.amount === 499 && r.due) && two.some((r) => r.amount === 599 && !r.due), two.map((r) => [r.title, r.amount, r.due]))
+}
+
+/* ---------- 21. Утро: незаконченный сегодня не занижает темп ---------- */
+{
+  const list = [tx('2026-11-01', 'expense', 3000, 'food'), tx('2026-11-02', 'expense', 3000, 'food'), tx('2026-11-03', 'expense', 3000, 'food')]
+  const at = (h, extra = []) => overview([...list, ...extra], { now: +new Date(2026, 10, 4, h), firstDay: key(2026, 11, 1) })
+  const am = at(8)
+  const pm = at(22, [tx('2026-11-04 21:00', 'expense', 3000, 'food')])
+  check('3 000 в день: утром и вечером прогноз один — 90 000', Math.round(am.projected) === 90000 && Math.round(pm.projected) === 90000, [am.projected, pm.projected])
+  check('утром средний день — 3 000, а не 2 250', Math.round(am.perDay) === 3000, am.perDay)
+  check('прогноз = потрачено + остаток сегодня + дни', Math.abs(am.projected - am.spentToDate - am.todayRest - am.forecast.reduce((a, b) => a + b, 0)) < 1e-6 && am.todayRest === 3000 && pm.todayRest === 0, [am.todayRest, pm.todayRest])
+  const coffee = at(10, [tx('2026-11-04 09:00', 'expense', 300, 'cafe')])
+  check('утренний кофе за 300 темп тоже не роняет', Math.round(coffee.perDay) === 3000 && Math.round(coffee.projected) === 90000, [coffee.perDay, coffee.projected])
+  const rich = at(14, [tx('2026-11-04 13:00', 'expense', 7000, 'food')])
+  check('дорогой сегодняшний день темп поднимает сразу', Math.round(rich.perDay) === 4000, rich.perDay)
+  // «Обычный день» меряем теми же днями, что и нынешний: без сегодня.
+  const oct = []
+  for (let d = 1; d <= 31; d++) oct.push(tx(`2026-10-${String(d).padStart(2, '0')}`, 'expense', d === 4 ? 9000 : 3000, 'food'))
+  const cmp = overview([...oct, ...list], { now: +new Date(2026, 10, 4, 8) })
+  check('обычный день утром 4-го — по трём дням октября, а не по четырём', Math.round(cmp.usualPerDay) === 3000, cmp.usualPerDay)
+}
+
+/* ---------- 22. Оплаченная сегодня аренда не удваивает «в день можно» ---------- */
+{
+  const list = [tx('2026-11-01', 'expense', 1000, 'food'), tx('2026-11-02', 'expense', 1000, 'food'), tx('2026-11-03', 'expense', 1000, 'food'), tx('2026-11-04', 'expense', 1000, 'food'), tx('2026-11-05', 'expense', 38000, 'home', 'Аренда')]
+  const o = overview(list, { budget: 80000, now: +new Date(2026, 10, 5, 14), recurringKeys: new Set([recurringKey('home', 38000)]) })
+  // (80 000 − 42 000) / 26 = 1 462; раньше выходило 76 000 / 26 = 2 923.
+  check('аренда оплачена сегодня: в день можно 1 462, а не 2 923', Math.round(find(o, 'budget')?.perDayLeft) === 1462, find(o, 'budget')?.perDayLeft)
+}
+
+/* ---------- 23. «Отложено» — когда месяц кончился, а в идущем — по прогнозу ---------- */
+{
+  const pad = (d) => String(d).padStart(2, '0')
+  const list = []
+  for (const m of [8, 9, 10]) {
+    list.push(tx(`2026-${pad(m)}-01`, 'income', 100000, 'salary'))
+    for (let d = 1; d <= 30; d++) list.push(tx(`2026-${pad(m)}-${pad(d)}`, 'expense', 2000, 'food'))
+  }
+  list.push(tx('2026-11-01', 'income', 100000, 'salary'))
+  for (let d = 1; d <= 5; d++) list.push(tx(`2026-11-${pad(d)}`, 'expense', 2000, 'food'))
+  const second = overview(list.filter((t) => +new Date(t.date) < key(2026, 11, 3)), { now: +new Date(2026, 10, 2, 15) })
+  check('2-е число: «отложено 96 %» не хвалим', !find(second, 'savings') && second.leftProjected === null, [find(second, 'savings'), second.leftProjected])
+  const fifth = overview(list, { now: +new Date(2026, 10, 5, 22) })
+  check('5-е число: останется 40 000 по прогнозу, а не 90 000', Math.round(fifth.leftProjected) === 40000 && !find(fifth, 'savings'), [fifth.leftProjected, find(fifth, 'savings')])
+  const half = overview([...list.filter((t) => t.type === 'expense' || !t.date.startsWith('2026-1')), tx('2026-10-01', 'income', 100000, 'salary'), tx('2026-11-01', 'income', 30000, 'salary')], { now: +new Date(2026, 10, 5, 22) })
+  check('пришёл только аванс — остаток не считаем', half.leftProjected === null, half.leftProjected)
+  check('доходов нет — остаток не считаем', overview(list.filter((t) => t.type === 'expense'), { now: +new Date(2026, 10, 5, 22) }).leftProjected === null)
+  const oct = overview(list.filter((t) => +new Date(t.date) < key(2026, 11, 1)), { now: +new Date(2026, 9, 31, 20) })
+  check('завершённый месяц: осталось 40 000 — факт', oct.leftProjected === 40000 && find(oct, 'savings')?.saved === 40000, oct.leftProjected)
+}
+
+/* ---------- 24. Средний чек — покупки без аренды; обычный день — с пустыми днями ---------- */
+{
+  const list = [tx('2026-11-05', 'expense', 38000, 'home', 'Аренда')]
+  for (let d = 1; d <= 19; d++) list.push(tx(`2026-11-${String(d).padStart(2, '0')}`, 'expense', 600, 'food'))
+  const o = overview(list, { recurringKeys: new Set([recurringKey('home', 38000)]) })
+  check('средний чек — 600 по 19 покупкам, а не 2 470 с арендой', o.avgCheck === 600 && o.expenseCount === 19, [o.avgCheck, o.expenseCount])
+  const days = Array.from({ length: 14 }, (_, i) => ({ start: +new Date(2026, 10, 18 - i), end: +new Date(2026, 10, 19 - i) }))
+  const d = buildOverview({ current: [tx('2026-11-19', 'expense', 900, 'food')], previous: days.map((_, i) => (i % 3 === 2 ? [tx(`2026-11-${String(18 - i).padStart(2, '0')}`, 'expense', 3000, 'food')] : [])), previousBounds: days, categories: DEFAULT_CATEGORIES, currency: 'RUB', startKey: key(2026, 11, 19), endKey: key(2026, 11, 20), now: NOW, budget: 0, budgetApplies: false, firstDay: key(2026, 9, 1) })
+  check('день: тратишь 3 000 раз в три дня — обычный день 857, а не 3 000', Math.round(d.usualPerDay) === Math.round(12000 / 14), d.usualPerDay)
+}
+
 console.log(`test-overview: ${passed} проверок${failed ? `, упало ${failed}` : ''} — сравнения к тому же дню, регулярные платежи, подсказки`)
 if (failed) process.exit(1)

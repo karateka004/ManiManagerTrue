@@ -28,5 +28,5 @@ export const init = ({ now, theme, lang, months = 14, period, only }) => {
   }
   if (only) tx.splice(0, tx.length - only)
   tx.sort((a, b) => (a.date < b.date ? 1 : -1))
-  localStorage.setItem('finance-mini-app:v1', JSON.stringify({ version: 24, state: { transactions: tx, currency: 'RUB', lang: lang || 'ru', themeMode: theme, coins: 595, bonusXp: 0, monthlyBudget: 90000, limits: { cafe: 9000, food: 26000 }, goals: [{ id: 'g1', name: 'Отпуск', target: 100000, saved: 20000, currency: 'RUB' }], debts: [], advent: ['2026-12-05'], owned: [], equipped: {}, streak: { count: 4, best: 9, lastClaim: null }, ...(period ? { period } : {}) } }))
+  localStorage.setItem('finance-mini-app:v1', JSON.stringify({ version: 24, state: { transactions: tx, currency: 'RUB', lang: lang || 'ru', themeMode: theme, coins: 595, bonusXp: 0, monthlyBudget: 90000, budgets: { cafe: 9000, food: 26000 }, goals: [{ id: 'g1', title: 'Отпуск', icon: '', createdAt: 1, target: 100000, saved: 20000, currency: 'RUB' }], debts: [], advent: ['2026-12-05'], owned: [], equipped: {}, streak: { count: 4, best: 9, lastClaim: null }, ...(period ? { period } : {}) } }))
 }

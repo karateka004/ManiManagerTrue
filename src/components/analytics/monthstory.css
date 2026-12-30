@@ -1,0 +1,179 @@
+/* =====================================================================
+   Итоги месяца: полноэкранная история (MonthStory.tsx, рисунки — storyArt.tsx).
+   Стили описывают ИТОГ экрана; анимации — от начального к нему, только
+   transform и opacity, конечные. Режиссура одна на всех: 0–0,4 с — волна цвета
+   и фраза, 0,4–1,6 — собирается рисунок, дальше покой.
+   ===================================================================== */
+.ms { position: fixed; inset: 0; z-index: 84; overflow: hidden; color: #fff; background: #120a2a; outline: none; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; transform-origin: 50% 0; }
+.ms[data-drag] { border-radius: 30px; }
+.ms-stage { position: absolute; top: 0; left: 50%; overflow: hidden; transform-origin: 0 0; }
+.ms[data-card] .ms-stage { border-radius: 26px; }
+.ms-scr { position: absolute; inset: 0; overflow: hidden; z-index: 1; }
+.ms-scr.is-top { z-index: 3; }
+.ms-scr.is-wait { display: none; }
+.ms-bg { position: absolute; inset: 0; }
+.ms-art { position: absolute; inset: 0; pointer-events: none; }
+.ms-at { position: absolute; display: block; }
+.ms-copy { position: absolute; inset-inline: 0; display: flex; flex-direction: column; align-items: flex-start; font-weight: 800; letter-spacing: -0.035em; line-height: 1.06; pointer-events: none; }
+.ms-copy.is-head { top: calc(var(--safe-top, 0px) + 58px); }
+.ms-copy.is-foot { bottom: calc(var(--safe-bottom, 0px) + 34px); }
+.ms-copy.is-mid { align-items: center; text-align: center; }
+
+/* Верх: полоски и «×». Держим паузу — убираются, виден только экран. */
+.ms-top { position: absolute; z-index: 8; top: calc(var(--safe-top, 0px) + 10px); inset-inline: 12px; display: flex; gap: 4px; transition: opacity 160ms ease; }
+.ms-bar { position: relative; flex: 1; height: 3px; overflow: hidden; border-radius: 3px; background: rgb(255 255 255 / 0.32); }
+.ms-bar i { position: absolute; inset: 0; border-radius: inherit; background: #fff; transform: translateX(-101%); }
+.ms-bar.is-done i { transform: none; }
+.ms-x { position: absolute; z-index: 9; top: calc(var(--safe-top, 0px) + 18px); right: 4px; display: flex; width: 44px; height: 44px; align-items: center; justify-content: center; color: #fff; transition: opacity 160ms ease; }
+.ms[data-hold] :is(.ms-top, .ms-x) { opacity: 0; }
+.ms-zone { position: absolute; z-index: 6; top: 0; bottom: 0; outline-offset: -6px; }
+.ms-zone.is-prev { left: 0; width: 32%; }
+.ms-zone.is-next { right: 0; width: 68%; }
+.ms-ui { position: relative; z-index: 7; pointer-events: auto; }
+
+/* ---------- Волна: предмет экрана вырастает в следующий ---------- */
+.ms-wipe { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.ms-wipe i { position: absolute; border-radius: 50%; will-change: transform; }
+
+/* ---------- Появление ---------- */
+@keyframes ms-fade { from { opacity: 0; } }
+@keyframes ms-line { from { opacity: 0; transform: translate3d(0, 26px, 0); } }
+@keyframes ms-letter { from { transform: translate3d(0, 112%, 0); } }
+@keyframes ms-roll { from { transform: translate3d(0, calc(var(--n) * 1.12em), 0); } }
+@keyframes ms-pop { 0% { transform: scale(0); animation-timing-function: cubic-bezier(0.2, 0.7, 0.3, 1); } 62% { transform: scale(1.12); animation-timing-function: ease-in-out; } 100% { transform: none; } }
+@keyframes ms-fall {
+  0% { opacity: 0; transform: translate3d(var(--dx), var(--dy), 0) rotate(-70deg) scale(0.4); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.7); }
+  22% { opacity: 1; }
+  62% { transform: none; animation-timing-function: cubic-bezier(0.2, 0.6, 0.4, 1); }
+  78% { transform: translate3d(0, -24%, 0) rotate(5deg); animation-timing-function: cubic-bezier(0.6, 0, 0.8, 0.5); }
+  100% { transform: none; }
+}
+@keyframes ms-hop {
+  0% { opacity: 0; transform: translate3d(0, -70%, 0) scale(0.9); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); }
+  25% { opacity: 1; }
+  55% { transform: scale(1.06, 0.92); animation-timing-function: ease-out; }
+  100% { transform: none; }
+}
+@keyframes ms-rise { 0% { transform: translate3d(0, 100%, 0); animation-timing-function: cubic-bezier(0.16, 0.9, 0.3, 1); } 78% { transform: translate3d(0, -10px, 0); animation-timing-function: ease-in-out; } 100% { transform: none; } }
+/* Столб доходит до прошлого месяца, замирает — и идёт дальше (или оседает). */
+@keyframes ms-pass {
+  0% { transform: translate3d(0, 100%, 0); animation-timing-function: cubic-bezier(0.16, 0.9, 0.3, 1); }
+  45% { transform: translate3d(0, var(--hold), 0); }
+  62% { transform: translate3d(0, var(--hold), 0); animation-timing-function: cubic-bezier(0.5, 0, 0.15, 1); }
+  100% { transform: none; }
+}
+/* Столб дорос и держит: сверху падает прибавка — он чуть проседает. */
+@keyframes ms-bear {
+  0% { transform: translate3d(0, 100%, 0); animation-timing-function: cubic-bezier(0.16, 0.9, 0.3, 1); }
+  48%, 74% { transform: none; }
+  80% { transform: translate3d(0, 9px, 0); animation-timing-function: ease-out; }
+  100% { transform: none; }
+}
+@keyframes ms-land {
+  0% { opacity: 0; transform: translate3d(0, -26vh, 0); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.7); }
+  28% { opacity: 1; }
+  60% { transform: none; }
+  66% { transform: translate3d(0, 9px, 0); animation-timing-function: ease-out; }
+  100% { transform: none; }
+}
+@keyframes ms-dawn { from { transform: translate3d(0, 76vh, 0); } }
+@keyframes ms-print {
+  0% { transform: translate3d(0, -100%, 0); }
+  18%, 24% { transform: translate3d(0, -76%, 0); }
+  40%, 47% { transform: translate3d(0, -50%, 0); }
+  62%, 69% { transform: translate3d(0, -26%, 0); }
+  92% { transform: translate3d(0, 1.5%, 0); }
+  100% { transform: none; }
+}
+@keyframes ms-stamp { 0% { opacity: 0; transform: rotate(-22deg) scale(2.1); animation-timing-function: cubic-bezier(0.5, 0, 0.9, 0.6); } 60% { opacity: 1; transform: rotate(9deg) scale(0.93); animation-timing-function: ease-out; } 100% { transform: rotate(9deg); } }
+@keyframes ms-fill { from { transform: translate3d(0, 105%, 0); } }
+@keyframes ms-drift { from { transform: translate3d(-46%, 0, 0); } to { transform: translate3d(-14%, 0, 0); } }
+@keyframes ms-drift2 { from { transform: translate3d(0, 0, 0); } to { transform: translate3d(-30%, 0, 0); } }
+@keyframes ms-bubble { from { opacity: 0; transform: translate3d(0, 150px, 0) scale(0.4); } }
+
+.ms-line { display: block; max-width: 100%; text-wrap: balance; animation: ms-line 520ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.ms-word { display: block; overflow: hidden; white-space: nowrap; line-height: 1.16; margin-bottom: -0.1em; }
+.ms-word > span { display: inline-block; white-space: pre; animation: ms-letter 620ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+.ms-roll { display: block; white-space: nowrap; line-height: 1.12; font-variant-numeric: tabular-nums; }
+.ms-d { position: relative; display: inline-block; height: 1.12em; overflow: hidden; vertical-align: top; }
+.ms-ph { visibility: hidden; }
+.ms-strip { position: absolute; left: 0; bottom: 0; width: 100%; white-space: pre; text-align: center; animation: ms-roll 1150ms cubic-bezier(0.12, 0.7, 0.1, 1) backwards; }
+
+.ms-in { animation: ms-fade 420ms ease-out backwards; }
+.ms-pop { animation: ms-pop 460ms backwards; }
+.ms-fall { animation: ms-fall 720ms backwards; }
+.ms-hop { animation: ms-hop 420ms backwards; }
+.ms-rise { animation: ms-rise 620ms backwards; }
+.ms-pass { animation: ms-pass 1150ms backwards; }
+.ms-land { animation: ms-land 760ms backwards; }
+.ms-bear { animation: ms-bear 1200ms backwards; }
+.ms-dawn { animation: ms-dawn 900ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+
+/* ---------- Предметы ---------- */
+.ms-coin { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; border-radius: 50%; font-style: normal; color: #b1640a; background: radial-gradient(circle at 34% 26%, #fff3c2 0, #ffd662 34%, #f9b233 74%, #ea9417 100%); box-shadow: inset 0 0 0 0.16em rgb(255 250 220 / 0.38), inset 0 0 0 0.2em rgb(178 100 10 / 0.18), 0 0.1em 0 #b86a10, 0 0.28em 0.4em rgb(28 6 60 / 0.4); }
+.ms-coin b { font-weight: 800; line-height: 1; letter-spacing: -0.04em; text-shadow: 0 0.04em 0 rgb(255 244 196 / 0.9); }
+.ms-ball { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; border-radius: 50%; box-shadow: inset -0.02em -4px 10px rgb(20 0 40 / 0.14), 0 8px 16px rgb(10 0 40 / 0.26); }
+.ms-ball.is-moon { font-weight: 800; letter-spacing: -0.04em; color: #0a4a52; background: radial-gradient(circle at 34% 26%, #ffffff, #d9fff0 48%, #86dcc4); box-shadow: 0 6px 14px rgb(0 20 40 / 0.3); }
+
+.ms-pillar { border-radius: 40px; color: #33200a; background: linear-gradient(100deg, #fff0bd, #ffd05c 48%, #f7a62a); box-shadow: inset 0 3px 0 rgb(255 255 255 / 0.5), 0 0 40px rgb(3 10 60 / 0.22); }
+.ms-pillar.is-old { color: #fff; background: linear-gradient(rgb(255 255 255 / 0.36), rgb(150 190 255 / 0.2) 24%, rgb(6 26 110 / 0.5) 52%); box-shadow: inset 0 2px 0 rgb(255 255 255 / 0.3); }
+.ms-ghost { border: 2.5px dashed; border-bottom: 0; border-radius: 40px 40px 0 0; opacity: 0.85; }
+.ms-label { position: absolute; inset-inline: 0; display: flex; flex-direction: column; align-items: center; gap: 1px; padding-inline: 12px; font-weight: 700; line-height: 1.15; letter-spacing: -0.03em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ms-label b { font-weight: 800; }
+.ms-who { display: flex; flex-direction: column; align-items: center; line-height: 1.16; letter-spacing: -0.03em; white-space: nowrap; }
+.ms-who b { font-weight: 800; max-width: 100%; }
+
+.ms-layer { animation: ms-rise 640ms backwards; }
+.ms-layer svg { display: block; }
+.ms-mark { position: absolute; display: block; opacity: 0.2; }
+.ms-strat { position: absolute; display: flex; flex-direction: column; font-weight: 800; letter-spacing: -0.035em; line-height: 1.08; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ms-strat b { font-weight: 800; }
+.ms-strat.is-row { flex-direction: row; align-items: baseline; justify-content: space-between; gap: 12px; }
+
+.ms-printer { position: absolute; top: calc(var(--safe-top, 0px) + 62px); left: 50%; transform: translateX(-50%); }
+.ms-slot { height: 14px; border-radius: 8px; background: linear-gradient(#02241c, #0a3d30); box-shadow: 0 1px 0 rgb(255 255 255 / 0.22); }
+.ms-feed { margin-top: -7px; overflow: hidden; padding: 0 18px 26px; }
+.ms-paper { filter: drop-shadow(0 12px 14px rgb(0 24 18 / 0.34)); animation: ms-print 960ms cubic-bezier(0.3, 0, 0.3, 1) 300ms backwards; }
+.ms-paper-in { display: flex; flex-direction: column; align-items: flex-start; justify-content: space-between; gap: 8px; color: #2b2118; background: linear-gradient(#d9c9ae, #fbf3e4 22px); }
+.ms-paper-name { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; width: 100%; overflow-wrap: anywhere; font-weight: 800; line-height: 1.12; letter-spacing: -0.03em; }
+.ms-paper-row { display: flex; flex-direction: column; gap: 4px; width: 100%; border-bottom: 2px dashed rgb(43 33 24 / 0.32); padding-bottom: 14px; font-size: 16px; font-weight: 700; letter-spacing: -0.02em; }
+.ms-paper-sum { font-weight: 800; line-height: 1; letter-spacing: -0.045em; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ms-teeth { display: block; margin-top: -0.5px; }
+.ms-sticker { position: absolute; right: -6px; bottom: 4px; display: flex; width: 92px; height: 92px; flex-direction: column; align-items: center; justify-content: center; border-radius: 50%; color: #fff; background: radial-gradient(circle at 20% 4%, #ff9d5a, #c44d0c 24%, #a83d06); box-shadow: 0 8px 18px rgb(0 30 20 / 0.34); transform: rotate(9deg); line-height: 1; }
+.ms-sticker b { font-size: 38px; font-weight: 800; letter-spacing: -0.05em; }
+.ms-sticker span { font-size: 13px; font-weight: 800; letter-spacing: -0.02em; }
+.ms-stamp { animation: ms-stamp 420ms backwards; }
+
+.ms-defs { position: absolute; }
+.ms-floor { position: absolute; inset-inline: -20%; background: radial-gradient(closest-side, rgb(255 190 110 / 0.46), rgb(255 150 70 / 0.16) 55%, transparent); }
+.ms-foot { position: absolute; left: 4%; right: -14%; bottom: -5%; height: 15%; border-radius: 50%; background: radial-gradient(closest-side, rgb(60 10 0 / 0.42), transparent); }
+
+.ms-day { display: flex; align-items: center; justify-content: center; border-radius: 50%; font-weight: 700; color: rgb(255 255 255 / 0.9); background: rgb(0 18 40 / 0.28); box-shadow: inset 0 2px 3px rgb(0 10 30 / 0.3); }
+
+.ms-fill { animation: ms-fill 1150ms cubic-bezier(0.3, 0.1, 0.2, 1) 300ms backwards; }
+.ms-wave { position: absolute; left: 0; top: 0; transform: translate3d(-14%, 0, 0); animation: ms-drift 1900ms cubic-bezier(0.2, 0.4, 0.3, 1) backwards; }
+.ms-wave.is-back { transform: translate3d(-30%, 0, 0); animation-name: ms-drift2; }
+.ms-limit { height: 0; border-top: 3px dashed #fff; }
+.ms-limit b { position: absolute; right: 24px; bottom: 8px; font-size: 17px; font-weight: 800; letter-spacing: -0.03em; white-space: nowrap; }
+.ms-roll.ms-sum { left: 26px; bottom: calc(var(--safe-bottom, 0px) + 30px); font-weight: 800; letter-spacing: -0.035em; }
+.ms-bubble { border-radius: 50%;  animation: ms-bubble 900ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+
+.ms-rays { position: absolute; width: 0; height: 0; }
+.ms-rays::before { content: ''; position: absolute; width: 760px; height: 760px; margin: -380px 0 0 -380px; border-radius: 50%; background: radial-gradient(closest-side, rgb(255 214 130 / 0.5), rgb(255 160 110 / 0.16) 48%, transparent); }
+.ms-shore { animation: ms-rise 520ms 300ms backwards; }
+.ms-end { animation: ms-line 460ms 620ms cubic-bezier(0.16, 1, 0.3, 1) backwards; }
+
+/* ---------- Готовый кадр ---------- */
+/* Экран, на который вернулись; «меньше движения» и слабый телефон — у всей истории. */
+.ms-scr.is-still *, .ms[data-still] .ms-scr * { animation: none !important; }
+.ms[data-still] .ms-scr.is-top { animation: ms-fade 180ms ease-out; }
+/* Уходящий экран: надписи прячутся первыми, предметы закрывает волна. */
+.ms-scr.is-out :is(.ms-copy, .ms-who) { opacity: 0; transition: opacity 140ms ease-out; }
+.ms-scr.is-gone { opacity: 0; transition: opacity 160ms ease-out; }
+.ms-bg.ms-late { animation: ms-fade 300ms 430ms ease-out backwards; }
+.ms-clip { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; padding-bottom: 0.1em; }
+.ms-huge { margin: -0.1em 0 -0.12em -0.04em; }
+.ms-end { position: absolute; inset-inline: 0; bottom: calc(var(--safe-bottom, 0px) + 14px); display: flex; flex-direction: column; gap: 4px; }
+.ms-done { min-height: 44px; border-radius: 99px; font-size: 16px; font-weight: 700; color: #fff; }
+/* Делиться негде — «Готово» и есть главная кнопка. */
+.ms-done.is-main { margin-block: 20px 14px; min-height: 52px; color: #1a1048; background: #fff; }

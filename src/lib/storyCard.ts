@@ -79,9 +79,11 @@ function build(src: Source, from: number, to: number, title: string, monthly: bo
   const byCat = new Map<string, number>()
   let records = 0
   let total = 0
+  let first = Infinity
   for (const tx of src.transactions) {
     if (tx.adjust) continue
     const d = parseDay(tx.date)
+    if (d < first) first = d
     if (!(d >= from && d < to)) continue
     records++
     days.add(d)
@@ -100,7 +102,8 @@ function build(src: Source, from: number, to: number, title: string, monthly: bo
   })
   const rest = 100 - shares.reduce((a, s) => a + s.pct, 0)
   if (sorted.length > 3 && rest > 0) shares.push({ name: t.other, color: '#43347A', pct: rest })
-  const span = Math.round((Math.min(to, Date.now()) - from) / 864e5)
+  // Дни до начала учёта — не «без трат»: пришёл 20-го, и считаем с 20-го.
+  const span = Math.round((Math.min(to, Date.now()) - Math.max(from, first)) / 864e5)
   const rules = new Intl.PluralRules(src.lang)
   const count = (n: number, [one, few, many]: string[]) => {
     const form = rules.select(n)

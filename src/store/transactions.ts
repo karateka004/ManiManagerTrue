@@ -2318,26 +2318,20 @@ export const selectCurrentMonthExpenseByCategory: (s: State) => Record<string, n
 const AVG_MONTHS = 3
 
 /**
- * Средний месячный расход по категориям за последние `AVG_MONTHS` полных месяцев.
- * Текущий месяц исключён — он ещё не закончился и занижал бы среднее.
+ * Средний месячный расход по категориям за последние (до `AVG_MONTHS`) полные
+ * месяцы учёта — те же, что у «обычного месяца». Текущий исключён: он ещё не
+ * закончился и занижал бы среднее. Месяцы, когда человек ещё не записывал, —
+ * тоже: у начавшего в ноябре еда на 31 000 делилась на три и советовала лимит 10 333.
  * Нужен для подсказки «поставить лимит из среднего»: главный барьер при
  * настройке лимитов — не знать, какую цифру вписать.
  */
 export const selectAvgMonthlyExpenseByCategory: (s: State) => Record<string, number> = memo1(
   (s) => {
-    const start = +dayjs().startOf('month').subtract(AVG_MONTHS, 'month')
-    const end = +dayjs().startOf('month')
     const sums: Record<string, number> = {}
-    // Подсказка ставит лимит в валюте отображения — среднее считаем по ней же.
-    const cur = s.account ?? s.currency
-    for (const t of activeTransactions(s)) {
-      if (t.type !== 'expense' || t.adjust || txCurrency(t, s) !== cur) continue
-      const x = parseDay(t.date)
-      if (x < start || x >= end) continue
-      sums[t.categoryId] = (sums[t.categoryId] ?? 0) + t.amount
-    }
+    const full = fullMonths(s, 'expense')
+    for (const m of full) for (const t of m.txs) sums[t.categoryId] = (sums[t.categoryId] ?? 0) + t.amount
     const out: Record<string, number> = {}
-    for (const [id, sum] of Object.entries(sums)) out[id] = Math.round(sum / AVG_MONTHS)
+    for (const [id, sum] of Object.entries(sums)) out[id] = Math.round(sum / full.length)
     return out
   },
   (s) => [activeTransactions(s), s.account, s.currency, todayKey()],
@@ -2360,6 +2354,17 @@ export const selectTypicalMonthIncome: (s: State) => number = memo1(
 )
 
 function typicalMonth(s: State, type: 'expense' | 'income'): number {
+  const full = fullMonths(s, type)
+  return full.length ? Math.round(full.reduce((a, m) => a + m.sum, 0) / full.length) : 0
+}
+
+/**
+ * Последние (до `AVG_MONTHS`) завершённые месяцы, в которые учёт шёл с начала
+ * (допуск 3 дня) и что-то записано: операции вида `type` в валюте счёта. Начало
+ * учёта — тоже в этой валюте: рублёвый счёт, заведённый 20-го, не «полный
+ * месяц» оттого, что евро человек записывал с весны.
+ */
+function fullMonths(s: State, type: 'expense' | 'income'): { txs: Transaction[]; sum: number }[] {
   const cur = s.account ?? s.currency
   const thisMonth = dayjs().startOf('month')
   // Начала трёх прошлых месяцев, старший первым: месяц операции — по ним, а не
@@ -2368,20 +2373,19 @@ function typicalMonth(s: State, type: 'expense' | 'income'): number {
   const from = starts[0]
   const to = +thisMonth
   let first = Infinity
-  const sums = new Map<number, number>()
+  const months = starts.map((start) => ({ start, txs: [] as Transaction[], sum: 0 }))
   for (const t of activeTransactions(s)) {
+    if (t.adjust || txCurrency(t, s) !== cur) continue
     const x = parseDay(t.date)
     if (!Number.isFinite(x)) continue
     if (x < first) first = x
-    if (t.type !== type || t.adjust || txCurrency(t, s) !== cur || x < from || x >= to) continue
+    if (t.type !== type || x < from || x >= to) continue
     let i = AVG_MONTHS - 1
     while (x < starts[i]) i--
-    const m = starts[i]
-    sums.set(m, (sums.get(m) ?? 0) + t.amount)
+    months[i].txs.push(t)
+    months[i].sum += t.amount
   }
-  const full = [...sums].filter(([m, v]) => v > 0 && first <= m + 3 * DAY_MS)
-  if (full.length === 0) return 0
-  return Math.round(full.reduce((a, [, v]) => a + v, 0) / full.length)
+  return months.filter((m) => m.sum > 0 && first <= m.start + 3 * DAY_MS)
 }
 
 /* ---------- Метрики для финансовых заданий ---------- */
@@ -2488,10 +2492,12 @@ export const selectMonthlySummary: (s: State) => MonthlySummary | null = memo1(
     const month: Transaction[] = []
     const prev: Transaction[] = []
     const cur = s.account ?? s.currency
+    let firstDay = Infinity
     for (const t of activeTransactions(s)) {
       if (t.adjust || txCurrency(t, s) !== cur) continue
       const x = parseDay(t.date)
       if (!Number.isFinite(x)) continue
+      if (x < firstDay) firstDay = x
       if (x >= start && x < end) month.push(t)
       else if (x >= prevStart && x < start) prev.push(t)
     }
@@ -2501,6 +2507,7 @@ export const selectMonthlySummary: (s: State) => MonthlySummary | null = memo1(
       categories: selectAllCategories(s),
       monthStart: start,
       monthEnd: end,
+      firstDay,
     })
   },
   // День — чтобы с новым месяцем итог стал итогом нового прошлого месяца.

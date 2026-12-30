@@ -1,0 +1,302 @@
+/* ---------- «Когда»: месяц клетками и карта года ----------
+   Одни ступени тепла на обе картинки: e — траты, i — доходы. Число на клетке обязано
+   читаться на каждой ступени (от 4,5 : 1), поэтому у самой горячей свой цвет текста. */
+.wh {
+  --wh-0: rgb(var(--c-ink) / 0.055);
+  --wh-1: #352026;
+  --wh-2: #592c35;
+  --wh-3: #8a3c48;
+  --wh-4: #b8434f;
+  --wh-4t: #ffffff;
+  --wh-5: #ff8a8c;
+  --wh-5t: #2a0c10;
+  --wh-i1: #182c26;
+  --wh-i2: #1c4335;
+  --wh-i3: #22604a;
+  --wh-i4: #23775a;
+  --wh-i5: #6bd6ab;
+  --wh-i5t: #06231a;
+  --wh-gap: 5px;
+}
+html:not(.dark) .wh {
+  --wh-0: rgb(var(--c-ink) / 0.05);
+  --wh-1: #fbe3e2;
+  --wh-2: #f8c9c9;
+  --wh-3: #f3a6a9;
+  --wh-4: #ec7c83;
+  --wh-4t: rgb(var(--c-ink));
+  --wh-5: #cb3643;
+  --wh-5t: #ffffff;
+  --wh-i1: #dff1e8;
+  --wh-i2: #bfe4d2;
+  --wh-i3: #97d3b8;
+  --wh-i4: #63ba94;
+  --wh-i5: #17764f;
+  --wh-i5t: #ffffff;
+}
+
+/* ---------- Заголовок ---------- */
+.wh-head {
+  position: relative;
+  padding: 0 20px;
+}
+.wh-title {
+  display: flex;
+  align-items: center;
+  gap: 0 10px;
+  min-height: 40px;
+  transition: opacity 160ms ease;
+}
+.wh-title .an-h { padding: 0; }
+.wh-menu {
+  position: relative;
+  z-index: 3;
+}
+.wh-mode {
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  min-height: 40px;
+  font-size: 15px;
+  font-weight: 700;
+  color: rgb(var(--c-ink-muted));
+}
+.wh-views {
+  display: flex;
+  margin-left: auto;
+  margin-right: -8px;
+}
+.wh-views button {
+  min-height: 40px;
+  padding: 0 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: rgb(var(--c-ink-subtle));
+}
+.wh-views button[aria-pressed='true'] { color: rgb(var(--c-ink)); }
+
+/* Палец на карте года: строка заголовка превращается в «14 августа   7 320 ₽». */
+.wh-read {
+  position: absolute;
+  inset: 0 20px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  white-space: nowrap;
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: rgb(var(--c-ink));
+  opacity: 0;
+  pointer-events: none;
+}
+.wh-read small {
+  font-size: 15px;
+  font-weight: 700;
+  color: rgb(var(--c-ink-muted));
+}
+.wh-head[data-read] .wh-title { opacity: 0; }
+.wh-head[data-read] .wh-read { opacity: 1; }
+
+/* ---------- Дни недели: столбики над колонками ---------- */
+.wh-month { padding-top: 4px; }
+.wh-week,
+.wh-grid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--wh-gap);
+  padding: 0 20px;
+}
+.wh-col {
+  display: block;
+  min-width: 0;
+  padding-top: 20px;
+}
+.wh-bar {
+  position: relative;
+  display: block;
+  height: 56px;
+}
+/* Столбик стоит в обрезанном колодце и выезжает снизу: растёт сдвигом, круглый верх не плющится. */
+.wh-bar::before { content: none; }
+.wh-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 10px 10px 0 0;
+  background: linear-gradient(rgb(255 107 122 / 0.34), rgb(255 107 122 / 0.12));
+  transition: transform 520ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+.wh-bar { clip-path: inset(-24px 0 0 0); overflow: visible; }
+.wh-col.is-lit .wh-bar i { background: linear-gradient(#ff7f86, #e2505f); }
+.wh-bar b {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  font-size: 13px;
+  line-height: 16px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  color: rgb(var(--c-ink));
+  transition: transform 520ms cubic-bezier(0.2, 0.75, 0.25, 1);
+}
+html:not(.dark) .wh-bar i { background: linear-gradient(rgb(224 68 79 / 0.3), rgb(224 68 79 / 0.12)); }
+html:not(.dark) .wh-col.is-lit .wh-bar i { background: linear-gradient(#ea5c67, #cf3a47); }
+.wh-wd {
+  display: block;
+  padding: 6px 0 2px;
+  text-align: center;
+  font-size: 12px;
+  line-height: 14px;
+  font-weight: 700;
+  color: rgb(var(--c-ink-subtle));
+}
+.wh-col.is-lit .wh-wd { color: rgb(var(--c-ink)); }
+
+/* ---------- Клетки ---------- */
+.wh-clip { overflow: hidden; }
+/* Поля — под кольцо сегодняшнего дня и шарики платежей: сетку при листании обрезает по краю экрана. */
+.wh-grid { padding-top: 6px; padding-bottom: 6px; }
+.wh-day {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  height: 50px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 13px;
+  color: rgb(var(--c-ink));
+  transition: opacity 220ms ease, transform 160ms ease;
+}
+.wh-day.is-two { gap: 2px; }
+.wh-day:active { transform: scale(0.94); }
+.wh-num {
+  font-size: 12px;
+  line-height: 12px;
+  font-weight: 700;
+  opacity: 0.7;
+}
+.wh-e3 .wh-num, .wh-i3 .wh-num { opacity: 0.82; }
+.wh-e4 .wh-num, .wh-i4 .wh-num { opacity: 0.92; }
+.wh-e5 .wh-num, .wh-i5 .wh-num { opacity: 0.95; }
+.wh-sum {
+  max-width: 100%;
+  font-size: 11.5px;
+  line-height: 12px;
+  font-weight: 800;
+  letter-spacing: -0.035em;
+  word-spacing: -0.06em;
+  white-space: nowrap;
+}
+.wh-e0, .wh-i0 { background: var(--wh-0); }
+.wh-e1 { background: var(--wh-1); }
+.wh-e2 { background: var(--wh-2); }
+.wh-e3 { background: var(--wh-3); }
+.wh-e4 { background: var(--wh-4); color: var(--wh-4t); }
+.wh-e5 { background: var(--wh-5); color: var(--wh-5t); }
+.wh-i1 { background: var(--wh-i1); }
+.wh-i2 { background: var(--wh-i2); }
+.wh-i3 { background: var(--wh-i3); }
+.wh-i4 { background: var(--wh-i4); color: var(--wh-4t); }
+.wh-i5 { background: var(--wh-i5); color: var(--wh-i5t); }
+
+/* Впереди — пустой контур, до начала учёта — одно число без клетки. */
+.wh-day.is-ahead { box-shadow: inset 0 0 0 1.5px rgb(var(--c-ink) / 0.09); }
+.wh-day.is-before .wh-num { opacity: 0.34; }
+.wh-day.is-out { opacity: 0.46; }
+.wh-day.is-dim { opacity: 0.26; }
+.wh-day.is-today { box-shadow: 0 0 0 2px rgb(var(--c-surface)), 0 0 0 4px rgb(var(--c-ink)); }
+.wh-day.is-today .wh-num { opacity: 1; }
+
+/* Обязательный платёж: шарик цвета его категории. Клетку он не греет. */
+.wh-paid {
+  position: absolute;
+  top: -3px;
+  right: -3px;
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 34% 28%, rgb(255 255 255 / 0.45), transparent 58%), var(--c);
+  box-shadow: 0 0 0 2.5px rgb(var(--c-surface));
+}
+
+/* ---------- Год ---------- */
+.wh-year {
+  display: flex;
+  gap: 8px;
+  padding: 8px 20px 0;
+}
+.wh-months {
+  display: grid;
+  flex: none;
+  width: 30px;
+  grid-template-rows: repeat(12, minmax(0, 1fr));
+}
+.wh-months button {
+  text-align: left;
+  font-size: 12px;
+  line-height: 1;
+  font-weight: 700;
+  color: rgb(var(--c-ink-muted));
+}
+.wh-months button:disabled { color: rgb(var(--c-ink) / 0.4); }
+.wh-months button[aria-current] { color: rgb(var(--c-ink)); font-weight: 800; }
+.wh-map {
+  position: relative;
+  min-width: 0;
+  flex: 1;
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+.wh-curtain { overflow: hidden; }
+.wh-curtain-out { overflow: hidden; }
+.wh-map svg { display: block; width: 100%; height: auto; }
+.wh-map path {
+  fill: none;
+  stroke-width: 7.6;
+  stroke-linecap: round;
+}
+.wh-map .wh-dots { stroke: rgb(var(--c-ink) / 0.17); stroke-width: 2.6; }
+.wh-map .wh-p0 { stroke: rgb(var(--c-ink) / 0.09); }
+.wh-map .wh-p1 { stroke: var(--wh-1); }
+.wh-map .wh-p2 { stroke: var(--wh-2); }
+.wh-map .wh-p3 { stroke: var(--wh-3); }
+.wh-map .wh-p4 { stroke: var(--wh-4); }
+.wh-map .wh-p5 { stroke: var(--wh-5); }
+.wh-mark {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 0;
+  height: 0;
+  opacity: 0;
+}
+.wh-mark[data-on] { opacity: 1; }
+.wh-mark::before {
+  content: '';
+  position: absolute;
+  left: -8px;
+  top: -14px;
+  width: 16px;
+  height: 28px;
+  border-radius: 9px;
+  box-shadow: 0 0 0 2.5px rgb(var(--c-ink)), 0 6px 16px rgb(0 0 0 / 0.45);
+}
+
+@media (max-width: 359px) {
+  .wh { --wh-gap: 4px; }
+  .wh-day { height: 46px; border-radius: 11px; }
+  .wh-sum { font-size: 10.5px; }
+  .wh-title { gap: 0 8px; }
+  .wh-mode, .wh-views button { font-size: 14px; }
+  .wh-views button { padding: 0 6px; }
+  .wh-views { margin-right: -6px; }
+  .wh-read { font-size: 19px; }
+  .wh-read small { font-size: 13px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .wh-bar i, .wh-bar b, .wh-day { transition: none; }
+}
