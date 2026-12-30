@@ -1,11 +1,13 @@
-import { useMemo } from 'react'
+import { Suspense, useMemo } from 'react'
 import { useStore, selectAllCategories } from '../../../store/transactions'
 import { useCatName } from '../../../lib/i18n'
 import { parseDay } from '../../../lib/day'
 import { CategoryIcon } from '../../icons/CategoryIcon'
 import { getCategory } from '../../../store/categories'
 import { useAdventT } from '../text'
-import { StoryShare } from '../../StoryShare'
+import { lazyRetry } from '../../../lib/lazyRetry'
+
+const YearAgain = lazyRetry(() => import('../../year/YearAgain'))
 
 const MONTHS = {
   ru: ['январь', 'февраль', 'март', 'апрель', 'май', 'июнь', 'июль', 'август', 'сентябрь', 'октябрь', 'ноябрь', 'декабрь'],
@@ -71,7 +73,9 @@ export function YearRecap({ year }: { year: number }) {
           </span>
         </div>
       )}
-      <StoryShare year={year} dark className="mt-3" />
+      <Suspense fallback={null}>
+        <YearAgain year={year} dark className="mt-3" />
+      </Suspense>
     </div>
   )
 }

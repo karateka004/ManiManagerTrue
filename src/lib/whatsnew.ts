@@ -35,6 +35,31 @@ export interface ReleaseNote {
 /** Новые записи — сверху. */
 export const RELEASES: ReleaseNote[] = [
   {
+    version: '3.2.0',
+    date: '2026-12-30',
+    title: { ru: 'Итоги твоего года', en: 'Your year in review' },
+    items: [
+      {
+        text: {
+          ru: 'Год с\u00A0Кошелём в пиксельных картинках: дом, где за каждый день с записью горит окно, твоя самая частая покупка, самый дорогой месяц и самый щедрый день.',
+          en: 'Your year with Koshel in pixel art: a house with a lit window for every day you tracked, your most frequent purchase, the priciest month and the most generous day.',
+        },
+      },
+      {
+        text: {
+          ru: 'До 20 января карточка «Твой год» ждёт на Главной, а пересмотреть итоги можно в Профиле.',
+          en: 'Until January 20 the “Your year” card waits on Home, and you can watch it again from Profile.',
+        },
+      },
+      {
+        text: {
+          ru: 'Последней картинкой можно поделиться в истории Telegram. Сумм на ней нет: только записи, дни и серия.',
+          en: 'Share the final picture to your Telegram story. It shows no amounts, only entries, days and your streak.',
+        },
+      },
+    ],
+  },
+  {
     version: '3.1.0',
     date: '2026-12-30',
     title: { ru: 'Новая «Аналитика»', en: 'All-new Analytics' },

@@ -11,6 +11,8 @@ async function app(browser, { status = 'missed', n = 6, version = '8.0' } = {}) 
     const now = Date.now()
     // Окошко адвента за сегодня открыто: в декабре его карточка идёт раньше этой (одна за раз).
     const tx = Array.from({ length: n }, (_, i) => ({ id: 'c' + i, type: 'expense', amount: 100 + i, categoryId: 'food', date: new Date(now - i * 3600e3).toISOString() }))
+    // «Итоги года» в конце декабря и в январе занимают место карточек — здесь они уже просмотрены.
+    localStorage.setItem('koshel:year', String(new Date(now).getFullYear() - (new Date(now).getMonth() < 6 ? 1 : 0)))
     localStorage.setItem('finance-mini-app:v1', JSON.stringify({ state: { transactions: tx, currency: 'RUB', remindersEnabled: false, advent: [new Date().toLocaleDateString('sv')] }, version: 20 }))
     localStorage.setItem('koshel:onboarded', '1'); localStorage.setItem('koshel:tourDone', '1'); localStorage.setItem('koshel:seenVersion', '99.0.0')
     const ev = {}

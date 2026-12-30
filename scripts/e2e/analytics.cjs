@@ -421,7 +421,8 @@ const heroSum = (page) => page.evaluate(() => {
   {
     const d = new Date()
     const now = new Date(d.getFullYear(), d.getMonth() + 1, 3, 12)
-    const { ctx, page } = await newApp(browser, { now, preset: { ...BASE_PRESET, 'finance-mini-app:v1': blob({ transactions: makeTransactions(now) }) } })
+    // В январе первой зовёт карточка «Твой год» — здесь она уже просмотрена (порядок двух карточек — в year.cjs).
+    const { ctx, page } = await newApp(browser, { now, preset: { ...BASE_PRESET, 'koshel:year': String(now.getFullYear() - 1), 'finance-mini-app:v1': blob({ transactions: makeTransactions(now) }) } })
     const cover = block(page, 'story')
     await cover.waitFor({ timeout: 5000 }).catch(() => {})
     ok(await cover.count() === 1, 'Главная, 3-е число: обложка итогов')

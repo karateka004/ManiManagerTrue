@@ -10,7 +10,9 @@ fs.mkdirSync(OUT, { recursive: true })
 let fails = 0
 const ok = (c, m, d) => { if (!c) fails++; console.log((c ? 'OK   ' : 'FAIL ') + m + (c || d === undefined ? '' : '  ' + JSON.stringify(d))) }
 
-async function app(browser, { version = '8.0', lang = 'ru' } = {}) {
+// С 27 декабря по 20 января кнопку в Профиле сменяют «Итоги года» — часы страницы стоят вне этих дней.
+const YEAR = new Date().getFullYear()
+async function app(browser, { version = '8.0', lang = 'ru', date = `${YEAR}-12-10T12:00:00` } = {}) {
   const ctx = await browser.newContext({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true })
   const posted = []
   await ctx.route('**/telegram-web-app.js', (r) => r.fulfill({ body: '', contentType: 'text/javascript' }))
@@ -22,7 +24,13 @@ async function app(browser, { version = '8.0', lang = 'ru' } = {}) {
     }
     return r.fulfill({ status: 200, contentType: 'application/json', body: '{"ok":true}' })
   })
-  await ctx.addInitScript(({ version, lang }) => {
+  await ctx.addInitScript(({ version, lang, date }) => {
+    const off = new Date(date).getTime() - Date.now()
+    const D = Date
+    globalThis.Date = class extends D {
+      constructor(...a) { super(...(a.length ? a : [D.now() + off])) }
+      static now() { return D.now() + off }
+    }
     const y = new Date().getFullYear()
     const cats = ['food', 'cafe', 'transport', 'home', 'clothes', 'health']
     const tx = []
@@ -45,7 +53,7 @@ async function app(browser, { version = '8.0', lang = 'ru' } = {}) {
       openLink() {}, openTelegramLink() {}, isVersionAtLeast: (v) => parseFloat(version) >= parseFloat(v),
       shareToStory(url, params) { window.__story.push({ url, params }) },
     } }
-  }, { version, lang })
+  }, { version, lang, date })
   const page = await ctx.newPage()
   page.errs = []
   page.on('pageerror', (e) => page.errs.push(e.message))
@@ -69,6 +77,27 @@ async function app(browser, { version = '8.0', lang = 'ru' } = {}) {
     ok(call?.url.includes('/story/') && /startapp=ref7_s\b/.test(call.params.text) && call.params.widget_link.url.includes('TrueManiManager_Bot'), `${lang}: shareToStory с адресом и ссылкой на бота`, call)
     ok(!/77\s?777|\d{5,}/.test(call?.params.text ?? ''), `${lang}: в подписи нет сумм`, call?.params.text)
     ok(page.errs.length === 0, `${lang}: ошибок нет`, page.errs)
+    await ctx.close()
+  }
+  {
+    // Последний экран «Итогов года»: та же дорога в историю Telegram, картинка своя.
+    const { ctx, page, posted } = await app(browser, { date: `${YEAR}-12-30T12:00:00` })
+    const again = page.locator('.tab-panel:not([data-off]) [data-year-again]')
+    await again.scrollIntoViewIfNeeded(); await again.click()
+    await page.locator('[data-year-story][data-ready]').waitFor({ timeout: 15000 })
+    const last = (await page.locator('.ys-bar').count()) - 1
+    for (let i = 0; i < last; i++) { await page.touchscreen.tap(320, 520); await page.waitForTimeout(500) }
+    const share = page.getByRole('button', { name: 'Поделиться', exact: true })
+    await share.waitFor({ timeout: 5000 }); await share.click()
+    await page.waitForFunction(() => window.__story.length > 0, null, { timeout: 15000 }).catch(() => {})
+    const img = posted[0]?.image ? Buffer.from(posted[0].image, 'base64') : null
+    ok(!!img && img[0] === 0xff && img[1] === 0xd8 && img.length < 700_000, 'год: воркеру ушёл JPEG разумного размера', img?.length)
+    ok(posted[0]?.initData === 'signed' && Object.keys(posted[0]).length === 2, 'год: в запросе только подпись и картинка')
+    if (img) { fs.writeFileSync(path.join(OUT, 'story-year.jpg'), img); console.log('     размер', img.length) }
+    const call = (await page.evaluate(() => window.__story))[0]
+    ok(call?.url.includes('/story/') && /startapp=ref7_s\b/.test(call.params.text) && call.params.widget_link.url.includes('TrueManiManager_Bot'), 'год: shareToStory с адресом и ссылкой на бота', call)
+    ok(!/\d{5,}/.test(call?.params.text ?? ''), 'год: в подписи нет сумм', call?.params.text)
+    ok(page.errs.length === 0, 'год: ошибок нет', page.errs)
     await ctx.close()
   }
   {
