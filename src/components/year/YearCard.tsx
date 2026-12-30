@@ -19,7 +19,8 @@ import { FACE, SIDE, fitSize, warmLetters, write } from './px/type'
 import { tower } from './px/tower'
 import './yearcard.css'
 
-const YearStory = lazyRetry(() => import('./YearStory').then((m) => ({ default: m.YearStory })))
+const importStory = () => import('./YearStory')
+const YearStory = lazyRetry(() => importStory().then((m) => ({ default: m.YearStory })))
 
 const TEXT = {
   ru: { title: ['Твой', 'год'], label: 'Итоги {y} года', go: 'Смотреть' },
@@ -82,6 +83,8 @@ function paint(canvas: HTMLCanvasElement, story: Story, title: readonly string[]
         const f = Math.floor(Math.min(at, PLAY) * 24)
         if (f !== last) draw(s, (last = f) / 24)
         if (at < PLAY) raf = requestAnimationFrame(tick)
+        // Крыша дорисована — в тишине подтягиваем саму историю: касание откроет её сразу.
+        else void importStory().catch(() => {})
       }
       raf = requestAnimationFrame(tick)
     }
@@ -126,7 +129,7 @@ export default function YearCard({ year }: { year: number }) {
   const close = useCallback(() => setOpen(null), [])
   if (!story) return null
   return (
-    <div className="relative mx-4 mb-3">
+    <div className="relative mx-4 mb-3" onPointerDown={() => void importStory().catch(() => {})}>
       <button
         type="button"
         data-year-card

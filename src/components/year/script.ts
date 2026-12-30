@@ -86,7 +86,7 @@ export function script(story: YearStory, l: Lang, names: Names): Shot[] {
   const lit = new Set((story.facts[0] as Extract<YearFact, { kind: 'open' }>).lit)
 
   return story.facts.map((f): Shot => {
-    const make = (title: Shot['title'], body: string, build: Shot['build']): Shot => ({ kind: f.kind, title, body, spoken: title(1).join(' ') + (ru ? ': ' : ': ') + body, build, ...LOOK[f.kind] })
+    const make = (title: Shot['title'], body: string, build: Shot['build']): Shot => ({ kind: f.kind, title, body, spoken: title(1).join(' ') + ': ' + body, build, ...LOOK[f.kind] })
     const count = (n: number, k: number, what: keyof typeof FORMS.ru) => num(Math.round(n * k)) + N + word(what, k < 1 ? 5 : n)
     switch (f.kind) {
       case 'open':

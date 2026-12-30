@@ -43,6 +43,8 @@ async function app(browser, { days = 2, reminders = false, weekly = null, write 
         const at = now - d * 86400e3 - 3600e3
         for (let k = 0; k < (qs ? 1 : 2); k++) tx.push({ id: 'c' + d + k + 'x' + (at - k * 60e3).toString(36), type: 'expense', amount: 120 + d, categoryId: 'food', date: new Date(at).toISOString() })
       }
+      // «Итоги года» в конце декабря и в январе занимают место карточек — здесь они уже просмотрены.
+      localStorage.setItem('koshel:year', String(new Date(now).getFullYear() - (new Date(now).getMonth() < 6 ? 1 : 0)))
       localStorage.setItem('finance-mini-app:v1', JSON.stringify({ state: { transactions: tx, currency: 'RUB', remindersEnabled: reminders, advent: [new Date().toLocaleDateString('sv')] }, version: 21 }))
       localStorage.setItem('koshel:seenVersion', '99.0.0')
       localStorage.setItem('koshel:curAsked', '1')

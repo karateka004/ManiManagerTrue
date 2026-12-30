@@ -12,7 +12,7 @@ TG-аккаунтом) и бэкенд на Cloudflare Worker (бот, обла�
 React 18 + TS 5.6 + Vite 5 + Tailwind 3 (`darkMode: 'class'`) + Zustand 5 (persist) + dayjs (framer-motion убран в 3.0 — движение своё, `lib/motion.ts`). Бэкенд: Cloudflare Workers + Wrangler 3, KV `REFERRALS`. План Cloudflare — Paid.
 
 Фронт (корень): `npm run dev` (:5173) · `npm run lint` (tsc + `scripts/check-tw-opacity.mjs` + `scripts/check-i18n.mjs` — словари разделов + `scripts/test-sync.mjs` — 43 +
-`scripts/test-overview.mjs` — расчёты Аналитики, 101 + `scripts/test-lab.mjs` — гонка, мост, находки, «а если», итоги месяца, 110 + `scripts/test-budget.mjs` — «можно в день», платежи впереди, перенос, итог месяца, смена дня, persist, 36 + `scripts/test-advent.mjs` —
+`scripts/test-overview.mjs` — расчёты Аналитики, 101 + `scripts/test-year.mjs` — «Итоги года», 40 + `scripts/test-lab.mjs` — гонка, мост, находки, «а если», итоги месяца, 110 + `scripts/test-budget.mjs` — «можно в день», платежи впереди, перенос, итог месяца, смена дня, persist, 36 + `scripts/test-advent.mjs` —
 адвент, 260 + `scripts/test-streak.mjs` — серия записей, 57 + `scripts/test-xp.mjs` — потолки опыта `shared/xp.ts` против наград заданий и адвента + `scripts/check-releases.mjs` — `RELEASE_VERSIONS` = `RELEASES`) ·
 `npm run build` (`dist/`).
 Воркер (`worker/`): `npm run lint` (типы + сверки списков с приложением + все тесты: entry 105,
@@ -414,6 +414,16 @@ e2e: `rank-scene` (104, `CHANNEL=chrome`), `title-card` (63), `motion` (56), `na
 - **Шторки:** фокус не выходит из открытой (Tab по кругу, `BottomSheet`), при закрытии возвращается; внутрь переходит сам, только если открыли с клавиатуры. На лежачем экране (высота ≤ 480, ширина ≥ 560)
   клавиатура записи — справа от формы (`add-sheet.css`): внизу «0» и «000» уходили за край.
 - `lib/panelRest.ts` слушает и `koshel:warm`: анимации скрытой вкладки появляются в конце прогрева без `animationstart`, и без этого главный поток рисовал пустые кадры всё время.
+
+**«Итоги года» (30.12.2026):** история на весь экран в пиксель-арте, нарисованном кодом, — 27 декабря … 20 января (`storyYear` в `lib/season.ts`).
+Факты — `lib/yearStory.ts` (чистые функции, тест `test-year`): открытие и финал есть всегда, между ними до четырёх сильнейших (привычка, дорогой месяц,
+щедрый день, остаток, серия); меньше 5 записей или 3 дней — истории нет. Слова (ru/en) и сцены — `components/year/script.ts`, холст, буквы и переходы —
+`show.ts`, палец, полоски и кнопки — `YearStory.tsx`, картинка для истории Telegram без сумм — `share.ts`. Сцены — `components/year/px/`: дом (окно — день
+с записью), лавка (предмет — покупка), вершины (гора — месяц), грузовик, пещера, озеро (фонарик — день серии); `core.ts` — движок: пиксель = материал + тон,
+свет — картами поверх, сцена собирается генератором по кусочку (`yield`), кадр — функция времени. Точка рисунка — целое число точек экрана, 30 к/с
+(под CPU ×4 — 20–30), «меньше движения» и слабые телефоны — стоячий кадр. Вход: карточка на Главной (`YearCard`, гейт `lib/yearGate.ts`, метка `koshel:year`; пока она
+зовёт, остальные карточки ждут), Профиль и окошко 31 (`YearAgain`), ссылка `?startapp=year`. e2e `year` (56); стенд — `scripts/lab/year.html`, снимки лентой —
+`year-look.cjs`, ролик покадрово — `year-film.cjs`. Clarity: `year_story`, `year_story_end`, `story_year`.
 
 **Геймификация:** уровни `lib/levels.ts` (XP = операции×12 + bonusXp), задания `lib/quests.ts`
 (пул 22, борд 3, перезарядка 8 ч; особое задание на время — группа `limited`, `until`, карточка

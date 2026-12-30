@@ -1,6 +1,6 @@
 // Ролик «Итогов года» из настоящего приложения, кадр в кадр: часы страницы стоят, шаг — 1/30 секунды.
-//   node scripts/lab/year-film.cjs out.mp4 [--who big|mid|small] [--lang ru|en] [--sec 4.7]   (BASE= — сборка)
-// Две половины снимают два браузера (Chrome: нужен H.264), склейка — упаковщиком из promo/post.html.
+//   node scripts/lab/year-film.cjs out.mp4 [--who big|mid|small] [--lang ru|en] [--sec 4.4] [--last 5]   (BASE= — сборка)
+// Один браузер (Chrome: нужен H.264) — на двух кончалась память; упаковщик mp4 — из promo/post.html.
 const fs = require('node:fs')
 const path = require('node:path')
 const { pathToFileURL } = require('node:url')
@@ -11,9 +11,10 @@ const arg = (k, d) => (process.argv.includes('--' + k) ? process.argv[process.ar
 const out = process.argv[2]
 const who = arg('who', 'big')
 const lang = arg('lang', 'ru')
-const SEC = +arg('sec', 4.7)
+const SEC = +arg('sec', 4.4)
 const FPS = 30
 const [W, H, DPR] = [390, 760, 2]
+const begun = Date.now()
 
 /** Анимации браузера часов страницы не слушают — ведём их сами. */
 const hold = () => {
@@ -33,7 +34,7 @@ const hold = () => {
   }
 }
 
-async function shoot(tx, first, last, home, base) {
+async function shoot(tx, last) {
   const b = await launch({ channel: 'chrome' })
   const cur = lang === 'en' ? 'USD' : 'RUB'
   const ctx = await b.newContext({ viewport: { width: W, height: H }, deviceScaleFactor: DPR, hasTouch: true, isMobile: true, colorScheme: 'dark' })
@@ -47,8 +48,10 @@ async function shoot(tx, first, last, home, base) {
     },
     { tx, lang, cur },
   )
+  // Кодер есть только на защищённой странице: localhost — такая.
+  await ctx.route('**/__film', (r) => r.fulfill({ contentType: 'text/html', body: '<p>' }))
   const enc = await ctx.newPage()
-  await enc.goto('about:blank')
+  await enc.goto(BASE + '__film')
   await enc.evaluate(
     ({ w, h, fps }) => {
       const b64 = (u8) => { let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode(...u8.subarray(i, i + 32768)); return btoa(s) }
@@ -91,45 +94,40 @@ async function shoot(tx, first, last, home, base) {
       now = next
       await p.evaluate((t) => window.__tick(t), now)
       if (rec) {
+        if (rec.at % 60 === 0) console.log(`${rec.at / FPS} с ролика, прошло ${((Date.now() - begun) / 1000).toFixed(0)} с`)
         const src = (await p.screenshot({ type: 'jpeg', quality: 96 })).toString('base64')
         const k = rec.at++
-        queue = queue.then(() => enc.evaluate(([s, i, key]) => window.add(s, i, key), [src, base + k, k % 60 === 0]))
+        queue = queue.then(() => enc.evaluate(([s, i, key]) => window.add(s, i, key), [src, k, k % 60 === 0]))
       }
       n++
     }
   }
   const rec = { at: 0 }
-  await run(home ? 1.9 : 0.1, home && rec)
+  await run(1.9, rec)
   await p.locator('[data-year-card]').tap({ position: { x: 90, y: 135 } })
   while (!(await p.locator('[data-year-story][data-ready]').count())) await run(0.2)
   for (let i = 0; i <= last; i++) {
-    const mine = i >= first
     if (i) await p.touchscreen.tap(W * 0.8, H * 0.6)
-    await run(mine ? (i === 5 || i === 0 ? SEC + 0.6 : SEC) : i === first - 1 ? SEC : 0.9, mine && rec)
+    await run(i === 0 || i === last ? SEC + 0.6 : SEC, rec)
     if (!(await p.locator(`[data-year-story="${i}"]`).count())) throw new Error('экран не ' + i)
   }
   await queue
   const res = await enc.evaluate(async () => { await enc.flush(); if (bad) throw new Error(bad); return res })
   await b.close()
-  return { res, frames: rec.at }
+  return res
 }
 
 ;(async () => {
   const { yearTx } = await import(pathToFileURL(path.join(__dirname, 'year-data.mjs')).href)
   const tx = yearTx(who, new Date(2026, 11, 30, 21), lang === 'en' ? 'USD' : 'RUB')
-  const last = +arg('last', 5)
-  const cut = Math.floor(last / 2)
-  // Вторая половина начинается с кадра, на котором кончится первая.
-  const size = Math.round(1.9 * FPS) + Array.from({ length: cut + 1 }, (_, i) => Math.round((i === 0 || i === 5 ? SEC + 0.6 : SEC) * FPS)).reduce((a, v) => a + v, 0)
-  const [a, z] = await Promise.all([shoot(tx, 0, cut, true, 0), shoot(tx, cut + 1, last, false, size)])
-  if (a.frames !== size) throw new Error(`кадров ${a.frames}, ждали ${size}`)
+  const res = await shoot(tx, +arg('last', 5))
   const src = fs.readFileSync(path.join(__dirname, '../../promo/post.html'), 'utf8')
   const from = src.search(/^const u16\b|^const u32\b|^const str\b/m)
   const to = src.indexOf('/* ---------- Наружу')
   const mux = new Function('W', 'H', 'FPS', src.slice(from, to) + '\nreturn mp4')(W * DPR, H * DPR, FPS)
   const bytes = (s) => new Uint8Array(Buffer.from(s, 'base64'))
-  const chunks = [...a.res.chunks, ...z.res.chunks].map((q) => ({ ...q, data: bytes(q.data) }))
-  const color = a.res.conf.color?.matrix !== 'smpte170m' ? [1, 1, 1] : [6, 6, 6]
-  fs.writeFileSync(out, mux(chunks, bytes(a.res.conf.avcC), color))
+  const chunks = res.chunks.map((q) => ({ ...q, data: bytes(q.data) }))
+  const color = res.conf.color?.matrix !== 'smpte170m' ? [1, 1, 1] : [6, 6, 6]
+  fs.writeFileSync(out, mux(chunks, bytes(res.conf.avcC), color))
   console.log(out, chunks.length, 'кадров', (fs.statSync(out).size / 1e6).toFixed(1), 'МБ')
 })()
