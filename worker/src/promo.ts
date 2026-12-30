@@ -10,43 +10,22 @@ import type { Env } from './env'
 import { sendFile } from './tg'
 
 /** Новый ролик — новый id: тогда крон отправит его владельцу ещё раз. */
-export const PROMO_ID = '2.7-final'
+export const PROMO_ID = '3.2-preview'
 /** Коммит, в котором лежат файлы ролика. */
-const PROMO_COMMIT = 'eecddb7e97125fcdb007dc54eeb07467ed58b262'
+const PROMO_COMMIT = 'c1b7167d706cf8774674f42874111717686051ea'
 const BASE = `https://raw.githubusercontent.com/karateka004/ManiManagerTrue/${PROMO_COMMIT}/promo/media/`
 const SENT_KEY = 'promo:sent'
 
 const FILES: { name: string; kind: 'animation' | 'video' | 'document'; caption: string }[] = [
   {
-    name: 'koshel-2.7-story-sound.mp4',
+    name: 'koshel-3.2-preview-ru.mp4',
     kind: 'video',
-    caption: '<b>Кошель 2.7 — сторис</b>, 1080×1920, со звуками действий.',
+    caption: '<b>Ролик для предпросмотра бота</b> — на русском, 1080×1920, со звуком. Набор «По умолчанию».',
   },
   {
-    name: 'koshel-2.7-story-music.mp4',
+    name: 'koshel-3.2-preview-en.mp4',
     kind: 'video',
-    caption: 'Сторис со звуками и лёгким фоном.',
-  },
-  {
-    name: 'koshel-2.7-square-sound.mp4',
-    kind: 'video',
-    caption: 'Квадрат 1080 со звуком — для постов.',
-  },
-  {
-    name: 'koshel-2.7-square.mp4',
-    kind: 'animation',
-    caption: 'Квадрат без звука — крутится по кругу, как гифка.',
-  },
-  {
-    name: 'koshel-2.7-start-960x540.mp4',
-    kind: 'animation',
-    caption:
-      'Без звука, для стартового экрана бота: @BotFather → /mybots → Кошель → Edit Bot → Edit Description Picture → перешли туда эту анимацию.',
-  },
-  {
-    name: 'koshel-2.7-600.gif',
-    kind: 'document',
-    caption: 'Квадрат файлом .gif — для мест, где нужен именно гиф.',
+    caption: 'Тот же ролик на английском. Набор «английский».',
   },
 ]
 

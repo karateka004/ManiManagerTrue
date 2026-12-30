@@ -50,18 +50,17 @@ const count = (list, m) => list.filter((c) => c.method === m).length
 
 await sendPromoOnce(env)
 const first = files()
-check('после выката — владельцу три видео со звуком, две анимации и гиф файлом', first.length === 6 && first.every((c) => c.chat === '42') && count(first, 'sendVideo') === 3 && count(first, 'sendAnimation') === 2 && count(first, 'sendDocument') === 1, first.map((c) => c.method))
+check('после выката — владельцу два видео: русское и английское', first.length === 2 && first.every((c) => c.chat === '42') && count(first, 'sendVideo') === 2 && /-ru\.mp4$/.test(first[0].file?.name) && /-en\.mp4$/.test(first[1].file?.name), first.map((c) => c.method))
 check('видео — с потоковым воспроизведением', first.filter((c) => c.method === 'sendVideo').every((c) => c.stream === 'true'))
-check('гиф уходит как есть, не превращается в анимацию', first.find((c) => c.method === 'sendDocument')?.asIs === 'true')
 check('файл приложен байтами, с именем', first.every((c) => c.file?.size === 1000 && /\.(mp4|gif)$/.test(c.file?.name ?? '')))
 check('метка отправки в KV', (await kv.get('promo:sent')) === PROMO_ID)
 
 await sendPromoOnce(env)
-check('второй крон — тишина', files().length === 6)
+check('второй крон — тишина', files().length === 2)
 
 const update = (id) => ({ message: { message_id: 1, chat: { id, type: 'private' }, from: { id, first_name: 'Т' }, text: '/promo' } })
 await handleTgUpdate(update(42), env)
-check('/promo от владельца — ролик ещё раз', files().length === 12)
+check('/promo от владельца — ролик ещё раз', files().length === 4)
 const before = files().length
 await handleTgUpdate(update(7), env)
 check('/promo от чужого — файлов нет, обычная справка', files().length === before && calls.at(-1)?.method === 'sendMessage' && calls.at(-1)?.body.text.includes('Как писать'))
