@@ -8,6 +8,7 @@
     "build": "tsc -b && vite build",
     "build:native": "npm --prefix native run build",
     "preview": "vite preview --host",
+    "check": "node scripts/check.mjs",
     "lint": "tsc --noEmit && node scripts/check-tw-opacity.mjs && node scripts/check-i18n.mjs && node scripts/test-sync.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-overview.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-year.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-lab.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-budget.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-advent.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-streak.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-xp.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-prizes.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-titles.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-board.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/test-motion.mjs && node --import ./worker/scripts/ts-resolve.mjs scripts/check-releases.mjs",
     "deploy": "npm run build && gh-pages -d dist"
   },

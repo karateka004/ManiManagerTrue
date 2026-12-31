@@ -12,7 +12,7 @@ Telegram Mini App для учёта личных финансов: [@TrueManiMan
 ```bash
 npm install
 npm run dev      # http://localhost:5173 (без Telegram приложение тоже работает)
-npm run lint     # типы + тесты расчётов
+npm run check    # типы и все тесты, приложение и воркер (нужен npm install и в worker/)
 npm run build    # dist/
 ```
 

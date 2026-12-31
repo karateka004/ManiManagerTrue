@@ -8,6 +8,11 @@ paths:
 ---
 # Проверки, сценарии, замеры
 
+## Быстрая проверка
+`npm run check` из корня — все шаги обоих `lint` параллельно: ~10 с вместо ~45, печатает итог и хвост упавших. `npm run check app|worker` — одна
+сторона, `npm run check streak xp` — шаги по слову. Список шагов берётся из `lint` в `package.json` (`scripts/check.mjs`), новый тест добавляй туда.
+Actions гоняют сам `lint`. Сколько проверок в тесте — печатает он сам, здесь эти числа не вести.
+
 ## Стек и команды
 React 18 + TS 5.6 + Vite 5 + Tailwind 3 (`darkMode: 'class'`) + Zustand 5 (persist) + dayjs (framer-motion убран в 3.0 — движение своё, `lib/motion.ts`). Бэкенд: Cloudflare Workers + Wrangler 3, KV `REFERRALS`. План Cloudflare — Paid.
 
@@ -15,9 +20,9 @@ React 18 + TS 5.6 + Vite 5 + Tailwind 3 (`darkMode: 'class'`) + Zustand 5 (persi
 `scripts/test-overview.mjs` — расчёты Аналитики, 126 + `scripts/test-year.mjs` — «Итоги года», 40 + `scripts/test-lab.mjs` — гонка, мост, находки, «а если», итоги месяца, 151 + `scripts/test-budget.mjs` — «можно в день», платежи впереди, перенос, итог месяца, смена дня, persist, 36 + `scripts/test-advent.mjs` —
 адвент, 260 + `scripts/test-streak.mjs` — серия записей, 57 + `scripts/test-xp.mjs` — потолки опыта `shared/xp.ts` против наград заданий и адвента + `scripts/check-releases.mjs` — `RELEASE_VERSIONS` = `RELEASES`) ·
 `npm run build` (`dist/`).
-Воркер (`worker/`): `npm run lint` (типы + сверки списков с приложением + все тесты: entry 105,
-reply, analytics 88, reminders 91, answer 136, csv 13, sync 15, media 33, promo 9, storage 10, channel 26, clarity 67, weekly 61,
-limits 17, story 8, rates 8, recurring 24, debts 7, tz 55, referrals 17, cost 15 — сколько операций KV и разборов JSON на запрос и крон) · `npx wrangler dev --local --port 8787` +
+Воркер (`worker/`): `npm run lint` (типы + сверки списков с приложением + все тесты: entry,
+reply, analytics, reminders, answer, csv, sync, media, promo, storage, channel, clarity, weekly,
+limits, story, rates, recurring, debts, tz, referrals, cost — сколько операций KV и разборов JSON на запрос и крон) · `npx wrangler dev --local --port 8787` +
 `node scripts/test-webhook.mjs` (сквозной прогон без Telegram) · `npx wrangler tail`.
 Сценарии в браузере — `scripts/e2e/` (Playwright; в зависимостях его нет: `npm i --no-save playwright` +
 `npx playwright install chromium`): `npm run build` → `npx vite preview --port 4180` → `node scripts/e2e/<имя>`
