@@ -52,6 +52,9 @@ interface Props {
   onEditTx: (t: Transaction) => void
   /** Новая операция — та же шторка, что у «+» (тап по балансу). */
   onAdd: () => void
+  /** Новая операция сразу на «Доходе» и Магазин — из меню карточки баланса. */
+  onAddIncome: () => void
+  onOpenShop: () => void
   /** Открыть поиск по всей истории — шторка тоже живёт в App. */
   onOpenSearch: () => void
   /** Открыть ассистента: вопросы про свои деньги. */
@@ -65,7 +68,7 @@ interface Props {
  * и без этого каждое её открытие или закрытие перерисовывало бы весь список
  * категорий. Пропсы приходят стабильными (useCallback в App).
  */
-export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd, onOpenSearch, onOpenAssistant, onOpenAdvent }: Props) {
+export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd, onAddIncome, onOpenShop, onOpenSearch, onOpenAssistant, onOpenAdvent }: Props) {
   // Планирование прямо с Главной: получил зарплату → сразу распределил бюджет.
   // Шторки Планирования и «Сверить баланс» живут в HomeSheets: их открытие и
   // закрытие перерисовывает только её, а не всю Главную (шапку, баланс, бюджет,
@@ -85,7 +88,7 @@ export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd,
       <CurrencyNudgeGate />
       <AccountSwitcher />
       <PeriodSwitcher />
-      <BalanceCard onTap={onAdd} onReconcile={openReconcile} />
+      <BalanceCard onTap={onAdd} onIncome={onAddIncome} onReconcile={openReconcile} onShop={onOpenShop} />
       {/* Бюджет считает регулярные платежи по всей истории — следом за балансом и
           списком, а не в одной задаче с ними. */}
       <LaterLane>{!noBudgetYet && <BudgetBlock onOpen={openPlanning} />}</LaterLane>

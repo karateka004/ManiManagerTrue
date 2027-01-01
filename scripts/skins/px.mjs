@@ -5,6 +5,11 @@
    base(g) рисует кадр на Stage g (paints → base/draw/lamp…; resolve зовёт запекатель).
    Слои движения a и b: { kind: 'diff', draw(g) } — в файл идут только точки, которые отличаются от base (проявляется прозрачностью:
    окна, огни, блики); { kind: 'free', draw(g) } — рисуется на пустом, пустое прозрачно (едет transform: снег, облака, корабль).
+   Плитки «Прогресса» — имя tiles/<id>: сцена scripts/skins/tiles/<id>.mjs, поле 270×80, в src/assets/skins/tiles/<id>.webp, -a, -b, -c
+   (слоёв до трёх, миниатюры нет).
+   Новогодние мелочи — имя festive/<id>: сцена scripts/skins/festive/<id>.mjs, своё поле (export const W, H), прозрачное дно, рисуют точкой set().
+   Подарки адвента — имя gifts/<id>: сцена scripts/skins/gifts/<id>.mjs, своё поле (export const W, H), пустое в base прозрачно;
+   кадры в ряд (титулы, вещи, коробка и крышка), общие краски — gifts/_kit.mjs.
    Чистовик: src/assets/skins/cards/<id>.webp, -s.webp (миниатюра), -a.webp, -b.webp. Черновик — scripts/skins/.draft/cards/*.png. */
 import fs from 'node:fs'
 import path from 'node:path'
@@ -18,21 +23,36 @@ const { chromium } = createRequire(import.meta.url)('playwright')
 const dir = path.dirname(fileURLToPath(import.meta.url))
 const draft = process.argv.includes('--draft')
 const names = process.argv.slice(2).filter((a) => !a.startsWith('--'))
-const list = names.length ? names : fs.readdirSync(path.join(dir, 'pixel')).filter((f) => f.endsWith('.mjs') && !f.startsWith('_')).map((f) => f.slice(0, -4))
-const out = draft ? path.join(dir, '.draft/cards') : path.join(dir, '../../src/assets/skins/cards')
-fs.mkdirSync(out, { recursive: true })
-const W = 270, H = 168, Z = 4
+const all = (d, pre) => fs.readdirSync(path.join(dir, d)).filter((f) => f.endsWith('.mjs') && !f.startsWith('_')).map((f) => pre + f.slice(0, -4))
+const list = names.length ? names : [...all('pixel', ''), ...all('tiles', 'tiles/'), ...all('festive', 'festive/'), ...all('gifts', 'gifts/')]
+const Z = 4
 const made = []
+// Новогодние мелочи: поле своё, дно прозрачное, слои — { '': рисуй(set), 0: … }, set(x, y, '#rrggbb', плотность = 1).
+const tiny = (W, H, draw) => {
+  const px = new Uint8ClampedArray(W * H * 4)
+  draw((x, y, hex, a = 1) => {
+    if (x < 0 || y < 0 || x >= W || y >= H) return
+    const i = (y * W + x) * 4, n = parseInt(hex.slice(1), 16), was = px[i + 3] / 255, out = a + was * (1 - a)
+    ;[n >> 16, (n >> 8) & 255, n & 255].forEach((c, k) => { px[i + k] = (c * a + px[i + k] * was * (1 - a)) / out })
+    px[i + 3] = out * 255
+  })
+  return px
+}
 const b = await chromium.launch()
 const page = await b.newPage()
-for (const id of list) {
-  const { scene } = await import('./pixel/' + id + '.mjs')
+for (const name of list) {
+  const own = name.startsWith('festive/'), gift = name.startsWith('gifts/'), tile = name.startsWith('tiles/'), id = name.split('/').pop(), kind = own ? 'festive' : gift ? 'gifts' : tile ? 'tiles' : 'cards'
+  const out = draft ? path.join(dir, '.draft', kind) : path.join(dir, '../../src/assets/skins', kind)
+  fs.mkdirSync(out, { recursive: true })
+  const { scene, W = 270, H = tile ? 80 : 168 } = await import((own ? './festive/' : gift ? './gifts/' : tile ? './tiles/' : './pixel/') + id + '.mjs')
   const s = scene({ ...core, ...kit, ...things, W, H })
+  const files = {}
+  if (own) for (const [k, draw] of Object.entries(s)) files[k && '-' + k] = { px: tiny(W, H, draw) }
   const shot = (draw) => { const g = new core.Stage(W, H); draw(g); g.resolve(); return g }
-  const base = shot(s.base)
-  const files = { '': { px: base.rgba, thumb: true } }
-  for (const k of ['a', 'b']) {
-    if (!s[k]) continue
+  const base = own ? null : shot(s.base)
+  if (base) files[''] = { px: gift ? base.rgba.map((v, i) => (base.px[i] ? v : 0)) : base.rgba, thumb: !tile && !gift }
+  for (const k of ['a', 'b', 'c']) {
+    if (own || !s[k]) continue
     const g = shot(s[k].draw)
     files['-' + k] = { px: g.rgba.map((v, i) => ((s[k].kind === 'free' ? g.px[i] : v !== base.rgba[i]) ? v : 0)) }
   }

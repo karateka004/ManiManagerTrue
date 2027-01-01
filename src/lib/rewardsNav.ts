@@ -15,10 +15,11 @@
 
 export type RewardsScreen = 'hub' | 'shop' | 'titles'
 
-export const rewardsNav: { screen: RewardsScreen; hubScroll: number; focusAdvent: boolean } = {
+export const rewardsNav: { screen: RewardsScreen; hubScroll: number; focusAdvent: boolean; shopAt: 'card' | null } = {
   screen: 'hub',
   hubScroll: 0,
   focusAdvent: false,
+  shopAt: null,
 }
 
 const listeners = new Set<(screen: RewardsScreen) => void>()
@@ -32,6 +33,13 @@ export function resetRewardsNav(top: boolean) {
   rewardsNav.screen = 'hub'
   if (top) rewardsNav.hubScroll = 0
   for (const l of listeners) l('hub')
+}
+
+/** Открыть Магазин снаружи на полке обложек (меню карточки баланса на Главной); прокручивает сам Магазин. */
+export function requestShop() {
+  rewardsNav.shopAt = 'card'
+  rewardsNav.screen = 'shop'
+  for (const l of listeners) l('shop')
 }
 
 /** Открыть «Путь» из хаба (тост «Получено вещей: 3 · Посмотреть»). */

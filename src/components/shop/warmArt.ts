@@ -1,10 +1,11 @@
 import { isLowEnd } from '../../lib/perf'
 import { loadCovers, loadRankSkins } from '../../lib/rankSkins'
+import { GOODS_ART } from './goodsArt'
 
 /**
  * Картинки обложек и рамок — отдельные файлы, и браузер просит их, только когда вещь впервые на экране:
  * полки Магазина открывались бы пустыми. Поэтому качаем заранее, пока человек стоит на «Прогрессе», —
- * миниатюры обложек (полный размер нужен лишь надетой и примерочной) и рамки, по одной за паузу.
+ * миниатюры обложек (полный размер нужен лишь надетой и примерочной), рамки, катушку и баночки, по одной за паузу.
  */
 const kept = new Map<string, HTMLImageElement>()
 
@@ -19,6 +20,10 @@ function pictures(): string[] {
         const url = new URL(m[1], sheet.href!).href
         if (!kept.has(url)) out.add(url)
       }
+  }
+  for (const art of Object.values(GOODS_ART)) {
+    const url = new URL(art, location.href).href
+    if (!kept.has(url)) out.add(url)
   }
   return [...out]
 }

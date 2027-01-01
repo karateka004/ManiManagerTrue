@@ -5,8 +5,6 @@ import type { AdventPhase } from '../../../lib/season'
 export interface BoardProps {
   year: number
   phase: AdventPhase
-  /** День декабря в `live`, иначе 0. */
-  today: number
   /** Состояние окошка по дню: `states[day - 1]`. */
   states: DoorState[]
   /** Окошко, чей подарок раскрыт под календарём. */

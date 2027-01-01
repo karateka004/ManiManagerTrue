@@ -70,6 +70,18 @@ const SLOT: Record<Material, JSX.Element> = {
   ),
 }
 
+/**
+ * Край знака: мягкая тень под силуэтом, на светлой теме ещё и тонкий контур — бледная Луна не тает на белой
+ * строке. Обводками, а не filter: знаков в списке полсотни. Плотность — styles/rank-sign.css.
+ */
+const rim = (shape: JSX.Element) => (
+  <g className="rs-rim" strokeLinejoin="round">
+    <g strokeWidth="6.5" transform="translate(0 1)">{shape}</g>
+    <g strokeWidth="3.8" transform="translate(0 .7)">{shape}</g>
+    <g strokeWidth="1.7">{shape}</g>
+  </g>
+)
+
 /** Кратеры; у крупного знака (`.rs-part`) видны ещё моря, лучи и мелочь (styles/rank-sign.css). */
 function MoonFace() {
   return (
@@ -214,6 +226,7 @@ export function RankSign({ level, size = 40, slot, bare, shine }: Props) {
     )
   }
   const parts: [ReactNode, string?][] = hex ? [[<Hex {...HEXES[id]} />]] : PARTS[id]
+  const edge = rim(hex ? <path d={HEX} /> : SLOT[id])
   // Крупный знак — слоями, чтобы двигались; мелкий (строки списков) — одним рисунком.
   const live = size > 44 && parts.some(([, move]) => move)
   return (
@@ -221,11 +234,13 @@ export function RankSign({ level, size = 40, slot, bare, shine }: Props) {
       {live ? (
         parts.map(([art, move], i) => (
           <svg key={i} {...box} className={`rs-part ${move ?? ''}`}>
+            {i === 0 && edge}
             {art}
           </svg>
         ))
       ) : (
         <svg {...box} className="block overflow-visible">
+          {edge}
           {parts.map(([art], i) => (
             <g key={i}>{art}</g>
           ))}

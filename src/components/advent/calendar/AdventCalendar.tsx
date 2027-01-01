@@ -297,7 +297,6 @@ export default function AdventCalendar({ onAdd, onAsk }: { onAdd?: () => void; o
       <BoxBoard
         year={year}
         phase={s.phase}
-        today={today}
         states={states}
         selected={reveal && 'day' in reveal ? reveal.day : null}
         opening={opening}
@@ -330,7 +329,8 @@ export default function AdventCalendar({ onAdd, onAsk }: { onAdd?: () => void; o
         {finalReady ? (
           <button ref={finalBtn} type="button" data-advent-final="is-ready" onClick={claimFinal} className="adv-btn adv-final-btn mt-3 w-full">
             <Gift size={17} strokeWidth={2.4} />
-            {t('cal.final_btn')}
+            <span className="adv-wide">{t('cal.final_btn')}</span>
+            <span className="adv-narrow">{t('final.open')}</span>
           </button>
         ) : finalDone ? (
           <button

@@ -75,8 +75,8 @@
 /* Звёзды — плиткой: узлов в DOM нет. Они у краёв: рядом с текстом точка читалась бы опечаткой. */
 .pth-stars { position: absolute; inset: 0; opacity: .8; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='390' height='260' fill='%23fff'%3E%3Cpath fill-opacity='.7' d='M21 34h1.5v1.5h-1.5zM306 12h1.5v1.5h-1.5zM356 78h1.5v1.5h-1.5zM318 96h1.5v1.5h-1.5zM376 112h1.5v1.5h-1.5zM52 118h1.5v1.5h-1.5zM12 171h1.5v1.5h-1.5zM362 171h1.5v1.5h-1.5zM24 226h1.5v1.5h-1.5zM372 240h1.5v1.5h-1.5zM54 64h1.5v1.5h-1.5zM384 20h1.5v1.5h-1.5zM310 150h1.5v1.5h-1.5z'/%3E%3C/svg%3E") 100% 0 / 390px 260px; }
 .pth-blink { bottom: auto; height: 260px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='390' height='260' fill='%23fff'%3E%3Cpath d='M366 68h2.2v2.2h-2.2zM326 132h2.2v2.2h-2.2zM9 96h2.2v2.2h-2.2zM380 12h2.2v2.2h-2.2zM50 200h2.2v2.2h-2.2z'/%3E%3C/svg%3E"); }
-/* На узком экране светило сдвигается за край: имени нужна ширина. */
-.pth-lum { position: absolute; inset: 0; right: min(0px, (100vw - 390px) / 2); transform-origin: 100% 0; }
+/* Светило целиком в кадре; на узком экране (низ файла) мельче: имени нужна ширина. */
+.pth-lum { position: absolute; inset: 0; transform-origin: 100% 0; }
 .pth-lum > .pth-l { left: auto; right: 0; }
 [data-v='galaxy'] .pth-lum { transform: scale(.9); }
 [data-v='sun'] .pth-lum { transform: scale(.72); }
@@ -286,6 +286,10 @@ html.perf-low .pth-back * { animation: none; }
   .pth .is-next .pth-title { min-width: 0; font-size: 17px; }
   .pth .pth-title { min-width: 0; padding-inline: 10px; font-size: 14px; }
   .pth-stack { gap: 2px; }
+  [data-v='galaxy'] .pth-lum { transform: scale(.78); }
+  [data-v='stars'] .pth-lum { transform: scale(.84); }
+  [data-v='sun'] .pth-lum { transform: scale(.58); }
+  [data-v='moon'] .pth-lum { transform: scale(.66); }
   .pth-you { padding-inline: 12px; }
 }
 @media (prefers-reduced-motion: reduce) {

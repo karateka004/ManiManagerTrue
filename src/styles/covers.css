@@ -67,24 +67,6 @@
 .hero-surface.skin-galaxy[class]:is(.cover-live, :not([aria-hidden]))::before { content: ''; background-image: url("../assets/skins/cards/galaxy-a.webp"); animation: cv-fade 11s ease-in-out infinite; }
 .hero-surface.skin-galaxy[class]:is(.cover-live, :not([aria-hidden]))::after { content: ''; background-image: url("../assets/skins/cards/galaxy-b.webp"); opacity: 0; animation: cv-ship 22s linear infinite; }
 
-/* Карточка уровня: текст до самого правого края — темно сверху и до строки «До N-го»,
-   ниже рисунок в полном цвете. Слой висит на самой строке (top не задан — стоит на её
-   высоте), поэтому граница верна при любом шрифте и переносах. */
-.pgh-hero[class*='skin-'] > .pgh-bar + .caption::before {
-  content: '';
-  position: absolute;
-  z-index: -1;
-  left: 0;
-  right: 0;
-  height: 400px;
-  background: linear-gradient(0deg, transparent, rgb(9 11 15 / 0.74) 34px 60px, rgb(9 11 15 / 0.5) 110px);
-  transform: translateY(calc(46px - 100%));
-  pointer-events: none;
-}
-.pgh-hero[class*='skin-'] :is(.pgh-xp, .pgh-bar + .caption) { text-shadow: 0 0 3px rgb(9 11 15 / 0.8), 0 0 8px rgb(9 11 15 / 0.6); }
-/* «Сверить» — над рисунком: своя тёмная подложка. */
-.hero-surface[class*='skin-']:not(.pgh-hero) > .relative button { background-color: rgb(9 11 15 / 0.5); }
-
 @keyframes cv-light { 0%, 14%, 100% { opacity: 0; } 50%, 64% { opacity: 1; } }
 @keyframes cv-fade { 0%, 100% { opacity: 0; } 50% { opacity: 1; } }
 @keyframes cv-glow { 0%, 100% { opacity: .15; } 50% { opacity: 1; } }

@@ -28,7 +28,7 @@ import { lazyRetry } from './lib/lazyRetry'
 import { whenIdle } from './lib/idle'
 import { keepPanelAtRest } from './lib/panelRest'
 import { useBackButton } from './lib/useBackButton'
-import { requestAdventFocus, resetRewardsNav, rewardsNav } from './lib/rewardsNav'
+import { requestAdventFocus, requestShop, resetRewardsNav, rewardsNav } from './lib/rewardsNav'
 import { useSwipeNav, type SwipeDir, type SwipeHost } from './lib/useSwipeNav'
 import { openBlocks } from './lib/tabActive'
 import { TabLane } from './lib/TabLane'
@@ -461,6 +461,13 @@ export default function App() {
     changeTab('rewards')
   }, [changeTab])
 
+  // Меню карточки баланса → Магазин.
+  const openShop = useCallback(() => {
+    scrollMemory.current.rewards = 0
+    requestShop()
+    changeTab('rewards')
+  }, [changeTab])
+
   // Настройки — вложенный экран: системная «Назад» Telegram возвращает в Профиль.
   useBackButton(tab === 'settings', openProfile)
 
@@ -530,8 +537,8 @@ export default function App() {
   useSwipeNav(pagerRef, swipeHost)
 
   const pageProps = useMemo<PageProps>(
-    () => ({ openProfile, openEdit, openAdd, openAddIncome, openSearch, openAssistant, openSettings, openRewards, openAdvent }),
-    [openProfile, openEdit, openAdd, openAddIncome, openSearch, openAssistant, openSettings, openRewards, openAdvent],
+    () => ({ openProfile, openEdit, openAdd, openAddIncome, openSearch, openAssistant, openSettings, openRewards, openAdvent, openShop }),
+    [openProfile, openEdit, openAdd, openAddIncome, openSearch, openAssistant, openSettings, openRewards, openAdvent, openShop],
   )
 
   return (
@@ -609,6 +616,7 @@ interface PageProps {
   openSettings: () => void
   openRewards: () => void
   openAdvent: () => void
+  openShop: () => void
 }
 
 /**
@@ -668,6 +676,8 @@ const TabPanel = memo(function TabPanel({
                   onOpenProfile={pages.openProfile}
                   onEditTx={pages.openEdit}
                   onAdd={pages.openAdd}
+                  onAddIncome={pages.openAddIncome}
+                  onOpenShop={pages.openShop}
                   onOpenSearch={pages.openSearch}
                   onOpenAssistant={pages.openAssistant}
                   onOpenAdvent={pages.openAdvent}

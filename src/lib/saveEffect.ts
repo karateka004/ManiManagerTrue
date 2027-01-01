@@ -13,12 +13,12 @@ export function playSaveEffect(from: Parameters<typeof burst>[0], preview?: Save
   const effect: SaveEffect = preview ?? getReward(useStore.getState().equipped.effect)?.effect ?? 'none'
   switch (effect) {
     case 'sparks':
-      burst(from, { colors: BRAND_FX, count: 18, spread: 84 })
+      burst(from, { colors: BRAND_FX, count: 22, spread: 84 })
       break
     case 'confetti':
       burst(from, {
         colors: ['#F43F5E', '#F59E0B', '#22C55E', '#3B82F6', '#A855F7', '#FFFFFF'],
-        count: 28,
+        count: 34,
         spread: 120,
         confetti: true,
       })

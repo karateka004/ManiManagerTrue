@@ -18,6 +18,14 @@ const ok = (c, m, extra) => {
   console.log((c ? 'OK   ' : 'FAIL ') + m + (c || extra === undefined ? '' : '  ' + JSON.stringify(extra)))
 }
 
+// Первые дни месяца: в месяце ещё нет трат, показывать нечего — и сценарий, и страница живут 18-м числом прошлого.
+const EARLY = new Date().getDate() < 10
+if (EARLY) {
+  const D = Date, t = new D()
+  const off = new D(t.getFullYear(), t.getMonth() - 1, 18, 12).getTime() - D.now()
+  globalThis.Date = class extends D { constructor(...a) { super(...(a.length ? a : [D.now() + off])) } static now() { return D.now() + off } }
+}
+
 /** Траты каждый день, аренда 5-го, связь 12-го, зарплата 10-го и 25-го. */
 function makeTransactions(now = new Date()) {
   let s = 17
@@ -51,7 +59,7 @@ function makeTransactions(now = new Date()) {
 const blob = (state) => JSON.stringify({ state: { currency: 'RUB', lastTxCurrency: 'RUB', themeMode: 'dark', ...state }, version: 18 })
 const BASE_PRESET = { 'koshel:onboarded': '1', 'koshel:lastVersion': '9.9.9', 'koshel:curAsked': '1', 'koshel:tourDone': '1', 'koshel:remindAsked': '1' }
 
-async function newApp(browser, { preset, scheme = 'dark', width = 390, height = 844, now } = {}) {
+async function newApp(browser, { preset, scheme = 'dark', width = 390, height = 844, now = EARLY ? new Date() : undefined } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, timezoneId: 'Europe/Moscow', colorScheme: scheme })
   await ctx.route('https://telegram.org/**', (r) => r.fulfill({ contentType: 'application/javascript', body: '' }))
   await ctx.route('https://*.clarity.ms/**', (r) => r.abort())

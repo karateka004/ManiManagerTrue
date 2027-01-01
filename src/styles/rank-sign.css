@@ -45,3 +45,10 @@ html.perf-low .rs-part { animation: none !important; }
 /* Моря, лучи и мелкие кратеры Луны — только у крупного знака: в строке списка это грязь. */
 .rs-fine { display: none; }
 :is(.rs-part, .pth-moon) .rs-fine { display: inline; }
+
+/* Край знака: две широкие обводки — мягкая тень, узкая — контур. */
+.rs-rim { fill: none; stroke: currentColor; color: #0b1a2a; }
+.rs-rim > g { opacity: 0.1; }
+.rs-rim > g:last-child { opacity: 0.34; }
+.dark .rs-rim { color: #000; }
+.dark .rs-rim > g { opacity: 0.2; }

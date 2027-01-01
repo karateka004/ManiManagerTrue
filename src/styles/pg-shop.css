@@ -1,25 +1,13 @@
 /* Магазин: витрина-сцена, деревянные полки, вещи. Ленивый CSS экрана.
    На полках ничего не движется; живут только витрина дня и примерка в карточке. */
 /* Переменные — на своих элементах, не на :root, см. pg-hub.css. */
-.shop-edge,
 .shop-line,
 .shop-art {
-  --wood-top: #f0d9b3;
-  --wood-a: #d7ad78;
-  --wood-b: #cfa26c;
-  --wood-c: #deb886;
-  --wood-lo: #a4784a;
   --cast: rgb(70 44 16 / 0.2);
   --gold-ink: #8a5b06;
 }
-.dark .shop-edge,
 .dark .shop-line,
 .dark .shop-art {
-  --wood-top: #9a7048;
-  --wood-a: #6f4b2c;
-  --wood-b: #674425;
-  --wood-c: #775233;
-  --wood-lo: #3d2715;
   --cast: rgb(0 0 0 / 0.42);
   --gold-ink: #f0c667;
 }
@@ -54,13 +42,8 @@
   0%, 100% { transform: translateX(-12px); }
   50% { transform: translateX(12px); }
 }
-/* Маркиза над витриной. */
-.shop-awning {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 17px;
-  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='52' height='17'><path d='M0 0h26v8a13 9 0 0 1-26 0z' fill='%23FBE6C8'/><path d='M26 0h26v8a13 9 0 0 1-26 0z' fill='%23C8424A'/><path d='M0 0h52v4H0z' fill='%23000' fill-opacity='.14'/></svg>") 50% 0 repeat-x;
-}
+/* Маркиза над витриной: ткань 20px, ниже — её тень. */
+.shop-awning { position: absolute; inset: 0 0 auto; height: 30px; background: url("../assets/skins/goods/awning.webp") 50% 0 / 52px 30px repeat-x; }
 .shop-deal-main { position: relative; display: block; width: 100%; }
 .shop-obj,
 .shop-stage { position: relative; display: flex; justify-content: center; }
@@ -83,6 +66,7 @@
     linear-gradient(180deg, transparent 40%, rgb(0 0 0 / 0.4)) 0 12px / 100% calc(100% - 12px) no-repeat,
     linear-gradient(90deg, #1c1e24, #41444e 24%, #555863 40%, #33363f 66%, #191b20) 0 12px / 100% calc(100% - 12px) no-repeat;
 }
+.shop-obj::after { border-radius: 0 0 50% 50% / 0 0 12px 12px; }
 .shop-obj > *,
 .shop-stage > :not(.shop-spot) { position: relative; z-index: 1; }
 .shop-deal-main:active .shop-obj > *,
@@ -148,31 +132,23 @@
 .shop-row-mine { --ah: 80px; --gap: 12px; }
 /* Ряд из одних табличек в смешанном разделе — без пустого места над ними. */
 .shop-row.is-flat { --ah: 54px; }
-/* Доска: верх, лицо из планок трёх тонов, тёмный низ и ровная тень на стене. */
-.shop-edge {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: calc(var(--ah) + 7px);
-  height: 30px;
-  background:
-    linear-gradient(var(--wood-top) 0 9px, transparent 9px 20px, var(--wood-lo) 20px 23px, transparent 23px),
-    linear-gradient(90deg, var(--wood-a) 0 34%, var(--wood-lo) 34% calc(34% + 1px), var(--wood-c) calc(34% + 1px) 71%, var(--wood-lo) 71% calc(71% + 1px), var(--wood-b) calc(71% + 1px)) 0 9px / 100% 14px no-repeat,
-    linear-gradient(var(--cast), var(--cast)) 0 23px / 100% 7px no-repeat;
-}
-.shop-row:nth-of-type(even) .shop-edge { transform: scaleX(-1); }
+/* Доска: верхняя грань 9px, торец 14px, под ним тень; рисунок бесшовный, ряды сдвинуты, чтобы не повторялись. */
+.shop-edge { position: absolute; left: 0; right: 0; top: calc(var(--ah) + 7px); height: 32px; background: url("../assets/skins/goods/shelf-light.webp") 0 0 / 400px 32px repeat-x; }
+.dark .shop-edge { background-image: url("../assets/skins/goods/shelf.webp"); }
+.shop-row:nth-of-type(even) .shop-edge { background-position-x: -170px; }
+.shop-row:nth-of-type(3n) .shop-edge { background-position-x: -290px; }
 .shop-cell { position: relative; display: flex; min-width: 0; flex-direction: column; -webkit-tap-highlight-color: transparent; }
 .shop-art { position: relative; display: flex; width: 100%; height: var(--ah); align-items: flex-end; justify-content: center; }
-/* Тень вещи: ровная, ложится на доску вправо. */
+/* Тень вещи: ложится на доску вправо, к краям мягче. */
 .shop-art::before {
   content: '';
   position: absolute;
   left: 50%;
-  bottom: -4px;
+  bottom: -5px;
   width: var(--sw, 56px);
-  height: 6px;
+  height: 9px;
   margin-left: calc(var(--sw, 56px) / -2 + 5px);
-  background: var(--cast);
+  background: radial-gradient(closest-side, var(--cast) 62%, transparent);
   transform: skewX(-58deg);
 }
 .shop-art > * { position: relative; }
@@ -211,20 +187,6 @@
   font-weight: 700;
 }
 .shop-velvet .shop-face { background: linear-gradient(115deg, #2a2d35 62%, #22242b 62.5%); color: rgb(255 255 255 / 0.85); }
-.shop-glass { fill: rgb(110 140 150 / 0.24); }
-.shop-glass-rim { fill: rgb(110 140 150 / 0.5); }
-.shop-glass-hi { fill: rgb(255 255 255 / 0.5); }
-.shop-glass-lo { fill: rgb(60 90 100 / 0.16); }
-.dark .shop-glass,
-.shop-velvet .shop-glass { fill: rgb(214 234 244 / 0.16); }
-.dark .shop-glass-rim,
-.shop-velvet .shop-glass-rim { fill: rgb(214 234 244 / 0.42); }
-.dark .shop-glass-hi,
-.shop-velvet .shop-glass-hi { fill: rgb(255 255 255 / 0.2); }
-.dark .shop-glass-lo,
-.shop-velvet .shop-glass-lo { fill: rgb(0 0 0 / 0.18); }
-/* Живая баночка: то, что летает, — отдельным слоем поверх. */
-.shop-jar { position: relative; display: block; }
 .shop-air { position: absolute; inset: 0; transform-origin: 50% 60%; animation: shop-air 7s ease-in-out infinite; }
 .shop-air-snow { animation-duration: 11s; }
 @keyframes shop-air {
@@ -269,10 +231,7 @@
 /* ---------- Карточка вещи ---------- */
 .shop-stage { height: 226px; align-items: flex-end; padding: 0 16px 30px; border-radius: 22px; }
 
-/* Эффект: помост выше, на его лицевой грани — кнопка «Записать». */
-.shop-stage-effect { height: 246px; padding-bottom: 82px; }
-.shop-stage-effect::after { height: 92px; }
-.shop-stage > .shop-try { position: absolute; bottom: 12px; width: 224px; border-radius: 999px; padding: 12px 8px; font-size: 15px; font-weight: 700; line-height: 1.2; }
+.shop-try { display: block; width: 224px; margin: 10px auto 0; border-radius: 999px; padding: 12px 8px; font-size: 15px; font-weight: 700; line-height: 1.2; }
 .shop-accent-card { --cs: 0.7px; }
 
 @media (max-width: 359px) {
@@ -284,12 +243,11 @@
   .shop-row-effect { --ah: 74px; }
   .shop-row-ny,
   .shop-row-mine { --ah: 86px; }
-  .shop-row-accent .shop-price > svg,
-  .shop-deal-buy .shop-price > svg,
+  .shop-row-accent .shop-price { column-gap: 3px; font-size: 13px; }
+  .shop-row-accent .shop-price > svg { width: 11px; height: 11px; }
   .shop-deal-rest s { display: none; }
   .shop-deal-rest > button { gap: 8px; padding: 12px 8px; }
   .shop-stage { height: 200px; }
-  .shop-stage-effect { height: 236px; }
 }
 html.anim-paused :is(.shop-spot, .shop-air, .shop-sheen),
 .tab-panel[data-off] :is(.shop-spot, .shop-air, .shop-sheen) { animation-play-state: paused; }

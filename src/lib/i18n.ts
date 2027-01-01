@@ -67,7 +67,6 @@ const DICT: Dict = {
 
   /* Добавление операции */
   'add.save_expense': { ru: 'Записать расход', en: 'Save expense' },
-  'balance.reconcile': { ru: 'Сверить', en: 'Reconcile' },
   'balance.total_rate': { ru: 'Все валюты, курс на {date}', en: 'All currencies, {date} rates' },
 
   /* Уведомления внизу экрана */
@@ -114,6 +113,7 @@ const DICT: Dict = {
   /* Валюта: выбор, перенос записей, подсказка на Главной */
   'cur.title_main': { ru: 'Основная валюта', en: 'Main currency' },
   'balance.tap': { ru: 'Добавить запись', en: 'Add an entry' },
+  'balance.menu': { ru: 'Открыть действия', en: 'Open actions' },
 
   /* Остаток на сегодня (дневной лимит из месячного бюджета) */
   'home.today_kicker': { ru: 'На сегодня', en: 'For today' },

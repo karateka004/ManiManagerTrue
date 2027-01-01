@@ -2,8 +2,8 @@
 .pgb-sheet.pgb-sheet { background-color: rgb(var(--c-surface)); }
 
 /* ---------- Подиум ---------- */
-/* Сцена плитки «Рейтинг»: бирюза во всю ширину шторки, пол, лучи за первым. Тёмная в обеих
-   темах, поэтому и цвета текста свои. */
+/* Бирюзовая студия во всю ширину шторки: мягкий свет за первым, пол, металлические ступени. Тёмная
+   в обеих темах, поэтому и цвета текста свои. */
 .pgb-pod {
   position: relative;
   isolation: isolate;
@@ -13,20 +13,19 @@
   gap: 6px;
   margin: -6px -16px 14px;
   overflow: hidden;
-  padding: 30px 16px 16px;
-  background: linear-gradient(115deg, #08262b, #17696a);
+  padding: 33px 16px 16px;
+  background: radial-gradient(62% 58% at 50% 32%, #1c6e6d, rgb(17 78 80 / 0.55) 56%, transparent 100%), linear-gradient(180deg, #0a3034, #0d4145);
   text-align: center;
   color: #fff;
 }
-/* Пол — поверх лучей. */
-.pgb-pod::after { content: ''; position: absolute; inset: auto 0 0; z-index: -1; height: 34px; background: #0f4a4c; }
+/* Пол — поверх лучей; у ближнего края светлее. */
+.pgb-pod::after { content: ''; position: absolute; inset: auto 0 0; z-index: -1; height: 38px; background: linear-gradient(180deg, #0a3235, #155b5c); box-shadow: 0 -1px 0 rgb(190 240 228 / 0.1); }
 .pgb-step { position: relative; display: flex; min-width: 0; flex: 0 1 calc((100% - 12px) / 3.12); flex-direction: column; align-items: center; }
 .pgb-step:is([data-place='1'], [data-free='1']) { flex-basis: calc((100% - 12px) / 3.12 * 1.12); }
 .pgb-rays { position: absolute; left: 50%; top: 41px; z-index: -1; max-width: none; margin: -240px 0 0 -240px; pointer-events: none; animation: pgb-spin 84s linear infinite; }
-.pgb-rays path { fill: rgb(159 227 210 / 0.12); }
 @keyframes pgb-spin { to { transform: rotate(360deg); } }
-.pgb-crown { position: absolute; left: 50%; top: -17px; z-index: 1; margin-left: -17px; }
-.pgb-crown svg { display: block; transform-origin: 50% 90%; animation: pgb-crown 12s ease-in-out infinite; }
+.pgb-crown { position: absolute; left: 50%; top: -24px; z-index: 2; margin-left: -20px; }
+.pgb-crown svg { display: block; filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.45)); transform-origin: 50% 90%; animation: pgb-crown 12s ease-in-out infinite; }
 @keyframes pgb-crown {
   0%, 30%, 100% { transform: rotate(-4deg); }
   34% { transform: translateY(-5px) rotate(5deg); }
@@ -36,7 +35,8 @@
 .pgb-pile { position: relative; display: flex; justify-content: center; }
 .pgb-one { position: relative; border-radius: 999px; }
 /* Просвет вокруг того, кто сверху стопки. */
-.pgb-one:not(:only-child) { box-shadow: 0 0 0 3px #11565a; }
+.pgb-one:not(:only-child) { box-shadow: 0 0 0 3px #186465; }
+.pgb-crown + .pgb-one:last-child { box-shadow: none; }
 .pgb-corner { position: absolute; right: -8px; bottom: -6px; }
 .pgb-who {
   margin-top: 9px;
@@ -59,20 +59,23 @@
 /* Титулы на подиуме — табличками (вид — pg-plaque.css, здесь — размер) одной высоты, ровно в
    две строки: длинный титул не раздвигает ступень, короткий стоит по центру. Кегль системный
    шрифт не растит (как гравировку): «Первопроходец» рвался посреди слова. */
-.plq.pgb-plq::before, .plq.pgb-plq::after { display: none; }
 .pgb-step > .pgb-plq.plq {
   width: 100%;
-  min-height: 35px;
+  min-height: 36px;
   margin-top: 6px;
-  padding: 3px 4px;
-  border-radius: 5px;
-  font-size: 11.5px;
-  letter-spacing: -0.02em;
+  padding: 4px 9px;
+  border-radius: 7px;
+  font-size: 11px;
+  letter-spacing: -0.015em;
   overflow-wrap: break-word;
   text-wrap: balance;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }
+.pgb-step > .pgb-plq.is-long { letter-spacing: -0.035em; }
+/* Кант тонкий, у самого края; у стали его нет, как и везде. */
+.pgb-step > .pgb-plq.plq:not(.plq-steel)::before { display: block; inset: 2px; border-width: 7px; border-image-width: 7px; }
+.pgb-step > .pgb-plq.plq-copper.plq::before { border-width: 0; border-radius: 5px; }
 .pgb-tap { position: absolute; inset: 0; z-index: 2; border-radius: inherit; }
 .pgb-tap:active { background: rgb(var(--c-ink) / 0.06); }
 .pgb-send { flex: none; align-self: center; color: rgb(var(--c-ink-muted)); }
@@ -82,21 +85,53 @@
   display: flex;
   width: 100%;
   justify-content: center;
-  /* Цифра — по середине передней грани (64 %), а не всей ступени. */
-  padding: 5px 36% 0 0;
-  font-size: 28px;
+  padding-top: 7px;
+  border-radius: 3px 3px 5px 5px;
+  /* Фаска: блик по верхней кромке, свет слева, тень справа и у пола. */
+  box-shadow: inset 0 1.5px 0 var(--lit), inset 0 3px 3px -1px rgb(255 255 255 / 0.4), inset 1.5px 0 1px -0.5px rgb(255 255 255 / 0.45), inset -2px 0 3px rgb(0 0 0 / 0.2), inset 0 -14px 16px -12px rgb(0 0 0 / 0.42);
+  font-size: 30px;
   font-weight: 800;
   line-height: 1.1;
+  text-shadow: 0 1px 0 rgb(255 255 255 / 0.5), 0 -1px 1px rgb(0 0 0 / 0.18);
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
   transform-origin: 50% 100%;
 }
-/* Ступени: верхняя грань со скосом, перед и тень справа — как на плитке «Рейтинг». */
-.pgb-block::before { content: ''; position: absolute; left: 0; right: -6px; bottom: 100%; height: 7px; background: var(--top); clip-path: polygon(0 100%, 6px 0, 100% 0, calc(100% - 6px) 100%); }
-/* Тень ступени на полу — вправо вниз. */
-.pgb-block::after { content: ''; position: absolute; left: 0; right: -20px; top: 100%; height: 16px; z-index: -1; background: #0a3436; clip-path: polygon(0 0, calc(100% - 20px) 0, 100% 100%, 20px 100%); }
-.pgb-b1 { --top: #ffe3a1; height: 92px; background: linear-gradient(90deg, #f3c15c 0 64%, #c98a2b 64%); color: #3d2503; }
-.pgb-b2 { --top: #e3ecec; height: 66px; background: linear-gradient(90deg, #b9c8cb 0 64%, #8499a0 64%); color: #28313a; }
-.pgb-b3 { --top: #f2b48a; height: 48px; background: linear-gradient(90deg, #d98b57 0 64%, #a95f33 64%); color: #331803; }
-.pgb-bfree { --top: rgb(255 255 255 / 0.16); background: rgb(255 255 255 / 0.09); color: rgb(255 255 255 / 0.6); }
+/* Ступени стоят к нам лицом: верхняя площадка уходит вглубь. */
+.pgb-block::before { content: ''; position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); height: 9px; background: var(--top); clip-path: polygon(0 100%, 6px 0, calc(100% - 6px) 0, 100% 100%); }
+/* Мягкая тень на полу. */
+.pgb-block::after { content: ''; position: absolute; left: -7px; right: -7px; top: calc(100% - 5px); height: 15px; z-index: -1; background: radial-gradient(50% 50%, rgb(0 12 14 / 0.75), rgb(0 12 14 / 0.4) 55%, transparent); }
+/* Металл: отсвет софтбокса слева сверху, две тихие полосы света по листу. */
+.pgb-b1 {
+  --lit: #fff8dc;
+  --top: linear-gradient(90deg, #f7d88c, #fff1c2 34%, #f0c56a 74%, #dca745);
+  height: 92px;
+  background:
+    radial-gradient(70% 62% at 24% 0, rgb(255 250 226 / 0.75), transparent 72%),
+    linear-gradient(101deg, #f0c766, #e2ae48 30%, #f3d080 54%, #d49c38 80%, #c08a2c);
+  color: #4a2c03;
+}
+.pgb-b2 {
+  --lit: #fff;
+  --top: linear-gradient(90deg, #d9e1e5, #f8fbfc 34%, #cfd9de 74%, #aebbc3);
+  height: 66px;
+  background:
+    radial-gradient(70% 72% at 24% 0, rgb(255 255 255 / 0.8), transparent 72%),
+    linear-gradient(101deg, #c6d0d6, #a9b6be 30%, #d3dce1 54%, #98a7b0 80%, #85959f);
+  color: #27323a;
+}
+.pgb-b3 {
+  --lit: #ffe9d6;
+  --top: linear-gradient(90deg, #e9ab80, #fbd3b3 34%, #dd9566 74%, #c27c4d);
+  height: 48px;
+  padding-top: 5px;
+  background:
+    radial-gradient(70% 82% at 24% 0, rgb(255 232 212 / 0.66), transparent 72%),
+    linear-gradient(101deg, #d99264, #c47a4a 30%, #e0a078 54%, #b56b3c 80%, #a05a2e);
+  color: #3a1a05;
+}
+/* Свободное место — матовое стекло. */
+.pgb-bfree { --lit: rgb(255 255 255 / 0.28); --top: linear-gradient(90deg, rgb(255 255 255 / 0.2), rgb(255 255 255 / 0.1)); background: linear-gradient(180deg, rgb(255 255 255 / 0.13), rgb(255 255 255 / 0.05)); box-shadow: inset 0 1px 0 var(--lit); color: rgb(255 255 255 / 0.62); text-shadow: none; }
 .pgb-free { border-radius: 999px; border: 2px dashed rgb(255 255 255 / 0.3); }
 
 /* ---------- Цель ---------- */
@@ -116,9 +151,10 @@
 .pgb-place { min-width: 30px; flex: none; text-align: center; font-size: 14px; font-weight: 700; font-variant-numeric: tabular-nums; color: rgb(var(--c-ink-muted)); }
 .pgb-me .pgb-place { color: rgb(var(--c-ink)); }
 .pgb-place i { display: inline-flex; width: 25px; height: 25px; align-items: center; justify-content: center; border-radius: 999px; font-size: 13px; font-style: normal; }
-.pgb-m1 { background: linear-gradient(112deg, #ffd98a 0 60%, #e0a53c 60%); color: #3d2503; }
-.pgb-m2 { background: linear-gradient(112deg, #e3ecec 0 60%, #b3c3c8 60%); color: #28313a; }
-.pgb-m3 { background: linear-gradient(112deg, #eda877 0 60%, #c67d4a 60%); color: #331803; }
+.pgb-place i { box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.7), inset 0 -1px 1px rgb(0 0 0 / 0.25); }
+.pgb-m1 { background: linear-gradient(125deg, #ffe7ab, #eebd58 48%, #cb9335); color: #3d2503; }
+.pgb-m2 { background: linear-gradient(125deg, #f4f7f8, #c5d0d5 48%, #94a3ac); color: #28313a; }
+.pgb-m3 { background: linear-gradient(125deg, #fbcfae, #d98f60 48%, #ab6537); color: #331803; }
 .pgb-ava { position: relative; flex: none; }
 .pgb-face { display: flex; width: 100%; height: 100%; align-items: center; justify-content: center; border-radius: 999px; background: rgb(var(--c-surface-sunken)); font-weight: 700; line-height: 1; color: rgb(var(--c-ink-muted)); }
 .pgb-face-in { background: rgb(var(--c-surface-raised)); color: rgb(var(--c-ink)); }
@@ -141,7 +177,9 @@
   .pgb-sign > * { position: absolute; right: 9px; top: 1px; transform: scale(0.7); transform-origin: 100% 0; }
   .pgb-who { font-size: 13px; }
   .pgb-score { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-  .pgb-step > .pgb-plq.plq { padding-inline: 1px; font-size: 11px; letter-spacing: -0.035em; }
+  .pgb-pod { gap: 4px; padding-inline: 8px; }
+  .pgb-step > .pgb-plq.plq { padding-inline: 7px; letter-spacing: -0.03em; }
+  .pgb-step > .pgb-plq.is-long { font-size: 10.5px; letter-spacing: -0.045em; }
 }
 
 /* ---------- Своя строка внизу ---------- */

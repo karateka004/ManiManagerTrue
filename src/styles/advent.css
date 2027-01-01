@@ -73,19 +73,25 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
   75% { transform: rotate(-5deg); }
   80% { transform: rotate(3deg); }
 }
-/* Снегирь у крючка гирлянды на карте уровня (крючки — на 0, 25, 50, 75 % ширины).
-   Отступ карты схлопывается сквозь обёртку: верх обёртки — верх карты, и
-   снегирь сидит лапками на крючке, телом над краем. */
+/* Снегирь на карте уровня: сидит лапками на верхнем крае. Отступ карты схлопывается сквозь
+   обёртку: верх обёртки — верх карты. Клетка — 1⅓ px, как у гирлянды и сцен обложек. */
 .hub-bullfinch {
   position: absolute;
   z-index: 3;
-  top: -19px;
-  left: calc(1rem + (100% - 2rem) * 0.75 - 12px);
-  width: 30px;
-  height: 24px;
+  top: -30px;
+  left: calc(1rem + (100% - 2rem) * 0.75 - 21px);
+  width: 42.667px;
+  height: 32px;
   pointer-events: none;
 }
-.bullfinch { display: block; transform-origin: 50% 100%; animation: bird-hop 12s ease-in-out infinite; }
+.bullfinch {
+  display: block;
+  height: 100%;
+  background: url("../assets/skins/festive/bullfinch.webp") 0 0 / 100% 100% no-repeat;
+  image-rendering: pixelated;
+  transform-origin: 46% 100%;
+  animation: bird-hop 12s ease-in-out infinite;
+}
 @keyframes bird-hop {
   0%, 84%, 100% { transform: translateY(0) rotate(0deg); }
   86% { transform: translateY(-5px) rotate(-5deg); }
@@ -94,57 +100,44 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
   94% { transform: translateY(0) rotate(0deg); }
 }
 
-/* ---------- Гирлянда (карта уровня, герой адвента) ----------
-   Провод — SVG во всю ширину, огоньки — отдельные элементы с постоянным
-   размером (в SVG с растяжением круги стали бы овалами). Четыре цвета
-   перемигиваются по очереди: задержка — классом на самом огоньке. */
+/* ---------- Гирлянда (карта уровня) ----------
+   Один пролёт провода плиткой: round подгоняет целое число пролётов под ширину карты. Основа — провод
+   и погашенные лампочки, слои .b0….b3 — горящие со светом, по одной на пролёт: они и мигают. */
 .garland {
   position: absolute;
   left: 0;
   right: 0;
   top: 0;
-  height: 28px;
+  height: 25px;
   z-index: 2;
   pointer-events: none;
 }
-.garland svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
-.bulb {
-  position: absolute;
-  width: 8px;
-  height: 11px;
-  margin-left: -4px;
-  border-radius: 50% 50% 46% 46% / 42% 42% 58% 58%;
-  background: linear-gradient(90deg, transparent 58%, rgb(0 0 0 / 0.24) 58%), var(--c);
-}
-/* Мигает группа огоньков одного цвета. Круг анимации — четыре вспышки по
+.garland,
+.bulbs { background: 0 0 / 89.333px auto round no-repeat; image-rendering: pixelated; }
+.garland { background-image: url("../assets/skins/festive/garland.webp"); }
+/* Мигает слой. Круг анимации — четыре вспышки по
    3 с: конец круга будит главный поток, длинный круг будит вчетверо реже. */
 .bulbs {
   position: absolute;
   inset: 0;
   animation: bulb-twinkle 12s ease-in-out infinite;
 }
-.bulb::before {
-  content: '';
-  position: absolute;
-  left: 2px;
-  top: -2.5px;
-  width: 4px;
-  height: 3.5px;
-  border-radius: 1px;
-  background: #263a2f;
-}
+.bulbs.b0 { background-image: url("../assets/skins/festive/garland-0.webp"); }
+.bulbs.b1 { background-image: url("../assets/skins/festive/garland-1.webp"); }
+.bulbs.b2 { background-image: url("../assets/skins/festive/garland-2.webp"); }
+.bulbs.b3 { background-image: url("../assets/skins/festive/garland-3.webp"); }
 .bulbs.b1 { animation-delay: -0.75s; }
 .bulbs.b2 { animation-delay: -1.5s; }
 .bulbs.b3 { animation-delay: -2.25s; }
 @keyframes bulb-twinkle {
   0%, 25%, 50%, 75%, 100% { opacity: 1; }
-  12.5%, 37.5%, 62.5%, 87.5% { opacity: 0.42; }
+  12.5%, 37.5%, 62.5%, 87.5% { opacity: 0.12; }
 }
 
 /* =====================================================================
    Календарь на «Прогрессе» (2.13): между плитками и заданиями, без
-   отдельного экрана. Плакатом, как плитки над ним: ровные плоскости в два-три
-   тона, жёсткие грани, без глянца и свечения. Тёмная в обеих темах.
+   отдельного экрана. Пиксельный, как плитки над ним: рисунки — src/assets/skins/gifts
+   (сцены scripts/skins/gifts), точка рисунка — 1,5 px. Тёмная в обеих темах.
    ===================================================================== */
 .adv-cal {
   --flake: 255 255 255;
@@ -247,8 +240,8 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
 .adv-box { background: linear-gradient(115deg, #3a0f16, #6d1b24); }
 .adv-box-board { margin: 16px 10px 0; padding: 32px 10px 12px; border-radius: 12px; background: linear-gradient(115deg, #220a0f, #47121b); }
 /* Лента поперёк коробки и бант над днями недели: их не закрывает. */
-.bx-ribbon { position: absolute; left: 0; right: 0; top: 7px; height: 14px; background: linear-gradient(#f0b24a 0 57%, #c98528 57%); }
-.bx-bow { position: absolute; left: 50%; top: -13px; margin-left: -38px; transform-origin: 50% 74%; animation: bx-bow 12s ease-in-out infinite; }
+.bx-ribbon { position: absolute; left: 0; right: 0; top: 5px; height: 18px; background: url("../assets/skins/gifts/ribbon.webp") 50% 0 / 48px 18px repeat-x; image-rendering: pixelated; }
+.bx-bow { position: absolute; left: 50%; top: -15px; width: 78px; height: 39px; margin-left: -39px; background: url("../assets/skins/gifts/bow.webp") 0 0 / 100% 100% no-repeat; transform-origin: 50% 60%; animation: bx-bow 12s ease-in-out infinite; }
 @keyframes bx-bow {
   0%, 50%, 74%, 100% { transform: none; }
   55% { transform: rotate(-4deg) scale(1.05, 0.95); }
@@ -274,45 +267,48 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
 .bx-cell { position: relative; aspect-ratio: 1; }
 .bx-cell.is-opening { z-index: 2; perspective: 260px; }
 .bx-cell.is-opening .bx-lid { backface-visibility: hidden; }
-/* Дно ящичка: тёмное, у открытого — бумага в два тона. */
+/* Дно ящичка: тёмное, у открытого — мятая бумага. Бумага и крышки — кадры gifts/paper.webp (11 в ряд). */
 .bx-well { position: absolute; inset: 0; overflow: hidden; border-radius: 7px; background: #16060a; }
-.bx-tissue { position: absolute; inset: 0; opacity: 0; background: linear-gradient(112deg, #fbeed6 0 60%, #eddab8 60%); transition: opacity 300ms 200ms; }
+.bx-tissue,
+.bx-lid,
+.gg-item:not(.gg-title, .gg-card),
+.gg-freeze { --n: 6; background: url("../assets/skins/gifts/paper.webp") calc(var(--n) * 10%) 0 / 1100% 100% no-repeat; image-rendering: pixelated; }
+.bx-tissue { position: absolute; inset: 0; opacity: 0; transition: opacity 300ms 200ms; }
 .bx-cell.is-open .bx-tissue { opacity: 1; }
 .bx-ks { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
 .bx-cell.is-opening .bx-ks { animation: ks-pop 760ms cubic-bezier(0.2, 1.4, 0.4, 1) 220ms both; }
 /* Подарок в ящичке: сама вещь (calendar/GiftArt) или значок. Редкость — тоном бумаги,
    титул — плакатом во весь ящичек. */
 .gg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; }
-.gg-item > * { flex: none; transform: scale(0.74); }
-.gg-item.gg-frame > * { transform: scale(0.86); }
-.gg-item.gg-card > * { transform: scale(0.68); }
-.gg-item.gg-title > * { transform: none; }
-.ga { display: block; width: 100%; height: 100%; }
-.ga-night { background: linear-gradient(115deg, #0d2140, #235a83); }
-.ga-violet { background: linear-gradient(115deg, #1f1445, #5b3a80); }
-.ga-teal { background: linear-gradient(115deg, #08262b, #17696a); }
-.ga-ochre { background: linear-gradient(115deg, #2e1b0c, #6d441a); }
-.ga-ring { display: block; border-radius: 50%; }
-/* Баночка (shop/Goods) на светлой бумаге — тёмным стеклом, в обеих темах. */
-.adv-cal .gg .shop-glass { fill: rgb(60 100 120 / 0.28); }
-.adv-cal .gg .shop-glass-rim { fill: rgb(60 100 120 / 0.5); }
-.adv-cal .gg .shop-glass-hi { fill: rgb(255 255 255 / 0.5); }
-.adv-cal .adv-reveal .shop-glass { fill: rgb(214 234 244 / 0.16); }
-.adv-cal .adv-reveal .shop-glass-rim { fill: rgb(214 234 244 / 0.42); }
-.adv-cal .adv-reveal .shop-glass-hi { fill: rgb(255 255 255 / 0.2); }
-.gg-rare { background: linear-gradient(112deg, #dce9f2 0 60%, #c3d6e6 60%); }
-.gg-epic { background: linear-gradient(112deg, #e9def5 0 60%, #d3c3e8 60%); }
-.gg-legendary { background: linear-gradient(112deg, #ffe3a1 0 60%, #f3c874 60%); }
-.gg-coins svg { width: 74%; height: 74%; }
-.gg-coins b { position: absolute; font-size: 12px; font-weight: 800; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: #5e3814; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
-.gg-freeze { color: #2f7fbe; background: linear-gradient(112deg, #dceefa 0 60%, #c0dcef 60%); }
-.gg-chest { color: #8a5723; }
+/* Вещь целиком внутри ящичка, портрет и обложка — во всё поле. */
+.gg-item:not(.gg-title, .gg-card) > .ga { width: 88%; height: 88%; }
+.ga { display: block; width: 100%; height: 100%; image-rendering: auto; }
+.ga:is(.ga-face, .ga-spools, .ga-jars, .ga-rings, .ga-plates) { background-repeat: no-repeat; }
+.ga-face { background-image: url("../assets/skins/gifts/titles.webp"); }
+.ga-spools { background-image: url("../assets/skins/gifts/spools.webp"); }
+.ga-jars { background-image: url("../assets/skins/gifts/jars.webp"); }
+.ga-rings { background-image: url("../assets/skins/gifts/rings.webp"); }
+.ga-plates { background-image: url("../assets/skins/gifts/plates.webp"); }
+/* Обложка — куском рисунка во всё поле: прижат к правому нижнему углу, там главное. */
+.ga-card { --cz: 176%; --cs: 0.3px; border-radius: 0; }
+/* Титул Магазина: табличка его металла на своём сиянии. */
+.ga-plate { display: grid; place-items: center; background: url("../assets/skins/gifts/medal.webp") 100% 0 / 300% 100% no-repeat; }
+.ga-plate > .ga { width: 88%; height: 88%; }
+.gg.gg-item.gg-rare { --n: 7; }
+.gg.gg-item.gg-epic { --n: 8; }
+.gg.gg-item.gg-legendary { --n: 9; }
+.gg-freeze { --n: 10; }
+/* Предмет без награды и монета: рисунки на прозрачном. */
+.adv-thing { display: block; width: 100%; height: 100%; background: url("../assets/skins/gifts/things.webp") 0 0 / 500% 100% no-repeat; }
+.gg > .adv-thing { width: 92%; height: 92%; }
+.adv-coin { display: block; flex: none; width: 18px; height: 18px; background: url("../assets/skins/gifts/coin.webp") 0 0 / 100% 100% no-repeat; }
+.gg-coins { flex-direction: column; gap: 1px; }
+.gg-coins .adv-coin { width: 54%; height: 54%; }
+.gg-coins b { font-size: clamp(10px, 3.1vw, 12.5px); font-weight: 800; line-height: 1; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; color: #5e3814; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 
-/* Крышка: две грани наискось, вырез под палец снизу и жёсткая тень. */
+/* Крышка: обёрточная бумага с рисунком, вырез под палец снизу и жёсткая тень. */
 .bx-lid {
-  --a: #fbe6c8;
-  --b: #e6c79d;
-  --nick: #a9764a;
+  --n: 0;
   --num: #6d441a;
   position: absolute;
   inset: 0;
@@ -322,13 +318,12 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
   align-items: center;
   justify-content: center;
   transform-origin: 50% 0;
-  background: radial-gradient(circle at 50% 100%, var(--nick) 4.5px, transparent 5px), linear-gradient(112deg, var(--a) 0 60%, var(--b) 60%);
   box-shadow: 0 2px 0 rgb(0 0 0 / 0.4);
   transition: transform 620ms cubic-bezier(0.2, 0.9, 0.3, 1), opacity 300ms 400ms;
 }
-.bx-lid.paper-1 { --a: #23786d; --b: #17594f; --nick: #0a3034; --num: #fbe6c8; }
-.bx-lid.paper-2 { --a: #c5433c; --b: #9b2c30; --nick: #4f1119; --num: #fff0d8; }
-.bx-lid.paper-3 { --a: #2f6595; --b: #214a72; --nick: #0d2140; --num: #fbe6c8; }
+.bx-lid.paper-1 { --n: 1; --num: #fbe6c8; }
+.bx-lid.paper-2 { --n: 2; --num: #fff0d8; }
+.bx-lid.paper-3 { --n: 3; --num: #fbe6c8; }
 .bx-num {
   padding-bottom: 2px;
   font-size: clamp(14px, 4.4vw, 18px);
@@ -343,7 +338,7 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
 /* Улетела — её нет: прозрачная крышка с 3D-поворотом всё равно была слоем. */
 .bx-cell.is-open:not(.is-opening) .bx-lid { display: none; }
 /* Крышка дня: золотая, на ней флажок «ты здесь»; изредка приподнимается, как на плитке. */
-.bx-cell.is-today .bx-lid { --a: #ffd98a; --b: #eaa93c; --nick: #a9651b; --num: #5e3814; animation: bx-knock 12s ease-in-out infinite; }
+.bx-cell.is-today .bx-lid { --n: 4; --num: #5e3814; animation: bx-knock 12s ease-in-out infinite; }
 @keyframes bx-knock {
   0%, 32%, 52%, 100% { transform: none; }
   35% { transform: rotate(-4deg); }
@@ -353,12 +348,16 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
 }
 .bx-cell.is-today .bx-well { background: #ffe9b8; }
 .bx-cell.is-today .bx-num { margin: 5px 5px 0 0; }
-.bx-flag { position: absolute; right: 1px; top: 3px; width: 12px; height: 15px; }
-.bx-flag > svg { position: absolute; inset: 0; }
-/* Пропущенное — крышка под инеем: одна морозная заливка на любой бумаге. */
-.bx-cell.is-missed .bx-lid { --a: #dce9f2; --b: #b5cbdc; --nick: #6f8ea6; --num: #35536e; }
+/* Мелочи 16 × 16 — кадры gifts/bits.webp: снежинка, древко, полотнище. */
+.bx-bit { display: block; width: 24px; height: 24px; background: url("../assets/skins/gifts/bits.webp") 0 0 / 300% 100% no-repeat; image-rendering: pixelated; }
+.bx-bit.is-pole { background-position-x: 50%; }
+.bx-bit.is-cloth { background-position-x: 100%; }
+.bx-flag { position: absolute; right: -1px; top: 0; width: 16px; height: 16px; }
+.bx-flag > .bx-bit { position: absolute; inset: 0; width: 16px; height: 16px; }
+/* Пропущенное — крышка под инеем, на любой бумаге одна. */
+.bx-cell.is-missed .bx-lid { --n: 5; --num: #35536e; }
 .bx-cell.is-sel .bx-well { box-shadow: 0 0 0 2.5px #ffd27a; }
-.bx-medal { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; color: rgb(251 230 200 / 0.38); }
+.bx-medal { display: flex; align-items: center; justify-content: center; aspect-ratio: 1; opacity: 0.45; }
 .bx-final {
   display: flex;
   align-items: center;
@@ -376,10 +375,33 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
   text-size-adjust: 100%;
 }
 .bx-final.is-ready { color: #5e3814; background: linear-gradient(112deg, #ffd98a 0 70%, #eaa93c 70%); }
-/* Подарок (calendar/GiftBox): у ждущего приподнимается крышка. */
+/* Подарок (calendar/GiftBox): кадры gifts/box.webp — коробка и крышка, за ними gifts/light.webp; у ждущего приподнимается крышка. */
 .adv-gift { position: relative; display: block; flex: none; }
-.adv-gift > svg { position: absolute; inset: 0; overflow: visible; }
-.adv-gift.is-live > svg:last-child { transform-origin: 50% 46%; animation: adv-gift-lid 12s ease-in-out infinite; }
+.adv-gift > i { position: absolute; inset: 0; background: url("../assets/skins/gifts/box.webp") 0 0 / 200% 100% no-repeat; }
+.adv-gift > .adv-gift-lid { background-position-x: 100%; transform-origin: 50% 46%; }
+.adv-gift > .adv-gift-light { inset: -38.9% -54.17% 22.2%; background: url("../assets/skins/gifts/light.webp") 0 0 / 100% 100% no-repeat; transform-origin: 50% 76%; animation: adv-gift-glow 12s ease-in-out infinite; }
+.adv-gift.is-mini > i { background-image: url("../assets/skins/gifts/mini.webp"); image-rendering: pixelated; }
+.adv-gift.is-live > .adv-gift-lid { animation: adv-gift-lid 12s ease-in-out infinite; }
+/* Открыт: крышка парит над коробкой, из-под неё веером свет. При самом открытии она сперва дрожит. */
+.adv-gift.is-open > .adv-gift-lid { transform: translate(1%, -24%) rotate(5deg); }
+.adv-gift.is-pop > .adv-gift-lid { animation: adv-gift-off 1100ms cubic-bezier(0.3, 0, 0.2, 1) 260ms both; }
+.adv-gift.is-pop > .adv-gift-light { animation: adv-gift-burst 700ms cubic-bezier(0.2, 0.9, 0.3, 1) 760ms both, adv-gift-glow 12s ease-in-out 1460ms infinite; }
+@keyframes adv-gift-off {
+  0% { transform: none; }
+  12%, 32% { transform: rotate(-3deg); }
+  22%, 42% { transform: rotate(3deg); }
+  50% { transform: translateY(2%); }
+  76% { transform: translate(1%, -33%) rotate(-4deg); }
+  100% { transform: translate(1%, -24%) rotate(5deg); }
+}
+@keyframes adv-gift-burst {
+  from { opacity: 0; transform: scale(0.3); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes adv-gift-glow {
+  0%, 25%, 50%, 75%, 100% { opacity: 1; }
+  12.5%, 37.5%, 62.5%, 87.5% { opacity: 0.86; }
+}
 @keyframes adv-gift-lid {
   0%, 27%, 48%, 77%, 98%, 100% { transform: none; }
   29.5%, 79.5% { transform: rotate(-4deg); }
@@ -398,34 +420,39 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
 }
 .adv-rev-date { font-size: 12px; font-weight: 800; color: #ffd27a; }
 .adv-rev-hero { margin-top: 6px; display: flex; align-items: center; gap: 12px; }
+/* Вещь крупно, 72 px, на своём сиянии: кадры gifts/medal.webp — синий, фиолетовый, янтарный. */
 .adv-rev-medal {
-  width: 72px;
-  height: 72px;
+  --n: 0;
+  width: 90px;
+  height: 90px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 22px;
-  background: linear-gradient(115deg, #0d2140, #235a83);
+  overflow: hidden;
+  border-radius: 20px;
+  background: url("../assets/skins/gifts/medal.webp") calc(var(--n) * 50%) 0 / 300% 100% no-repeat;
 }
+.adv-rev-medal > .adv-thing { width: 72px; height: 72px; }
+/* Главный подарок — крупнее всех: коробка 144 px на ночном сиянии. */
+.adv-hall { display: flex; justify-content: center; margin-top: 8px; padding-top: 36px; overflow: hidden; border-radius: 18px; background: url("../assets/skins/gifts/hall.webp") 50% 100% / max(100%, 360px) auto no-repeat #0c1c44; }
 .adv-rev-medal.is-new > * { animation: ks-pop 760ms cubic-bezier(0.2, 1.4, 0.4, 1) both; }
-.adv-medal-thumb { display: flex; transform: scale(1.3); }
-.adv-medal-title { overflow: hidden; }
-.adv-medal-title > .adv-medal-thumb { width: 100%; height: 100%; transform: none; }
+.adv-medal-thumb { display: flex; width: 80%; height: 80%; }
+.adv-medal-title > .adv-medal-thumb,
+.adv-medal-card > .adv-medal-thumb { width: 100%; height: 100%; }
 .adv-item-art { display: flex; width: 52px; flex: none; justify-content: center; }
-.adv-item-art > .ga { width: 42px; height: 42px; border-radius: 10px; }
-.adv-medal-epic { background: linear-gradient(115deg, #1f1445, #5b3a80); }
+.adv-item-art > .ga { width: 48px; height: 48px; border-radius: 10px; }
+.adv-medal-epic,
+.adv-rev-medal.is-freeze { --n: 1; }
 .adv-medal-legendary,
-.adv-rev-medal.is-coins { background: linear-gradient(115deg, #2e1b0c, #8a5723); }
-.adv-rev-medal.is-coins { color: #ffd27a; }
-.adv-rev-medal.is-freeze { color: #cfe8f8; }
+.adv-rev-medal.is-coins { --n: 2; }
 /* Титул — так, как его видно в рейтинге: табличкой (shop/Plaque). */
 .adv-plate.plq { display: inline-grid; width: auto; max-width: 100%; min-height: 0; margin: 4px 0 2px; padding: 6px 16px; border-radius: 6px; font-size: 15px; }
 .adv-rev-hero .adv-rarity { margin-top: 6px; }
 @media (max-width: 359px) {
-  .adv-rev-medal { width: 58px; height: 58px; border-radius: 18px; }
-  .adv-medal-thumb { transform: scale(1.08); }
-  .adv-item-art { width: 44px; }
+  .adv-rev-medal { width: 72px; height: 72px; border-radius: 17px; }
+  .adv-rev-medal > .adv-thing { width: 60px; height: 60px; }
+  .adv-item-art { width: 48px; }
   .adv-plate.plq { padding-inline: 12px; font-size: 13.5px; }
 }
 .adv-worn { display: flex; align-items: center; justify-content: center; gap: 6px; margin-top: 12px; font-size: 14px; font-weight: 700; color: rgb(255 255 255 / 0.75); }
@@ -473,6 +500,11 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
   border-radius: 18px;
   background: rgb(0 0 0 / 0.2);
 }
+@media (max-width: 359px) {
+  .adv-rev-item { gap: 9px; padding: 9px 10px; }
+  .adv-rev-item > .adv-btn-sm { padding-inline: 11px; }
+  .adv-rev-item > span > span:first-child { font-size: 14px; }
+}
 .adv-rarity { display: block; margin-top: 1px; font-size: 12px; font-weight: 800; }
 .adv-rarity-common { color: #cbd5e1; }
 .adv-rarity-rare { color: #93c5fd; }
@@ -495,6 +527,13 @@ html:not(.dark) .festive-sky { --flake: 110 150 215; }
 .adv-btn.is-off { color: rgb(255 255 255 / 0.62); background: rgb(255 255 255 / 0.12); box-shadow: none; }
 .adv-btn-soft { padding: 8px 14px; font-size: 13px; color: #fff; background: rgb(255 255 255 / 0.14); box-shadow: none; }
 .adv-btn-sm { padding: 7px 14px; font-size: 13px; }
+
+/* Узкому экрану — короткая надпись кнопки: длинная рвалась на две строки. */
+.adv-narrow { display: none; }
+@media (max-width: 359px) {
+  .adv-wide { display: none; }
+  .adv-narrow { display: inline; }
+}
 
 /* ---------- Низ: путь к главному подарку ---------- */
 .adv-foot { padding: 12px 16px 0; }
@@ -540,17 +579,17 @@ html.anim-paused .festive-snow,
 html.anim-paused .bullfinch,
 html.anim-paused .ny-chip svg,
 html.anim-paused .bulbs,
-html.anim-paused :is(.bx-cell.is-today .bx-lid, .bx-bow, .adv-gift > svg),
+html.anim-paused :is(.bx-cell.is-today .bx-lid, .bx-bow, .adv-gift > i),
 /* То же в скрытой вкладке: там их не видно, а кадры они просят (lib/panelRest). */
 .tab-panel[data-off] .festive-snow,
 .tab-panel[data-off] .bullfinch,
 .tab-panel[data-off] .ny-chip svg,
 .tab-panel[data-off] .bulbs,
-.tab-panel[data-off] :is(.bx-cell.is-today .bx-lid, .bx-bow, .adv-gift > svg) {
+.tab-panel[data-off] :is(.bx-cell.is-today .bx-lid, .bx-bow, .adv-gift > i) {
   animation-play-state: paused;
 }
 /* Слабое устройство: вечные анимации стоят. */
-html.perf-low :is(.festive-snow, .bulbs, .bullfinch, .ny-chip svg, .bx-cell.is-today .bx-lid, .bx-bow, .adv-gift > svg) {
+html.perf-low :is(.festive-snow, .bulbs, .bullfinch, .ny-chip svg, .bx-cell.is-today .bx-lid, .bx-bow, .adv-gift > i) {
   animation: none;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -563,7 +602,7 @@ html.perf-low :is(.festive-snow, .bulbs, .bullfinch, .ny-chip svg, .bx-cell.is-t
   .bx-ks,
   .bx-lid,
   .bx-bow,
-  .adv-gift > svg,
+  .adv-gift > i,
   .adv-rev-medal > * {
     animation: none !important;
   }

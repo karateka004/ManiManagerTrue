@@ -35,6 +35,37 @@ export interface ReleaseNote {
 /** Новые записи — сверху. */
 export const RELEASES: ReleaseNote[] = [
   {
+    version: '3.4.0',
+    date: '2027-01-01',
+    title: { ru: 'Меню на карточке баланса', en: 'A menu on the balance card' },
+    items: [
+      {
+        text: {
+          ru: 'Нажми на карточку баланса на\u00A0Главной: можно записать расход или доход, сменить карточку и сверить остаток. Закрывается повторным нажатием или касанием мимо.',
+          en: 'Tap the balance card on Home to add an expense or income, change the card or reconcile the balance. Tap again or anywhere else to close it.',
+        },
+      },
+      {
+        text: {
+          ru: 'Картинку на\u00A0карточке больше ничего не перекрывает и не режет: ни строка «Все валюты», ни кнопки. На карте уровня в «Прогрессе» тоже.',
+          en: 'Nothing covers or cuts the picture on the card any more, neither the “All currencies” row nor the buttons. The level card in Progress too.',
+        },
+      },
+      {
+        text: {
+          ru: 'Плитки «Прогресса» стали пиксельными мирами: кот торгует в лавке, держит кубок и ждёт у костра. Запиши трату, и костёр разгорится.',
+          en: 'Progress tiles are now pixel worlds: the cat runs a shop, lifts the cup and waits by the campfire. Add a record and the fire lights up.',
+        },
+      },
+      {
+        text: {
+          ru: 'В\u00A0Магазине объёмные катушки палитр и стеклянные баночки эффектов. Чем реже палитра, тем наряднее катушка: у\u00A0легендарной золочёная резьба и рубин.',
+          en: 'The Shop has new palette spools and glass jars of effects. The rarer the palette, the finer the spool: legendary ones have gilded carving and a ruby.',
+        },
+      },
+    ],
+  },
+  {
     version: '3.3.0',
     date: '2027-01-01',
     title: { ru: 'Новые карточки, рамки и титулы', en: 'New cards, frames and titles' },

@@ -57,6 +57,11 @@ async function newApp(browser, lang) {
     if (url.includes('/ask')) return r.fulfill({ contentType: 'application/json', body: JSON.stringify({ ok: true, card: { title: 'Ответ', text: 'Проверочный ответ' } }) })
     return r.fulfill({ contentType: 'application/json', body: '{"ok":true,"referrals":0,"friends":[]}' })
   })
+  // Часы страницы — на дне фикстуры: иначе в начале месяца Аналитика пуста и карточку категории не открыть.
+  await ctx.addInitScript((at) => {
+    const D = Date, off = at - D.now()
+    globalThis.Date = class extends D { constructor(...a) { super(...(a.length ? a : [D.now() + off])) } static now() { return D.now() + off } }
+  }, new Date('2026-12-21T12:00:00+03:00').getTime())
   await ctx.addInitScript(({ preset }) => {
     if (!sessionStorage.getItem('__p')) {
       for (const [k, v] of Object.entries(preset)) localStorage.setItem(k, v)

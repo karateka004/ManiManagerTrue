@@ -145,7 +145,7 @@ export function addOrigin(): string {
   const from = el?.closest('[data-add-from]')?.getAttribute('data-add-from')
   if (from && /^(empty|tile|due)$/.test(from)) return from
   if (el?.closest('[data-tour="plus"]')) return 'plus'
-  if (el?.closest('[data-tour="balance"]')) return 'balance'
+  if (el?.closest('[data-tour="balance"], [data-balance-menu]')) return 'balance'
   if (el?.closest('[data-advent-calendar]')) return 'tile'
   return 'other'
 }

@@ -1,5 +1,5 @@
 // Касания (CDP) по карточке баланса: свайп вбок — соседняя вкладка без шторки,
-// вертикальная прокрутка — без шторки, короткий тап — шторка записи.
+// вертикальная прокрутка — без шторки, короткий тап — меню карточки, «Расход» — шторка записи.
 const { chromium } = require('playwright')
 const BASE = process.env.BASE || 'http://localhost:4180/'
 let fails = 0
@@ -61,7 +61,10 @@ const ok = (c, m, extra) => { if (!c) fails++; console.log((c ? 'OK   ' : 'FAIL 
   await page.waitForTimeout(60)
   await touch('touchEnd')
   await page.waitForTimeout(900)
-  ok((await sheetOpen()) === 1, 'тап по балансу — шторка записи')
+  ok((await sheetOpen()) === 0 && (await page.locator('[data-balance-menu]').count()) === 1, 'тап по балансу — меню, шторки нет')
+  await page.getByRole('menuitem', { name: 'Расход' }).click()
+  await page.waitForTimeout(900)
+  ok((await sheetOpen()) === 1, 'меню → «Расход» — шторка записи')
   ok(!(await page.locator('[aria-modal=true]').getByRole('button', { name: 'Другая валюта' }).count()), 'с записями валюта свёрнута')
   ok(errs.length === 0, 'ошибок нет', errs)
   await browser.close()

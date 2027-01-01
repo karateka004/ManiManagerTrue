@@ -33,18 +33,11 @@ export function WelcomeBack({ onAdd }: { onAdd?: () => void }) {
   return <Card key={pause} last={dayjs().subtract(pause, 'day').format('YYYY-MM-DD')} onAdd={onAdd} />
 }
 
-/** Рассвет в углу карточки: солнце выходит из-за гор. */
+/** Рассвет над городком, кот машет лапой (scripts/skins/tiles/back.mjs): основа, теплеющий свет, взмах. */
 const DAWN = (
   <span className="pgh-dawn" aria-hidden>
-    <svg className="pgh-sun" width={64} height={64} viewBox="0 0 64 64">
-      <circle cx="32" cy="32" r="30" fill="#FFD27A" />
-      <path d="M43 4.1A30 30 0 0 1 21 59.9A37 37 0 0 0 43 4.1z" fill="#E09A33" />
-    </svg>
-    <svg width={190} height={70} viewBox="0 0 190 70">
-      <path d="M0 70L50 34L84 54L132 14L190 52V70z" fill="#4B2C74" />
-      <path d="M50 34L84 54L92 70H60zM132 14L190 52V70H146z" fill="#35205C" />
-      <path d="M40 70L96 50L150 62L190 44V70z" fill="#241348" />
-    </svg>
+    <i className="pgh-sun" />
+    <i className="pgh-paw" />
   </span>
 )
 

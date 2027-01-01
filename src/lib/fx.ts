@@ -129,7 +129,7 @@ export function burst(at: Point | Element | null | undefined, opts: BurstOptions
       Math.sin(angle) * dist * (opts.confetti ? 1.1 : snow ? 0.5 : 1) + fall - (opts.confetti ? spread * 0.35 : snow ? spread * 0.55 : 0),
     )
     const rot = Math.round((Math.random() - 0.5) * 540)
-    const scale = 0.6 + Math.random() * 0.6
+    const scale = 0.75 + Math.random() * 0.45
     const size =
       opts.shape === 'star'
         ? 9 + Math.round(Math.random() * 7)
@@ -138,12 +138,12 @@ export function burst(at: Point | Element | null | undefined, opts: BurstOptions
           : opts.shape === 'coin'
             ? 9 + Math.round(Math.random() * 4)
             : opts.confetti
-              ? 5 + Math.round(Math.random() * 4)
-              : 4 + Math.round(Math.random() * 5)
+              ? 8 + Math.round(Math.random() * 4)
+              : 7 + Math.round(Math.random() * 4)
     s.style.width = s.style.height = `${size}px`
     s.style.margin = `${-size / 2}px 0 0 ${-size / 2}px`
     s.style.background = colors[i % colors.length]
-    if (opts.confetti && i % 3 !== 0) s.style.height = `${3 + Math.round(Math.random() * 3)}px`
+    if (opts.confetti && i % 3 !== 0) s.style.height = `${5 + Math.round(Math.random() * 3)}px`
     box.appendChild(s)
     const easing = 'cubic-bezier(0.12, 0.7, 0.3, 1)'
     const end = `translate3d(${dx}, ${dy}, 0) scale(${scale}) rotate(${rot}deg)`

@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react'
-import { Check, ChevronUp, Coins, Flame, Gift, Lightbulb, Lock, PackageOpen, Snowflake } from 'lucide-react'
+import { Check, ChevronUp, Flame, Gift, Lightbulb, Lock, Snowflake } from 'lucide-react'
 import { useStore } from '../../../store/transactions'
 import { coinsWord, daysWord, useT } from '../../../lib/i18n'
 import '../../../lib/dict/items'
@@ -13,6 +13,7 @@ import { ADVENT_TIPS, FINAL_TIP, tipText } from '../tips'
 import { useAdventT } from '../text'
 import { GiftArt } from './GiftArt'
 import { GiftBox } from './GiftBox'
+import { Thing, coinsSize } from './GiftGlyph'
 import { YearRecap } from './YearRecap'
 
 export type RevealState =
@@ -105,14 +106,10 @@ function Body({
     return (
       <div className="adv-rev">
         <Head label={t('sheet.final_title')} onClose={onClose} />
-        <div className="adv-rev-hero">
-          <span className="adv-rev-medal is-new" aria-hidden>
-            <GiftBox size={46} live />
-          </span>
-          <div className="min-w-0">
-            <div className="adv-rev-name">{t('final.got')}</div>
-          </div>
+        <div className="adv-hall">
+          <GiftBox size={144} open pop={!!gift} />
         </div>
+        <div className="adv-rev-name mt-3 text-center">{t('final.got')}</div>
         <div className="mt-3 flex flex-col gap-2">
           {items.map((r) => (
             <ItemRow key={r.id} reward={r} />
@@ -134,7 +131,7 @@ function Body({
         <Head label={t('rev.late', { date: dateOf(state.day) })} onClose={onClose} />
         <div className="adv-rev-hero">
           <span className="adv-rev-medal" aria-hidden>
-            <GiftBox size={46} live />
+            <GiftBox size={72} live />
           </span>
           <div className="min-w-0">
             <div className="adv-rev-name">{t('sheet.late_t')}</div>
@@ -204,13 +201,7 @@ function Body({
       ) : (
         <div className="adv-rev-hero">
           <span className={`adv-rev-medal ${result ? 'is-new' : ''} ${prize.type === 'freeze' ? 'is-freeze' : 'is-coins'}`} aria-hidden>
-            {prize.type === 'freeze' ? (
-              <Snowflake size={30} strokeWidth={2.2} />
-            ) : prize.type === 'chest' ? (
-              <PackageOpen size={30} strokeWidth={2} />
-            ) : (
-              <Coins size={30} strokeWidth={2.2} />
-            )}
+            <Thing id={prize.type === 'freeze' ? 'freeze' : prize.type === 'chest' ? 'chest' : coinsSize(door?.coins ?? 0)} />
           </span>
           <div className="min-w-0">
             <div className="adv-rev-kicker">{kicker}</div>
@@ -219,7 +210,7 @@ function Body({
                 ? t('gift.freeze')
                 : prize.type === 'chest'
                   ? t('gift.chest_coins')
-                  : t(coinsName(door?.coins ?? 0))}
+                  : t(`gift.${coinsSize(door?.coins ?? 0)}` as 'gift.coins_s')}
             </div>
             <p className="adv-rev-note">
               {prize.type === 'freeze' ? t('gift.freeze_x') : prize.type === 'chest' ? t('gift.chest_empty') : t('gift.coins_x')}
@@ -257,9 +248,6 @@ function Body({
     </div>
   )
 }
-
-/** Название монетного окошка — по щедрости. */
-const coinsName = (n: number) => (n <= 15 ? 'gift.coins_s' : n <= 25 ? 'gift.coins_m' : 'gift.coins_l')
 
 /**
  * Вещь из окошка крупно: жетон в медальоне цвета редкости, вид вещи, название,
@@ -386,7 +374,7 @@ function Chips({
     <div className="mt-3 flex flex-wrap gap-2">
       {coins > 0 && (
         <span className="adv-chip adv-chip-coin">
-          <Coins size={15} strokeWidth={2.4} />
+          <i className="adv-coin" />
           {t('sheet.coins', { n: coins, word: coinsWord(lang, coins) })}
         </span>
       )}

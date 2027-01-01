@@ -123,6 +123,7 @@ function Sheet({
 }: Props & { onGone: () => void }) {
   const slide = useRef<HTMLDivElement>(null)
   const shade = useRef<HTMLDivElement>(null)
+  const openedAt = useRef(0)
   const panel = useRef<HTMLDivElement>(null)
   // За время жеста вызывающий мог перерисоваться — закрываем его свежим onClose.
   const live = useRef({ onClose, onGone, open })
@@ -303,6 +304,7 @@ function Sheet({
     // Тост лежит над шторками (z-90) ровно там, где у шторки операции
     // клавиатура: «Отменить» прошлой записи ловил бы нажатие по клавишам.
     hideToast()
+    openedAt.current = performance.now()
     return lockVerticalSwipes()
   }, [open])
 
@@ -376,7 +378,8 @@ function Sheet({
     <>
       {/* Без backdrop-blur: прозрачность затемнения идёт за пальцем, и размытие всего
           экрана пересчитывалось бы на каждом кадре — на Android это рывки. */}
-      <div ref={shade} onClick={onClose} className="fixed inset-0 bg-black/40" style={{ zIndex: z }} />
+      {/* Двойное касание кнопки, открывшей шторку: второе пришлось бы на фон и сразу закрыло её. */}
+      <div ref={shade} onClick={() => performance.now() - openedAt.current > 320 && onClose()} className="fixed inset-0 bg-black/40" style={{ zIndex: z }} />
       {/* Лист — слоем и в покое: правка внутри (набор суммы) не перерисовывает страницу под ним. */}
       <div ref={slide} className="fixed inset-x-0 bottom-0" style={{ zIndex: z + 1, willChange: 'transform' }}>
         <div

@@ -1,6 +1,7 @@
 import { lazy, memo, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { useStore } from '../store/transactions'
 import { useTabActive } from '../lib/tabActive'
+import { rewardsNav } from '../lib/rewardsNav'
 import { hapticSelect } from '../lib/telegram'
 import { UNMASK } from '../lib/clarity'
 import { festive, season } from '../lib/season'
@@ -119,6 +120,13 @@ export function ShopScreen({ onBack }: { onBack: () => void }) {
     hapticSelect()
     setJump({ id })
   }, [])
+  // Пришли из меню карточки на Главной — сразу к обложкам.
+  const shown = useTabActive()
+  useEffect(() => {
+    if (!shown || !rewardsNav.shopAt) return
+    setJump({ id: rewardsNav.shopAt })
+    rewardsNav.shopAt = null
+  }, [shown])
 
   let before = 0
   const all = limit >= total

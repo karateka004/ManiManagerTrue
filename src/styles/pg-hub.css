@@ -24,10 +24,30 @@
 /* Табличка титула (shop/Plaque) в строке героя: по содержимому, длинное имя переносится. */
 .pgh-plate.plq { flex: 0 1 auto; width: auto; max-width: 46%; min-height: 36px; padding: 7px 14px; font-size: 13px; overflow-wrap: anywhere; hyphens: auto; }
 
-/* Имя уровня уступает место опыту, пока влезает самое длинное слово; дальше опыт — под ним. */
-.pgh-name { flex: 1 1 auto; width: min-content; min-width: 0; }
-.pgh-xp { flex: none; font-size: 25px; font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.pgh-xp { margin-top: 2px; font-size: 25px; font-weight: 800; line-height: 1.1; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .pgh-xp > small { margin-left: 5px; font-size: 13px; font-weight: 600; letter-spacing: 0; color: rgb(255 255 255 / 0.7); }
+
+/* Рисунок карточки поднят на высоту нижней строки («Забрать») и тает в цвет карты, под словами слева —
+   мягкая тень. Слой висит на строке «До N-го», но отмеряется от карты; пиксель по краю — её кромке. */
+.pgh-hero:has(.pgh-foot) { --cb: 3.875rem; }
+.pgh-hero > .pgh-bar + .caption::before {
+  content: '';
+  position: absolute;
+  z-index: -1;
+  inset: 1px;
+  border-radius: calc(1.75rem - 1px);
+  background:
+    linear-gradient(0deg, var(--cf) calc(var(--cb, -40px) - 3px), transparent calc(var(--cb, -40px) + 2.4rem)),
+    linear-gradient(90deg, rgb(9 11 15 / 0.5), rgb(9 11 15 / 0.36) 46%, transparent 72%);
+  pointer-events: none;
+}
+.pgh-hero :is(.pgh-xp, .pgh-bar + .caption) { text-shadow: 0 0 3px rgb(9 11 15 / 0.8), 0 0 8px rgb(9 11 15 / 0.6); }
+/* Компас стоит высоко: на низкой карте без гирлянды его срезал верхний край. */
+.pgh-hero.skin-blackgold:has(.pgh-foot) { --cz: 86%; }
+@media (max-width: 359px) {
+  .pgh-hero.skin-guilloche:has(.pgh-foot) { --cz: 80%; }
+  .pgh-xp > small { color: rgb(255 255 255 / 0.88); }
+}
 
 /* Лучи за знаком. */
 .pgh-burst { position: absolute; left: 50%; top: 50%; z-index: -1; margin: -110px 0 0 -110px; max-width: none; pointer-events: none; animation: pgh-spin 96s linear infinite; }
@@ -35,7 +55,8 @@
 @keyframes pgh-spin { to { transform: rotate(360deg); } }
 
 /* Пять ступеней: заполнение в два тона (свет сверху), флажок — где ты сейчас. */
-.pgh-bar { --x: calc((100% - 16px) / 5 * (var(--i) + var(--p)) + 4px * var(--i)); position: relative; display: flex; gap: 4px; margin-top: 18px; }
+/* Полоса — под словами: рисунок справа она не пересекает. */
+.pgh-bar { max-width: 62%; --x: calc((100% - 16px) / 5 * (var(--i) + var(--p)) + 4px * var(--i)); position: relative; display: flex; gap: 4px; margin-top: 18px; }
 .pgh-bar > span:not([class]) { flex: 1; height: 7px; overflow: hidden; border-radius: 99px; background: rgb(255 255 255 / 0.18); }
 .pgh-bar i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(#fff 0 57%, #cfdcd5 57%); transform-origin: 0 50%; transition: transform 700ms var(--ease-out); }
 .pgh-flag { position: absolute; left: var(--x); bottom: 0; width: 16px; height: 20px; margin-left: -3px; }
@@ -134,26 +155,31 @@
 .pgh-node { box-shadow: inset 0 0 0 1.5px var(--hole); }
 .pgh-node-ready { box-shadow: inset 0 0 0 2px var(--thread); }
 
-/* «С возвращением» — рассвет, тёмный в обеих темах. */
-.pgh-back { position: relative; isolation: isolate; overflow: hidden; color: #fff; background: linear-gradient(115deg, #1f1445, #5b3a80 75%, #8a5385); }
-.pgh-dawn { position: absolute; right: 0; bottom: 0; z-index: -1; width: 190px; height: 70px; }
-.pgh-dawn > svg { position: absolute; inset: 0; }
-.pgh-dawn > .pgh-sun { left: 62px; top: -14px; animation: pgh-dawn 1400ms var(--ease-out) backwards, pgh-sun 14s 1400ms ease-in-out infinite; }
-@media (max-width: 359px) { .pgh-dawn > .pgh-sun { left: 88px; } }
-@keyframes pgh-dawn { from { transform: translateY(56px); } }
-@keyframes pgh-sun { 0%, 100% { transform: none; } 50% { transform: translateY(6px); } }
+/* «С возвращением» — пиксельный рассвет, тёмный в обеих темах. Прижат к правому нижнему углу: слева тихое небо
+   под слова и кнопку, кот с солнцем справа. Клетка 1⅓ px, как у плиток; на широком экране растёт с баннером. */
+.pgh-back { position: relative; isolation: isolate; overflow: hidden; color: #fff; background: #0f0c2a; }
+.pgh-dawn { position: absolute; right: 0; bottom: 0; z-index: -1; width: max(100%, 360px); aspect-ratio: 270 / 120; }
+/* Узкий экран: край с ёлкой уходит за баннер — крупному шрифту кнопки хватает места до лапы. */
+@media (max-width: 359px) { .pgh-dawn { right: -20px; } }
+.pgh-dawn, .pgh-dawn > i { background: url("../assets/skins/tiles/back.webp") 0 0 / 100% 100% no-repeat; image-rendering: pixelated; }
+.pgh-dawn > i { position: absolute; inset: 0; opacity: 0; }
+.pgh-dawn > .pgh-sun { background-image: url("../assets/skins/tiles/back-a.webp"); animation: pgh-sun 12s ease-in-out infinite; }
+.pgh-dawn > .pgh-paw { background-image: url("../assets/skins/tiles/back-b.webp"); animation: pgh-paw 12s step-end infinite; }
+@keyframes pgh-sun { 0%, 100% { opacity: 0; } 45%, 60% { opacity: 1; } }
+/* Три взмаха, потом кот сидит с поднятой лапой. */
+@keyframes pgh-paw { 0%, 15%, 21%, 30%, 100% { opacity: 0; } 12%, 18%, 24% { opacity: 1; } }
 
 /* Telegram свёрнут или вкладка скрыта — вечное на паузе; слабое устройство — без него. */
-html.anim-paused :is(.pgh-burst, .pgh-wave, .pgh-sun, .pgh-art > svg),
-.tab-panel[data-off] :is(.pgh-burst, .pgh-wave, .pgh-sun, .pgh-art > svg) { animation-play-state: paused !important; }
+html.anim-paused :is(.pgh-burst, .pgh-wave, .pgh-sun, .pgh-paw, .pgh-art > svg),
+.tab-panel[data-off] :is(.pgh-burst, .pgh-wave, .pgh-sun, .pgh-paw, .pgh-art > svg) { animation-play-state: paused !important; }
 html.anim-paused .pgh-dot-today::after,
 .tab-panel[data-off] .pgh-dot-today::after { animation-play-state: paused !important; }
-html.perf-low :is(.pgh-burst, .pgh-wave, .pgh-sun, .pgh-art > svg),
+html.perf-low :is(.pgh-burst, .pgh-wave, .pgh-sun, .pgh-paw, .pgh-art > svg),
 html.perf-low .pgh-dot-today::after { animation: none !important; }
 html.perf-low .pgh-dot-today::after { opacity: 0; }
 
 @media (prefers-reduced-motion: reduce) {
   .pgh-hero, .pgh-bar i, .pgh-track { transition: none; }
-  .pgh-burst, .pgh-wave, .pgh-sun, .pgh-art > svg, .pgh-dot-record, .pgh-sewn::after, .pgh-dot-today::after { animation: none !important; }
+  .pgh-burst, .pgh-wave, .pgh-sun, .pgh-paw, .pgh-art > svg, .pgh-dot-record, .pgh-sewn::after, .pgh-dot-today::after { animation: none !important; }
   .pgh-dot-today::after { opacity: 0; }
 }

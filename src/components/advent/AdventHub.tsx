@@ -47,7 +47,7 @@ export function AdventTile({ onOpen }: { onOpen: () => void }) {
           {waiting ? (
             <span className="sheen flex items-center gap-1 rounded-full bg-white px-2.5 py-1 text-[11px] font-extrabold text-[#a51a30] shadow-soft">
               <Gift size={12} strokeWidth={2.6} />
-              {t('tile.open')}
+              <span className="max-[359px]:sr-only">{t('tile.open')}</span>
             </span>
           ) : (
             <TileBadge>

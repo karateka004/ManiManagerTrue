@@ -1,7 +1,7 @@
 import { useStore, selectTotalsByCurrency, type PeriodMode } from '../store/transactions'
 import { AnimatedMoney } from './ui/Odometer'
 import { useHeroSkin } from '../lib/useHeroSkin'
-import { useLayoutEffect, useRef, type PointerEvent as ReactPointerEvent } from 'react'
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react'
 import { useT } from '../lib/i18n'
 import { sumIn, useRates } from '../lib/rates'
 import { formatMoney, formatShortDate } from '../lib/format'
@@ -10,6 +10,21 @@ import { hapticTap } from '../lib/telegram'
 import { clarityEvent } from '../lib/clarity'
 import { useShownCurrency } from '../lib/shownCurrency'
 import { useTabActive } from '../lib/tabActive'
+import { whenIdle } from '../lib/idle'
+
+const importMenu = () => import('./home/BalanceMenu')
+/** Меню не загрузилось (сеть, вышла новая версия): карточка работает по-старому — сразу запись. */
+function NoMenu({ onGone, onExpense }: { onGone: () => void; onExpense: () => void }) {
+  const done = useRef(false)
+  useEffect(() => {
+    if (done.current) return
+    done.current = true
+    onGone()
+    onExpense()
+  })
+  return null
+}
+const BalanceMenu = lazy(() => importMenu().catch(() => ({ default: NoMenu as unknown as Awaited<ReturnType<typeof importMenu>>['default'] })))
 
 /** Подпись баланса под выбранный период (значение и так считается по периоду). */
 export const BALANCE_LABEL: Record<PeriodMode, string> = {
@@ -22,11 +37,21 @@ export const BALANCE_LABEL: Record<PeriodMode, string> = {
 }
 
 /**
- * Баланс за период. Тап по карточке — новая операция (та же шторка, что у «+»):
- * новичок, закрывший быстрый старт, первым делом жмёт на баланс, и там его
- * должна ждать запись с выбором валюты, а не пустое место.
+ * Баланс за период. Касание карточки — меню (home/BalanceMenu): записать, сменить карточку,
+ * сверить. Пока нет ни одной записи — сразу новая операция (та же шторка, что у «+»): новичок,
+ * закрывший быстрый старт, первым делом жмёт на баланс, и менять ему ещё нечего.
  */
-export function BalanceCard({ onTap, onReconcile }: { onTap?: () => void; onReconcile?: (currency: Currency) => void }) {
+export function BalanceCard({
+  onTap,
+  onIncome,
+  onReconcile,
+  onShop,
+}: {
+  onTap?: () => void
+  onIncome?: () => void
+  onReconcile?: (currency: Currency) => void
+  onShop?: () => void
+}) {
   const byCurrency = useStore(selectTotalsByCurrency)
   const periodMode = useStore((s) => s.period.mode)
   const account = useStore((s) => s.account)
@@ -54,27 +79,46 @@ export function BalanceCard({ onTap, onReconcile }: { onTap?: () => void; onReco
     : allEntries.length > 0
       ? allEntries
       : [[shown ?? currency, zero]]
+  const fresh = useStore((s) => s.transactions.length === 0)
+  const [menu, setMenu] = useState<'off' | 'on' | 'leaving'>('off')
+  const closeMenu = useCallback(() => setMenu((m) => (m === 'on' ? 'leaving' : m)), [])
+  const menuGone = useCallback(() => setMenu('off'), [])
+  // Ушли на другую вкладку — меню не ждёт возвращения.
+  const active = useTabActive()
+  useEffect(() => {
+    if (!active) setMenu('off')
+  }, [active])
+  useEffect(() => (fresh ? undefined : whenIdle(() => void importMenu().catch(() => {}))), [fresh])
   const tap = onTap
     ? () => {
         hapticTap()
+        if (!fresh) {
+          setMenu((m) => (m === 'on' ? 'leaving' : 'on'))
+          return
+        }
         clarityEvent('balance_tap')
         onTap()
       }
     : undefined
+  // Сверить можно одну валюту: итог всех валют не сверишь ни с одним счётом.
+  const one = entries.length === 1 ? entries[0][0] : null
 
   return (
-    <div className="px-4 pb-3">
+    // Открытое меню поднимает карточку над затемнением: повторное касание — снова она.
+    <div className={`relative px-4 pb-3 ${menu === 'off' ? '' : 'z-40'}`}>
       {/* Обычный div, а не m.div с initial: opacity 0. Это главное число в
           приложении, а framer крутит появление через requestAnimationFrame: в
           свёрнутом Telegram он стоит, и карточка оставалась бы невидимой
           (см. «Грабли» в CLAUDE.md). Появление и так даёт .tab-enter вкладки. */}
       <div
-        className={`hero-surface relative overflow-hidden rounded-4xl px-6 py-5 ${tap ? 'press-soft cursor-pointer' : ''} ${skin}`}
+        className={`hero-surface relative z-[1] overflow-hidden rounded-4xl px-6 py-5 ${tap ? 'press-soft cursor-pointer' : ''} ${skin}`}
         role={tap ? 'button' : undefined}
         data-tour="balance"
         tabIndex={tap ? 0 : undefined}
+        aria-haspopup={tap && !fresh ? 'menu' : undefined}
+        aria-expanded={tap && !fresh ? menu === 'on' : undefined}
         onClick={tap}
-        onKeyDown={tap ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap() } } : undefined}
+        onKeyDown={tap ? (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (!e.repeat) tap() } } : undefined}
         onPointerMove={skin === 'skin-holo' ? onHoloMove : undefined}
         // Голограмма идёт за пальцем — водить по ней не значит листать экран.
         data-swipe-ignore={skin === 'skin-holo' || undefined}
@@ -84,23 +128,7 @@ export function BalanceCard({ onTap, onReconcile }: { onTap?: () => void; onReco
       >
 
         <div className="relative">
-          <div className="flex items-start justify-between gap-2">
-            <div className="caption text-white/70">{t(BALANCE_LABEL[periodMode])}</div>
-            {/* «За всё время» — это остаток: его можно сверить с реальным. */}
-            {onReconcile && periodMode === 'all' && entries.length === 1 && (
-              <button
-                type="button"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  onReconcile(entries[0][0])
-                }}
-                onKeyDown={(e) => e.stopPropagation()}
-                className="press relative -mr-2 -mt-1 shrink-0 rounded-full bg-white/[.14] px-3 py-1 text-[12px] font-bold text-white after:absolute after:-inset-2.5"
-              >
-                {t('balance.reconcile')}
-              </button>
-            )}
-          </div>
+          <div className="caption text-white/70">{t(BALANCE_LABEL[periodMode])}</div>
 
           {entries.length === 1 ? (
             /* Одна валюта — классический вид */
@@ -131,9 +159,25 @@ export function BalanceCard({ onTap, onReconcile }: { onTap?: () => void; onReco
           {allEntries.length > 1 && <TotalInMain entries={allEntries} currency={currency} />}
           {/* Подпись действия для экранного диктора — после суммы, а не вместо
               неё (aria-label заглушил бы сам баланс). */}
-          {tap && <span className="sr-only">{t('balance.tap')}</span>}
+          {tap && <span className="sr-only">{t(fresh ? 'balance.tap' : 'balance.menu')}</span>}
         </div>
       </div>
+      {menu !== 'off' && onTap && (
+        <Suspense fallback={null}>
+          <BalanceMenu
+            leaving={menu === 'leaving'}
+            onLeave={closeMenu}
+            onGone={menuGone}
+            onExpense={() => {
+              clarityEvent('balance_tap')
+              onTap()
+            }}
+            onIncome={onIncome}
+            onReconcile={onReconcile && one ? () => onReconcile(one) : undefined}
+            onShop={onShop}
+          />
+        </Suspense>
+      )}
     </div>
   )
 }
@@ -155,8 +199,8 @@ function TotalInMain({
   const total = sumIn(entries.map(([cur, v]) => [cur, v.balance]), currency, rates)
   if (total === null) return null
   return (
-    <div data-total-main className="mt-3.5 flex items-baseline justify-between gap-3 border-t border-white/[.14] pt-3">
-      <span className="caption-sm min-w-0 text-white/60">{t('balance.total_rate', { date: formatShortDate(new Date(rates.at).toISOString()) })}</span>
+    <div data-total-main className="mt-[26px] flex items-baseline justify-between gap-3">
+      <span className="caption-sm min-w-0 text-white/60 [text-wrap:balance]">{t('balance.total_rate', { date: formatShortDate(new Date(rates.at).toISOString()).replace(' ', '\u00A0') })}</span>
       <span className="tabular shrink-0 text-[15px] font-bold text-white">
         <span className="mr-1 text-white/60">≈</span>
         <AnimatedMoney value={Math.round(total)} currency={currency} sign={total < 0} />

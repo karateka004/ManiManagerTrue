@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, type CSSProperties, type ReactNode } from 'react'
 import { useStore, selectTotalsByCurrency } from '../../store/transactions'
-import type { AccentPalette, RewardDef } from '../../lib/rewards'
+import { getReward, RARITY, type AccentPalette, type RewardDef } from '../../lib/rewards'
 import { heroSkinClass } from '../../lib/useHeroSkin'
 import { onBrand } from '../../lib/useTheme'
 import { formatMoney } from '../../lib/format'
@@ -83,6 +83,7 @@ export function RatingRow({ reward }: { reward: RewardDef }) {
   const user = tg.user
   const name = [user?.first_name, user?.last_name].filter(Boolean).join(' ') || t('profile.guest')
   const title = reward.kind === 'title' ? reward.id : equippedTitle
+  const tint = (reward.kind === 'title' ? reward : getReward(title))?.rarity
   return (
     <div>
       <div className="text-[13px] font-medium text-ink-muted">{st('as.rating')}</div>
@@ -90,7 +91,8 @@ export function RatingRow({ reward }: { reward: RewardDef }) {
         <Avatar size={44} frameId={reward.kind === 'frame' ? reward.id : undefined} />
         <div className="min-w-0 flex-1" {...MASK}>
           <div className="truncate text-[15px] font-semibold text-ink">{name}</div>
-          <div className="text-[13px] font-medium leading-snug text-ink-muted [overflow-wrap:anywhere]">
+          {/* Цвет редкости — как у титула в самом рейтинге (board/PlayerRow). */}
+          <div className="text-[13px] font-semibold leading-snug [overflow-wrap:anywhere]" style={{ color: tint && `color-mix(in srgb, ${RARITY[tint].color} 72%, rgb(var(--c-ink)))` }}>
             {lang === 'en' ? '“' : '«'}
             {t('reward.' + title + '.name')}
             {lang === 'en' ? '”' : '»'}
@@ -203,14 +205,14 @@ function EffectStage({ reward }: { reward: RewardDef }) {
 
   return (
     <>
-      <div className="shop-velvet shop-stage shop-stage-effect">
+      <div className="shop-velvet shop-stage">
         <span className="shop-spot" aria-hidden />
         <Jar effect={effect} size={120} live />
-        {/* Кнопка — на лицевой грани помоста: из неё эффект и вылетает. */}
-        <button ref={ref} type="button" onClick={() => playSaveEffect(ref.current, effect)} className="shop-try press-soft bg-brand-500 text-white">
-          {t('add.save_expense')}
-        </button>
       </div>
+      {/* Кнопка — под сценой: вещь и помост она не закрывает, эффект вылетает из неё. */}
+      <button ref={ref} type="button" onClick={() => playSaveEffect(ref.current, effect)} className="shop-try press-soft bg-brand-500 text-white">
+        {t('add.save_expense')}
+      </button>
       {effect !== 'none' && (
         <div className="mt-2 text-center text-[13px] font-medium leading-snug text-ink-muted [text-wrap:balance]">{t('shop.effect_try')}</div>
       )}

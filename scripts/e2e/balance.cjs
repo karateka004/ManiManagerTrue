@@ -1,6 +1,7 @@
 // Тап по балансу (vite preview :4180): новичок отказался от обучения («Сначала осмотрюсь») →
 // баланс с валютой → тап → шторка записи с выбором валюты → выбрал драм и закрыл
 // → основная валюта AMD, на Главной «0 ֏» → тап → доход и расход в драмах.
+// Когда записи есть, тап открывает меню карточки (balance-menu.cjs), «Расход» — шторку.
 // Плюс: у человека с записями выбор валюты в шторке основную не трогает.
 const { chromium } = require('playwright')
 const path = require('node:path')
@@ -52,6 +53,7 @@ const store = (page) => page.evaluate(() => JSON.parse(localStorage.getItem('fin
 const settle = (page) => page.waitForTimeout(900)
 // Карточка баланса на Главной (не карточка итога быстрого старта).
 const hero = (page) => page.locator('.hero-surface[role=button]').first()
+const viaMenu = async (page) => { await hero(page).click(); await page.getByRole('menuitem', { name: 'Расход' }).click() }
 const sheet = (page) => page.locator('[aria-modal=true]').last()
 const keys = async (page, digits) => {
   for (const d of digits) await sheet(page).getByRole('button', { name: d, exact: true }).click()
@@ -140,8 +142,8 @@ const keys = async (page, digits) => {
     const inc = st.state.transactions[0]
     ok(st.state.transactions.length === 1 && inc.type === 'income' && inc.amount === 50000 && inc.currency === 'AMD', 'доход 50 000 ֏ записан с баланса', inc)
 
-    // Расход — тоже с баланса; теперь записи есть, строка валют свёрнута.
-    await hero(page).click()
+    // Расход — тоже с баланса; теперь записи есть: меню, строка валют свёрнута.
+    await viaMenu(page)
     await page.waitForTimeout(700)
     ok(!(await sheet(page).getByRole('button', { name: 'Другая валюта' }).count()), 'с записями выбор валюты свёрнут, как раньше')
     await keys(page, ['3', '0', '0'])
@@ -192,7 +194,7 @@ const keys = async (page, digits) => {
     })
     const { ctx, page } = await newApp(browser, { preset: { 'finance-mini-app:v1': blob, 'koshel:onboarded': '1', 'koshel:curAsked': '1' }, tz: 'Europe/Kyiv' })
     await page.waitForTimeout(1200)
-    await hero(page).click()
+    await viaMenu(page)
     await page.waitForTimeout(700)
     ok(!(await sheet(page).getByRole('button', { name: 'Другая валюта' }).count()), 'с записями — строка валют свёрнута')
     await sheet(page).getByRole('button', { expanded: false }).filter({ hasText: /UAH|₴/ }).first().click()

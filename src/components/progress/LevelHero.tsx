@@ -70,7 +70,7 @@ export const LevelHero = memo(function LevelHero({ fest, onOpen }: { fest: boole
     <div
       data-tour="level"
       data-level-hero
-      className={`hero-surface pgh-hero mx-4 overflow-hidden rounded-5xl px-[18px] ${fest ? 'mt-5 pt-8' : 'mt-3 pt-[18px]'} ${skin}`}
+      className={`hero-surface pgh-hero mx-4 overflow-hidden rounded-5xl px-[18px] ${fest ? 'mt-9 pt-8' : 'mt-3 pt-[18px]'} ${skin}`}
     >
       {fest && <Garland />}
       <button
@@ -89,9 +89,9 @@ export const LevelHero = memo(function LevelHero({ fest, onOpen }: { fest: boole
             <RankSign key={lvl.level > 10 ? 'rank' : path.xp} level={lvl.level} size={60} shine />
           </div>
         </div>
-        {/* Опыт — справа, а когда имени уровня тесно, строкой под ним. */}
-        <div className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-0.5">
-          <div className="pgh-name">
+        {/* Слова — слева, как на карточке баланса: правая половина — рисунку обложки. */}
+        <div className="min-w-0 flex-1">
+          <div>
             <div className="text-[21px] font-extrabold leading-[1.15] tracking-tight max-[359px]:text-[19px]">{name}</div>
           </div>
           <div className="pgh-xp">
@@ -176,7 +176,7 @@ function NextReward({ path }: { path: PathState }) {
 function Foot({ art, wrap, children }: { art?: ReactNode; wrap?: boolean; children: ReactNode }) {
   return (
     <div
-      className={`pointer-events-none relative z-[2] -mx-[18px] mt-3.5 flex items-center gap-3 border-t border-white/10 px-[18px] pb-3.5 pt-3 ${wrap ? 'flex-wrap' : ''}`}
+      className={`pointer-events-none pgh-foot relative z-[2] -mx-[18px] mt-3.5 flex items-center gap-3 px-[18px] pb-3.5 pt-3 ${wrap ? 'flex-wrap' : ''}`}
     >
       {art}
       {children}

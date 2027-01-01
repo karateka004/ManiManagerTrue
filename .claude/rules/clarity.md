@@ -16,7 +16,7 @@ sessionStorage, перезагрузка работает. Очередь выз
 сам Clarity 26 КБ — потом). Человек — `identify` по id Telegram (фильтр «Custom user ID», подпись в
 списке — тот же id). Метки: platform, source, lang, ops, owner, onboarding, onboarding_exit_at.
 События: onboarding_<шаг>/done/exit, bot_write_yes/no, record_added, first_record, tab_<вкладка>,
-assistant_ask, balance_tap; 2.16: `add_open:<plus|balance|empty|tour|tile|due|other>` и `add_drop` (шторку НОВОЙ записи открыли /
+assistant_ask, balance_tap (запись с карточки баланса: с 3.4 — через её меню); 2.16: `add_open:<plus|balance|empty|tour|tile|due|other>` и `add_drop` (шторку НОВОЙ записи открыли /
 закрыли без записи; откуда — `addOrigin()` по `window.event` и `[data-add-from]`), `streak_day`, `empty_cta/bot/demo`,
 `notify_nudge_show/yes/hide`, `onboarding_notify_<ответ>`. Те же `add_open`/`add_drop` — счётчики `events` (в карточку админки, `o`/`d`). **Скрыто всё:** `data-clarity-mask` на `<body>` (режим Balanced сумм НЕ прячет —
 «Потрачено 321 $ из 10,000 $» уходил текстом), открыт только неизменный интерфейс `UNMASK`

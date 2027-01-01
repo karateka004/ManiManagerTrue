@@ -21,7 +21,7 @@ const LEN = 2 * Math.PI * R
 /** Кольцо 44 px вокруг иконки; `ratio` 0…1. Переход — обычный CSS, число — сразу итоговое. */
 export function Ring({ ratio, children }: { ratio: number; children: ReactNode }) {
   return (
-    <span className="relative flex h-11 w-11 shrink-0 items-center justify-center text-ink-muted">
+    <span className="relative flex h-[44px] w-[44px] shrink-0 items-center justify-center text-ink-muted">
       <svg className="absolute inset-0" width={44} height={44} viewBox="0 0 44 44" fill="none" aria-hidden>
         <circle cx="22" cy="22" r={R} stroke="rgb(var(--c-surface-sunken))" strokeWidth="2.5" />
         {ratio > 0 && (

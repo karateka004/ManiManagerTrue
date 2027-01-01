@@ -1,5 +1,4 @@
 import { memo, useMemo } from 'react'
-import { Snowflake } from 'lucide-react'
 import { useStore } from '../../../store/transactions'
 import { doorPrize, type DoorPrize, type DoorState } from '../../../lib/advent'
 import { ADVENT_FINAL_NEED, finalKey, openedCount } from '../../../lib/season'
@@ -10,7 +9,7 @@ import { weekGrid, type BoardProps } from './types'
 
 /**
  * Шкатулка: гранатовая коробка под золотой лентой с бантом, 31 ящичек по дням
- * недели — плакатом, как плитки «Прогресса» (ровные тона, без глянца). Крышечка с
+ * недели, всё — пиксельное, как плитки «Прогресса» (scripts/skins/gifts). Крышечка с
  * числом откидывается вверх — внутри лежит подарок окошка (рамка, титул, монеты…).
  * На крышке дня — флажок «ты здесь», как на полосе уровня. В пустых клетках
  * последней недели — отсек главного подарка.
@@ -35,13 +34,7 @@ export const BoxBoard = memo(function BoxBoard({ year, phase, states, selected, 
   return (
     <div className="adv-board adv-box-board" data-advent-board="box">
       <span className="bx-ribbon" aria-hidden />
-      <svg className="bx-bow" width={76} height={34} viewBox="0 0 76 34" aria-hidden>
-        <path d="M38 24C22 24 7 17 10 8.5C14 -2 33 7 38 24C43 7 62 -2 66 8.5C69 17 54 24 38 24z" fill="#FFD27A" />
-        <path d="M38 24C43 7 62 -2 66 8.5C69 17 54 24 38 24z" fill="#F0B24A" />
-        <path d="M38 24C28 21 18.5 15.5 20 11C23.5 6 33.5 14 38 24zM38 24C42.5 14 52.5 6 56 11C57.5 15.5 48 21 38 24z" fill="#A9651B" />
-        <path d="M32 19H44V31H32z" fill="#FBE6C8" />
-        <path d="M39.5 19H44V31H39.5z" fill="#DB9431" />
-      </svg>
+      <span className="bx-bow" aria-hidden />
 
       <div className="bx-week" aria-hidden>
         {WEEK[lang === 'en' ? 'en' : 'ru'].map((d, i) => (
@@ -54,7 +47,7 @@ export const BoxBoard = memo(function BoxBoard({ year, phase, states, selected, 
       <div className="bx-grid">
         {Array.from({ length: firstCol }, (_, c) => (
           <span key={`m${c}`} className="bx-medal" style={{ gridColumn: c + 1, gridRow: 1 }} aria-hidden>
-            <Snowflake size={18} strokeWidth={2} />
+            <i className="bx-bit" />
           </span>
         ))}
         {states.map((state, i) => {
@@ -83,7 +76,7 @@ export const BoxBoard = memo(function BoxBoard({ year, phase, states, selected, 
             style={{ gridColumn: `${last.col + 2} / span ${tail}`, gridRow: last.row + 1 }}
             aria-hidden
           >
-            <GiftBox size={34} live={finalReady} />
+            <GiftBox mini live={finalReady} />
             <span>{t('coll.final')}</span>
           </span>
         )}
@@ -135,11 +128,8 @@ const Cell = memo(
           <span className="bx-num">{day}</span>
           {state === 'today' && (
             <span className="bx-flag" aria-hidden>
-              <svg width={12} height={15} viewBox="0 0 16 20"><path d="M2 1h2v19H2z" fill="#8A5723" /></svg>
-              <svg className="pgh-wave" width={12} height={15} viewBox="0 0 16 20">
-                <path d="M4 2L15 6L4 10.5z" fill="#EE5B4F" />
-                <path d="M4 6H15L4 10.5z" fill="#A52A33" />
-              </svg>
+              <i className="bx-bit is-pole" />
+              <i className="bx-bit is-cloth pgh-wave" />
             </span>
           )}
         </span>

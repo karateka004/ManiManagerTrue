@@ -189,7 +189,9 @@ const overlaps = (a, b) => !!a && !!b && a.top < b.bottom - 1 && b.top < a.botto
     const ls = await page.evaluate(() => ({ on: localStorage.getItem('koshel:onboarded'), qs: localStorage.getItem('koshel:qs'), done: localStorage.getItem('koshel:tourDone') }))
     ok(ls.on === '1' && ls.qs === null && ls.done === '1', 'метки «пройдено» стоят, место стёрто', ls)
     await page.tapEl(page.locator(tour('balance')), 900)
-    ok(await sheetOpen(page), 'после обучения всё нажимается: баланс открывает запись')
+    ok(await page.locator('[data-balance-menu]').count() === 1, 'после обучения всё нажимается: баланс открывает меню')
+    await page.tapEl(page.getByRole('menuitem', { name: 'Расход' }), 900)
+    ok(await sheetOpen(page), 'меню баланса → «Расход» — запись')
     await page.keyboard.press('Escape'); await page.waitForTimeout(600)
     const steps = [...new Set(qs.map((x) => x.s))]
     // «Предложили» (0) отдельно уходит, только если ответил позже 3 с (медленная машина); иначе его покрывает шаг 1.
