@@ -1,4 +1,4 @@
-// Тап по балансу (vite preview :4180): новичок отказался от обучения («Сначала осмотрюсь») →
+// Тап по балансу (vite preview :4180): новичок без записей →
 // баланс с валютой → тап → шторка записи с выбором валюты → выбрал драм и закрыл
 // → основная валюта AMD, на Главной «0 ֏» → тап → доход и расход в драмах.
 // Когда записи есть, тап открывает меню карточки (balance-menu.cjs), «Расход» — шторку.
@@ -62,32 +62,26 @@ const keys = async (page, digits) => {
 ;(async () => {
   const browser = await chromium.launch()
 
-  /* 0. Крестик подставляет валюту региона: Ереван — сразу «0 ֏»; регион не понять — «0 $». */
+  /* 0. Валюта региона видна сразу: Ереван — сразу «0 ֏»; регион не понять — «0 $». */
   for (const [tz, sym, code] of [['Asia/Yerevan', '֏', 'AMD'], ['UTC', '$', 'USD']]) {
     const { ctx, page } = await newApp(browser, { tz })
     await page.waitForTimeout(800)
-    await page.getByRole('button', { name: 'Сначала осмотрюсь' }).first().click()
-    // С 2.14.1 обучение переспрашивает «Точно пропустить?».
-    await page.getByRole('button', { name: 'Всё равно пропустить' }).click()
     await page.waitForTimeout(900)
     await settle(page)
     const h = (await hero(page).textContent()) ?? ''
     const st = await store(page)
-    ok(h.includes(sym) && (st?.state.currency ?? 'USD') === code, `${tz}: после «Сначала осмотрюсь» баланс «0 ${sym}»`, { h, c: st?.state.currency })
+    ok(h.includes(sym) && ((st?.state.currency ?? 'USD') === 'USD'), `${tz}: баланс новичка «0 ${sym}»`, { h, c: st?.state.currency })
     ok(page.errs.length === 0, 'ошибок нет', page.errs)
     await ctx.close()
   }
 
-  /* 1. Новичок (Москва): «Сначала осмотрюсь» → «0 ₽» → тап → драм поиском → закрыл → «0 ֏» → доход и расход. */
+  /* 1. Новичок (Москва): «0 ₽» → тап → драм поиском → закрыл → «0 ֏» → доход и расход. */
   {
     const { ctx, page } = await newApp(browser, { tz: 'Europe/Moscow' })
     await page.waitForTimeout(800)
-    await page.getByRole('button', { name: 'Сначала осмотрюсь' }).first().click()
-    // С 2.14.1 обучение переспрашивает «Точно пропустить?».
-    await page.getByRole('button', { name: 'Всё равно пропустить' }).click()
     await page.waitForTimeout(900)
     let st = await store(page)
-    ok((st?.state.transactions.length ?? 0) === 0, 'отказ от обучения: записей нет')
+    ok((st?.state.transactions.length ?? 0) === 0, 'записей нет')
     const before = (await hero(page).textContent()) ?? ''
     ok(/0/.test(before) && before.includes('₽'), 'баланс не голый «0»: с валютой (регион — ₽)', before)
     ok(await page.getByRole('button', { name: /Баланс за месяц.*Добавить запись/ }).count() === 1, 'карточка баланса — кнопка: диктор читает баланс и «Добавить запись»')
@@ -97,7 +91,9 @@ const keys = async (page, digits) => {
     await page.waitForTimeout(700)
     ok(await sheet(page).getByRole('button', { name: /Расход/ }).first().isVisible(), 'тап по балансу — шторка записи открыта')
     ok(await sheet(page).getByRole('button', { name: /Доход/ }).first().isVisible(), 'в шторке можно выбрать доход')
-    ok(await sheet(page).getByRole('button', { name: 'Другая валюта' }).isVisible(), 'новичку выбор валюты раскрыт сразу')
+    ok(!(await sheet(page).getByRole('button', { name: 'Другая валюта' }).count()), 'регион узнан — строка валют свёрнута')
+    await sheet(page).getByRole('button', { expanded: false }).filter({ hasText: /RUB/ }).first().click()
+    await page.waitForTimeout(300)
     await page.screenshot({ path: path.join(OUT, 'bal-2-sheet-fresh.png') })
 
     await sheet(page).getByRole('button', { name: 'Другая валюта' }).click()
@@ -165,14 +161,13 @@ const keys = async (page, digits) => {
   {
     const { ctx, page } = await newApp(browser, { tz: 'Europe/Berlin' })
     await page.waitForTimeout(800)
-    await page.getByRole('button', { name: 'Сначала осмотрюсь' }).first().click()
-    // С 2.14.1 обучение переспрашивает «Точно пропустить?».
-    await page.getByRole('button', { name: 'Всё равно пропустить' }).click()
     await page.waitForTimeout(900)
     await page.getByRole('button', { name: 'Добавить запись' }).first().click()
     await page.waitForTimeout(700)
-    ok(await sheet(page).getByRole('button', { name: 'Другая валюта' }).isVisible(), '«+»: новичку выбор валюты раскрыт')
-    // Регион — евро (уже основная после отказа от обучения); жмём доллар — другой чип.
+    await sheet(page).getByRole('button', { expanded: false }).filter({ hasText: /EUR/ }).first().click()
+    await page.waitForTimeout(300)
+    ok(await sheet(page).getByRole('button', { name: 'Другая валюта' }).isVisible(), '«+»: валюта — чипом в карточке суммы')
+    // Регион — евро (уже основная); жмём доллар — другой чип.
     await sheet(page).getByRole('button', { name: /USD/ }).first().click()
     await page.waitForTimeout(300)
     await sheet(page).getByRole('button', { name: 'Закрыть' }).click()
@@ -225,7 +220,7 @@ const keys = async (page, digits) => {
     await page.screenshot({ path: path.join(OUT, 'bal-7-light-320.png') })
     await hero(page).click()
     await page.waitForTimeout(700)
-    ok(await sheet(page).getByRole('button', { name: 'Другая валюта' }).isVisible(), '320 px: шторка с выбором валюты')
+    ok(!(await sheet(page).getByRole('button', { name: 'Другая валюта' }).count()) && await sheet(page).getByRole('button', { expanded: false }).filter({ has: page.locator('img, svg') }).count() > 0, '320 px: валюту уже спрашивали — строка свёрнута, чип на месте')
     await page.screenshot({ path: path.join(OUT, 'bal-8-light-320-sheet.png') })
     ok(page.errs.length === 0, 'ошибок нет', page.errs)
     await ctx.close()

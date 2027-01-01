@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useEffect, useMemo, useRef, useState } from 'react'
+import { memo, useEffect, useMemo, useRef, useState } from 'react'
 import { X } from 'lucide-react'
 import {
   useStore,
@@ -22,7 +22,6 @@ import { showToast } from '../lib/toast'
 import { MASK } from '../lib/clarity'
 
 // Главная без единой записи — свой экран со своими текстами, нужен только новичкам.
-const FirstRecord = lazy(() => import('./home/FirstRecord'))
 
 /**
  * Категории периода — по одной группе на доходы и расходы.
@@ -37,15 +36,13 @@ const FirstRecord = lazy(() => import('./home/FirstRecord'))
  */
 export const CategoryList = memo(function CategoryList({
   onEditTx,
-  onAdd,
 }: {
   onEditTx: (t: Transaction) => void
-  /** Первая запись — та же шторка, что у «+». */
-  onAdd: () => void
 }) {
   const expenses = useStore((s) => selectByCategoryAccount(s, 'expense'))
   const incomes = useStore((s) => selectByCategoryAccount(s, 'income'))
-  // Ни одной своей записи (и не демо) — это не пустой период, а первый шаг.
+  // Ни одной своей записи (и не демо) — это не пустой период, а первый шаг:
+  // о нём говорит карточка-костёр выше (home/FirstRecord).
   const newbie = useStore((s) => !s.demoMode && s.transactions.length === 0)
   const budgets = useStore(selectBudgetStatuses)
   // Пересобираем карту только когда изменились сами бюджеты, иначе каждая строка
@@ -58,13 +55,7 @@ export const CategoryList = memo(function CategoryList({
   const intro = useIntro()
 
   if (expenses.length === 0 && incomes.length === 0) {
-    return newbie ? (
-      <Suspense fallback={null}>
-        <FirstRecord onAdd={onAdd} />
-      </Suspense>
-    ) : (
-      <EmptyState />
-    )
+    return newbie ? null : <EmptyState />
   }
 
   return (

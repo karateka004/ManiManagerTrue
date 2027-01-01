@@ -276,7 +276,7 @@ const jpeg = (b64) => {
     await ctx.close()
   }
 
-  /* ---------- Кто зовёт: предложение обучения ---------- */
+  /* ---------- Кто зовёт: строка над костром ---------- */
   for (const [w, h, lang, from, want] of [
     [390, 844, 'ru', { name: 'Святослав', title: 'title_moon', level: 13 }, 'Святослав зовёт тебя в Кошель «Лунный гость»'],
     [320, 568, 'en', { name: 'https://spam.example/ $& <b>Очень длинное имя</b>', title: 'title_lvl10', level: 10 }, null],
@@ -285,7 +285,7 @@ const jpeg = (b64) => {
     const { ctx, page, net } = await open(browser, { width: w, height: h, lang, fresh: true, start: 'ref100_c', from, refWait: 2500 })
     await page.waitForSelector('[data-invite]')
     await page.waitForTimeout(900)
-    const top = () => page.locator('#tour-title').evaluate((e) => Math.round(e.getBoundingClientRect().top * 10) / 10)
+    const top = () => page.locator('[data-first-record] h3').evaluate((e) => Math.round(e.getBoundingClientRect().top * 10) / 10)
     const before = await top()
     ok(/Тебя зовут в Кошель|You’re invited to Koshel/.test(await page.locator('[data-invite]').innerText()), `${w} ${lang}: пока ответа нет — «зовут»`)
     await page.waitForTimeout(2600)
@@ -302,7 +302,7 @@ const jpeg = (b64) => {
   }
   for (const start of ['ref' + ME, 'tiktok2']) {
     const { ctx, page, net } = await open(browser, { fresh: true, start })
-    await page.waitForSelector('#tour-title')
+    await page.waitForSelector('[data-first-record] h3')
     ok((await page.locator('[data-invite]').count()) === 0 && (start !== 'tiktok2' || net.ref.length === 0), `${start}: приветствия нет`)
     await ctx.close()
   }

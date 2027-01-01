@@ -139,7 +139,6 @@ export function startClarity() {
  * места, без данных: «+», баланс, обучение, пустой экран, плитка, платёж; иначе other.
  */
 export function addOrigin(): string {
-  if (document.body.hasAttribute('data-touring')) return 'tour'
   const t = (window as Window & { event?: Event }).event?.target
   const el = t instanceof Element ? t : null
   const from = el?.closest('[data-add-from]')?.getAttribute('data-add-from')

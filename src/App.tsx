@@ -37,8 +37,8 @@ import { Toaster } from './components/ui/Toaster'
 import { LevelUpWatcher } from './components/LevelUp'
 import type { CategoryKind } from './store/categories'
 import { addOrigin, clarityEvent } from './lib/clarity'
-import { introNeeded, markOnboarded, markTourAsked, tourAgainDue, tourForced } from './lib/introGate'
-import { QS_KEY, TOUR_EVENT } from './lib/introKeys'
+import { markCloudAnswered, markOnboarded, newcomer } from './lib/introGate'
+import { TOUR_EVENT } from './lib/introKeys'
 import { festive, season } from './lib/season'
 
 /**
@@ -112,7 +112,6 @@ const RewardsPage = memo(lazyRetry(() => importRewards().then((m) => ({ default:
 const ProfilePage = memo(lazyRetry(() => importProfile().then((m) => ({ default: m.ProfilePage }))))
 const SettingsPage = memo(lazyRetry(() => importSettings().then((m) => ({ default: m.SettingsPage }))))
 const TitleCardSheet = lazyRetry(() => import('./components/titlecard/TitleCardSheet').then((m) => ({ default: m.TitleCardSheet })))
-const IntroOverlay = lazyRetry(() => import('./components/Intro').then((m) => ({ default: m.IntroOverlay })))
 // Шторка операции живёт на уровне App, а не Главной: «плюс» в нижней панели
 // доступен с любой вкладки. Отдельный чанк, грузится по первому открытию.
 const AddTransactionSheet = lazy(() => importAddSheet().then((m) => ({ default: m.AddTransactionSheet })))
@@ -248,15 +247,16 @@ function useCloudSync() {
     // Серия записей — по истории (lib/streakCredit): после облака и записей
     // бота, в простое. Вне Telegram облака нет — сразу. Засев давно пишущим и
     // записи с другого телефона: счёт без наград за прошлые дни.
-    void initCloudSync().finally(() =>
+    void initCloudSync().finally(() => {
+      markCloudAnswered()
       whenIdle(() => {
         void useStore
           .getState()
           .refreshStreak()
           .then((c) => c && clarityEvent('streak_day'))
           .catch(() => {})
-      }),
-    )
+      })
+    })
   }, [])
 }
 
@@ -269,67 +269,12 @@ export default function App() {
   useGrantPersonalGifts()
   useCloudSync()
   usePrefetchTabs()
-  // Быстрый старт — только новичку или тому, кто его не закончил. Остальным его
-  // чанк не грузим вовсе; отметку «пройден» ставим сами.
-  // Обучение: новичку — сразу; по ссылке (?startapp=tour) — тоже сразу; тем,
-  // кто заходит, а записей нет, — повторно, через пару секунд (облако успеет).
-  const [intro, setIntro] = useState<'new' | 'again' | 'link' | null>(() =>
-    introNeeded() ? 'new' : tourForced() ? 'link' : null,
-  )
-  // Новый ключ — заново смонтировать обучение (Настройки → «Пройти обучение»).
-  const [introKey, setIntroKey] = useState(0)
+  // Новичок или нет — до первой записи стора на диск (lib/introGate). Обучения с
+  // окнами нет: первый шаг — карточка-костёр на самой Главной (home/FirstRecord).
+  const [isNew] = useState(newcomer)
   useEffect(() => {
-    if (intro !== 'new') markOnboarded()
-    // Чанк обучения — сразу, параллельно с Intro (раньше грузился цепочкой).
-    if (intro) {
-      void import('./components/onboarding/Tour')
-      return
-    }
-    // Повторное предложение — не поверх начатого: открыта шторка или человек
-    // только что нажимал (набирает сумму) — ждём, пока отпустит. Записал за
-    // это время — предлагать уже нечего (tourAgainDue). Не дольше минуты.
-    let lastInput = 0
-    const mark = () => {
-      lastInput = Date.now()
-    }
-    const opts = { capture: true, passive: true } as const
-    addEventListener('pointerdown', mark, opts)
-    addEventListener('keydown', mark, opts)
-    const t0 = Date.now()
-    let timer = 0
-    const tryOffer = () => {
-      if (!tourAgainDue()) return
-      if (document.querySelector('[aria-modal="true"]') || Date.now() - lastInput < 3000) {
-        if (Date.now() - t0 < 60_000) timer = window.setTimeout(tryOffer, 2000)
-        return
-      }
-      void import('./components/onboarding/Tour')
-      markTourAsked()
-      setIntro('again')
-    }
-    timer = window.setTimeout(tryOffer, 2500)
-    return () => {
-      clearTimeout(timer)
-      removeEventListener('pointerdown', mark, opts)
-      removeEventListener('keydown', mark, opts)
-    }
-    // Решается один раз при запуске.
-  }, [])
-  // Пройти обучение заново — из Настроек (событие, чтобы Настройки не тянули App).
-  useEffect(() => {
-    const again = () => {
-      void import('./components/onboarding/Tour')
-      try {
-        localStorage.removeItem(QS_KEY)
-      } catch {
-        /* приватный режим */
-      }
-      setIntro('link')
-      setIntroKey((k) => k + 1)
-    }
-    addEventListener(TOUR_EVENT, again)
-    return () => removeEventListener(TOUR_EVENT, again)
-  }, [])
+    if (!isNew) markOnboarded()
+  }, [isNew])
   // Вкладка и направление, откуда она приехала (класс анимации появления).
   const [nav, setNav] = useState<{ tab: Tab; dir: NavDir }>({ tab: 'home', dir: 'init' })
   const tab = nav.tab
@@ -345,7 +290,7 @@ export default function App() {
   // правит существующую. Монтируем только после первого открытия и больше не
   // размонтируем, чтобы отыграла анимация закрытия.
   // from — откуда открыли новую запись (метка Clarity add_open:<from>, без данных).
-  const [sheet, setSheet] = useState<{ open: boolean; kind: CategoryKind; from?: string }>({ open: false, kind: 'expense' })
+  const [sheet, setSheet] = useState<{ open: boolean; kind: CategoryKind; from?: string; preset?: string }>({ open: false, kind: 'expense' })
   const [sheetMounted, setSheetMounted] = useState(false)
   const [editing, setEditing] = useState<Transaction | null>(null)
 
@@ -353,6 +298,12 @@ export default function App() {
     setSheetMounted(true)
     setEditing(null)
     setSheet({ open: true, kind: 'expense', from: addOrigin() })
+  }, [])
+  // Сразу с категорией — первая трата с карточки-костра (без неё — как «+»).
+  const openFirst = useCallback((preset?: string) => {
+    setSheetMounted(true)
+    setEditing(null)
+    setSheet({ open: true, kind: 'expense', from: addOrigin(), preset })
   }, [])
   // Та же шторка сразу на «Доходе» — из подсказки Аналитики «Доходов пока нет».
   const openAddIncome = useCallback(() => {
@@ -425,6 +376,18 @@ export default function App() {
     },
     [track],
   )
+
+  // Настройки → «Пройти обучение»: на Главную, к карточке первой траты. Демо
+  // выключаем — учебная запись в нём спряталась бы.
+  useEffect(() => {
+    const show = () => {
+      useStore.getState().setDemoMode(false)
+      delete scrollMemory.current.home
+      changeTab('home')
+    }
+    addEventListener(TOUR_EVENT, show)
+    return () => removeEventListener(TOUR_EVENT, show)
+  }, [changeTab])
 
   // Окно прокрутки у всех вкладок общее, поэтому позицию каждой помним сами:
   // вкладка открывается там, где её оставили (первый раз — с начала). До
@@ -537,8 +500,8 @@ export default function App() {
   useSwipeNav(pagerRef, swipeHost)
 
   const pageProps = useMemo<PageProps>(
-    () => ({ openProfile, openEdit, openAdd, openAddIncome, openSearch, openAssistant, openSettings, openRewards, openAdvent, openShop }),
-    [openProfile, openEdit, openAdd, openAddIncome, openSearch, openAssistant, openSettings, openRewards, openAdvent, openShop],
+    () => ({ openProfile, openEdit, openAdd, openFirst, openAddIncome, openSearch, openAssistant, openSettings, openRewards, openAdvent, openShop }),
+    [openProfile, openEdit, openAdd, openFirst, openAddIncome, openSearch, openAssistant, openSettings, openRewards, openAdvent, openShop],
   )
 
   return (
@@ -575,6 +538,7 @@ export default function App() {
             open={sheet.open}
             kind={sheet.kind}
             from={sheet.from}
+            preset={sheet.preset}
             editing={editing}
             onClose={closeSheet}
           />
@@ -593,12 +557,6 @@ export default function App() {
         </Suspense>
       )}
 
-      {intro && (
-        <Suspense fallback={null}>
-          <IntroOverlay key={introKey} reason={intro} />
-        </Suspense>
-      )}
-
       <LevelUpWatcher />
       <TitleCard />
       <Toaster />
@@ -610,6 +568,8 @@ interface PageProps {
   openProfile: () => void
   openEdit: (t: Transaction) => void
   openAdd: () => void
+  /** Первая трата с карточки-костра: сразу с категорией. */
+  openFirst: (categoryId?: string) => void
   openAddIncome: () => void
   openSearch: () => void
   openAssistant: (q?: string) => void
@@ -676,6 +636,7 @@ const TabPanel = memo(function TabPanel({
                   onOpenProfile={pages.openProfile}
                   onEditTx={pages.openEdit}
                   onAdd={pages.openAdd}
+                  onFirst={pages.openFirst}
                   onAddIncome={pages.openAddIncome}
                   onOpenShop={pages.openShop}
                   onOpenSearch={pages.openSearch}
@@ -774,6 +735,7 @@ function PageFallback() {
 function DemoBanner() {
   const demoMode = useStore((s) => s.demoMode)
   const setDemoMode = useStore((s) => s.setDemoMode)
+  const own = useStore((s) => s.transactions.length > 0)
   const t = useT()
   // Своя запись выключила демо (commitTransaction) — экран сменился сам, говорим
   // почему: записи бота при запуске, «Пора записать». Шторка записи следом ставит
@@ -794,7 +756,7 @@ function DemoBanner() {
         onClick={() => { hapticTap(); setDemoMode(false) }}
         className="shrink-0 rounded-full bg-surface-sunken px-3 py-1.5 text-xs font-semibold text-ink active:scale-95"
       >
-        {t('common.exit')}
+        {t(own ? 'common.exit' : 'demo.mine')}
       </button>
     </div>
   )

@@ -1,4 +1,4 @@
-import { lazy, memo, Suspense, useCallback, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
+import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState, type MutableRefObject, type ReactNode } from 'react'
 import { MessageCircle, Search, Target } from 'lucide-react'
 import { BalanceCard } from '../components/BalanceCard'
 import { PeriodSwitcher } from '../components/PeriodSwitcher'
@@ -20,7 +20,9 @@ import type { Currency } from '../lib/currencies'
 import { currencyAsked } from '../lib/currencyAsked'
 import { remindAsked } from '../lib/remindAsked'
 import { readPendingRelabel } from '../lib/relabelPending'
-import { ONBOARDED_KEY } from '../lib/introKeys'
+import { ONBOARDED_KEY, TOUR_EVENT } from '../lib/introKeys'
+import { camp, tourForced } from '../lib/introGate'
+import { lazyQuiet } from '../lib/lazyRetry'
 import { todayDoorWaiting } from '../lib/season'
 import { channelNudgeDue } from '../lib/channelNudge'
 import { HOME_NUDGE_MIN_RECORDS, homeNudgeDue } from '../lib/homeNudge'
@@ -36,6 +38,9 @@ const PlanningSheet = lazy(() =>
 )
 // «Твоя валюта — …?» для застрявших на долларе: таблица поясов и названия
 // валют нужны лишь им, поэтому отдельным чанком.
+// Карточка-костёр «Какая была последняя трата?» — тем, у кого записей нет.
+// Не загрузилась — Главная живёт без неё: lazyRetry здесь перезагружал бы страницу по кругу.
+const FirstRecord = lazyQuiet(() => import('../components/home/FirstRecord'))
 const CurrencyNudge = lazy(() => import('../components/home/CurrencyNudge'))
 const RemindNudge = lazy(() => import('../components/home/RemindNudge'))
 const AdventNudge = lazy(() => import('../components/home/AdventNudge'))
@@ -52,6 +57,8 @@ interface Props {
   onEditTx: (t: Transaction) => void
   /** Новая операция — та же шторка, что у «+» (тап по балансу). */
   onAdd: () => void
+  /** Первая трата с карточки-костра: сразу с категорией. */
+  onFirst: (categoryId?: string) => void
   /** Новая операция сразу на «Доходе» и Магазин — из меню карточки баланса. */
   onAddIncome: () => void
   onOpenShop: () => void
@@ -68,7 +75,7 @@ interface Props {
  * и без этого каждое её открытие или закрытие перерисовывало бы весь список
  * категорий. Пропсы приходят стабильными (useCallback в App).
  */
-export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd, onAddIncome, onOpenShop, onOpenSearch, onOpenAssistant, onOpenAdvent }: Props) {
+export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd, onFirst, onAddIncome, onOpenShop, onOpenSearch, onOpenAssistant, onOpenAdvent }: Props) {
   // Планирование прямо с Главной: получил зарплату → сразу распределил бюджет.
   // Шторки Планирования и «Сверить баланс» живут в HomeSheets: их открытие и
   // закрытие перерисовывает только её, а не всю Главную (шапку, баланс, бюджет,
@@ -78,38 +85,79 @@ export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd,
   const openReconcile = useCallback((currency: Currency) => sheets.current?.reconcile(currency), [])
 
   // Ни одной записи (и не демо), бюджета нет: «Задать бюджет месяца» без трат —
-  // рано, главное здесь — первая трата (CategoryList → FirstRecord). На 320×568
-  // строка бюджета уводила её кнопку под панель вкладок.
-  const noBudgetYet = useStore((s) => !s.demoMode && s.transactions.length === 0 && !s.monthlyBudget)
+  // рано, главное здесь — первая трата (FirstRecord). На 320×568 строка бюджета
+  // уводила её под панель вкладок.
+  const noBudget = useStore((s) => !s.monthlyBudget)
+  const demo = useStore((s) => s.demoMode)
+
+  // Карточка первой траты. Появилась — и стоит, пока приложение открыто: после
+  // записи костёр в ней разгорается. Поэтому «записей нет» её включает, а
+  // выключает она сама (onGone: записи приехали из облака, показ закрыли).
+  const none = useStore((s) => s.transactions.length === 0)
+  const [asked, setAsked] = useState(campAsked)
+  const [campOn, setCampOn] = useState(none || asked > 0)
+  if (none && !campOn) setCampOn(true)
+  const campGone = useCallback(() => {
+    camp.replay = false
+    setCampOn(false)
+  }, [])
+  // Настройки → «Пройти обучение».
+  useEffect(() => {
+    const again = () => {
+      camp.replay = useStore.getState().transactions.length > 0
+      camp.saved = null
+      setAsked((n) => n + 1)
+      setCampOn(true)
+    }
+    addEventListener(TOUR_EVENT, again)
+    return () => removeEventListener(TOUR_EVENT, again)
+  }, [])
+  const fire = campOn && !demo
 
   return (
     <div className="pb-24">
       <Header onOpenProfile={onOpenProfile} onOpenSearch={onOpenSearch} onOpenAssistant={onOpenAssistant} />
-      <CurrencyNudgeGate />
+      {!fire && <CurrencyNudgeGate />}
       <AccountSwitcher />
       <PeriodSwitcher />
       <BalanceCard onTap={onAdd} onIncome={onAddIncome} onReconcile={openReconcile} onShop={onOpenShop} />
       {/* Бюджет считает регулярные платежи по всей истории — следом за балансом и
           списком, а не в одной задаче с ними. */}
-      <LaterLane>{!noBudgetYet && <BudgetBlock onOpen={openPlanning} />}</LaterLane>
+      <LaterLane>{!(fire && noBudget) && <BudgetBlock onOpen={openPlanning} />}</LaterLane>
       {/* Ниже героя: карточка появляется после первой записи и не должна
           сдвигать только что обновившийся баланс. */}
-      <RemindNudgeGate />
-      <YearOr>
-        <AdventNudgeGate onOpen={onOpenAdvent} />
-        <NotifyNudgeGate />
-        <HomeScreenNudgeGate />
-        <ChannelNudgeGate />
-        <RecapGate />
-      </YearOr>
+      {fire ? (
+        // Одна просьба за раз: пока стоит костёр, остальные карточки ждут.
+        <Suspense fallback={null}>
+          <FirstRecord key={asked} onAdd={onFirst} onGone={campGone} />
+        </Suspense>
+      ) : (
+        <>
+          <RemindNudgeGate />
+          <YearOr>
+            <AdventNudgeGate onOpen={onOpenAdvent} />
+            <NotifyNudgeGate />
+            <HomeScreenNudgeGate />
+            <ChannelNudgeGate />
+            <RecapGate />
+          </YearOr>
+        </>
+      )}
       {/* Не LaterLane: оплаченная строка с живой кнопкой осталась бы на экране,
           и второе касание записало бы платёж ещё раз. */}
       <DueRecurring />
-      <CategoryList onEditTx={onEditTx} onAdd={onAdd} />
+      <CategoryList onEditTx={onEditTx} />
       <HomeSheets api={sheets} />
     </div>
   )
 })
+
+/** Попросили показать карточку по ссылке (?startapp=tour) — при запуске. */
+function campAsked(): number {
+  if (!tourForced()) return 0
+  camp.replay = useStore.getState().transactions.length > 0
+  return 1
+}
 
 interface HomeSheetsApi {
   planning: (tab: PlanTab) => void

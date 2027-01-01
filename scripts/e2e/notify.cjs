@@ -1,5 +1,5 @@
 // Итог недели отдельно от напоминаний (2.16): тумблер в Настройках, карточка на Главной,
-// три ответа на итоге обучения. Telegram и воркер подменены (vite preview :4180).
+// Telegram и воркер подменены (vite preview :4180).
 const { chromium } = require('playwright')
 const path = require('path')
 const BASE = process.env.BASE || 'http://localhost:4180/'
@@ -10,9 +10,9 @@ const CORS = { 'Access-Control-Allow-Origin': '*' }
 
 /**
  * days — в скольких разных днях записи (id с меткой момента создания, как у настоящих);
- * weekly — выбор итога на «сервере»; write — может ли бот писать; qs — место в обучении.
+ * weekly — выбор итога на «сервере»; write — может ли бот писать.
  */
-async function app(browser, { days = 2, reminders = false, weekly = null, write = true, qs = null, theme = 'dark', width = 390 } = {}) {
+async function app(browser, { days = 2, reminders = false, weekly = null, write = true, theme = 'dark', width = 390 } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height: 844 }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, colorScheme: theme })
   const posts = []
   const server = { weekly, enabled: reminders, hour: null }
@@ -33,7 +33,7 @@ async function app(browser, { days = 2, reminders = false, weekly = null, write 
     }
     return r.fulfill({ contentType: 'application/json', headers: CORS, body: '{"ok":true}' })
   })
-  await ctx.addInitScript(({ days, reminders, write, qs, theme }) => {
+  await ctx.addInitScript(({ days, reminders, write, theme }) => {
     if (!sessionStorage.getItem('__p')) {
       sessionStorage.setItem('__p', '1')
       const now = Date.now()
@@ -41,15 +41,14 @@ async function app(browser, { days = 2, reminders = false, weekly = null, write 
       const tx = []
       for (let d = 0; d < Math.max(days, 1); d++) {
         const at = now - d * 86400e3 - 3600e3
-        for (let k = 0; k < (qs ? 1 : 2); k++) tx.push({ id: 'c' + d + k + 'x' + (at - k * 60e3).toString(36), type: 'expense', amount: 120 + d, categoryId: 'food', date: new Date(at).toISOString() })
+        for (let k = 0; k < 2; k++) tx.push({ id: 'c' + d + k + 'x' + (at - k * 60e3).toString(36), type: 'expense', amount: 120 + d, categoryId: 'food', date: new Date(at).toISOString() })
       }
       // «Итоги года» в конце декабря и в январе занимают место карточек — здесь они уже просмотрены.
       localStorage.setItem('koshel:year', String(new Date(now).getFullYear() - (new Date(now).getMonth() < 6 ? 1 : 0)))
       localStorage.setItem('finance-mini-app:v1', JSON.stringify({ state: { transactions: tx, currency: 'RUB', remindersEnabled: reminders, advent: [new Date().toLocaleDateString('sv')] }, version: 21 }))
       localStorage.setItem('koshel:seenVersion', '99.0.0')
       localStorage.setItem('koshel:curAsked', '1')
-      if (qs) localStorage.setItem('koshel:qs', JSON.stringify({ v: 3, s: 8, ids: [tx[0].id] }))
-      else { localStorage.setItem('koshel:onboarded', '1'); localStorage.setItem('koshel:tourDone', '1') }
+      localStorage.setItem('koshel:onboarded', '1')
     }
     const noop = () => {}
     window.__writeAsked = 0
@@ -69,7 +68,7 @@ async function app(browser, { days = 2, reminders = false, weekly = null, write 
       BackButton: { show: noop, hide: noop, onClick: noop, offClick: noop },
       MainButton: { show: noop, hide: noop, enable: noop, disable: noop, onClick: noop, offClick: noop, setParams: noop },
     } }
-  }, { days, reminders, write, qs, theme })
+  }, { days, reminders, write, theme })
   const page = await ctx.newPage()
   page.errs = []
   page.on('pageerror', (e) => page.errs.push(e.message))
@@ -172,48 +171,6 @@ const remindersLocal = (page) => page.evaluate(() => JSON.parse(localStorage.get
     await row.click(); await page.waitForTimeout(600)
     ok(posts.length === 2 && posts[1].weekly === false && (await row.getAttribute('aria-checked')) === 'false', 'выключение шлёт weekly: false', posts)
     ok(page.errs.length === 0, 'ошибок нет', page.errs)
-    await ctx.close()
-  }
-
-  /* 6. Итог обучения: три ответа, советы — кнопки. */
-  const done = async (opts) => {
-    const r = await app(browser, { days: 1, reminders: true, write: false, qs: true, ...opts })
-    await r.page.waitForTimeout(800)
-    return r
-  }
-  {
-    const { ctx, page, posts } = await done()
-    const sheet = page.locator('.tour-sheet')
-    ok(/Ты в деле/.test(await sheet.innerText().catch(() => '')), 'итог обучения открыт', await page.locator('body').innerText().then((t) => t.slice(0, 200)))
-    for (const b of ['Напоминать вечером', 'Только итог недели', 'Не нужно']) ok(await sheet.getByRole('button', { name: b, exact: true }).count() === 1, 'ответ «' + b + '»')
-    ok(await sheet.getByRole('button', { name: /Напиши боту/ }).count() === 1 && await sheet.getByRole('button', { name: /Спроси ассистента/ }).count() === 1, 'советы бот и ассистент — кнопки')
-    await page.screenshot({ path: path.join(SHOTS, 'notify-tour-done.png') })
-    await sheet.getByRole('button', { name: 'Только итог недели', exact: true }).click(); await page.waitForTimeout(1200)
-    ok(await page.evaluate(() => window.__writeAsked) === 1, '«Только итог недели» — окно «разрешить писать»')
-    ok(posts.some((p) => p.weekly === true && p.enabled === false), 'на сервер — weekly: true и enabled: false', posts)
-    ok(await remindersLocal(page) === false && (await mark(page)) === '1', 'напоминания выключены, итог — метка «1»')
-    ok(await page.locator('.tour-sheet').count() === 0, 'итог закрыт')
-    ok(page.errs.length === 0, 'ошибок нет', page.errs)
-    await ctx.close()
-  }
-  {
-    const { ctx, page, posts } = await done()
-    await page.locator('.tour-sheet').getByRole('button', { name: 'Не нужно', exact: true }).click(); await page.waitForTimeout(900)
-    ok(await remindersLocal(page) === false && posts.every((p) => p.weekly === undefined) && (await mark(page)) === null, '«Не нужно» — напоминания выключены, итог не включён')
-    await ctx.close()
-  }
-  {
-    const { ctx, page, posts } = await done()
-    await page.locator('.tour-sheet').getByRole('button', { name: 'Напоминать вечером', exact: true }).click(); await page.waitForTimeout(1200)
-    ok(posts.some((p) => p.enabled === true) && posts.every((p) => p.weekly === undefined) && await remindersLocal(page) === true, '«Напоминать вечером» — напоминания включены', posts)
-    await ctx.close()
-  }
-  {
-    const { ctx, page } = await done({ theme: 'light', width: 320 })
-    await page.screenshot({ path: path.join(SHOTS, 'notify-tour-done-320-light.png') })
-    await page.locator('.tour-sheet').getByRole('button', { name: /Напиши боту/ }).click(); await page.waitForTimeout(900)
-    ok((await page.evaluate(() => window.__links)).some((u) => /t\.me\//.test(u)) && await page.locator('.tour-sheet').count() === 0, '«Напиши боту» — чат с ботом, обучение закрыто')
-    ok(await remindersLocal(page) === true, 'совет не трогает напоминания')
     await ctx.close()
   }
 

@@ -47,7 +47,7 @@ const STORE = 'finance-mini-app:v1'
   await page.goto(BASE)
   await page.waitForSelector('[data-tour="plus"]')
   ok('открылось без Telegram', await page.evaluate(() => window.Telegram.WebApp.platform === 'native' && !window.Telegram.WebApp.initDataUnsafe.user))
-  await page.waitForSelector('#tour-title')
+  await page.waitForSelector('[data-first-record]')
   await page.screenshot({ path: SHOTS + '/native-first.png' })
 
   // Данные: 60 записей, обучение пройдено.
@@ -134,7 +134,7 @@ const STORE = 'finance-mini-app:v1'
   await p2.goto(BASE)
   await p2.waitForSelector('[data-tour="plus"]')
   await p2.waitForTimeout(1500)
-  const after = await p2.evaluate((k) => ({ n: JSON.parse(localStorage.getItem(k)).state.transactions.length, keys: Object.keys(localStorage).filter((x) => x.startsWith('koshel:')).sort(), tour: !!document.querySelector('#tour-title') }), STORE)
+  const after = await p2.evaluate((k) => ({ n: JSON.parse(localStorage.getItem(k)).state.transactions.length, keys: Object.keys(localStorage).filter((x) => x.startsWith('koshel:')).sort(), tour: !!document.querySelector('[data-first-record]') }), STORE)
   ok('хранилище стёрли — записи вернулись', after.n === 61, after.n)
   ok('и отметки тоже, обучение не выскочило', before.every((k) => after.keys.includes(k)) && !after.tour, before.filter((k) => !after.keys.includes(k)).join())
 

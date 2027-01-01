@@ -1,11 +1,6 @@
-// Первая трата без обходных путей (vite preview :4180): Главная человека без
-// единой записи — «Записать первую трату» (та же шторка, что «+»), «Написать
-// боту» (только в Telegram), демо — тихой ссылкой; своя запись в демо выключает
-// демо и видна сразу (тост говорит почему), запись бота — тоже; демо не глушит
-// повторное предложение обучения; пустой период у старого пользователя — по-
-// старому; «Обновления» у новичка без счётчика 80+ версий, у обновившегося —
-// со счётчиком; на предложении баланс уже в валюте региона (стор не тронут);
-// 320 px и светлая тема.
+// Пустая Главная (vite preview :4180): новичок записывает через «+», бюджет просим со следующего запуска;
+// запись бота в демо выключает демо; пустой период у старого пользователя — по-старому; «Обновления» у
+// новичка без счётчика 80+ версий, у обновившегося — со счётчиком. Сама карточка-костёр — first-run.cjs.
 const { chromium } = require('playwright')
 const path = require('node:path')
 const fs = require('node:fs')
@@ -73,14 +68,6 @@ const hero = (page) => page.locator('[data-tour="balance"]').first().textContent
 const sheetOpen = (page) => page.evaluate(() => { const b = document.querySelector('[data-tour=save]'); return !!b && b.getBoundingClientRect().bottom <= innerHeight + 4 })
 const toastText = (page) => page.locator('[data-toast]').textContent().catch(() => '')
 const clarityHas = (page, name) => page.evaluate((name) => ((window.clarity && window.clarity.q) || []).some((a) => a[0] === 'event' && a[1] === name), name)
-const tourCard = (page) => page.locator('[data-tour-card]')
-/** Отказаться от обучения новичка: «Сначала осмотрюсь» → «Всё равно пропустить». */
-const declineTour = async (page) => {
-  await tourCard(page).getByRole('button', { name: 'Сначала осмотрюсь' }).click()
-  await page.waitForTimeout(500)
-  await page.locator('[data-tour-quit]').getByRole('button', { name: 'Всё равно пропустить' }).click()
-  await page.waitForTimeout(1000)
-}
 /** Записать трату через открытую шторку: цифры → категория → «Записать». */
 const record = async (page, digits, cat) => {
   for (const d of digits) await page.locator('[data-tour="keypad"]').getByRole('button', { name: d, exact: true }).click()
@@ -103,80 +90,30 @@ const updatesRow = async (page) => {
 ;(async () => {
   const browser = await chromium.launch()
 
-  /* 1. Новичок: отказался от обучения → пустая Главная с первой тратой. */
+  /* 1. Новичок: своя запись → Главная с категорией, бюджет — со следующего запуска; «Обновления» без счётчика. */
   {
     const { ctx, page } = await newApp(browser)
-    // До ответа на предложение — валюта региона только на экране.
-    const pre = { h: await hero(page), cur: (await store(page))?.state?.currency ?? null }
-    ok(pre.h.includes('₽') && !pre.h.includes('$') && pre.cur !== 'RUB', 'предложение: баланс «0 ₽» по региону, стор не записан', pre)
-    ok(/Записать первую трату/.test(await tourCard(page).textContent()), 'предложение: главная кнопка — «Записать первую трату»')
-    await declineTour(page)
-    ok((await store(page))?.state.currency === 'RUB' && (await hero(page)).includes('₽'), 'отказ от обучения: основная — RUB, «0 ₽»')
-    ok(await first(page).isVisible(), 'пустая Главная новичка — карточка первой траты')
-    const text = (await first(page).textContent()) || ''
-    ok(/Начни с одной траты/.test(text) && /Какая была последняя покупка/.test(text), 'заголовок и короткий текст', text)
-    ok(/Например: «Ушло\s300\sна\sкофе»/.test(text), 'подпись к боту — пример фразой', text)
+    ok(await first(page).isVisible(), 'пустая Главная новичка — вопрос про последнюю трату')
+    ok((await first(page).getAttribute('data-clarity-unmask')) === 'true', 'Clarity: карточка открыта')
     ok(!(await panel(page).getByText('Пусто, но это поправимо').count()), 'старого «Пусто, но это поправимо» нет')
-    ok(!(await panel(page).getByText('Задать бюджет месяца').count()), 'без записей строки «Задать бюджет месяца» нет — первая трата главнее')
-    ok((await first(page).getAttribute('data-clarity-unmask')) === 'true' && (await first(page).locator('[data-clarity-mask]').count()) === 1, 'Clarity: карточка открыта, пример с числом — под маской')
-    const btns = await first(page).getByRole('button').allTextContents()
-    ok(JSON.stringify(btns.map((s) => s.trim())) === JSON.stringify(['Записать первую трату', 'Написать боту', 'Посмотреть на примере']), 'кнопки: первая трата, бот, демо — по порядку', btns)
-    const noScroll = await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)
-    ok(noScroll, 'без прокрутки вбок')
-    await page.screenshot({ path: path.join(OUT, 'empty-1-home.png') })
-
-    await first(page).getByRole('button', { name: 'Написать боту' }).click()
-    await page.waitForTimeout(300)
-    const links = await page.evaluate(() => window.__links)
-    ok(links.length === 1 && links[0] === 'https://t.me/TrueManiManager_Bot', '«Написать боту» — openTelegramLink на бота', links)
-    ok(await clarityHas(page, 'empty_bot'), 'Clarity: empty_bot')
-
-    await first(page).getByRole('button', { name: 'Записать первую трату' }).click()
+    await page.locator('[data-tour="plus"]').click()
     await page.waitForTimeout(900)
-    ok(await sheetOpen(page), '«Записать первую трату» — шторка записи открыта')
-    ok(await clarityHas(page, 'empty_cta'), 'Clarity: empty_cta')
+    ok(await sheetOpen(page), '«+» — шторка записи открыта')
     await record(page, ['3', '5', '0'], 'Еда')
     const st = await store(page)
     ok(st?.state.transactions?.length === 1 && st.state.transactions[0].amount === 350 && st.state.transactions[0].categoryId === 'food', 'трата записана: 350, Еда', st?.state.transactions)
-    ok(!(await first(page).count()), 'после записи карточки первой траты нет')
     ok(await panel(page).getByText('Еда', { exact: true }).first().isVisible(), 'запись видна на Главной: категория «Еда»')
-    ok(await panel(page).getByText('Задать бюджет месяца').isVisible(), 'после первой записи строка бюджета вернулась')
-    await page.screenshot({ path: path.join(OUT, 'empty-2-after-record.png') })
-
+    ok(!(await panel(page).getByText('Задать бюджет месяца').count()), 'пока горит костёр, бюджет не просим')
     const upd = await updatesRow(page)
     ok(upd.badge === 0 && /Обновления\s*v\d+\.\d+\.\d+/.test(upd.text), 'Профиль новичка: «Обновления» без счётчика, только версия', upd)
+    await page.reload()
+    await page.waitForTimeout(1500)
+    ok(!(await first(page).count()) && await panel(page).getByText('Задать бюджет месяца').isVisible(), 'следующий запуск: карточки нет, строка бюджета вернулась')
     ok(page.errs.length === 0, 'ошибок нет', page.errs)
     await ctx.close()
   }
 
-  /* 2. Демо по ссылке → своя запись выключает демо и видна. */
-  {
-    const { ctx, page } = await newApp(browser)
-    await declineTour(page)
-    await first(page).getByRole('button', { name: 'Посмотреть на примере' }).click()
-    await page.waitForTimeout(900)
-    ok(await page.getByText('Демо-режим: примерные данные').isVisible(), '«Посмотреть на примере» — демо включено, плашка видна')
-    ok(!(await first(page).count()), 'в демо карточки первой траты нет — демо-данные')
-    ok(await clarityHas(page, 'empty_demo'), 'Clarity: empty_demo')
-    await page.screenshot({ path: path.join(OUT, 'empty-3-demo.png') })
-    await page.getByRole('button', { name: 'Добавить запись' }).first().click()
-    await page.waitForTimeout(900)
-    await record(page, ['1', '2', '0'], 'Кафе')
-    const toast = await toastText(page)
-    await page.waitForTimeout(500)
-    const st = await store(page)
-    ok(st?.state.demoMode === false && st.state.transactions.length === 1, 'своя запись в демо — демо выключено, запись в сторе', { demo: st?.state.demoMode, n: st?.state.transactions?.length })
-    ok(!(await page.getByText('Демо-режим: примерные данные').count()), 'плашки демо больше нет')
-    ok(/Записано|Серия началась/.test(toast) && /Демо выключено/.test(toast) && /Отменить/.test(toast), 'тост записи — с «Отменить» и подстрокой «Демо выключено»', toast)
-    ok(await panel(page).getByText('Кафе', { exact: true }).first().isVisible(), 'своя запись видна на Главной: «Кафе»')
-    const h = await hero(page)
-    ok(/−\s?120/.test(h) && /Доходы0(?!\d*[1-9])/.test(h), 'баланс — по своей записи (−120, доходов 0), не демо-данные', h)
-    await page.screenshot({ path: path.join(OUT, 'empty-4-demo-off.png') })
-    ok(page.errs.length === 0, 'ошибок нет', page.errs)
-    await ctx.close()
-  }
-
-  /* 3. Бот записал, пока включено демо: демо выключено, тост говорит почему. */
+  /* 2. Бот записал, пока включено демо: демо выключено, тост говорит почему. */
   {
     const demoBlob = JSON.stringify({ state: { transactions: [], demoMode: true, currency: 'RUB', themeMode: 'dark' }, version: 18 })
     const item = { id: 'bot-1', type: 'expense', amount: 450, currency: 'RUB', categoryId: 'transport', note: 'Такси', date: new Date().toISOString() }
@@ -192,24 +129,7 @@ const updatesRow = async (page) => {
     await ctx.close()
   }
 
-  /* 4. Демо без своих записей не глушит повторное предложение обучения. */
-  {
-    const demoBlob = JSON.stringify({ state: { transactions: [], demoMode: true, currency: 'RUB', themeMode: 'dark' }, version: 18 })
-    const { ctx, page } = await newApp(browser, { preset: { 'finance-mini-app:v1': demoBlob, 'koshel:onboarded': '1', 'koshel:curAsked': '1', 'koshel:lastVersion': '2.9.0' }, wait: 1000 })
-    ok(!(await tourCard(page).count()), 'демо, своих записей нет: сразу при запуске — не мешаем')
-    await page.waitForTimeout(2800)
-    const text = (await tourCard(page).textContent().catch(() => '')) || ''
-    ok(/Показать, как тут всё устроено/.test(text) && /Записать первую трату/.test(text), 'через пару секунд — повторное предложение, кнопка «Записать первую трату»', text)
-    await tourCard(page).getByRole('button', { name: 'Записать первую трату' }).click()
-    await page.waitForTimeout(1200)
-    ok(/Нажми «\+»/.test((await tourCard(page).textContent()) || ''), 'первый шаг — по-прежнему «Нажми «+»» (без автонажатия)')
-    const st = await store(page)
-    ok(st?.state.demoMode === false, 'начали обучение — демо выключено (учебная запись не спрячется)', st?.state.demoMode)
-    ok(page.errs.length === 0, 'ошибок нет', page.errs)
-    await ctx.close()
-  }
-
-  /* 5. Старый пользователь: пусто только в этом периоде — так и сказано, без демо; «Обновления» со счётчиком. */
+  /* 3. Старый пользователь: пусто только в этом периоде — так и сказано, без демо; «Обновления» со счётчиком. */
   {
     const DAY = 86_400_000
     const blob = JSON.stringify({ state: { transactions: [{ id: 'o1', type: 'expense', amount: 10, categoryId: 'food', date: new Date(Date.now() - 45 * DAY).toISOString(), note: '', currency: 'RUB' }], currency: 'RUB', themeMode: 'dark' }, version: 18 })
@@ -217,43 +137,6 @@ const updatesRow = async (page) => {
     ok(!(await first(page).count()) && (await panel(page).getByText('За этот период записей нет').isVisible()) && !(await panel(page).getByText(/демо/i).count()), 'записи есть, период пуст — «За этот период записей нет», без демо')
     const upd = await updatesRow(page)
     ok(upd.badge > 0, 'обновившийся с 2.9.0 — счётчик обновлений на месте', upd)
-    ok(page.errs.length === 0, 'ошибок нет', page.errs)
-    await ctx.close()
-  }
-
-  /* 6. 320×568: новичок (тёмная) и светлая тема. */
-  {
-    const { ctx, page } = await newApp(browser, { width: 320, height: 568 })
-    await page.screenshot({ path: path.join(OUT, 'empty-6-320-offer.png') })
-    await declineTour(page)
-    ok(await first(page).isVisible(), '320×568: карточка первой траты')
-    const lay = await page.evaluate(() => {
-      const r = (e) => { const b = e.getBoundingClientRect(); return { top: Math.round(b.top), bottom: Math.round(b.bottom), left: Math.round(b.left), right: Math.round(b.right) } }
-      const c = document.querySelector('.tab-panel:not([data-off]) [data-first-record]')
-      const btn = c.querySelector('button')
-      const bar = document.querySelector('[data-tour="tab-home"]')?.closest('nav') || document.querySelector('[data-tour="plus"]')
-      return { card: r(c), main: r(btn), bar: bar ? r(bar) : null, sw: document.documentElement.scrollWidth, w: innerWidth, h: innerHeight }
-    })
-    ok(lay.sw <= lay.w && lay.card.left >= 12 && lay.card.right <= lay.w - 12, '320×568: без прокрутки вбок, поля по краям', lay)
-    ok(lay.bar && lay.main.bottom <= lay.bar.top + 2, '320×568: «Записать первую трату» видна без прокрутки, над панелью вкладок', lay)
-    await page.screenshot({ path: path.join(OUT, 'empty-7-320-home.png') })
-    await first(page).getByRole('button', { name: 'Записать первую трату' }).scrollIntoViewIfNeeded()
-    await page.waitForTimeout(300)
-    await page.screenshot({ path: path.join(OUT, 'empty-8-320-scrolled.png') })
-    await first(page).getByRole('button', { name: 'Записать первую трату' }).click()
-    await page.waitForTimeout(900)
-    ok(await sheetOpen(page), '320×568: «Записать первую трату» открывает шторку')
-    ok(page.errs.length === 0, 'ошибок нет', page.errs)
-    await ctx.close()
-  }
-  {
-    const blob = JSON.stringify({ state: { transactions: [], themeMode: 'light', currency: 'RUB' }, version: 18 })
-    const { ctx, page } = await newApp(browser, { width: 320, height: 568, theme: 'light', preset: { 'finance-mini-app:v1': blob, 'koshel:onboarded': '1', 'koshel:curAsked': '1', 'koshel:tourAsk': JSON.stringify({ n: 3, d: 0 }) } })
-    ok(await page.evaluate(() => !document.documentElement.classList.contains('dark')), 'светлая тема включена')
-    ok(await first(page).isVisible(), 'светлая, 320 px: карточка первой траты')
-    await first(page).getByRole('button', { name: 'Посмотреть на примере' }).scrollIntoViewIfNeeded()
-    await page.waitForTimeout(300)
-    await page.screenshot({ path: path.join(OUT, 'empty-9-320-light.png') })
     ok(page.errs.length === 0, 'ошибок нет', page.errs)
     await ctx.close()
   }

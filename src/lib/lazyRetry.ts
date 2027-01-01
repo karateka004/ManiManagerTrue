@@ -48,3 +48,18 @@ export function clearChunkReloadFlag() {
     /* sessionStorage может быть недоступен — не критично */
   }
 }
+
+/**
+ * Необязательный кусок стартового экрана: две повторные попытки, дальше его просто
+ * нет. Перезагрузка из lazyRetry тут зациклилась бы — он нужен при каждом запуске.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export function lazyQuiet<P>(factory: () => Promise<{ default: ComponentType<P> }>): LazyExoticComponent<ComponentType<P>> {
+  const wait = (ms: number) => new Promise((r) => setTimeout(r, ms))
+  return lazy(() =>
+    factory()
+      .catch(() => wait(600).then(factory))
+      .catch(() => wait(2500).then(factory))
+      .catch(() => ({ default: () => null })),
+  )
+}

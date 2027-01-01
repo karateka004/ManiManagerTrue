@@ -1,0 +1,15 @@
+/* Подсказка первой записи (add/SheetHint): кот и одна строка. */
+.sh { display: flex; align-items: center; gap: 9px; padding: 2px 20px 10px; font-size: 15px; font-weight: 700; line-height: 1.25; color: rgb(var(--c-ink)); }
+/* Голова кота — вырезка из обложки «Серии дня» (1080×320, точка 705,155, 96 px), вторая картинка не нужна. */
+.sh-cat { width: 32px; height: 32px; flex-shrink: 0; border-radius: 10px; background: url("../assets/skins/tiles/flame.webp") -235px -51.7px / 360px 106.67px no-repeat; image-rendering: pixelated; }
+.sh p > span { display: block; animation: sh-in 260ms var(--ease-out); }
+@keyframes sh-in { from { opacity: 0; transform: translateY(5px); } }
+@media (max-height: 700px) { .sh { padding-bottom: 6px; } .sh-cat { width: 26px; height: 26px; background-position: -238px -54px; border-radius: 8px; } }
+
+/* Что нажать: вздрагивает дважды и успокаивается — не мигалка. */
+[data-hint='save'] [data-tour='save'] { animation: sh-nudge 900ms ease-in-out 250ms 2; }
+[data-hint='category'] [data-tour='categories'] .cat-tile > span:first-child { animation: sh-nudge 900ms ease-in-out 2; }
+@keyframes sh-nudge { 0%, 100% { transform: none; } 40% { transform: scale(1.09); } }
+@media (prefers-reduced-motion: reduce) {
+  .sh p > span, [data-hint] [data-tour='save'], [data-hint] .cat-tile > span:first-child { animation: none !important; }
+}

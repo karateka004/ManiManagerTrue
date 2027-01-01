@@ -56,7 +56,6 @@ const tried = (): string | null => {
 /** Человек сейчас ничего не делает и ничего не потеряет. */
 function quiet(): boolean {
   if (document.hidden) return false
-  if (document.body.hasAttribute('data-touring')) return false
   if (document.querySelector('[aria-modal="true"]')) return false
   const a = document.activeElement
   if (a && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA' || (a as HTMLElement).isContentEditable)) return false

@@ -29,6 +29,10 @@ import { markTouched } from '../lib/touched'
 import { playSaveEffect } from '../lib/saveEffect'
 import { clarityEvent, clarityKeep } from '../lib/clarity'
 // Клавиатура, знак суммы, перестановка категорий — CSS с чанком шторки, не в стартовом.
+import { camp } from '../lib/introGate'
+import { funnel } from '../lib/funnel'
+import { applyRegion, regionCurrency, regionKnown } from './home/region'
+import { SheetHint } from './add/SheetHint'
 import '../styles/add-sheet.css'
 
 
@@ -45,6 +49,8 @@ interface Props {
   editing?: Transaction | null
   /** Откуда открыли новую запись (addOrigin): метка события Clarity add_open:<from>. */
   from?: string
+  /** Категория, выбранная до шторки (карточка первой траты). */
+  preset?: string
 }
 
 /** Стабильная пустышка: у правки повтора частых операций нет. */
@@ -100,7 +106,7 @@ function evalExpr(expr: string): number {
   return Number.isFinite(acc) ? Math.max(0, Math.round(acc * 100) / 100) : 0
 }
 
-export function AddTransactionSheet({ open, kind: kindProp, onClose, editing, from }: Props) {
+export function AddTransactionSheet({ open, kind: kindProp, onClose, editing, from, preset }: Props) {
   const tr = useT()
   // Шторка НОВОЙ записи (2.16): открыли — add_open, закрыли, ничего не записав, —
   // add_drop (счётчики в events → карточка админки; Clarity — без сумм). Правка
@@ -113,6 +119,7 @@ export function AddTransactionSheet({ open, kind: kindProp, onClose, editing, fr
       fresh.current = !editing
       if (editing) return
       saved.current = false
+      if (!useStore.getState().transactions.length) funnel(2)
       clarityEvent('add_open:' + (from || 'other'))
       bump('add_open')
     } else if (fresh.current) {
@@ -167,6 +174,7 @@ export function AddTransactionSheet({ open, kind: kindProp, onClose, editing, fr
           key={session}
           kindProp={kindProp}
           editing={editing ?? null}
+          preset={preset}
           saved={saved}
           onClose={onClose}
           openEditor={openEditor}
@@ -258,6 +266,7 @@ function armDoubleTap(x: number, y: number, close: () => void): () => void {
 function AddForm({
   kindProp,
   editing,
+  preset,
   saved,
   onClose,
   openEditor,
@@ -265,6 +274,7 @@ function AddForm({
 }: {
   kindProp: CategoryKind
   editing: Transaction | null
+  preset?: string
   /** Отметка «записали» для события add_drop шторки (см. AddTransactionSheet). */
   saved: { current: boolean }
   onClose: () => void
@@ -289,22 +299,29 @@ function AddForm({
   // Начальные значения — один раз при открытии (форма монтируется заново).
   const [expr, setExpr] = useState(() => (editing ? String(editing.amount).replace('.', ',') : '0'))
   const replaceRef = useRef(!!editing)
-  const [categoryId, setCategoryId] = useState<string>(editing?.categoryId ?? '')
+  const [categoryId, setCategoryId] = useState<string>(editing?.categoryId ?? preset ?? '')
   const [note, setNote] = useState(editing?.note ?? '')
   const [tags, setTags] = useState<string[]>(editing?.tags ?? [])
   const [tagDraft, setTagDraft] = useState('')
   const [date, setDate] = useState(() => (editing ? dayjs(editing.date).format('YYYY-MM-DD') : todayISO))
   const [txCurrency, setTxCurrency] = useState<Currency>(() => {
     const s = useStore.getState()
-    return editing ? (editing.currency ?? s.currency) : s.lastTxCurrency
+    return editing ? (editing.currency ?? s.currency) : (regionCurrency() ?? s.lastTxCurrency)
   })
   // Новичок — ни одной своей записи: выбор валюты здесь и есть выбор основной
   // валюты. Сохраняем сразу: закрыл шторку, ничего не записав, — на Главной
-  // уже «0 ֏», а не прежний доллар. Строка валют у него сразу раскрыта.
+  // уже «0 ֏», а не прежний доллар. Регион узнали — валюта уже его (меняется в
+  // карточке суммы); не узнали — строка валют раскрыта сразу.
   const [fresh] = useState(() => {
     const s = useStore.getState()
     return !editing && !s.demoMode && s.transactions.length === 0
   })
+  useEffect(() => {
+    // «+» нажали раньше, чем пришла карточка-костёр: валюту ставим здесь.
+    if (fresh) applyRegion()
+  }, [fresh])
+  // Первая запись (и показ по просьбе из Настроек) — с подсказкой под суммой.
+  const [hinted] = useState(() => !editing && (camp.replay || useStore.getState().transactions.length === 0))
   const setMainCurrency = useStore((s) => s.setCurrency)
   const pickCurrency = (code: Currency) => {
     setTxCurrency(code)
@@ -316,7 +333,7 @@ function AddForm({
       /* приватный режим — подсказка на Главной просто спросит ещё раз */
     }
   }
-  const [currencyOpen, setCurrencyOpen] = useState(fresh)
+  const [currencyOpen, setCurrencyOpen] = useState(() => fresh && !regionKnown())
   // Клавиатура суммы. Касание пустого места её сворачивает — лист садится по
   // содержимому, и видно всю форму; сумма разворачивает обратно. Двойное
   // касание закрывает шторку. Каждое открытие — снова с клавиатурой (форма
@@ -328,14 +345,14 @@ function AddForm({
   useEffect(() => {
     if (keypadRef.current) keypadRef.current.inert = !keypadOpen
   }, [keypadOpen])
-  // Обучение новичка сворачивает клавиатуру само, когда сумма набрана, а
-  // категориям на низком экране не хватает места (onboarding/Tour).
+  // Подсказка первой записи сворачивает клавиатуру сама, когда сумма набрана, а
+  // категориям на низком экране не хватает места (add/SheetHint).
   useEffect(() => {
     const pad = keypadRef.current
     if (!pad) return
     const fold = () => setKeypadOpen(false)
-    pad.addEventListener('tour-fold', fold)
-    return () => pad.removeEventListener('tour-fold', fold)
+    pad.addEventListener('hint-fold', fold)
+    return () => pad.removeEventListener('hint-fold', fold)
   }, [setKeypadOpen])
   useEffect(() => () => disarm.current?.(), [])
   const showKeypad = () => {
@@ -343,8 +360,7 @@ function AddForm({
     setKeypadOpen(true)
   }
   const onBlankTap = (e: ReactMouseEvent<HTMLDivElement>) => {
-    // Во время обучения новичка клавиатура нужна на месте.
-    if ((e.target as Element).closest(TAP_KEEP) || document.body.hasAttribute('data-touring')) return
+    if ((e.target as Element).closest(TAP_KEEP)) return
     // Убираем обе клавиатуры сразу: системную (заметка, теги) и свою.
     const active = document.activeElement
     if (active instanceof HTMLInputElement && e.currentTarget.contains(active)) active.blur()
@@ -383,7 +399,7 @@ function AddForm({
   const usage = useMemo(() => categoryUsage(useStore.getState().transactions, kind), [kind])
   const ordered = useMemo(() => orderCategories(categories, categoryOrder, usage), [categories, categoryOrder, usage])
   const reorder = useCallback((ids: string[]) => setCategoryOrder(ids), [setCategoryOrder])
-  // Подсказку про перестановку видят те, кто уже пишет (не новичок в обучении)
+  // Подсказку про перестановку видят те, кто уже пишет
   // и ещё ни разу не двигал плитки.
   const [showReorderHint] = useState(() => {
     const s = useStore.getState()
@@ -551,7 +567,10 @@ function AddForm({
         if (!txBefore.length) {
           clarityEvent('first_record')
           clarityKeep('first_record')
+          funnel(3)
         }
+        // Чья запись разожгла костёр — по id: пришедшее из облака за своё не примет.
+        if (!txBefore.length || camp.replay) camp.saved = id
       }
       markTouched(payload.categoryId)
 
@@ -674,7 +693,7 @@ function AddForm({
   const onPadDown = (e: ReactPointerEvent) => { swipe.current = { x: e.clientX, y: e.clientY, done: false } }
   const onPadMove = (e: ReactPointerEvent) => {
     const s = swipe.current
-    if (!s || s.done || document.body.hasAttribute('data-touring')) return
+    if (!s || s.done) return
     const dy = e.clientY - s.y
     if (dy > 36 && dy > Math.abs(e.clientX - s.x) * 1.5) {
       s.done = true
@@ -846,6 +865,8 @@ function AddForm({
           </div>
         </div>
       </div>
+
+      {hinted && <SheetHint amount={numeric} category={categoryId} kind={kind} keypad={keypadOpen} />}
 
       {/* Середина прокручивается: валюты, день, теги — по запросу из карточки;
           повтор и категории. */}
@@ -1268,8 +1289,6 @@ const CategoryGrid = memo(function CategoryGrid({
     if (!t?.dataset.cat) return
     const id = t.dataset.cat
     if (edit) { startDrag(id, e.pointerId); return }
-    // В обучении шапка с «Готово» — под карточкой шага.
-    if (document.body.hasAttribute('data-touring')) return
     const pointer = e.pointerId
     hold.current = {
       x: e.clientX,

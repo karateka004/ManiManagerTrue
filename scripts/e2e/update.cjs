@@ -71,10 +71,10 @@ const resume = (page) => page.evaluate(() => {
     ok(loads() === 2, 'следующий возврат, всё закрыто — перезагрузка', loads())
     await ctx.close()
   }
-  { // Новичок: висит предложение обучения — не трогаем.
+  { // Новичок на Главной с вопросом: терять нечего — новая сборка ставится как у всех, вопрос на месте.
     const { ctx, page, loads } = await open(browser, { newer: true, seed: false })
     await page.waitForTimeout(4500)
-    ok(loads() === 1, 'предложение обучения на экране — не перезагружаемся', loads())
+    ok(loads() <= 2 && await page.locator('[data-first-record]').count() === 1, 'перезагрузка не больше одной, вопрос про первую трату на месте', loads())
     await ctx.close()
   }
   await browser.close()

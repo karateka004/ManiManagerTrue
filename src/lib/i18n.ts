@@ -130,6 +130,7 @@ const DICT: Dict = {
   /* Плашка демо-режима */
   'demo.banner': { ru: 'Демо-режим: примерные\u00A0данные', en: 'Demo mode: sample\u00A0data' },
   // Своя запись выключила демо: тост (бот, «Пора записать») или подстрока тоста записи.
+  'demo.mine': { ru: 'Начать своё', en: 'Start mine' },
   'demo.off': { ru: 'Демо выключено', en: 'Demo mode is off' },
   'demo.off_sub': { ru: 'Здесь теперь твои записи', en: 'Your own entries are here now' },
   'common.exit': { ru: 'Выйти', en: 'Exit' },

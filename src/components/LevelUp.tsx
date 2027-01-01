@@ -56,7 +56,7 @@ export function LevelUpWatcher() {
     // Главный подарок адвента открывается несколько секунд — праздник уровня его не перебивает.
     let gift = 9
     const show = () => {
-      if (document.body.hasAttribute('data-touring') || document.querySelector('[aria-modal="true"]') || (document.querySelector('[data-advent-reveal="final"]') && gift-- > 0)) {
+      if (document.querySelector('[aria-modal="true"]') || (document.querySelector('[data-advent-reveal="final"]') && gift-- > 0)) {
         id = window.setTimeout(show, 500)
         return
       }

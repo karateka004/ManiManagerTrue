@@ -86,10 +86,6 @@ const SECRET_NAME = 'Тайноимя'
   let fails = 0
   const ok = (cond, msg) => { if (!cond) fails++; console.log((cond ? 'OK   ' : 'FAIL ') + msg) }
 
-  // Обучение 2.9 — отказываемся сразу: запись дальше делаем сами.
-  const tap = async (re) => { await page.getByRole('button', { name: re }).first().click(); await page.waitForTimeout(520) }
-  await tap(/Сначала осмотрюсь/)
-  await tap(/Всё равно пропустить/)
   await page.waitForTimeout(600)
 
   // Обычная запись с заметкой через «+».
@@ -100,7 +96,7 @@ const SECRET_NAME = 'Тайноимя'
   for (let i = 0; i < 3; i++) await page.getByRole('button', { name: '7', exact: true }).first().click()
   await page.locator('[aria-modal="true"]').last().getByRole('button', { name: /^Еда/ }).first().click({ force: true })
   await page.locator('input[placeholder^="Заметка"], input[placeholder="Добавить заметку"]').first().fill(SECRET_NOTE)
-  // «Записать» — в самой шторке: на пустой Главной под ней есть и «Записать первую трату».
+  // «Записать» — в самой шторке: под ней Главная.
   await page.locator('[aria-modal="true"]').last().getByRole('button', { name: /^Записать/ }).first().click({ timeout: 3000 })
   await page.waitForTimeout(900)
   // Шторку открыли и закрыли, ничего не записав (2.16: add_open:<откуда> и add_drop, без сумм).
@@ -130,14 +126,14 @@ const SECRET_NAME = 'Тайноимя'
   ok(state.real, 'настоящий Clarity запущен (window.clarity.v)')
   ok(uploadHosts.size > 0 && [...uploadHosts].every((h) => h.endsWith('.clarity.ms')), 'отправка — на *.clarity.ms: ' + [...uploadHosts].join(','))
   ok(uploads.length > 0, 'записи уходят: ' + uploads.length + ' пачек, ' + Math.round(all.length / 1024) + ' КБ после распаковки')
-  for (const ev of ['onboarding_offer', 'onboarding_exit', 'record_added', 'tab_analytics', 'add_open:plus', 'add_drop'])
+  for (const ev of ['camp_ask', 'camp_lit', 'first_record', 'record_added', 'tab_analytics', 'add_open:plus', 'add_drop'])
     ok(has(ev), 'событие ' + ev)
   ok(sheetEv.add_open === 2 && sheetEv.add_drop === 1, 'счётчики шторки: открыли 2, закрыли без записи 1 — ' + JSON.stringify({ o: sheetEv.add_open, d: sheetEv.add_drop }))
   for (const tag of ['platform', 'ios', 'source', 'ads_oct', 'ops', 'onboarding'])
     ok(has(tag), 'метка ' + tag)
   ok(masks > 0, 'на странице помеченных для скрытия элементов: ' + masks)
   // Неизменный интерфейс читается: вопросы быстрого старта и подписи вкладок.
-  ok(has('Сначала осмотрюсь'), 'видна карточка обучения')
+  ok(has('Какая была последняя'), 'видна карточка первой траты')
   ok(has('Аналитика') && has('Прогресс'), 'видны подписи вкладок')
   ok(!has(SECRET_NOTE) && !has('Секретная'), 'заметки нет в записи')
   ok(!has(SECRET_NAME), 'имени нет в записи')

@@ -5,8 +5,8 @@ import { clarityEvent, MASK } from '../../lib/clarity'
 import { tg } from '../../lib/telegram'
 
 const TX = {
-  ru: { hello: 'Тебя зовут в Кошель', from: ' зовёт тебя в Кошель', q: ['«', '»'], sub: 'Первый титул\u00A0— за 5 дней учёта' },
-  en: { hello: 'You’re invited to Koshel', from: ' invites you to Koshel', q: ['“', '”'], sub: 'Your first title takes 5 days of tracking' },
+  ru: { hello: 'Тебя зовут в Кошель', from: ' зовёт тебя в Кошель', q: ['«', '»'] },
+  en: { hello: 'You’re invited to Koshel', from: ' invites you to Koshel', q: ['“', '”'] },
 }
 
 /** Ответ воркера о пригласившем: App кладёт его под этот ключ и шлёт событие с тем же именем. */
@@ -21,8 +21,8 @@ function saved(): { ref?: string; name?: string; title?: string } {
 }
 
 /**
- * Кто зовёт — строка над предложением обучения тому, кто пришёл по приглашению.
- * Место под две строки занято сразу: имя приходит из сети и ничего не сдвигает.
+ * Кто зовёт — строка над костром у того, кто пришёл по приглашению. Место под
+ * две строки занято сразу: имя приходит из сети и ничего не сдвигает.
  */
 export function InviteHello({ lang }: { lang: 'ru' | 'en' }) {
   const ref = parseRefParam(tg.startParam)
@@ -41,13 +41,12 @@ export function InviteHello({ lang }: { lang: 'ru' | 'en' }) {
   const name = typeof who.name === 'string' && who.name
   const title = titleName(who.title, lang)
   return (
-    <div className="tour-invite" data-invite aria-live="polite" {...MASK}>
+    <div className="fr-invite" data-invite aria-live="polite" {...MASK}>
       <p>
         {/* Имя — чужие данные: только текст; длинное обрезается само, «зовёт» остаётся. */}
         {name ? <b><bdi>{name}</bdi><span>{x.from}</span></b> : <b>{x.hello}</b>}
         {name && title && <em>{x.q[0] + title + x.q[1]}</em>}
       </p>
-      <p>{x.sub}</p>
     </div>
   )
 }

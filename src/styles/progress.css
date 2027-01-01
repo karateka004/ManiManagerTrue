@@ -58,56 +58,6 @@
 }
 .badge-bump { animation: badge-bump 460ms var(--ease-spring); }
 
-/* ---------- Плитки «Прогресса» (ui/Tile, rewards/TileScene) ----------
-   Пиксельные миры из scripts/skins/tiles: основа и слои поверх. Слой a — вторая фаза света, b и c — шаг
-   движения или то, что падает и плывёт. Движение — только transform/opacity, круг у всех один — 12 с (несколько
-   движений внутри): конец круга будит главный поток, а так они кончаются вместе. Паузы — внизу. */
-.ts { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
-.ts-l { position: absolute; right: 0; bottom: 0; width: 360px; height: 106.67px; background: 100% 100% / 100% 106.67px no-repeat; }
-.ts-a, .ts-b, .ts-c { opacity: 0; }
-.ts-coins { background: #0a0b18; }
-.ts-podium { background: #05181a; }
-.ts-flame { background: #08070f; }
-.ts-path { background: #150e33; }
-.ts-advent { background: #0b1636; }
-.ts-coins > .ts-l { background-image: url("../assets/skins/tiles/coins.webp"); }
-.ts-coins > .ts-a { background-image: url("../assets/skins/tiles/coins-a.webp"); animation: ts-wink 12s step-end infinite; }
-.ts-coins > .ts-b { background-image: url("../assets/skins/tiles/coins-b.webp"); animation: ts-wave 12s step-end infinite; }
-.ts-podium > .ts-l { background-image: url("../assets/skins/tiles/podium.webp"); }
-.ts-podium > .ts-a { background-image: url("../assets/skins/tiles/podium-a.webp"); animation: ts-glow 12s ease-in-out infinite; }
-.ts-podium > .ts-b { background-image: url("../assets/skins/tiles/podium-b.webp"); }
-.ts-podium > .ts-c { background-image: url("../assets/skins/tiles/podium-c.webp"); animation: ts-cheer 12s step-end infinite; }
-.ts-flame > .ts-l { background-image: url("../assets/skins/tiles/flame.webp"); }
-.ts-flame > .ts-a { background-image: url("../assets/skins/tiles/flame-a.webp"); opacity: 1; transition: opacity 620ms ease-out; }
-.ts-flame > .ts-b { background-image: url("../assets/skins/tiles/flame-b.webp"); animation: ts-fire 12s step-end infinite; }
-.ts-flame > .ts-a[data-unlit] { opacity: 0; }
-.ts-flame > .ts-b[data-unlit] { animation: none; }
-.ts-path > .ts-l { background-image: url("../assets/skins/tiles/path.webp"); }
-.ts-path > .ts-a { background-image: url("../assets/skins/tiles/path-a.webp"); animation: ts-glow 12s ease-in-out infinite; }
-.ts-path > .ts-b { background-image: url("../assets/skins/tiles/path-b.webp"); opacity: 1; animation: ts-drift 48s ease-in-out infinite; }
-.ts-advent > .ts-l { background-image: url("../assets/skins/tiles/gift.webp"); }
-.ts-advent > .ts-a { background-image: url("../assets/skins/tiles/gift-a.webp"); animation: ts-glow 12s ease-in-out infinite; }
-.ts-advent > .ts-b { background-image: url("../assets/skins/tiles/gift-b.webp"); }
-/* Падает: рисунок повторяется каждые полплитки, слой выше плитки на столько же. */
-.ts-podium > .ts-b, .ts-advent > .ts-b { height: 160px; background-repeat: repeat-y; opacity: 1; animation: ts-fall 7.2s linear infinite; }
-.ts-advent > .ts-b { animation-duration: 12s; }
-/* Бант — правее плашки «Открыть». */
-.ts-advent > .ts-l { right: -26px; }
-@media (max-width: 359px) { .ts-advent > .ts-l { right: -12px; } }
-
-@keyframes ts-glow { 0%, 33.3%, 66.6%, 100% { opacity: 0; } 16.6%, 50%, 83.3% { opacity: 1; } }
-/* Кот жмурится, лампочки мигают; между этим — машет лапой, мышь поднимает монету. */
-@keyframes ts-wink { 0%, 23%, 62%, 94% { opacity: 0; } 20%, 59%, 91% { opacity: 1; } }
-@keyframes ts-wave { 0%, 40.5%, 46%, 78.5%, 84% { opacity: 0; } 38%, 43.5%, 76%, 81.5% { opacity: 1; } }
-@keyframes ts-cheer { 0%, 12%, 16%, 20%, 54%, 58% { opacity: 0; } 10%, 14%, 18%, 52%, 56% { opacity: 1; } }
-/* Огонь: два рисунка сменяются неровно — ровный счёт выглядел бы миганием. */
-@keyframes ts-fire {
-  0%, 7%, 13%, 21%, 27%, 34%, 41%, 47%, 55%, 61%, 69%, 75%, 82%, 89%, 96% { opacity: 0; }
-  3.5%, 10%, 17%, 24%, 30%, 38%, 44%, 51%, 58%, 65%, 72%, 78%, 86%, 92% { opacity: 1; }
-}
-@keyframes ts-drift { 0%, 100% { transform: translateX(-10px); } 50% { transform: translateX(10px); } }
-@keyframes ts-fall { to { transform: translateY(53.335px); } }
-
 /* Подпись плитки. Узкий экран — уже поля: титул «Серия дня» и вторая строка не переносятся. */
 .tile-text { width: 100%; padding: 12px 16px 16px; }
 @media (max-width: 359px) { .tile-text { padding-inline: 12px 8px; } }
@@ -124,13 +74,10 @@
 /* Telegram свёрнут или вкладка скрыта — бесконечное на паузе; слабое устройство — без него. */
 html.anim-paused .breathe,
 html.anim-paused .sheen::after,
-html.anim-paused .ts *,
-.tab-panel[data-off] .ts-l,
 .tab-panel[data-off] .breathe {
   animation-play-state: paused !important;
 }
-html.perf-low .breathe,
-html.perf-low .ts * {
+html.perf-low .breathe {
   animation: none !important;
 }
 html.perf-low .sheen::after { display: none; }
@@ -141,5 +88,4 @@ html.perf-low .sheen::after { display: none; }
     animation: none !important;
   }
   .sheen::after { display: none; }
-  .ts * { animation: none !important; transition: none; }
 }
