@@ -19,44 +19,18 @@
   overflow: hidden;
 }
 
-/* ---------- Классика: мешочек с монетой ----------
-   Мешочек — маска по контуру, под ней грани цветов акцента: купленные палитры
-   красят и его. Монета — золотая, тихо покачивается. На карточке уровня
-   их нет: торчали бы из-под «Забрать». --cs — масштаб для миниатюр. */
+/* ---------- Классика: три складки раскрытого кошелька ----------
+   Картинка — только белый свет с прозрачностью (scripts/skins/cards/classic.glsl), цвет под
+   ней — акцент: купленные палитры красят и её. Слоёв и движения у обычной вещи нет. */
 .hero-surface:not([class*='skin-'], .plus-surface) {
   background-color: rgb(8 12 10);
-  background-image:
-    radial-gradient(circle at calc(100% - 58px) calc(100% - 46px), rgb(var(--brand-600) / 0.42) 0 74px, rgb(var(--brand-700) / 0.42) 74.6px 116px, rgb(var(--brand-800) / 0.42) 116.6px 164px, transparent 164.6px),
-    linear-gradient(115deg, rgb(var(--brand-900) / 0.5), rgb(var(--brand-900)));
+  background-image: url("../assets/skins/cards/classic.webp"), linear-gradient(115deg, rgb(var(--brand-900) / 0.5), rgb(var(--brand-900)) 55%, rgb(var(--brand-800)));
+  background-repeat: no-repeat;
+  background-position: 100% calc(100% - var(--cb, 0px)), 0 0;
+  background-size: var(--cz, 100%) auto, auto;
   background-blend-mode: normal;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.1), inset 0 0 0 1px rgb(255 255 255 / 0.07);
 }
-.hero-surface:not([class*='skin-'], .plus-surface, .pgh-hero)::before,
-.hero-surface:not([class*='skin-'], .plus-surface, .pgh-hero)::after {
-  content: '';
-  position: absolute;
-  z-index: -2;
-  right: calc(12 * var(--cs, 1px));
-  bottom: calc(14 * var(--cs, 1px) + var(--cb, 0px));
-  width: calc(84 * var(--cs, 1px));
-  height: calc(92 * var(--cs, 1px));
-  background: linear-gradient(rgb(var(--brand-300)) 0 0) 0 29% / 100% 9% no-repeat, linear-gradient(105deg, rgb(var(--brand-400)) 0 40%, rgb(var(--brand-500)) 40.5% 68%, rgb(var(--brand-600)) 68.5%);
-  -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 92'><path d='M29 25C27 15 22 9 15 5C23 8 29 6 32 1C36 6 48 6 52 1C55 6 61 8 69 5C62 9 57 15 55 25V31C74 41 84 58 82 74C81 86 73 92 60 92H24C11 92 3 86 2 74C0 58 10 41 29 31z'/></svg>") 0 0 / 100% 100%;
-  mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 92'><path d='M29 25C27 15 22 9 15 5C23 8 29 6 32 1C36 6 48 6 52 1C55 6 61 8 69 5C62 9 57 15 55 25V31C74 41 84 58 82 74C81 86 73 92 60 92H24C11 92 3 86 2 74C0 58 10 41 29 31z'/></svg>") 0 0 / 100% 100%;
-  pointer-events: none;
-}
-.hero-surface:not([class*='skin-'], .plus-surface, .pgh-hero)::after {
-  right: calc(var(--cr, 70) * var(--cs, 1px));
-  bottom: calc(12 * var(--cs, 1px) + var(--cb, 0px));
-  width: calc(36 * var(--cs, 1px));
-  height: calc(36 * var(--cs, 1px));
-  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 36'><circle cx='18' cy='18' r='18' fill='%23FFD27A'/><path d='M27 2.400A18 18 0 0 1 9 33.600A18 18 0 0 0 27 2.400z' fill='%23C98528'/><circle cx='18' cy='18' r='12' fill='%23F0B24A'/><path d='M12 7.600A12 12 0 0 0 24 28.400A14 14 0 0 1 12 7.600z' fill='%23FFE3A1'/></svg>") 0 0 / 100% 100%;
-  -webkit-mask: none;
-  mask: none;
-  animation: cover-coin 14s ease-in-out infinite;
-}
-@keyframes cover-coin { 50% { transform: translateX(-20%) rotate(-32deg); } }
-/* Узкий экран: рисунок меньше, монета справа — слева от мешочка расходы. */
-@media (max-width: 374px) { .hero-surface { --cs: 0.76px; --cr: 4; } }
 
 /* Тёмный ореол цифр: на подложке не виден, а поверх рисунка читаются. */
 .hero-surface > .relative { text-shadow: 0 0 3px rgb(9 11 15 / 0.8), 0 0 8px rgb(9 11 15 / 0.6); }
@@ -70,16 +44,16 @@
   z-index: -1;
   inset: 0 -32px;
   margin-top: var(--tall, 50%);
-  background: linear-gradient(90deg, rgb(9 11 15 / 0.3), rgb(9 11 15 / 0.66) 50% 75%, transparent);
+  background: linear-gradient(90deg, rgb(9 11 15 / 0.3), rgb(9 11 15 / 0.72) 46% 74%, transparent);
   transform: scaleY(9999);
   pointer-events: none;
 }
 .hero-surface > .relative:has([data-total-main]) { --tall: 999%; }
-.hero-surface:not(:has([data-total-main])) > .relative:has(.text-display-lg .odo > span > :nth-child(7)) { --tall: 44%; }
-.hero-surface > .relative:has(.flex-col, .text-display-lg .odo > span > :nth-child(10)) { --tall: 0% !important; }
+.hero-surface:not(:has([data-total-main])) > .relative:has(.text-display-lg .odo > span > :nth-child(6)) { --tall: 44%; }
+.hero-surface > .relative:has(.flex-col, .text-display-lg .odo > span > :nth-child(7), .tabular.text-sm .odo > span > :nth-child(9)) { --tall: 0% !important; }
 /* Мелкий знак валюты и знак длинной суммы — в полную силу: стоят на рисунке. */
 .hero-surface .tabular .money-sym,
-.hero-surface .odo:has(> span > :nth-child(8)) ~ .money-sym { opacity: 0.9; }
+.hero-surface .odo:has(> span > :nth-child(6)) ~ * { opacity: 1; }
 /* «Все валюты ≈» — тёмной полосой под рисунком: он поднимается на её высоту (--cb). */
 .hero-surface:has([data-total-main]) { --cb: 55px; }
 .hero-surface [data-total-main] { position: relative; }
@@ -101,22 +75,22 @@
   background-blend-mode: normal;
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.12), inset 0 0 0 1px rgb(var(--ce));
 }
-.hero-surface.skin-midnight { --cv: linear-gradient(115deg,#0a1430,#17295c); --ce: 143 180 255/.16; }
-.hero-surface.skin-titan { --cv: linear-gradient(115deg,#15191e,#2b333c); --ce: 200 214 228/.18; }
-.hero-surface.skin-dawn { --cv: linear-gradient(115deg,#22101c,#43202f); --ce: 255 196 107/.16; }
-.hero-surface.skin-onyx { --cv: linear-gradient(115deg,#0c0d10,#25282f); --ce: 255 255 255/.12; }
-.hero-surface.skin-blackgold { --cv: linear-gradient(115deg,#0a0908,#211b11); --ce: 240 178 74/.4; }
-.hero-surface.skin-aurora { --cv: linear-gradient(115deg,#05141c,#0b2f3a); --ce: 94 220 196/.16; }
-.hero-surface.skin-holo { --cv: linear-gradient(115deg,#0b0c11,#12141b 60%); --ce: 255 255 255/.14; }
-.hero-surface.skin-leather { --cv: linear-gradient(115deg,#331a0d,#5c3219); --ce: 255 220 180/.18; }
-.hero-surface.skin-velvet { --cv: linear-gradient(115deg,#22080f,#471222); --ce: 255 170 190/.14; }
-.hero-surface.skin-guilloche { --cv: linear-gradient(115deg,#071916,#154039); --ce: 232 206 140/.26; }
-.hero-surface.skin-lights { --cv: linear-gradient(115deg,#07170f,#123a26); --ce: 255 226 160/.14; }
-.hero-surface.skin-newyear { --cv: linear-gradient(115deg,#081231,#1a3568); --ce: 200 220 255/.16; }
-.hero-surface.skin-moon { --cv: linear-gradient(115deg,#10171e,#27394a); --ce: 220 232 244/.16; }
-.hero-surface.skin-sun { --cv: linear-gradient(115deg,#1d0e04,#4d270b); --ce: 255 200 97/.2; }
-.hero-surface.skin-stars { --cv: linear-gradient(115deg,#0a1431,#1c3a78); --ce: 150 185 255/.18; }
-.hero-surface.skin-galaxy { --cv: linear-gradient(115deg,#0b0716,#2a1d4d); --ce: 246 200 105/.22; }
+.hero-surface.skin-midnight { --cv: linear-gradient(115deg,#0a1230,#122a66); --ce: 143 180 255/.16; }
+.hero-surface.skin-titan { --cv: linear-gradient(115deg,#12161c,#39435a); --ce: 200 214 228/.18; }
+.hero-surface.skin-dawn { --cv: linear-gradient(115deg,#1e0c1c,#5a2340); --ce: 255 196 107/.16; }
+.hero-surface.skin-onyx { --cv: linear-gradient(115deg,#0c0f16,#1a2536); --ce: 255 255 255/.12; }
+.hero-surface.skin-blackgold { --cv: linear-gradient(115deg,#110e0b,#241c12); --ce: 240 178 74/.4; }
+.hero-surface.skin-aurora { --cv: linear-gradient(115deg,#050a14,#0c2230); --ce: 94 220 196/.16; }
+.hero-surface.skin-holo { --cv: linear-gradient(115deg,#0a0714,#1a1136); --ce: 255 255 255/.14; }
+.hero-surface.skin-leather { --cv: linear-gradient(115deg,#2a1509,#6b3814); --ce: 255 220 180/.18; }
+.hero-surface.skin-velvet { --cv: linear-gradient(115deg,#21080f,#5a1525); --ce: 255 170 190/.14; }
+.hero-surface.skin-guilloche { --cv: linear-gradient(115deg,#04120f,#0b2f28); --ce: 232 206 140/.26; }
+.hero-surface.skin-lights { --cv: linear-gradient(115deg,#06160e,#0d3320); --ce: 255 226 160/.14; }
+.hero-surface.skin-newyear { --cv: linear-gradient(115deg,#050818,#131c4a); --ce: 200 220 255/.16; }
+.hero-surface.skin-moon { --cv: linear-gradient(115deg,#0c1426,#1b2a52); --ce: 220 232 244/.16; }
+.hero-surface.skin-sun { --cv: linear-gradient(115deg,#1c0e05,#5a300c); --ce: 255 200 97/.2; }
+.hero-surface.skin-stars { --cv: linear-gradient(115deg,#050a1c,#12285a); --ce: 150 185 255/.18; }
+.hero-surface.skin-galaxy { --cv: linear-gradient(115deg,#0c0620,#2a1550); --ce: 246 200 105/.22; }
 
 /* ---------- Кошель+ (плашка в Профиле) ----------
    Та же глубокая поверхность, что у героя, но со своим светом — тёплым
@@ -204,6 +178,9 @@ html.perf-low .hero-surface::before,
 html.perf-low .hero-surface::after {
   animation: none !important;
 }
+/* Живые слои обложек — разница с основной картинкой: без движения их нет вовсе. */
+html.perf-low .hero-surface[class*='skin-']::before,
+html.perf-low .hero-surface[class*='skin-']::after { display: none !important; }
 
 @media (prefers-reduced-motion: reduce) {
   .frame-ring::before,
@@ -212,5 +189,6 @@ html.perf-low .hero-surface::after {
   .hero-surface::after {
     animation: none !important;
   }
-  .hero-surface.skin-holo::before { transition: none; }
+  .hero-surface[class*='skin-']::before,
+  .hero-surface[class*='skin-']::after { display: none !important; }
 }

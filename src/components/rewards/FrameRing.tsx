@@ -19,17 +19,11 @@ export function hasFrameRing(frameId: string | null | undefined): boolean {
  */
 function weekRing(week: boolean[] | undefined): string {
   const step = 360 / 7
-  const gap = 2.6
   const on = 'rgb(var(--brand-500))'
-  const off = 'rgb(var(--c-ink) / 0.14)'
+  const off = '#39424e'
   const parts: string[] = []
-  for (let i = 0; i < 7; i++) {
-    const a = i * step + gap
-    const b = (i + 1) * step - gap
-    const c = !week || week[i] ? on : off
-    parts.push(`transparent ${(i * step).toFixed(2)}deg ${a.toFixed(2)}deg`, `${c} ${a.toFixed(2)}deg ${b.toFixed(2)}deg`)
-    parts.push(`transparent ${b.toFixed(2)}deg ${((i + 1) * step).toFixed(2)}deg`)
-  }
+  // Стык звеньев закрывает золотая перемычка рисунка (--lit-week).
+  for (let i = 0; i < 7; i++) parts.push(`${!week || week[i] ? on : off} ${(i * step).toFixed(2)}deg ${((i + 1) * step).toFixed(2)}deg`)
   return `conic-gradient(${parts.join(', ')})`
 }
 
@@ -72,9 +66,8 @@ export function FrameRing({
   const { anim } = frame
   const live = (animate ?? size >= FRAME_ANIM_MIN) && anim && anim !== 'week'
   const id = frameId?.slice(6)
-  // Свет — отдельной картинкой поверх: у «Недели» и «Пульса» под ним цвет акцента, у
-  // вращающихся он стоит на месте (в движении его рисует ::after).
-  const lit = anim === 'spin' ? (live ? '' : 'var(--lit,none),') : anim && anim !== 'garland' ? `var(--lit-${id},none),` : ''
+  // «Неделя» и «Пульс» — цвета акцента: объём кладёт картинка поверх.
+  const lit = anim === 'week' || anim === 'pulse' ? `var(--lit-${id},none),` : ''
   const ring = lit + (anim === 'week' ? weekRing(week) : `var(--ring-${id},${frame.ring})`)
   return (
     <div

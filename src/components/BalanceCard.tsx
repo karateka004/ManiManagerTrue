@@ -36,12 +36,12 @@ export function BalanceCard({ onTap, onReconcile }: { onTap?: () => void; onReco
   const t = useT()
   const skin = useHeroSkin()
 
-  // Голограмма: перелив идёт за пальцем по карте (переменная --holo-x для
-  // слоя ::before в styles/skins.css). На остальных обложках — ничего.
+  // Голограмма: стайка рыб и искры плывут за пальцем по карте (--holo-x для слоя
+  // ::after в styles/covers.css). На остальных обложках — ничего.
   const onHoloMove = (e: ReactPointerEvent<HTMLDivElement>) => {
     const r = e.currentTarget.getBoundingClientRect()
     const k = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width))
-    e.currentTarget.style.setProperty('--holo-x', `${(-18 + k * 32).toFixed(1)}%`)
+    e.currentTarget.style.setProperty('--holo-x', `${(k * 16 - 8).toFixed(1)}px`)
   }
 
   const allEntries = Object.entries(byCurrency) as [Currency, { income: number; expense: number; balance: number }][]

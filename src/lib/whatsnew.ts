@@ -35,6 +35,31 @@ export interface ReleaseNote {
 /** Новые записи — сверху. */
 export const RELEASES: ReleaseNote[] = [
   {
+    version: '3.3.0',
+    date: '2027-01-01',
+    title: { ru: 'Новые карточки, рамки и титулы', en: 'New cards, frames and titles' },
+    items: [
+      {
+        text: {
+          ru: 'Все карточки баланса нарисованы заново. Чем реже вещь, тем больше в\u00A0ней деталей: от спокойных градиентов до живых пиксельных миров.',
+          en: 'Every balance card is redrawn. The rarer the item, the more detail it has: from calm gradients to living pixel worlds.',
+        },
+      },
+      {
+        text: {
+          ru: 'У легендарных карточек своя история: каток у ёлки, домик под северным сиянием, обсерватория, станция у планеты с кольцами. На каждой найди кота.',
+          en: 'Legendary cards tell a story: an ice rink by the tree, a cabin under the northern lights, an observatory, a station by a ringed planet. Find the cat on each one.',
+        },
+      },
+      {
+        text: {
+          ru: 'Рамки аватара стали объёмными: лавровый венок, изумруды в золоте, шёлковый шнур, хвойная гирлянда. Таблички титулов тоже новые. Всё, что у тебя уже есть, обновилось само.',
+          en: 'Avatar frames now have real depth: a laurel wreath, emeralds in gold, a silk cord, a pine garland. Title plates are new too. Everything you own has been updated.',
+        },
+      },
+    ],
+  },
+  {
     version: '3.2.0',
     date: '2026-12-30',
     title: { ru: 'Итоги твоего года', en: 'Your year in review' },

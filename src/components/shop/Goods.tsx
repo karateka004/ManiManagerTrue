@@ -4,7 +4,7 @@ import { heroSkinClass } from '../../lib/useHeroSkin'
 import { tg } from '../../lib/telegram'
 import { MASK } from '../../lib/clarity'
 import { FrameRing } from '../rewards/FrameRing'
-import { Plaque } from './Plaque'
+import { Plaque, metal } from './Plaque'
 
 /** Катушка ниток цвета палитры: три грани света, хвостик нити лежит на доске. */
 export function Spool({ palette, size = 66 }: { palette: AccentPalette; size?: number }) {
@@ -223,12 +223,12 @@ export function Good({ reward, big = false, ring }: { reward: RewardDef; big?: b
   }
 }
 
-/** Табличка крупно, по ней изредка проходит блик. */
+/** Табличка крупно; по золоту, лаку и эмали изредка проходит отблеск. */
 export function BigPlaque({ reward }: { reward: RewardDef }) {
   return (
     <span className="shop-plate">
       <Plaque reward={reward} className="shop-plq-big" />
-      <span className="shop-sheen" aria-hidden />
+      {!/steel|copper/.test(metal(reward)) && <span className="shop-sheen" aria-hidden />}
     </span>
   )
 }

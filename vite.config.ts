@@ -52,7 +52,8 @@ export default defineConfig({
     // 2,5 кБ) Vite по умолчанию встраивал в CSS как data:, а CSP страницы
     // (`font-src 'self'`) такой шрифт блокирует. В этом наборе знак гривны ₴ —
     // он молча рисовался системным шрифтом. Политику не ослабляем: файл лучше.
-    assetsInlineLimit: (filePath) => (/\.(woff2?|ttf|otf)$/.test(filePath) ? false : undefined),
+    // Картинки вещей — файлами: вшитые в covers.css, они грузились бы все разом ради одной карточки.
+    assetsInlineLimit: (filePath) => (/\.(woff2?|ttf|otf)$|[\\/]skins[\\/]/.test(filePath) ? false : undefined),
     rollupOptions: {
       output: {
         // Делим вендоры на отдельные чанки: кэшируются между релизами
