@@ -39,6 +39,8 @@ import type { CategoryKind } from './store/categories'
 import { addOrigin, clarityEvent } from './lib/clarity'
 import { markCloudAnswered, markOnboarded, newcomer } from './lib/introGate'
 import { TOUR_EVENT } from './lib/introKeys'
+import { currencyAsked } from './lib/currencyAsked'
+import { setShownCurrency } from './lib/shownCurrency'
 import { festive, season } from './lib/season'
 
 /**
@@ -271,7 +273,11 @@ export default function App() {
   usePrefetchTabs()
   // Новичок или нет — до первой записи стора на диск (lib/introGate). Обучения с
   // окнами нет: первый шаг — карточка-костёр на самой Главной (home/FirstRecord).
-  const [isNew] = useState(newcomer)
+  const [isNew] = useState(() => {
+    const yes = newcomer()
+    if (yes && !currencyAsked()) setShownCurrency('pending')
+    return yes
+  })
   useEffect(() => {
     if (!isNew) markOnboarded()
   }, [isNew])

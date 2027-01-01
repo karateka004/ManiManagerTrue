@@ -23,6 +23,7 @@
  * локально, как раньше.
  */
 import { useStore, flushPersist, REF_REWARD } from '../store/transactions'
+import { markCloudKnown } from './introGate'
 import { ackInbox, isBackendConfigured, pullCloud, pullInbox, pushCloud, type CloudSnapshot } from './api'
 import {
   dataOf,
@@ -617,6 +618,7 @@ export async function initCloudSync(): Promise<void> {
     const valid = inspected.valid
     const cloudTx = valid ? inspected.tx : 0
     cloudTxAtStart = Math.max(0, cloudTx)
+    markCloudKnown(cloudTxAtStart, valid)
     hadDataThisSession = localTx > 0
 
     // В сторе данные другого аккаунта Telegram (тот же телефон): облако этого

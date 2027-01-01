@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react'
 import { Plus, BookOpen, ChevronDown, Check, Compass, SlidersHorizontal, Target } from 'lucide-react'
 import { TOUR_EVENT } from '../lib/introKeys'
+import { CURRENCY_ASKED_KEY } from '../lib/currencyAsked'
 import {
   useStore,
   selectCategoriesByKind,
@@ -228,6 +229,12 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
       const before = useStore.getState()
       const inPrev = countInCurrency(before, prev) + countOthersInCurrency(before, prev)
       setCurrency(code)
+      // Выбрал сам — про валюту больше не спрашиваем и регион не подставляем.
+      try {
+        localStorage.setItem(CURRENCY_ASKED_KEY, '1')
+      } catch {
+        /* приватный режим */
+      }
       const next = inPrev > 0 ? { from: prev, to: code } : null
       writePendingRelabel(next)
       setRelabel(next)
@@ -258,7 +265,7 @@ export function SettingsPage({ onBack }: { onBack?: () => void }) {
           chevron
           onClick={() => { hapticTap(); setGuideOpen(true) }}
         />
-        {/* Обучение заново: после «Пропустить» тост обещает, что оно здесь. */}
+        {/* Карточка первой траты ещё раз — на Главной (home/FirstRecord). */}
         <Row
           icon={<Compass size={18} strokeWidth={2} />}
           title={t('settings.tour')}

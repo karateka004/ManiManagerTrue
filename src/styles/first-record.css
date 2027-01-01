@@ -1,26 +1,30 @@
 /* Первая трата (home/FirstRecord): костёр с вопросом, категории, ответ. Ленивый CSS — видят те, у кого записей
    ещё нет. Сцена — плитка «Серия дня» (tile-scene.css), ночь в обеих темах. */
 .fr { position: relative; margin: 0 16px 12px; overflow: hidden; padding: 0; }
-.fr-scene { position: relative; height: 107px; color: #fff; }
+/* Растёт вместе с крупным системным шрифтом: рисунок прижат к низу, выше — ночное небо. */
+.fr-scene { position: relative; display: flex; align-items: center; min-height: 107px; color: #fff; }
+/* Огонь — рывком от углей, а не медленным проявлением сквозь ветки. */
+.fr-scene .ts-a { transition-duration: 220ms; }
 /* Слева лес темнее: под словами ровный фон при любой ширине. */
 .fr-scene::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, rgb(8 7 15 / .82) 0%, rgb(8 7 15 / .62) 45%, rgb(8 7 15 / 0) 68%); }
-.fr-words { position: absolute; z-index: 1; inset: 0 auto 0 0; display: flex; width: 58%; flex-direction: column; justify-content: center; padding: 0 0 0 16px; }
-.fr-words h3 { font-size: 18px; font-weight: 800; line-height: 1.15; text-wrap: balance; }
+.fr-words { position: relative; z-index: 1; width: 58%; padding: 10px 0 10px 16px; }
+.fr-words h3 { outline: none; font-size: 18px; font-weight: 800; line-height: 1.15; text-wrap: balance; }
 .fr-words p { margin-top: 5px; font-size: 13px; font-weight: 500; line-height: 1.3; color: rgb(255 255 255 / .78); text-wrap: pretty; }
 /* Откуда летят искры: пламя на рисунке. */
 .fr-spark { position: absolute; right: 70px; bottom: 26px; width: 2px; height: 2px; }
-.fr-close { position: absolute; z-index: 2; right: 10px; top: 10px; display: flex; width: 32px; height: 32px; align-items: center; justify-content: center; border-radius: 99px; background: rgb(0 0 0 / .5); color: #fff; }
+/* Крестик стоит ровно на луне и закрывает её целиком. */
+.fr-close { position: absolute; z-index: 2; right: 25px; top: 3px; display: flex; width: 32px; height: 32px; align-items: center; justify-content: center; border-radius: 99px; background: #262339; color: #fff; }
 .fr-close::after { content: ''; position: absolute; inset: -6px; }
 
 .fr-cats { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); padding: 14px 8px 4px; }
-.fr-cats > button { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; color: rgb(var(--c-ink-muted)); }
+.fr-cats > button { display: flex; min-width: 0; flex-direction: column; align-items: center; gap: 5px; font-size: 11px; font-weight: 600; line-height: 1.15; letter-spacing: -.02em; color: rgb(var(--c-ink-muted)); -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 .fr-cats > button > span { display: flex; width: 48px; height: 48px; align-items: center; justify-content: center; border-radius: 99px; }
 .fr-links { display: flex; justify-content: center; gap: 4px; padding: 0 8px 4px; }
 .fr-links > button { min-height: 44px; padding: 0 10px; white-space: nowrap; font-size: 14px; font-weight: 600; color: rgb(var(--c-ink-subtle)); }
 
 .fr-body { padding: 14px 16px 16px; font-size: 15px; font-weight: 600; line-height: 1.35; color: rgb(var(--c-ink)); text-wrap: pretty; }
 .fr-body > p { margin-bottom: 12px; }
-.fr-main, .fr-side { flex: 1 1 40%; border-radius: 99px; padding: 11px 12px; font-size: 14px; font-weight: 700; line-height: 1.2; }
+.fr-main, .fr-side { min-height: 44px; flex: 1 1 40%; border-radius: 99px; padding: 11px 12px; font-size: 14px; font-weight: 700; line-height: 1.2; }
 .fr-main { background: rgb(var(--brand-500)); color: #fff; }
 .fr-side { background: rgb(var(--c-surface-sunken)); }
 .fr-body > .fr-side { width: 100%; }
@@ -37,14 +41,16 @@
   .fr-cats { grid-template-columns: repeat(5, minmax(0, 1fr)); padding-inline: 4px; }
   .fr-cats > [data-first-cat='health'] { display: none; }
   .fr-words { width: 56%; padding-left: 12px; }
-  .fr-words h3 { font-size: 15px; }
+  .fr-words h3 { font-size: 14.5px; }
   .fr-words p { font-size: 12px; }
   .fr-spark { right: 62px; }
 }
 /* Низкий экран: категории с подписями целиком над панелью вкладок. */
 @media (max-height: 620px) {
-  .fr-scene[data-ask] { height: 76px; }
+  .fr-scene[data-ask] { min-height: 76px; }
   .fr-scene[data-ask] p { display: none; }
   .fr-cats { padding-top: 10px; }
   .fr-cats > button > span { width: 44px; height: 44px; }
+  .fr-invite { height: 24px; }
+  .fr-invite em { display: none; }
 }

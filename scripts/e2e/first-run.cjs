@@ -2,7 +2,7 @@
 // вопрос → категория → настоящая шторка с подсказкой → запись → костёр горит → напоминания; ничего не
 // заперто; «Ещё», закрытая шторка, отмена, перезапуск; облако раньше и позже карточки; запись бота при
 // открытой шторке; сбой загрузки файла; регион не узнан; демо → «Начать своё»; приглашение; Настройки →
-// «Пройти обучение» и ?tour=1; старое место в обучении; низкий и лежачий экран, светлая, en, «меньше
+// «Как записать трату» и ?tour=1; старое место в обучении; низкий и лежачий экран, светлая, en, «меньше
 // движения»; что уходит в /qs. ONLY=cloud — разделы по слову. Разделы идут по четыре сразу.
 const { chromium } = require('playwright')
 const path = require('node:path')
@@ -20,7 +20,7 @@ const blob = (state) => JSON.stringify({ state: { transactions: [], currency: 'R
 const OLD = { 'koshel:onboarded': '1', 'koshel:curAsked': '1', 'koshel:remindAsked': '1', 'koshel:lastVersion': '99.0.0', 'koshel:homeNudge': '1', 'koshel:weekly': '1', 'koshel:year': '2026' }
 
 /** cloud: {blob, delay}; inbox — записи бота (отдаются, когда `app.inbox` заполнен); write: может ли бот писать; grant: [ответ, через мс]. */
-async function open(browser, { tz = 'Europe/Moscow', locale = 'ru-RU', lang = 'ru', width = 390, height = 844, preset, url = '', wait = 1300, theme = 'dark', cloud, cloudDelay = 60, inbox = [], write = false, grant = [true, 60], noChunk = false, still = false, start, ref } = {}) {
+async function open(browser, { tz = 'Europe/Moscow', locale = 'ru-RU', lang = 'ru', width = 390, height = 844, preset, url = '', wait = 1300, theme = 'dark', cloud, cloudDelay = 60, inbox = [], write = false, grant = [true, 60], noChunk = false, cloudDown = false, font = 0, still = false, start, ref } = {}) {
   const ctx = await browser.newContext({ viewport: { width, height }, deviceScaleFactor: 2, hasTouch: true, isMobile: true, timezoneId: tz, locale, colorScheme: theme, reducedMotion: still ? 'reduce' : 'no-preference' })
   const app = { ctx, qs: [], posts: [], inbox: [...inbox], loads: 0 }
   await ctx.route('https://telegram.org/**', (r) => r.fulfill({ contentType: 'application/javascript', body: '' }))
@@ -34,6 +34,7 @@ async function open(browser, { tz = 'Europe/Moscow', locale = 'ru-RU', lang = 'r
     if (u.endsWith('/reminders')) app.posts.push(body)
     if (u.endsWith('/data/get')) {
       await new Promise((res) => setTimeout(res, cloudDelay))
+      if (cloudDown) return r.fulfill({ status: 500, body: '' })
       return json(cloud ? { ok: true, data: { blob: cloud, updatedAt: Date.now() - 5000, pid: 'x' } } : { ok: true, data: null })
     }
     if (u.endsWith('/inbox/get')) return json({ ok: true, items: app.inbox.splice(0) })
@@ -64,14 +65,16 @@ async function open(browser, { tz = 'Europe/Moscow', locale = 'ru-RU', lang = 'r
   page.on('pageerror', (e) => app.errs.push(e.message))
   page.on('load', () => app.loads++)
   await page.goto(BASE + url)
+  if (font) await page.addStyleTag({ content: `html{-webkit-text-size-adjust:${font}%;text-size-adjust:${font}%}` })
   await page.waitForTimeout(wait)
 
   const panel = '.tab-panel:not([data-off]) '
   app.card = page.locator(panel + '[data-first-record]')
   app.mode = () => app.card.getAttribute('data-first-record', { timeout: 300 }).catch(() => null)
   app.text = (l) => l.innerText({ timeout: 1500 }).then((t) => t.replace(/[\s\u00a0]+/g, ' ').trim()).catch(() => '')
+  app.keyAt = async (d) => { const k = await page.locator('[data-tour="keypad"]').getByRole('button', { name: d, exact: true }).boundingBox(); return [k.x + k.width / 2, k.y + k.height / 2] }
   app.cat = (id) => app.card.locator(`[data-first-cat="${id}"]`)
-  app.hint = () => app.text(page.locator('[data-sheet-hint]'))
+  app.hint = () => app.text(page.locator('[data-sheet-hint]')).then((t) => t.replace(/ Готово — записывай$/, ''))
   app.digits = async (s) => { for (const d of s) await page.locator('[data-tour="keypad"]').getByRole('button', { name: d, exact: true }).click() }
   app.save = async (after = 1500) => { await page.locator('[data-tour="save"]').click(); await page.waitForTimeout(after) }
   app.sheet = () => page.locator('[data-tour="amount"]').count().then((n) => n > 0)
@@ -111,17 +114,20 @@ const parts = {
     await a.shot('2-sheet')
     await a.save()
     ok((await a.mode()) === 'lit' && (await a.unlit()) === 0, 'записал — костёр в той же карточке горит')
-    ok(/Костёр горит/.test(await a.text(a.card)) && /Напомнить вечером/.test(await a.text(a.card)), 'одна просьба: напоминания', await a.text(a.card))
+    ok(/Костёр горит/.test(await a.text(a.card)) && /Напоминать вечером/.test(await a.text(a.card)), 'одна просьба: напоминания', await a.text(a.card))
     ok(!(await page.getByText('Задать бюджет месяца').count()) && (await page.locator('[data-first-record] ~ .card').count()) === 0, 'другие карточки Главной ждут')
-    ok(/Серия началась/.test(await a.text(page.locator('[data-toast]'))) && (await page.locator('[data-toast]').count()) === 1, 'тост записи с «Отменить» — один')
+    ok(/^Записано/.test(await a.text(page.locator('[data-toast]'))) && !/монет|Серия/.test(await a.text(page.locator('[data-toast]'))) && (await page.locator('[data-toast]').count()) === 1, 'тост — просто «Записано», про серию говорит костёр')
     await a.shot('3-lit')
     await a.card.getByRole('button', { name: 'Напоминать' }).click(); await page.waitForTimeout(500)
     ok((await page.evaluate(() => window.__asked)) === 1 && a.posts.some((p) => p.enabled === true), '«Напоминать» — окно Telegram и отметка на сервере', a.posts)
     ok(/Следующую запишешь через «\+»/.test(await a.text(a.card)), 'ответил — подсказка про «+»', await a.text(a.card))
     await page.waitForTimeout(4600)
+    ok(await page.evaluate(() => document.activeElement?.tagName === 'H3'), 'фокус не упал на начало страницы — он на заголовке карточки')
     ok(a.steps() === '0,2,3,4' && a.qs.at(-1).d === true && a.qs.every((q) => q.v === 2 && !('amount' in q)), '/qs: 0 → 2 → 3 → 4, без сумм', a.qs)
     const s = await a.saved()
     ok(s.transactions.length === 1 && s.transactions[0].amount === 350 && s.transactions[0].currency === 'RUB' && s.currency === 'RUB', 'запись: 350 ₽, Кафе')
+    await page.locator('[data-tour="plus"]').click(); await page.waitForTimeout(700); await a.digits('40'); await page.locator('[data-tour="categories"] [data-cat="food"]').click(); await a.save()
+    ok((await a.mode()) === null, 'вторая запись — карточка своё сделала и ушла')
     await page.reload(); await page.waitForTimeout(1800)
     ok((await a.mode()) === null && (await page.getByText('Кафе').count()) > 0, 'следующий запуск — обычная Главная')
     ok(a.errs.length === 0, 'ошибок нет', a.errs)
@@ -145,7 +151,7 @@ const parts = {
     await page.locator('[data-tour="categories"] [data-cat="food"]').click(); await page.waitForTimeout(200)
     ok(/^Готово/.test(await a.hint()), 'выбрал категорию — «Готово»')
     await a.save()
-    ok((await a.mode()) === 'lit' && /фразой боту/.test(await a.text(a.card)) && !/Напомнить/.test(await a.text(a.card)), 'бот писать может — вместо напоминаний совет про фразу', await a.text(a.card))
+    ok((await a.mode()) === 'lit' && /фразой боту/.test(await a.text(a.card)) && !/Напоминать/.test(await a.text(a.card)), 'бот писать может — вместо напоминаний совет про фразу', await a.text(a.card))
     await a.card.getByRole('button', { name: 'Написать боту' }).click()
     ok((await page.evaluate(() => window.__links[0])) === 'https://t.me/TrueManiManager_Bot', '«Написать боту» — чат с ботом')
     await page.locator('[data-toast]').getByRole('button', { name: 'Отменить' }).click(); await page.waitForTimeout(900)
@@ -243,7 +249,7 @@ const parts = {
     return a
   },
 
-  /* Настройки → «Пройти обучение» и ?tour=1 — у человека с записями. */
+  /* Настройки → «Как записать трату» и ?tour=1 — у человека с записями. */
   async replay(b, ok) {
     const preset = { ...OLD, [KEY]: blob({ transactions: [tx('o1'), tx('o2')] }) }
     const a = await open(b, { preset, write: true })
@@ -251,9 +257,10 @@ const parts = {
     ok((await a.mode()) === null, 'у постоянного пользователя карточки нет')
     await page.locator('[data-tour="tab-profile"]').click(); await page.waitForTimeout(700)
     await page.getByRole('button', { name: 'Настройки' }).first().click(); await page.waitForTimeout(900)
-    await page.getByText('Пройти обучение').click(); await page.waitForTimeout(1200)
-    ok((await a.mode()) === 'ask' && (await page.locator('[data-tour="tab-home"][aria-current=page]').count()) === 1, 'Настройки → «Пройти обучение» — Главная с вопросом', await a.mode())
+    await page.getByText('Как записать трату').click(); await page.waitForTimeout(1200)
+    ok((await a.mode()) === 'ask' && (await page.locator('[data-tour="tab-home"][aria-current=page]').count()) === 1, 'Настройки → «Как записать трату» — Главная с вопросом', await a.mode())
     ok(!(await a.card.getByRole('button', { name: 'Посмотреть пример' }).count()), 'примера и бота тут не предлагаем')
+    ok(/Запись будет настоящей/.test(await a.text(a.card)), 'сказано, что запись настоящая')
     await a.cat('food').click(); await page.waitForTimeout(700)
     ok((await a.hint()) === 'Сколько ушло?', 'подсказка в шторке — как у новичка')
     await a.digits('33'); await a.save()
@@ -301,9 +308,61 @@ const parts = {
     return a
   },
 
+  /* Чужую валюту не трогаем; выбор в шторке при медленном облаке не меняет основную. */
+  async currency(b, ok) {
+    const a = await open(b, { preset: { 'koshel:onboarded': '1', 'koshel:lastVersion': '99.0.0', [KEY]: blob({ currency: 'USD', monthlyBudget: 500 }) } })
+    await a.page.locator('[data-tour="tab-analytics"]').click(); await a.page.waitForTimeout(600)
+    await a.page.locator('[data-tour="tab-home"]').click(); await a.page.waitForTimeout(500)
+    ok((await a.saved()).currency === 'USD' && /\$/.test(await a.hero()), 'был здесь раньше с долларом — касание его не меняет', [(await a.store()).currency, await a.hero()])
+    await a.ctx.close()
+    const e = await open(b, { cloud: blob({ currency: 'USD', monthlyBudget: 500 }), wait: 2000 })
+    await e.page.locator('[data-tour="tab-analytics"]').click(); await e.page.waitForTimeout(600)
+    ok((await e.saved()).currency === 'USD' && e.qs.length === 0, 'копия с долларом приехала из облака — доллар и остался', [(await e.store()).currency, e.qs])
+    await e.ctx.close()
+    const c = await open(b, { cloud: blob({ currency: 'EUR', lastTxCurrency: 'EUR', transactions: [tx('c1', { currency: 'EUR' }), tx('c2', { currency: 'EUR' })] }), cloudDelay: 4200, wait: 1900 })
+    await c.cat('').click(); await c.page.waitForTimeout(3200)
+    await c.page.locator('[data-tour="amount"]').getByRole('button', { name: /Валюта/ }).click(); await c.page.waitForTimeout(300)
+    await c.page.locator('[data-tour="form"]').getByRole('button', { name: /USD/ }).first().click(); await c.page.waitForTimeout(400)
+    ok((await c.saved()).currency === 'EUR', 'облако пришло при открытой шторке — валюта траты основную не меняет', (await c.store()).currency)
+    return c
+  },
+
+  /* Записал с Аналитики: чужой экран не прокручиваем, костёр загорается, когда вернулся. */
+  async away(b, ok) {
+    const a = await open(b, { width: 320, height: 568 })
+    const { page } = a
+    await page.locator('[data-tour="tab-analytics"]').click(); await page.waitForTimeout(700)
+    await page.locator('[data-tour="plus"]').click(); await page.waitForTimeout(700)
+    await a.digits('9'); await page.locator('[data-tour="categories"] [data-cat="food"]').click(); await a.save(1900)
+    ok((await page.evaluate(() => scrollY)) === 0, 'Аналитика не уехала сама', await page.evaluate(() => scrollY))
+    await page.locator('[data-tour="tab-home"]').click(); await page.waitForTimeout(1400)
+    ok((await a.mode()) === 'lit', 'вернулся на Главную — костёр загорелся при нём')
+    await page.locator('[data-tour="tab-profile"]').click(); await page.waitForTimeout(700)
+    await page.locator('[data-tour="tab-home"]').click(); await page.waitForTimeout(700)
+    ok((await a.mode()) === null, 'ушёл и вернулся — карточки уже нет')
+    await a.ctx.close()
+    const c = await open(b, { cloudDown: true, wait: 5200 })
+    ok((await c.mode()) === 'ask' && c.qs.length === 0, 'облако ответило ошибкой — вопрос есть, в воронку не идёт', c.qs)
+    return c
+  },
+
+  /* Задумался на секунду посреди суммы: следующая цифра попадает в цифру, а не в категорию. */
+  async pause(b, ok) {
+    for (const [width, height] of [[320, 568], [360, 740]]) {
+      const a = await open(b, { width, height })
+      await a.cat('').click(); await a.page.waitForTimeout(800)
+      const at = await a.keyAt('5')
+      await a.digits('1'); await a.page.waitForTimeout(1900)
+      await a.page.touchscreen.tap(...at); await a.page.waitForTimeout(300)
+      const v = await a.page.evaluate(() => [document.querySelector('[data-tour="amount"]').dataset.value, document.querySelector('[data-tour="categories"]').dataset.value])
+      ok(v[0] === '15' && v[1] === '', `${width}×${height}: «1», пауза, «5» — сумма 15`, v)
+      await a.ctx.close()
+    }
+  },
+
   /* Экраны: 320×568, лежачий, светлая и en, «меньше движения». */
   async screens(b, ok) {
-    for (const o of [{ n: '320', width: 320, height: 568 }, { n: '320-en-light', width: 320, height: 568, theme: 'light', lang: 'en', locale: 'en-US', preset: { [KEY]: blob({ themeMode: 'light' }) } }, { n: '375', width: 375, height: 667 }, { n: 'land', width: 640, height: 360, still: true }]) {
+    for (const o of [{ n: '320', width: 320, height: 568 }, { n: '320-en-light', width: 320, height: 568, theme: 'light', lang: 'en', locale: 'en-US', preset: { [KEY]: blob({ themeMode: 'light' }) } }, { n: '375', width: 375, height: 667 }, { n: '320-invite', width: 320, height: 568, start: 'ref100_c' }, { n: 'font130', font: 130 }, { n: 'land', width: 640, height: 360, still: true }]) {
       const a = await open(b, o)
       const { page } = a
       const box = await page.evaluate(() => {
@@ -311,6 +370,8 @@ const parts = {
         const cats = [...c.querySelectorAll('[data-first-cat]')].filter((e) => e.offsetParent)
         return { bottom: Math.max(...cats.map((e) => e.getBoundingClientRect().bottom)), bar: bar.getBoundingClientRect().top, small: cats.some((e) => e.getBoundingClientRect().width < 44 || e.getBoundingClientRect().height < 44), cut: cats.some((e) => e.scrollWidth > e.clientWidth + 1), side: document.documentElement.scrollWidth > innerWidth }
       })
+      const words = await page.evaluate(() => { const s = document.querySelector('.fr-scene').getBoundingClientRect(), w = [...document.querySelectorAll('.fr-words > *')].filter((e) => e.offsetParent).map((e) => e.getBoundingClientRect()); return { top: Math.min(...w.map((x) => x.top)) - s.top, bottom: s.bottom - Math.max(...w.map((x) => x.bottom)) } })
+      ok(words.top >= 0 && words.bottom >= 0, `${o.n}: слова внутри рисунка`, words)
       if (o.height > 400) ok(box.bottom <= box.bar + 1, `${o.n}: категории с подписями видны над панелью`, box)
       ok(!box.side && !box.small && !box.cut, `${o.n}: вбок не едет, цели ≥ 44 px, подписи целые`, box)
       await a.shot(`screen-${o.n}`)

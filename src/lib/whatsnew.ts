@@ -35,6 +35,25 @@ export interface ReleaseNote {
 /** Новые записи — сверху. */
 export const RELEASES: ReleaseNote[] = [
   {
+    version: '3.6.0',
+    date: '2027-01-02',
+    title: { ru: 'Первая запись у\u00A0костра', en: 'First entry by the campfire' },
+    items: [
+      {
+        text: {
+          ru: 'Новичок больше не\u00A0проходит обучение с\u00A0окнами: первую трату можно записать прямо с\u00A0Главной, а\u00A0кот разожжёт костёр.',
+          en: 'No more step-by-step tour for newcomers: log the first expense right on the Home screen, and the cat lights the campfire.',
+        },
+      },
+      {
+        text: {
+          ru: 'Хочешь посмотреть\u00A0— Настройки\u00A0→ «Как записать трату».',
+          en: 'Want to see it? Open Settings → “How to log an expense”.',
+        },
+      },
+    ],
+  },
+  {
     version: '3.5.0',
     date: '2027-01-01',
     title: { ru: '«Путь» ожил', en: 'The Path comes alive' },

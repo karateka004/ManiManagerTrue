@@ -43,6 +43,8 @@ export function showRecordToast(
   snap: RecordSnapshot,
   sub: string,
   credit: StreakCredit | null = takeStreakCredit(),
+  /** Запись разожгла костёр на Главной: про серию скажет он, в тосте — просто «Записано». */
+  plain = false,
 ): number {
   const s = useStore.getState()
   const lang = s.lang
@@ -53,7 +55,7 @@ export function showRecordToast(
   const gained = Math.max(0, s.coins - snap.coins)
   if (credit) clarityEvent('streak_day')
 
-  const text = credit
+  const text = credit && !plain
     ? credit.count > 1
       ? own('streak', { n: credit.count })
       : own('start')
@@ -61,11 +63,11 @@ export function showRecordToast(
   // Подарок за рубеж — главная новость: во второй строке вместо суммы.
   const line = credit?.gift
     ? own('gift', { n: credit.milestone, name: t('reward.' + credit.gift + '.name') })
-    : `${sub}${gained > 0 ? ` · +${gained} ${coinsWord(lang, gained)}` : ''}`
+    : `${sub}${gained > 0 && !plain ? ` · +${gained} ${coinsWord(lang, gained)}` : ''}`
 
   showToast({
-    icon: gained > 0 ? 'coins' : 'check',
-    ...(credit ? { glyph: createElement(Flame, { size: 15, strokeWidth: 2.6, className: 'text-orange-400' }) } : {}),
+    icon: gained > 0 && !plain ? 'coins' : 'check',
+    ...(credit && !plain ? { glyph: createElement(Flame, { size: 15, strokeWidth: 2.6, className: 'text-orange-400' }) } : {}),
     text,
     // «+7 монет» — во второй строке: в первой на 320 px оно обрезалось.
     sub: line,

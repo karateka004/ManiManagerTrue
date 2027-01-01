@@ -71,7 +71,7 @@ addDict({
     en: 'Delete all entries? This can’t be undone. Budget, goals, debts and categories will stay.',
   },
   'settings.guide': { ru: 'Гайд по приложению', en: 'App guide' },
-  'settings.tour': { ru: 'Пройти обучение', en: 'Take the tour' },
+  'settings.tour': { ru: 'Как записать трату', en: 'How to log an expense' },
 
   /* Ассистент: вопросы про свои деньги прямо в приложении */
   'settings.about': { ru: 'О приложении', en: 'About' },

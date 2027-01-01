@@ -21,8 +21,9 @@ import { currencyAsked } from '../lib/currencyAsked'
 import { remindAsked } from '../lib/remindAsked'
 import { readPendingRelabel } from '../lib/relabelPending'
 import { ONBOARDED_KEY, TOUR_EVENT } from '../lib/introKeys'
-import { camp, tourForced } from '../lib/introGate'
+import { camp, markOnboarded, newcomer, tourForced } from '../lib/introGate'
 import { lazyQuiet } from '../lib/lazyRetry'
+import { setShownCurrency } from '../lib/shownCurrency'
 import { todayDoorWaiting } from '../lib/season'
 import { channelNudgeDue } from '../lib/channelNudge'
 import { HOME_NUDGE_MIN_RECORDS, homeNudgeDue } from '../lib/homeNudge'
@@ -40,7 +41,7 @@ const PlanningSheet = lazy(() =>
 // валют нужны лишь им, поэтому отдельным чанком.
 // Карточка-костёр «Какая была последняя трата?» — тем, у кого записей нет.
 // Не загрузилась — Главная живёт без неё: lazyRetry здесь перезагружал бы страницу по кругу.
-const FirstRecord = lazyQuiet(() => import('../components/home/FirstRecord'))
+const FirstRecord = lazyQuiet(() => import('../components/home/FirstRecord'), NoFirstRecord)
 const CurrencyNudge = lazy(() => import('../components/home/CurrencyNudge'))
 const RemindNudge = lazy(() => import('../components/home/RemindNudge'))
 const AdventNudge = lazy(() => import('../components/home/AdventNudge'))
@@ -117,7 +118,7 @@ export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd,
   return (
     <div className="pb-24">
       <Header onOpenProfile={onOpenProfile} onOpenSearch={onOpenSearch} onOpenAssistant={onOpenAssistant} />
-      {!fire && <CurrencyNudgeGate />}
+      {!(fire && newcomer()) && <CurrencyNudgeGate />}
       <AccountSwitcher />
       <PeriodSwitcher />
       <BalanceCard onTap={onAdd} onIncome={onAddIncome} onReconcile={openReconcile} onShop={onOpenShop} />
@@ -151,6 +152,18 @@ export const HomePage = memo(function HomePage({ onOpenProfile, onEditTx, onAdd,
     </div>
   )
 })
+
+/** Файл карточки не загрузился: записи появились — остальные карточки Главной возвращаются. */
+function NoFirstRecord({ onGone }: { onAdd: (categoryId?: string) => void; onGone: () => void }) {
+  const some = useStore((s) => s.transactions.length > 0)
+  useEffect(() => {
+    setShownCurrency(null)
+    if (!some) return
+    markOnboarded()
+    onGone()
+  }, [some, onGone])
+  return null
+}
 
 /** Попросили показать карточку по ссылке (?startapp=tour) — при запуске. */
 function campAsked(): number {

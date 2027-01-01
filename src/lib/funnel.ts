@@ -1,5 +1,6 @@
 import { reportQuickStart } from './api'
-import { CLOUD_EVENT, cloudAnswered, newcomer } from './introGate'
+import { CLOUD_EVENT, cloudKnown, newcomer } from './introGate'
+import { useStore } from '../store/transactions'
 
 type Step = 0 | 2 | 3 | 4
 
@@ -10,15 +11,26 @@ type Step = 0 | 2 | 3 | 4
  * шага» по дальнему. Назад не идём; суммы и категории не уходят.
  *
  * Пока облако не ответило, новичок ли это, не знаем: человек мог прийти с нового
- * телефона, и его записи ещё едут. Шаг ждёт ответа.
+ * телефона, и его записи ещё едут. Самый дальний шаг ждёт ответа (сбой сети — не
+ * ответ); записи приехали — «увидел» и «открыл» не отправляем вовсе.
  */
 let sent = -1
 let waiting: Step | null = null
+
+function flush() {
+  if (!cloudKnown() || waiting === null) return
+  removeEventListener(CLOUD_EVENT, flush)
+  const s = waiting
+  waiting = null
+  if (s < 3 && useStore.getState().transactions.length > 0) return
+  funnel(s)
+}
+
 export function funnel(s: Step) {
   if (!newcomer() || s <= sent) return
-  if (!cloudAnswered()) {
-    if (waiting === null) addEventListener(CLOUD_EVENT, () => setTimeout(() => waiting !== null && funnel(waiting), 300), { once: true })
-    waiting = s
+  if (!cloudKnown()) {
+    if (waiting === null) addEventListener(CLOUD_EVENT, flush)
+    waiting = Math.max(waiting ?? 0, s) as Step
     return
   }
   sent = s

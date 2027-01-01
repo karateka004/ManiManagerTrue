@@ -36,12 +36,14 @@ function detect(): boolean {
         /* нет места — счётчик обновлений покажется, не страшно */
       }
     }
-    return !hasUsedApp || unfinished()
+    resumed = hasUsedApp && unfinished()
+    return !hasUsedApp || resumed
   } catch {
     return false
   }
 }
 
+let resumed = false
 let fresh: boolean | undefined
 /**
  * Новичок ли это — решается один раз за запуск, до первой записи стора на диск
@@ -96,8 +98,21 @@ export function tourForced(): boolean {
 export const CLOUD_EVENT = 'koshel:cloud'
 let cloudIn = false
 export const cloudAnswered = () => cloudIn
+/** Запрос кончился (хоть ошибкой) — вопрос можно показывать. */
 export function markCloudAnswered() {
   cloudIn = true
+  dispatchEvent(new Event(CLOUD_EVENT))
+}
+
+let known = false
+/** Знаем наверняка, лежит ли в облаке копия: сбой сети — не ответ. По этому решает воронка. */
+export const cloudKnown = () => known
+/** `records` — сколько записей в облаке; `copy` — есть ли там копия вообще. */
+export function markCloudKnown(records: number, copy: boolean) {
+  newcomer()
+  // Копия есть, а человек на этом телефоне впервые — он здесь не новичок.
+  if (records > 0 || (copy && !resumed)) notNewcomer()
+  known = true
   dispatchEvent(new Event(CLOUD_EVENT))
 }
 
@@ -107,8 +122,10 @@ export function markCloudAnswered() {
  * той же записи — так пришедшее из облака не принять за своё.
  */
 export const camp = {
-  /** id первой записи из шторки (lib/introGate не знает её содержимого). */
+  /** id первой записи из шторки. */
   saved: null as string | null,
+  /** Шторка записи открыта: огонь ждёт, пока она уедет. */
+  sheet: false,
   /** Показываем по просьбе (ссылка, Настройки) человеку, у которого записи есть. */
   replay: false,
 }

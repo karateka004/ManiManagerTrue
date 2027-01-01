@@ -60,7 +60,7 @@ React 18 + TS 5.6 + Vite 5 + Tailwind 3 (`darkMode: 'class'`) + Zustand 5 (persi
 | Стор, облако, общий слой | `.claude/rules/store-sync.md` |
 | Навигация и нижняя панель | `.claude/rules/navigation.md` |
 | Экраны, оформление, скорость, грабли вёрстки | `.claude/rules/ui.md` |
-| Обучение новичка | `.claude/rules/onboarding.md` |
+| Первый запуск (карточка-костёр) | `.claude/rules/onboarding.md` |
 | Главная, шторка записи, бюджет | `.claude/rules/planning-home.md` |
 | Аналитика | `.claude/rules/analytics.md` |
 | Прогресс, Магазин, адвент, ранги | `.claude/rules/progress.md` |

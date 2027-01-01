@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../../store/transactions'
+import { prefersReducedMotion } from '../../lib/fx'
 import { UNMASK } from '../../lib/clarity'
 import '../../styles/sheet-hint.css'
 
@@ -45,10 +46,11 @@ export function SheetHint({ amount, category, kind, keypad }: { amount: number; 
     if (!sheet) return
     sheet.dataset.hint = step
     if (step === 'category') {
-      // Низкий экран: сетка закрыта клавишами — они своё дело сделали.
-      const form = sheet.querySelector('[data-tour="form"]')?.getBoundingClientRect()
-      const cats = sheet.querySelector('[data-tour="categories"]')?.getBoundingClientRect()
-      if (form && cats && cats.bottom > form.bottom + 8) sheet.querySelector('[data-tour="keypad"]')?.dispatchEvent(new Event('hint-fold'))
+      // Категории целиком не видны — подкручиваем форму к ним. Клавиатуру не трогаем: уезжая
+      // сама, она подставляла под палец категорию вместо следующей цифры.
+      const form = sheet.querySelector<HTMLElement>('[data-tour="form"]')
+      const cats = form?.querySelector('[data-tour="categories"]')
+      if (form && cats) form.scrollBy({ top: cats.getBoundingClientRect().top - form.getBoundingClientRect().top, behavior: prefersReducedMotion() ? 'auto' : 'smooth' })
     }
     return () => {
       delete sheet.dataset.hint
@@ -59,7 +61,19 @@ export function SheetHint({ amount, category, kind, keypad }: { amount: number; 
     <div ref={root} className="sh" data-sheet-hint={step} {...UNMASK}>
       <span className="sh-cat" aria-hidden />
       <p aria-live="polite">
-        <span key={step}>{step === 'save' ? (keypad ? t.save : t.wide) : t[kind][step === 'amount' ? 0 : 1]}</span>
+        <span key={step}>
+          {step !== 'save' ? (
+            t[kind][step === 'amount' ? 0 : 1]
+          ) : keypad ? (
+            // «Галочка» — то, что видно; диктор зовёт эту кнопку «Записать».
+            <>
+              <span aria-hidden>{t.save}</span>
+              <span className="sr-only">{t.wide}</span>
+            </>
+          ) : (
+            t.wide
+          )}
+        </span>
       </p>
     </div>
   )

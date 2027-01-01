@@ -56,7 +56,7 @@ export function BalanceCard({
   const periodMode = useStore((s) => s.period.mode)
   const account = useStore((s) => s.account)
   const currency = useStore((s) => s.currency)
-  // Валюта региона, пока новичок не ответил на предложение обучения (в стор нельзя).
+  // Валюта региона, пока новичок ничего не коснулся (в стор нельзя).
   const shown = useShownCurrency()
   const t = useT()
   const skin = useHeroSkin()
@@ -78,7 +78,7 @@ export function BalanceCard({
     ? [[account, byCurrency[account] ?? zero]]
     : allEntries.length > 0
       ? allEntries
-      : [[shown ?? currency, zero]]
+      : [[shown && shown !== 'pending' ? shown : currency, zero]]
   const fresh = useStore((s) => s.transactions.length === 0)
   const [menu, setMenu] = useState<'off' | 'on' | 'leaving'>('off')
   const closeMenu = useCallback(() => setMenu((m) => (m === 'on' ? 'leaving' : m)), [])
@@ -111,7 +111,7 @@ export function BalanceCard({
           свёрнутом Telegram он стоит, и карточка оставалась бы невидимой
           (см. «Грабли» в CLAUDE.md). Появление и так даёт .tab-enter вкладки. */}
       <div
-        className={`hero-surface relative z-[1] overflow-hidden rounded-4xl px-6 py-5 ${tap ? 'press-soft cursor-pointer' : ''} ${skin}`}
+        className={`hero-surface relative z-[1] overflow-hidden rounded-4xl px-6 py-5 ${tap ? 'press-soft cursor-pointer' : ''} ${skin} ${shown === 'pending' ? '[&_.money-sym]:opacity-0' : ''}`}
         role={tap ? 'button' : undefined}
         data-tour="balance"
         tabIndex={tap ? 0 : undefined}

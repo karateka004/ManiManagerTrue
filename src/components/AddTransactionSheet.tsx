@@ -31,6 +31,7 @@ import { clarityEvent, clarityKeep } from '../lib/clarity'
 // Клавиатура, знак суммы, перестановка категорий — CSS с чанком шторки, не в стартовом.
 import { camp } from '../lib/introGate'
 import { funnel } from '../lib/funnel'
+import { BOT_ID_PREFIX } from '../../shared/stamp'
 import { applyRegion, regionCurrency, regionKnown } from './home/region'
 import { SheetHint } from './add/SheetHint'
 import '../styles/add-sheet.css'
@@ -114,6 +115,7 @@ export function AddTransactionSheet({ open, kind: kindProp, onClose, editing, fr
   const saved = useRef(false)
   const fresh = useRef(false)
   useEffect(() => {
+    camp.sheet = open
     const bump = (ev: string) => setTimeout(() => useStore.getState().track(ev), 500)
     if (open) {
       fresh.current = !editing
@@ -325,7 +327,9 @@ function AddForm({
   const setMainCurrency = useStore((s) => s.setCurrency)
   const pickCurrency = (code: Currency) => {
     setTxCurrency(code)
-    if (!fresh) return
+    // Сейчас, а не при открытии: пока шторка стояла, облако могло принести записи.
+    const now = useStore.getState()
+    if (editing || now.demoMode || now.transactions.length > 0) return
     setMainCurrency(code)
     try {
       localStorage.setItem(CURRENCY_ASKED_KEY, '1')
@@ -345,15 +349,6 @@ function AddForm({
   useEffect(() => {
     if (keypadRef.current) keypadRef.current.inert = !keypadOpen
   }, [keypadOpen])
-  // Подсказка первой записи сворачивает клавиатуру сама, когда сумма набрана, а
-  // категориям на низком экране не хватает места (add/SheetHint).
-  useEffect(() => {
-    const pad = keypadRef.current
-    if (!pad) return
-    const fold = () => setKeypadOpen(false)
-    pad.addEventListener('hint-fold', fold)
-    return () => pad.removeEventListener('hint-fold', fold)
-  }, [setKeypadOpen])
   useEffect(() => () => disarm.current?.(), [])
   const showKeypad = () => {
     hapticSelect()
@@ -570,7 +565,8 @@ function AddForm({
           funnel(3)
         }
         // Чья запись разожгла костёр — по id: пришедшее из облака за своё не примет.
-        if (!txBefore.length || camp.replay) camp.saved = id
+        const lights = camp.replay || txBefore.every((t) => t.id.startsWith(BOT_ID_PREFIX))
+        if (lights) camp.saved = id
       }
       markTouched(payload.categoryId)
 
@@ -582,7 +578,7 @@ function AddForm({
       if (!before) {
         // Новая запись — общий тост (lib/recordToast): день серии, монеты,
         // подарок за рубеж и «Отменить». Первая запись дня приносит монеты.
-        const gained = showRecordToast(id, { coins, coinDay }, demoOff + sub)
+        const gained = showRecordToast(id, { coins, coinDay }, demoOff + sub, undefined, camp.saved === id)
         // Эффект из магазина — праздник привычки, а не трат: первая запись дня
         // (за неё и монеты) и доход. Каждый расход с конфетти — странный сигнал
         // для приложения про экономию.
