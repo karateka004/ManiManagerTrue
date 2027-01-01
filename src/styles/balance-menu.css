@@ -2,7 +2,8 @@
    opacity; лента карточек раскрывается высотой — блок маленький, под ним ничего не сдвигается. */
 .bm-scrim { position: fixed; inset: 0; z-index: 0; cursor: default; background: rgb(0 0 0 / 0.46); animation: bm-fade 200ms ease-out; transition: opacity 160ms ease-in; }
 html:not(.dark) .bm-scrim { background: rgb(18 22 20 / 0.28); }
-.bm-scrim.is-off { opacity: 0; pointer-events: none; }
+/* Пока меню уезжает, подложка ловит касания: второе быстрое касание «Расход» проваливалось на страницу и открывало бюджет. */
+.bm-scrim.is-off { opacity: 0; }
 .bm { position: absolute; z-index: 2; top: 100%; left: 16px; right: 16px; margin: -4px auto 0; transition: translate 260ms var(--ease-out); }
 /* Меню встало поверх карточки: первый миг касания проходят сквозь него — быстрое второе касание
    снова попадает в карточку и закрывает, а не жмёт пункт под пальцем. */

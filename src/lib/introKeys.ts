@@ -6,7 +6,7 @@
  */
 
 /** Версия (semver). Поднимай при заметном релизе вместе с записью в RELEASES (lib/whatsnew.ts) и номером в RELEASE_VERSIONS (lib/releaseVersions.ts). */
-export const APP_VERSION = '3.4.0'
+export const APP_VERSION = '3.5.0'
 
 export const ONBOARDED_KEY = 'koshel:onboarded'
 export const VERSION_KEY = 'koshel:lastVersion'

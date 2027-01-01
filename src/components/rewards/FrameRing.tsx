@@ -22,7 +22,7 @@ function weekRing(week: boolean[] | undefined): string {
   const on = 'rgb(var(--brand-500))'
   const off = '#39424e'
   const parts: string[] = []
-  // Стык звеньев закрывает золотая перемычка рисунка (--lit-week).
+  // Стык звеньев закрывает золотая перемычка рисунка.
   for (let i = 0; i < 7; i++) parts.push(`${!week || week[i] ? on : off} ${(i * step).toFixed(2)}deg ${((i + 1) * step).toFixed(2)}deg`)
   return `conic-gradient(${parts.join(', ')})`
 }
@@ -60,19 +60,16 @@ export function FrameRing({
       </div>
     )
   }
-  // Рисунок кольца — в ленивом CSS (--ring-<рамка>), до него — цвет из каталога.
+  // Рисунок кольца — в ленивом CSS по data-ring, до него — цвет из каталога.
   loadRankSkins()
   const ringW = Math.max(3, Math.round(size * 0.11))
   const { anim } = frame
   const live = (animate ?? size >= FRAME_ANIM_MIN) && anim && anim !== 'week'
-  const id = frameId?.slice(6)
-  // «Неделя» и «Пульс» — цвета акцента: объём кладёт картинка поверх.
-  const lit = anim === 'week' || anim === 'pulse' ? `var(--lit-${id},none),` : ''
-  const ring = lit + (anim === 'week' ? weekRing(week) : `var(--ring-${id},${frame.ring})`)
   return (
     <div
       className={clsx('frame-ring flex shrink-0 items-center justify-center', live && `frame-anim-${anim}`, className)}
-      style={{ width: size, height: size, padding: ringW, '--ring': ring } as CSSProperties}
+      data-ring={frameId?.slice(6)}
+      style={{ width: size, height: size, padding: ringW, '--ring': anim === 'week' ? weekRing(week) : frame.ring } as CSSProperties}
     >
       {children}
     </div>

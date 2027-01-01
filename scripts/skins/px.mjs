@@ -24,8 +24,7 @@ const dir = path.dirname(fileURLToPath(import.meta.url))
 const draft = process.argv.includes('--draft')
 const names = process.argv.slice(2).filter((a) => !a.startsWith('--'))
 const all = (d, pre) => fs.readdirSync(path.join(dir, d)).filter((f) => f.endsWith('.mjs') && !f.startsWith('_')).map((f) => pre + f.slice(0, -4))
-const list = names.length ? names : [...all('pixel', ''), ...all('tiles', 'tiles/'), ...all('festive', 'festive/'), ...all('gifts', 'gifts/')]
-const Z = 4
+const list = names.length ? names : [...all('pixel', ''), ...all('tiles', 'tiles/'), ...all('festive', 'festive/'), ...all('gifts', 'gifts/'), ...all('path', 'path/')]
 const made = []
 // Новогодние мелочи: поле своё, дно прозрачное, слои — { '': рисуй(set), 0: … }, set(x, y, '#rrggbb', плотность = 1).
 const tiny = (W, H, draw) => {
@@ -41,20 +40,21 @@ const tiny = (W, H, draw) => {
 const b = await chromium.launch()
 const page = await b.newPage()
 for (const name of list) {
-  const own = name.startsWith('festive/'), gift = name.startsWith('gifts/'), tile = name.startsWith('tiles/'), id = name.split('/').pop(), kind = own ? 'festive' : gift ? 'gifts' : tile ? 'tiles' : 'cards'
+  const own = name.startsWith('festive/'), road = name.startsWith('path/'), gift = name.startsWith('gifts/') || road, tile = name.startsWith('tiles/'), id = name.split('/').pop(), Z = road ? 1 : 4, kind = own ? 'festive' : road ? 'path' : gift ? 'gifts' : tile ? 'tiles' : 'cards'
   const out = draft ? path.join(dir, '.draft', kind) : path.join(dir, '../../src/assets/skins', kind)
   fs.mkdirSync(out, { recursive: true })
-  const { scene, W = 270, H = tile ? 80 : 168 } = await import((own ? './festive/' : gift ? './gifts/' : tile ? './tiles/' : './pixel/') + id + '.mjs')
-  const s = scene({ ...core, ...kit, ...things, W, H })
+  const { scene, scenes, W = 270, H = tile ? 80 : 168 } = await import((own ? './festive/' : road ? './path/' : gift ? './gifts/' : tile ? './tiles/' : './pixel/') + id + '.mjs')
+  const s = scenes ? {} : scene({ ...core, ...kit, ...things, W, H })
   const files = {}
   if (own) for (const [k, draw] of Object.entries(s)) files[k && '-' + k] = { px: tiny(W, H, draw) }
   const shot = (draw) => { const g = new core.Stage(W, H); draw(g); g.resolve(); return g }
-  const base = own ? null : shot(s.base)
+  if (scenes) for (const [k, one] of Object.entries(scenes())) files[k] = { px: tiny(one.W, one.H, one.draw), W: one.W, H: one.H, own: k }
+  const base = own || scenes ? null : shot(s.base)
   if (base) files[''] = { px: gift ? base.rgba.map((v, i) => (base.px[i] ? v : 0)) : base.rgba, thumb: !tile && !gift }
   for (const k of ['a', 'b', 'c']) {
-    if (own || !s[k]) continue
+    if (own || scenes || !s[k]) continue
     const g = shot(s[k].draw)
-    files['-' + k] = { px: g.rgba.map((v, i) => ((s[k].kind === 'free' ? g.px[i] : v !== base.rgba[i]) ? v : 0)) }
+    files['-' + k] = { px: g.rgba.map((v, i) => ((s[k].kind !== 'diff' ? g.px[i] : v !== base.rgba[i]) ? v : 0)) }
   }
   for (const [suf, f] of Object.entries(files)) {
     const r = await page.evaluate(async ({ px, W, H, Z, thumb, draft }) => {
@@ -66,8 +66,9 @@ for (const name of list) {
       if (draft) res['.png'] = await enc(c2, { type: 'image/png' })
       else if (thumb) { const t = new OffscreenCanvas(504, 314), q = t.getContext('2d'); q.imageSmoothingQuality = 'high'; q.drawImage(c2, 0, 0, 504, 314); res['-s.webp'] = await enc(t, { type: 'image/webp', quality: 0.8 }) }
       return res
-    }, { px: Buffer.from(f.px.buffer, f.px.byteOffset, f.px.byteLength).toString('base64'), W, H, Z, thumb: f.thumb, draft })
-    for (const [e, v] of Object.entries(r)) { fs.writeFileSync(path.join(out, id + suf + e), Buffer.from(v, 'base64')); if (e === '.webp') made.push(path.join(out, id + suf + e)); console.log(id + suf + e, (v.length * 0.75 / 1024).toFixed(1), 'КБ') }
+    }, { px: Buffer.from(f.px.buffer, f.px.byteOffset, f.px.byteLength).toString('base64'), W: f.W ?? W, H: f.H ?? H, Z, thumb: f.thumb, draft })
+    const to = f.own ?? id + suf
+    for (const [e, v] of Object.entries(r)) { fs.writeFileSync(path.join(out, to + e), Buffer.from(v, 'base64')); if (e === '.webp') made.push(path.join(out, to + e)); console.log(to + e, (v.length * 0.75 / 1024).toFixed(1), 'КБ') }
   }
 }
 await b.close()

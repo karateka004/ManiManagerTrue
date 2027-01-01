@@ -3,8 +3,6 @@
 /* Знак уровня и место ранга для полотна: раскладка нужна (по ней рисуем), показывать не надо. */
 .tcard-art { position: absolute; left: -9999px; top: 0; width: 390px; height: 390px; visibility: hidden; }
 .tcard-art svg { animation: none !important; }
-/* На «Пути» ближний слой — цвета соседнего ранга; здесь соседа нет, земля своя. */
-.tcard-art .pth-land { --ua: #18235f; --ma: #45202a; }
 /* Спутник планеты — на кольце, а не под числом. */
 .tcard-art .rs-orbit { transform: translate(34.7%, -0.1%) scale(1.2); }
 .tcard-frame {

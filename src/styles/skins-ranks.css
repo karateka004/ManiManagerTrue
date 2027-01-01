@@ -2,35 +2,38 @@
    Рамки аватара предметами: огранка, венок, шнур, камни в оправе, хвоя…
    Картинки — src/assets/skins/frames, считает scripts/skins/bake.cjs (сцены — scripts/skins/frames).
    Ленивый CSS: грузит lib/rankSkins, когда рамку рисуют (FrameRing); пока едет, видно
-   кольцо из каталога (lib/rewards). В стартовый не импортировать.
-   --ring-<рамка> — рисунок целиком, качается только у той рамки, что на экране;
-   --lit-week и --lit-pulse — объём поверх цвета акцента.
-   Переменные — на самой рамке, не на :root: иначе приход файла пересчитывал бы
-   стили всей страницы.
+   кольцо из каталога (--ring, lib/rewards). В стартовый не импортировать.
+   Адрес картинки — прямо в background, НЕ в переменной: Safari считает адрес из переменной,
+   которую подставил style="", от страницы, а не от файла стилей, — картинки не находились
+   (3.3–3.4: на iPhone рамок не было вовсе). Сторожит e2e `webkit`.
    ===================================================================== */
-.frame-ring {
-  --ring-bronze: url("../assets/skins/frames/bronze.webp") 0 0 / 100% 100% no-repeat;
-  --ring-silver: url("../assets/skins/frames/silver.webp") 0 0 / 100% 100% no-repeat;
-  --ring-ice: url("../assets/skins/frames/ice.webp") 0 0 / 100% 100% no-repeat;
-  --ring-stitch: url("../assets/skins/frames/stitch.webp") 0 0 / 100% 100% no-repeat;
-  --ring-icerim: url("../assets/skins/frames/icerim.webp") 0 0 / 100% 100% no-repeat;
-  --ring-gold: url("../assets/skins/frames/gold.webp") 0 0 / 100% 100% no-repeat;
-  --ring-emerald: url("../assets/skins/frames/emerald.webp") 0 0 / 100% 100% no-repeat;
-  --ring-milled: url("../assets/skins/frames/milled.webp") 0 0 / 100% 100% no-repeat;
-  --ring-moon: url("../assets/skins/frames/moon.webp") 0 0 / 100% 100% no-repeat;
-  --ring-candy: url("../assets/skins/frames/candy.webp") 0 0 / 100% 100% no-repeat;
-  --ring-rainbow: url("../assets/skins/frames/rainbow.webp") 0 0 / 100% 100% no-repeat;
-  --ring-neon: url("../assets/skins/frames/neon.webp") 0 0 / 100% 100% no-repeat;
-  --ring-vortex: url("../assets/skins/frames/vortex.webp") 0 0 / 100% 100% no-repeat;
-  --ring-sun: url("../assets/skins/frames/sun.webp") 0 0 / 100% 100% no-repeat;
-  --ring-stars: url("../assets/skins/frames/stars.webp") 0 0 / 100% 100% no-repeat;
-  --ring-galaxy: url("../assets/skins/frames/galaxy.webp") 0 0 / 100% 100% no-repeat;
-  --ring-garland: url("../assets/skins/frames/garland.webp") 0 0 / 100% 100% no-repeat;
-  --ring-aurora: url("../assets/skins/frames/aurora.webp") 0 0 / 100% 100% no-repeat;
-  --ring-tinsel: url("../assets/skins/frames/tinsel.webp") 0 0 / 100% 100% no-repeat;
-  --ring-pulse: rgb(var(--brand-500));
-  --lit-week: url("../assets/skins/frames/week-lit.webp") 0 0 / 100% 100% no-repeat;
-  --lit-pulse: url("../assets/skins/frames/pulse-lit.webp") 0 0 / 100% 100% no-repeat;
+.frame-ring[data-ring='bronze']::before { background: url("../assets/skins/frames/bronze.webp") 0 0 / 100% 100% no-repeat; }
+.frame-ring[data-ring='silver']::before { background: url("../assets/skins/frames/silver.webp") 0 0 / 100% 100% no-repeat; }
+.frame-ring[data-ring='ice']::before { background: url("../assets/skins/frames/ice.webp") 0 0 / 100% 100% no-repeat; }
+.frame-ring[data-ring='stitch']::before { background: url("../assets/skins/frames/stitch.webp") 0 0 / 100% 100% no-repeat; }
+.frame-ring[data-ring='icerim']::before { background: url("../assets/skins/frames/icerim.webp") 0 0 / 100% 100% no-repeat; }
+.frame-ring[data-ring='gold']::before { background: url("../assets/skins/frames/gold.webp") 0 0 / 100% 100% no-repeat; }
+.frame-ring[data-ring='emerald']::before { background: url("../assets/skins/frames/emerald.webp") 0 0 / 100% 100% no-repeat; }
+.frame-ring[data-ring='milled']::before { background: url("../assets/skins/frames/milled.webp") 0 0 / 100% 100% no-repeat; }
+.frame-ring[data-ring='moon']::before { background: url("../assets/skins/frames/moon.webp") 0 0 / 100% 100% no-repeat; }
+.frame-ring[data-ring='candy']::before { background: url("../assets/skins/frames/candy.webp") 0 0 / 100% 100% no-repeat; }
+.frame-ring[data-ring='rainbow']::before { background: url("../assets/skins/frames/rainbow.webp") 0 0 / 100% 100% no-repeat; }
+.frame-ring[data-ring='neon']::before { background: url("../assets/skins/frames/neon.webp") 0 0 / 100% 100% no-repeat; }
+.frame-ring[data-ring='vortex']::before { background: url("../assets/skins/frames/vortex.webp") 0 0 / 100% 100% no-repeat; }
+.frame-ring[data-ring='sun']::before { background: url("../assets/skins/frames/sun.webp") 0 0 / 100% 100% no-repeat; }
+.frame-ring[data-ring='stars']::before { background: url("../assets/skins/frames/stars.webp") 0 0 / 100% 100% no-repeat; }
+.frame-ring[data-ring='galaxy']::before { background: url("../assets/skins/frames/galaxy.webp") 0 0 / 100% 100% no-repeat; }
+.frame-ring[data-ring='garland']::before { background: url("../assets/skins/frames/garland.webp") 0 0 / 100% 100% no-repeat; }
+.frame-ring[data-ring='aurora']::before { background: url("../assets/skins/frames/aurora.webp") 0 0 / 100% 100% no-repeat; }
+.frame-ring[data-ring='tinsel']::before { background: url("../assets/skins/frames/tinsel.webp") 0 0 / 100% 100% no-repeat; }
+/* «Пульс» — цвет акцента, объём сверху. У «Недели» цвет — семь делений (--ring), объём — вторым слоем. */
+.frame-ring[data-ring='pulse']::before { background: url("../assets/skins/frames/pulse-lit.webp") 0 0 / 100% 100% no-repeat; background-color: rgb(var(--brand-500)); }
+.frame-ring[data-ring='week']::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: url("../assets/skins/frames/week-lit.webp") 0 0 / 100% 100% no-repeat;
 }
 
 /* ---------- Движение (крупный аватар, FrameRing live) ----------

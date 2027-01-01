@@ -128,6 +128,8 @@ function Sheet({
   // За время жеста вызывающий мог перерисоваться — закрываем его свежим onClose.
   const live = useRef({ onClose, onGone, open })
   useLayoutEffect(() => { live.current = { onClose, onGone, open } })
+  // До показа, не после: касание успевало попасть на фон раньше обычного эффекта и закрывало шторку.
+  useLayoutEffect(() => { if (open) openedAt.current = performance.now() }, [open])
 
   // Движение листа — вне состояния React: ни кадр, ни касание его не перерисовывают.
   const [ctl] = useState(() => {
@@ -304,7 +306,6 @@ function Sheet({
     // Тост лежит над шторками (z-90) ровно там, где у шторки операции
     // клавиатура: «Отменить» прошлой записи ловил бы нажатие по клавишам.
     hideToast()
-    openedAt.current = performance.now()
     return lockVerticalSwipes()
   }, [open])
 

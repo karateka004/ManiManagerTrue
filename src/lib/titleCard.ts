@@ -1,7 +1,7 @@
 /**
  * «Карточка титула» — афиша, которую человек сам отправляет другу или ставит в
  * историю (ленивый модуль). Пейзаж тот же, что на «Пути», табличка — как в Магазине; у
- * ранга свой край земли внизу (его svg берём прямо со страницы, path/Sky), а мотив —
+ * ранга своя земля внизу (пиксельный мир «Пути», адреса картинок — из его стилей, path/Sky), а мотив —
  * подброшенная монета: она улетела с дороги в небо.
  *
  * На картинке только имя, титул, уровень и за что титул. Сумм, категорий, числа
@@ -54,14 +54,24 @@ const METAL: Record<Metal, Material> = {
   silver: { ink: '#f2f6ff', dark: true, base: [168, [0, '#4b5872'], [0.5, '#2c3650'], [1, '#1d2539']], glow: [0.85, 1.1, 0.84, 1.2, '150,178,224', 0.42, 0.7], rim: ['rgba(255,255,255,.22)', 'rgba(0,0,0,.5)'], edge: 'rgba(206,222,244,.42)' },
 }
 
-/** Небо ранга: верх, середина, у горизонта — и цвет ближнего слоя земли (переменная «Пути»). */
-const SKY: Record<RankId, [string, string, string, string]> = {
-  trail: ['#251748', '#6a4179', '#d98a7c', '--ra'],
-  summit: ['#112a50', '#37609a', '#8fabd8', '--ta'],
-  moon: ['#081f28', '#164b58', '#378597', '--pa'],
-  sun: ['#35172a', '#87432a', '#e09a43', '--ma'],
-  stars: ['#0f1848', '#1f4192', '#5584d6', '--ua'],
-  galaxy: ['#0b0a1a', '#261b57', '#5746a8', '--sa'],
+/** Место ранга с «Пути»: верх неба и цвет ближнего слоя земли (scripts/skins/path, `TOP`; у солнца и звёзд — свой, `-c`). */
+const SKY: Record<RankId, [top: string, field: string]> = {
+  trail: ['#39245f', '#432a6b'],
+  summit: ['#17365f', '#39245f'],
+  moon: ['#0d2d37', '#17365f'],
+  sun: ['#4a2430', '#45202a'],
+  stars: ['#15215f', '#121a4e'],
+  galaxy: ['#0b0a1a', '#15215f'],
+}
+
+/** Картинка слоя «Пути»: адрес — из стилей образца. Не загрузилась — карточка без неё. */
+async function layerOf(art: Element, selector: string): Promise<HTMLImageElement | null> {
+  const el = art.querySelector(selector)
+  const url = el && /url\("?([^")]+)/.exec(getComputedStyle(el).backgroundImage)?.[1]
+  if (!url) return null
+  const img = new Image()
+  img.src = url
+  return img.decode().then(() => img, () => null)
 }
 
 /** Случайность с зерном: карточка одного ранга всегда одинаковая. */
@@ -77,12 +87,6 @@ const dot = (c: C, x: number, y: number, r: number) => {
   c.beginPath()
   c.arc(x, y, r, 0, TAU)
   c.fill()
-}
-
-function down(c: C, y0: number, y1: number, ...stops: string[]) {
-  const g = c.createLinearGradient(0, y0, 0, y1)
-  stops.forEach((s, i) => g.addColorStop(i / (stops.length - 1), s))
-  return g
 }
 
 function stars(c: C, rnd: () => number, n: number, h: number) {
@@ -412,16 +416,20 @@ export async function paintCard(d: CardData, art: Element, story: boolean): Prom
   canvas.height = H
   const c = canvas.getContext('2d')!
   const rnd = seeded(d.rank.length * 97 + d.rank.charCodeAt(0))
-  const [top, mid, low, near] = SKY[d.rank]
+  const [top, field] = SKY[d.rank]
   const y0 = story ? 300 : 82
-  /** Край земли с «Пути» (поле 390×120) — во всю ширину; под подписью внизу — его ближний слой. */
-  const k = W / 390
-  const ground = story ? 1150 : 930
-  const horizon = ground + 60 * k
+  const fy = story ? H - 440 : H - 112
+  /** Точка рисунка «Пути» — целое число точек полотна; земля стоит на ровном поле под подписью. */
+  const z = story ? 4 : 3
+  const floor = fy - 52
+  const [sky, land, hero] = await Promise.all(['.pth-sky', '.pth-land > .pth-l', '.pth-land > .pa-b'].map((q) => layerOf(art, q)))
 
-  c.fillStyle = down(c, 0, horizon + 60, top, mid, low)
+  c.fillStyle = top
   c.fillRect(0, 0, W, H)
-  stars(c, rnd, story ? 130 : 95, horizon * 0.8)
+  c.imageSmoothingEnabled = false
+  // Небо тянем целым числом раз до верха карточки: полосы перехода остаются ровными.
+  if (sky) { const k = Math.ceil(floor / sky.height); for (let x = 0; x < W; x += sky.width * k) c.drawImage(sky, x, floor - sky.height * k, sky.width * k, sky.height * k) }
+  stars(c, rnd, story ? 130 : 95, floor * 0.7)
   // Плоские круги и лучи за знаком: взгляд — на него.
   const signY = y0 + 76
   const t = layoutTitle(c, d.title, 780)
@@ -438,19 +446,12 @@ export async function paintCard(d: CardData, art: Element, story: boolean): Prom
   c.fillStyle = 'rgba(255,255,255,.08)'
   dot(c, ...mids, 232)
 
-  const land = art.querySelector('.pth-land')
-  const field = land ? getComputedStyle(land).getPropertyValue(near) : top
-  for (const el of land?.querySelectorAll('svg') ?? []) {
-    const wide = el.cloneNode(true) as SVGSVGElement
-    wide.setAttribute('viewBox', '0 -20 390 210')
-    // Пока копия на странице, у неё те же переменные темы.
-    el.after(wide)
-    await drawSvg(c, wide, [0, ground - 20 * k, W, 210 * k])
-    wide.remove()
-  }
+  for (const l of [land, hero]) if (l) c.drawImage(l, W - l.width * z, floor - l.height * z, l.width * z, l.height * z)
+  c.imageSmoothingEnabled = true
+  c.fillStyle = field
+  c.fillRect(0, floor - 1, W, H - floor + 1)
 
   // След броска: пунктир дороги от земли к монете, над знаком.
-  const fy = story ? H - 440 : H - 112
   const cx = 898
   const cyc = y0 + 96
   c.strokeStyle = '#FFD27A'
@@ -459,9 +460,6 @@ export async function paintCard(d: CardData, art: Element, story: boolean): Prom
   c.setLineDash([20, 24])
   c.stroke(new Path2D(`M84 ${fy}C40 ${y0 + 260} 330 ${y0 - 170} ${cx - 136} ${cyc - 20}`))
   c.setLineDash([])
-  // Ближний холм — ровное поле под подписью.
-  c.fillStyle = field
-  c.fill(new Path2D(`M0 ${fy - 58}C300 ${fy - 112} 620 ${fy - 44} ${W} ${fy - 84}V${H}H0z`))
   coin(c, cx, cyc, 104, 0.8, 0.38)
 
   await drawSign(c, art.firstElementChild!, (W - SIGN) / 2, signY, SIGN)

@@ -138,7 +138,7 @@ export function LevelRewardsScreen({ onBack }: { onBack: () => void }) {
   const you = <You path={path} open={choosing} setOpen={setChoosing} onClaim={claim} />
 
   return (
-    <div ref={root} className="pth" data-path>
+    <div ref={root} className="pth dark" data-path>
       <div className="pth-top">
         <ScreenHeader title={pt('title')} onBack={onBack} trailing={<CoinChip />} />
       </div>
@@ -147,7 +147,7 @@ export function LevelRewardsScreen({ onBack }: { onBack: () => void }) {
         const now = r.index === cur.index
         const past = r.index < cur.index
         const full = now || open.includes(r.id)
-        if (!now && order.indexOf(r.index) >= reach) return <section key={r.id} className={clsx('pth-rank', !past && 'is-far')} data-v={r.id} />
+        if (!now && order.indexOf(r.index) >= reach) return <section key={r.id} className={clsx('pth-rank', past ? 'is-short' : 'is-far')} data-v={r.id} />
         return (
           <section key={r.id} className={clsx('pth-rank', !now && !past && 'is-far', past && (full ? 'is-past' : 'is-short'))} data-v={r.id} data-rank={r.id}>
             <Sky rank={r.id} />

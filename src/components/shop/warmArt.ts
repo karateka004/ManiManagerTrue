@@ -5,14 +5,14 @@ import { GOODS_ART } from './goodsArt'
 /**
  * Картинки обложек и рамок — отдельные файлы, и браузер просит их, только когда вещь впервые на экране:
  * полки Магазина открывались бы пустыми. Поэтому качаем заранее, пока человек стоит на «Прогрессе», —
- * миниатюры обложек (полный размер нужен лишь надетой и примерочной), рамки, катушку и баночки, по одной за паузу.
+ * миры «Пути», миниатюры обложек (полный размер нужен лишь надетой и примерочной), рамки, катушку и баночки, по одной за паузу.
  */
 const kept = new Map<string, HTMLImageElement>()
 
 function pictures(): string[] {
   const out = new Set<string>()
   for (const sheet of document.styleSheets) {
-    const file = /(covers|skins-ranks)-[^/]+\.css$/.exec(sheet.href ?? '')
+    const file = /(covers|skins-ranks|pg-path|Sky)-[^/]+\.css$/.exec(sheet.href ?? '')
     if (!file) continue
     for (const rule of sheet.cssRules)
       for (const m of rule.cssText.matchAll(/url\("?([^")]+\.webp)"?\)/g)) {
@@ -43,7 +43,8 @@ export function warmArt(): () => void {
     img.src = url
     kept.set(url, img)
   }
-  void Promise.all([loadCovers(), loadRankSkins()]).then(() =>
+  // «Путь» — первым: его плитка на этом же экране.
+  void Promise.all([import('../../styles/pg-path.css').catch(() => {}), loadCovers(), loadRankSkins()]).then(() =>
     idle(() => {
       if (off) return
       left = pictures()

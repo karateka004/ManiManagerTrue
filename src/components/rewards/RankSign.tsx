@@ -108,8 +108,8 @@ function MoonFace() {
   )
 }
 
-/** Луна целиком (сетка 48×48): знак и небо «Пути». */
-export function MoonDisc() {
+/** Луна целиком (сетка 48×48). */
+function MoonDisc() {
   return (
     <>
       <circle cx="24" cy="24" r="22" fill="#E9EEF2" />

@@ -35,6 +35,31 @@ export interface ReleaseNote {
 /** Новые записи — сверху. */
 export const RELEASES: ReleaseNote[] = [
   {
+    version: '3.5.0',
+    date: '2027-01-01',
+    title: { ru: '«Путь» ожил', en: 'The Path comes alive' },
+    items: [
+      {
+        text: {
+          ru: '«Путь» нарисован заново: ночной городок, мельница, вершина с\u00A0канаткой, шар под луной, ладья у\u00A0солнца, обсерватория и\u00A0ракета у\u00A0планеты.',
+          en: 'The Path is redrawn: a night town, a windmill, a summit with a cable car, a balloon under the moon, a ship by the sun, an observatory and a rocket by a planet.',
+        },
+      },
+      {
+        text: {
+          ru: 'Рамки аватара снова видны на\u00A0iPhone: в\u00A0Магазине, Профиле и\u00A0рейтинге.',
+          en: 'Avatar frames are visible on iPhone again: in the Shop, Profile and leaderboard.',
+        },
+      },
+      {
+        text: {
+          ru: 'На карточке титула, которую отправляешь друзьям, — новые миры «Пути».',
+          en: 'The title card you send to friends shows the new Path worlds.',
+        },
+      },
+    ],
+  },
+  {
     version: '3.4.0',
     date: '2027-01-01',
     title: { ru: 'Меню на карточке баланса', en: 'A menu on the balance card' },
