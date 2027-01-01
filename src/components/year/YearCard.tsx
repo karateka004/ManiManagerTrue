@@ -60,7 +60,9 @@ function paint(canvas: HTMLCanvasElement, story: Story, title: readonly string[]
     const img = c.createImageData(SW, SCENE_H)
     const out = new Uint32Array(img.data.buffer)
     g.over = { [FACE]: ['#ffab5e', '#ffc877', '#ffe3a3', '#fff6dc'], [SIDE]: ['#3b1238', '#7a2742'] }
-    const size = Math.min(...title.map((t) => fitSize(t, ROOM - 18, 28, 14)))
+    // Две строки (≈ 2 кегля) — над кнопкой: она 50 px экрана, а точка при плотности 1 крупнее (2 px вместо 1,5).
+    const room = Math.floor((H - (50 * dpr) / n - 14) / 2)
+    const size = Math.min(room, ...title.map((t) => fitSize(t, ROOM - 18, 28, 14)))
     let now = 0
     g.title = () => title.forEach((t, i) => write(g, t, ox + 10, CROP_Y + 8 + i * Math.round(size * 0.96), size, now - 0.1 - i * 0.12))
     const draw = (s: Scene, t: number) => {
