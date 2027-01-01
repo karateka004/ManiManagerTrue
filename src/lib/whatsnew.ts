@@ -36,7 +36,7 @@ export interface ReleaseNote {
 export const RELEASES: ReleaseNote[] = [
   {
     version: '3.6.0',
-    date: '2027-01-02',
+    date: '2027-01-01',
     title: { ru: 'Первая запись у\u00A0костра', en: 'First entry by the campfire' },
     items: [
       {
