@@ -18,7 +18,7 @@ React 18 + TS 5.6 + Vite 5 + Tailwind 3 (`darkMode: 'class'`) + Zustand 5 (persi
 
 Фронт (корень): `npm run dev` (:5173) · `npm run lint` (tsc + `scripts/check-tw-opacity.mjs` + `scripts/check-i18n.mjs` — словари разделов + `scripts/test-sync.mjs` — 43 +
 `scripts/test-overview.mjs` — расчёты Аналитики, 126 + `scripts/test-year.mjs` — «Итоги года», 40 + `scripts/test-lab.mjs` — гонка, мост, находки, «а если», итоги месяца, 151 + `scripts/test-budget.mjs` — «можно в день», платежи впереди, перенос, итог месяца, смена дня, persist, 36 + `scripts/test-advent.mjs` —
-адвент, 260 + `scripts/test-streak.mjs` — серия записей, 57 + `scripts/test-xp.mjs` — потолки опыта `shared/xp.ts` против наград заданий и адвента + `scripts/check-releases.mjs` — `RELEASE_VERSIONS` = `RELEASES`) ·
+адвент, 260 + `scripts/test-streak.mjs` — серия записей, 57 + `scripts/test-keep-assets.mjs` — стили прошлых сборок на сайте + `scripts/test-xp.mjs` — потолки опыта `shared/xp.ts` против наград заданий и адвента + `scripts/check-releases.mjs` — `RELEASE_VERSIONS` = `RELEASES`) ·
 `npm run build` (`dist/`).
 Воркер (`worker/`): `npm run lint` (типы + сверки списков с приложением + все тесты: entry,
 reply, analytics, reminders, answer, csv, sync, media, promo, storage, channel, clarity, weekly,

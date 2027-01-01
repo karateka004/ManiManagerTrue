@@ -64,6 +64,21 @@ jobs:
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "Бандл: $name"
 
+      # Записи Clarity берут стили и картинки с сайта по именам той сборки, что была у человека
+      # (scripts/keep-assets.mjs). Не вышло достать прошлую публикацию — выпуск не держим.
+      - name: Оставить оформление прошлых сборок на месяц
+        continue-on-error: true
+        run: |
+          old="$RUNNER_TEMP/old-site"
+          mkdir -p "$old"
+          for i in 1 2 3; do
+            git fetch -q --depth=1 origin gh-pages && break
+            [ "$i" = 3 ] && exit 1
+            sleep 5
+          done
+          git archive FETCH_HEAD | tar -x -C "$old"
+          node scripts/keep-assets.mjs "$old" dist
+
       - name: Опубликовать в ветку gh-pages
         env:
           TOKEN: ${{ secrets.GITHUB_TOKEN }}
