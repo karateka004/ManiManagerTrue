@@ -1,0 +1,6 @@
+import{aL as r,d0 as n,bt as e,s as d,bj as o,ad as l}from"./index-BRhHZY_1.js";/**
+ * @license lucide-react v1.17.0 - ISC
+ *
+ * This source code is licensed under the ISC license.
+ * See the LICENSE file in the root directory of this source tree.
+ */const c=[["path",{d:"M10 5H3",key:"1qgfaw"}],["path",{d:"M12 19H3",key:"yhmn1j"}],["path",{d:"M14 3v4",key:"1sua03"}],["path",{d:"M16 17v4",key:"1q0r14"}],["path",{d:"M21 12h-9",key:"1o4lsq"}],["path",{d:"M21 19h-5",key:"1rlt1p"}],["path",{d:"M21 5h-7",key:"1oszz2"}],["path",{d:"M8 10v4",key:"tgpxqk"}],["path",{d:"M8 12H3",key:"a7s4jb"}]],p=r("sliders-horizontal",c);function k({title:a,onBack:t,trailing:s}){const i=n();return e.jsxs("div",{className:"flex items-center gap-3 px-4 pb-1 pt-6",children:[t&&e.jsx("button",{onClick:()=>{o(),t()},"aria-label":i("common.back"),className:"press-icon relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-surface-raised text-ink-muted shadow-soft after:absolute after:-inset-1",children:e.jsx(d,{size:20,strokeWidth:2.4})}),e.jsx("div",{className:"min-w-0 flex-1",...l,children:e.jsx("div",{className:"line-clamp-2 break-words text-2xl font-bold leading-tight tracking-tight text-ink",children:a})}),s]})}export{k as S,p as a};

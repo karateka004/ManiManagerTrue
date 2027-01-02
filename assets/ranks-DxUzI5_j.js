@@ -1,0 +1,1 @@
+const n=["trail","summit","moon","sun","stars","galaxy"].map((t,a)=>({id:t,index:a,from:a*5+1,to:(a+1)*5}));function s(t){const a=Math.floor(((Number.isFinite(t)?t:1)-1)/5);return n[Math.min(n.length-1,Math.max(0,a))]}const o=t=>Math.min(5,Math.max(1,t-s(t).from+1)),r=t=>t>10&&o(t)===1;export{n as R,o as a,r as i,s as r};

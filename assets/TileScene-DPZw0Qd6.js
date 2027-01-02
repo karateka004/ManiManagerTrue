@@ -1,0 +1,1 @@
+import{bt as s}from"./index-BRhHZY_1.js";function l({scene:a,unlit:t}){return s.jsxs("span",{"aria-hidden":!0,className:`ts ts-${a}`,children:[s.jsx("span",{className:"ts-l"}),s.jsx("span",{className:"ts-l ts-a","data-unlit":t||void 0}),s.jsx("span",{className:"ts-l ts-b","data-unlit":t||void 0}),a==="podium"&&s.jsx("span",{className:"ts-l ts-c"})]})}export{l as T};

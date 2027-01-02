@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- class="dark": тёмная — тема по умолчанию (2.8), первый кадр до скрипта уже тёмный;
+     светлую по выбору ставит applyInitialAppearance в main.tsx до первой отрисовки. -->
+<html lang="ru" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <!--
+      CSP под текущий стек. GitHub Pages не отдаёт HTTP-заголовки, поэтому CSP в meta.
+      style 'unsafe-inline' обязателен: движение и темы (useAccent) пишут inline-стили.
+      frame-ancestors в meta игнорируется (и приложение живёт в webview Telegram) — не добавляем.
+      clarity.ms — записи сессий (src/lib/clarity.ts): загрузчик www, скрипт scripts, отправка
+      на поддомен под регион проекта (v., k., y.…) — потому *.clarity.ms в connect-src.
+    -->
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; script-src 'self' https://telegram.org https://www.clarity.ms https://scripts.clarity.ms; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data: https:; connect-src 'self' https://koshel-worker.karateka004.workers.dev https://*.clarity.ms; base-uri 'self'; object-src 'none'; form-action 'self'"
+    />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no" />
+    <meta name="theme-color" content="#0E0F0E" />
+    <title>Кошель — финансы</title>
+    <!-- Соединение с воркером — заранее: облако и записи бота запрашиваются сразу после старта. -->
+    <link rel="preconnect" href="https://koshel-worker.karateka004.workers.dev" crossorigin />
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <script type="module" crossorigin src="./assets/index-BRhHZY_1.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/vendor-BWqqL9tG.js">
+    <link rel="modulepreload" crossorigin href="./assets/react-CPQMf7zw.js">
+    <link rel="stylesheet" crossorigin href="./assets/index-BTm8W659.css">
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="apple-touch-icon" href="./pwa/apple-touch-icon.png">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-title" content="Кошель">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <style media="(display-mode: standalone)">body::before { content: ''; position: fixed; z-index: 29; top: 0; left: 0; right: 0; height: var(--safe-top, 0px); background: #3ca37b; pointer-events: none; } .dark body::before { background: rgb(var(--c-surface)); }</style>
+    <link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:667px) and (-webkit-device-pixel-ratio:2)" href="./pwa/splash-750x1334.png">
+    <link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:2)" href="./pwa/splash-828x1792.png">
+    <link rel="apple-touch-startup-image" media="(device-width:375px) and (device-height:812px) and (-webkit-device-pixel-ratio:3)" href="./pwa/splash-1125x2436.png">
+    <link rel="apple-touch-startup-image" media="(device-width:390px) and (device-height:844px) and (-webkit-device-pixel-ratio:3)" href="./pwa/splash-1170x2532.png">
+    <link rel="apple-touch-startup-image" media="(device-width:393px) and (device-height:852px) and (-webkit-device-pixel-ratio:3)" href="./pwa/splash-1179x2556.png">
+    <link rel="apple-touch-startup-image" media="(device-width:402px) and (device-height:874px) and (-webkit-device-pixel-ratio:3)" href="./pwa/splash-1206x2622.png">
+    <link rel="apple-touch-startup-image" media="(device-width:414px) and (device-height:896px) and (-webkit-device-pixel-ratio:3)" href="./pwa/splash-1242x2688.png">
+    <link rel="apple-touch-startup-image" media="(device-width:420px) and (device-height:912px) and (-webkit-device-pixel-ratio:3)" href="./pwa/splash-1260x2736.png">
+    <link rel="apple-touch-startup-image" media="(device-width:428px) and (device-height:926px) and (-webkit-device-pixel-ratio:3)" href="./pwa/splash-1284x2778.png">
+    <link rel="apple-touch-startup-image" media="(device-width:430px) and (device-height:932px) and (-webkit-device-pixel-ratio:3)" href="./pwa/splash-1290x2796.png">
+    <link rel="apple-touch-startup-image" media="(device-width:440px) and (device-height:956px) and (-webkit-device-pixel-ratio:3)" href="./pwa/splash-1320x2868.png">
+    <link rel="preload" as="font" type="font/woff2" href="./assets/manrope-cyrillic-wght-normal-Dvxsihut.woff2" crossorigin="" fetchpriority="low">
+    <link rel="preload" as="font" type="font/woff2" href="./assets/manrope-latin-wght-normal-DHIcAJRg.woff2" crossorigin="" fetchpriority="low">
+  </head>
+  <!-- Записи Clarity скрывают всю страницу; открыт только неизменный интерфейс (UNMASK в src/lib/clarity.ts). -->
+  <body data-clarity-mask="true">
+    <div id="root"></div>
+  </body>
+</html>
