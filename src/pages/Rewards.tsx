@@ -64,7 +64,7 @@ import { useBackButton } from '../lib/useBackButton'
 import { onRewardsReset, requestAdventFocus, rewardsNav, type RewardsScreen } from '../lib/rewardsNav'
 import { afterFrame } from '../lib/afterFrame'
 import { TabActiveContext, useTabActive } from '../lib/tabActive'
-import { festive, daysToNewYear } from '../lib/season'
+import { calendarDue, festive, daysToNewYear } from '../lib/season'
 import { useSeason } from '../components/advent/useSeason'
 import { AdventTile } from '../components/advent/AdventHub'
 import { Bullfinch, FestiveSky } from '../components/advent/Festive'
@@ -202,6 +202,11 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
   // Новогодний сезон: праздничный вид, а в декабре окошко адвента вместо «Серии дня».
   const { s: sea, now: seaNow } = useSeason()
   const fest = festive(sea)
+  // Забрал главный подарок — календарь доживает до закрытия приложения: подарок раскрыт под доской.
+  const calDue = useStore((s) => calendarDue(s.advent, sea))
+  const calSeen = useRef(false)
+  if (calDue) calSeen.current = true
+  const withCalendar = calDue || (fest && calSeen.current)
   // Число записей, а не сам список: правка записи заданиям и уровню не важна.
   const txCount = useStore((s) => s.transactions.length)
   const claimedQuests = useStore((s) => s.claimedQuests)
@@ -397,8 +402,8 @@ const RewardsHub = memo(function RewardsHub({ onAdd, onAsk, onOpen }: HostProps 
         <PathTile onOpen={openPath} />
       </div>
 
-      {/* Адвент-календарь: с 24 ноября (окошки закрыты) по 14 января. */}
-      {fest && (
+      {/* Адвент-календарь: с 24 ноября (окошки закрыты) по 14 января, пока он нужен. */}
+      {withCalendar && (
         <Suspense fallback={<div className="adv-cal-ph mx-4 mt-4" />}>
           <AdventCalendar onAdd={onAdd} onAsk={onAsk} />
         </Suspense>

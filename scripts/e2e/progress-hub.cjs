@@ -255,7 +255,8 @@ const RICH = {
     ok((await hub(page, '[data-week]').count()) === 0, 'до 4 января «Недели» нет')
   })
   if (want('season')) for (const [name, date] of [['season-1226', '2026-12-26T12:00:00'], ['season-0105', '2027-01-05T12:00:00']])
-    await run(name, { date, ...RICH }, async (page) => {
+    // В январе календарь — только у начавших его (calendarDue).
+    await run(name, { date, ...RICH, state: { ...RICH.state, advent: ['2026-12-05'] } }, async (page) => {
       ok((await hub(page, '.hub-bullfinch').count()) === 1 && (await hub(page, '[data-advent-calendar]').count()) === 1, `${name}: снегирь и календарь на месте`)
     })
 

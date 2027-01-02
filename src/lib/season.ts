@@ -75,6 +75,15 @@ export function openedCount(advent: readonly string[], year: number): number {
 }
 
 /**
+ * Календарь нужен на «Прогрессе»: до Нового года — всем, в январе — только тем, кто его
+ * начинал и ещё не забрал главный подарок. Остальным он уже ничего не даст.
+ */
+export function calendarDue(advent: readonly string[], s: Season): boolean {
+  if (s.phase !== 'finale') return festive(s)
+  return openedCount(advent, s.year) > 0 && !advent.includes(finalKey(s.year))
+}
+
+/**
  * Заморозка серии — подарок окошек FREEZE_DAYS: пропущенный день не обнуляет
  * серию (одна заморозка — один день). Действует, пока идёт сезон (декабрь и
  * до 14 января). Выданные считаются по открытым окошкам, потраченные — ключами

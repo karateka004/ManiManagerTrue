@@ -304,6 +304,17 @@ const days = (n, skip = []) => {
     await ctx.close()
   }
 
+  /* 7а. 2 января, календарь больше не нужен: подарок забран или не начинал. Новогодний вид остаётся. */
+  for (const [who, advent] of [['подарок забран', [...days(29), '2026-final']], ['ни одного окошка', []]]) {
+    const { ctx, page } = await newApp(browser, { date: '2027-01-02T12:00:00', state: { advent } })
+    await progress(page)
+    ok((await page.locator(CAL).count()) === 0, `2 янв, ${who}: календаря нет`)
+    ok((await page.locator('.festive-sky').count()) > 0, `2 янв, ${who}: небо и гирлянда на месте`)
+    await page.screenshot({ path: path.join(OUT, `advent-gone-${advent.length}.png`), fullPage: true })
+    ok(page.errs.length === 0, `2 янв, ${who}: ошибок нет`, page.errs)
+    await ctx.close()
+  }
+
   /* 8. 15 января: сезон закончился; Магазин — коллекция. */
   {
     const { ctx, page } = await newApp(browser, { date: '2027-01-15T12:00:00', state: { advent: days(24), owned: ['accent_mint', 'card_newyear'] } })

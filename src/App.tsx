@@ -41,7 +41,7 @@ import { markCloudAnswered, markOnboarded, newcomer } from './lib/introGate'
 import { TOUR_EVENT } from './lib/introKeys'
 import { currencyAsked } from './lib/currencyAsked'
 import { setShownCurrency } from './lib/shownCurrency'
-import { festive, season } from './lib/season'
+import { calendarDue, season } from './lib/season'
 
 /**
  * Порядок вкладок в панели — по нему выбирается направление перехода: вкладка
@@ -103,9 +103,9 @@ const importPlanningIfUsed = () => {
 }
 // Календарь адвента — шкатулка прямо на «Прогрессе» (24 ноября — 14 января). Его чанк
 // грузился только при монтаже вкладки, и первый переход на неё на медленной сети ждал
-// его (slow 4G: вкладка через ~0,45 с вместо ~0,2). Вне сезона — ничего не качаем.
+// его (slow 4G: вкладка через ~0,45 с вместо ~0,2). Календарь не покажем — ничего не качаем.
 const importAdventIfSeason = () =>
-  festive(season()) ? import('./components/advent/calendar/AdventCalendar') : Promise.resolve()
+  calendarDue(useStore.getState().advent, season()) ? import('./components/advent/calendar/AdventCalendar') : Promise.resolve()
 
 // memo: страницы живут скрытыми рядом с открытой (свайп), и смена открытой
 // вкладки не должна перерисовывать их целиком — пропсы у них не меняются.
